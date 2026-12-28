@@ -217,8 +217,14 @@ func TestPopupStack_Open(t *testing.T) {
 
 	require.Equal(t, 32, ctx.Popups.Len())
 	require.Same(t, prev, ctx.Popups.At(31))
+
+	slots := ctx.Popups.items
 	ctx.Popups.CloseAll()
 	require.Zero(t, ctx.Popups.Len())
+
+	for _, slot := range slots {
+		require.Nil(t, slot)
+	}
 }
 
 func TestAppendNotifications(t *testing.T) {

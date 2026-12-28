@@ -876,7 +876,7 @@ func (ctx *Context) Redraw() {
 		}
 	}
 
-	for _, popup := range ctx.Popups.items {
+	for popup := range ctx.Popups.active {
 		if !popup.redrawTree(ctx) {
 			return
 		}
@@ -1281,9 +1281,11 @@ func (ctx *Context) TakeFocus(w Widget) bool {
 	}
 
 	if ctx.Focus != nil && ctx.Focus != n {
+		popup := ctx.Popups.containing(n)
+
 		ctx.EndEdit(true)
 
-		if ctx.Focus != nil || !ctx.canFocus(n) {
+		if ctx.Focus != nil || popup != ctx.Popups.containing(n) || !ctx.canFocus(n) {
 			return false
 		}
 	}
@@ -1959,7 +1961,13 @@ func (ctx *Context) detachTrees() {
 }
 
 func (ctx *Context) canFocus(n *Base) bool {
-	return ctx.canInteract(n) && !ctx.PreservesFocus(n)
+	if !ctx.canInteract(n) {
+		return false
+	}
+
+	popup := ctx.Popups.containing(n)
+
+	return !ctx.PreservesFocus(n) && popup == ctx.Popups.containing(n) && ctx.canInteract(n)
 }
 
 func (ctx *Context) canInteract(n *Base) bool {
@@ -3201,12 +3209,8 @@ func (ctx *Context) inPress(x, y, button, mods int) int {
 	}
 
 	target := ctx.pressTarget(x, y, button)
-	if ctx.Focus != nil && target != ctx.Focus && !ctx.PreservesFocus(target) {
-		ctx.EndEdit(true)
-
-		if ctx.Focus != nil || target != ctx.pressTarget(x, y, button) {
-			return 1
-		}
+	if !ctx.preparePressFocus(target, x, y, button) {
+		return 1
 	}
 
 	ctx.setHover(target)
@@ -3229,6 +3233,31 @@ func (ctx *Context) inPress(x, y, button, mods int) int {
 	ctx.updateCursor()
 
 	return 1
+}
+
+func (ctx *Context) preparePressFocus(target *Base, x, y, button int) bool {
+	if ctx.Focus == nil || target == ctx.Focus {
+		return true
+	}
+
+	popup := ctx.Popups.containing(target)
+	preserve := ctx.PreservesFocus(target)
+
+	if ctx.popupHitChanged(popup, target, x, y) {
+		return false
+	}
+
+	if preserve {
+		return true
+	}
+
+	ctx.EndEdit(true)
+
+	return ctx.Focus == nil && target == ctx.pressTarget(x, y, button) && popup == ctx.Popups.containing(target)
+}
+
+func (ctx *Context) popupHitChanged(popup, target *Base, x, y int) bool {
+	return popup != nil && (target != ctx.HitAt(x, y) || ctx.closed || popup != ctx.Popups.containing(target))
 }
 
 func (ctx *Context) beginPress(x, y, button int) {
@@ -3481,14 +3510,16 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 	}
 
 	under := ctx.HitAt(x, y)
-	if ctx.closed || ctx.PreservesFocus(under) {
+	popup := ctx.Popups.containing(under)
+
+	if ctx.closed || ctx.PreservesFocus(under) || ctx.popupHitChanged(popup, under, x, y) {
 		return 1
 	}
 
 	if ctx.Focus != nil && (under != ctx.Focus || !under.Has(CapTextInput|CapMultilineInput)) {
 		ctx.EndEdit(true)
 
-		if ctx.Focus != nil || under != ctx.HitAt(x, y) || ctx.closed {
+		if ctx.Focus != nil || under != ctx.HitAt(x, y) || ctx.closed || popup != ctx.Popups.containing(under) {
 			return 1
 		}
 	}
@@ -3544,66 +3575,95 @@ func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
 
 	e.Text, e.Keysym = chars, keysym
 
-	if !imeCommit {
-		if result, captured := ctx.Popups.captureKey(&e); captured {
-			return result
+	focus, focusPopup := ctx.Focus, ctx.Popups.containing(ctx.Focus)
+
+	result, captured, skipPopup := ctx.Popups.captureKey(&e, imeCommit)
+	if captured || ctx.closed {
+		return result
+	}
+
+	transferred := ctx.Focus != nil && (ctx.Focus != focus || ctx.Popups.containing(focus) != focusPopup)
+
+	var start *Base
+
+	if !transferred {
+		start = ctx.keyStart()
+
+		first := ctx.keyTarget(ctx.Focus, skipPopup, focus, focusPopup)
+		if ctx.dispatchKeyBinding(cmp.Or(first, ctx.keyTarget(start, skipPopup, nil, nil)), &e, mods) || ctx.closed {
+			return 1
 		}
 	}
 
-	// Fall back to the node under the pointer if a rebuild removed the hovered widget.
-	start := ctx.Hover
-	if start == nil {
-		start = ctx.viewport.deepest(ctx.Root, ctx.PointerX, ctx.PointerY)
-	}
-
-	ctx.dispatchKeyBinding(start, &e, mods)
-
-	if ctx.closed || ctx.keyTaken {
-		ctx.keyTaken = false
-
+	switch {
+	case ctx.Modal != nil:
+		return ctx.modalKey(e.Keysym)
+	case input.KeysymIs(e.Keysym, "Escape") && ctx.cancelDrag():
 		return 1
+	case transferred:
+		return ctx.bubbleKey(nil, &e, mods)
 	}
 
-	if ctx.Modal != nil {
-		if input.KeysymIs(e.Keysym, "Escape") {
-			ctx.EndModal()
-		}
-
-		return 1
-	}
-
-	if input.KeysymIs(e.Keysym, "Escape") && ctx.cancelDrag() {
-		return 1
-	}
-
-	if f := ctx.Focus; f != nil {
-		if handler, ok := f.widget.(KeyHandler); ok && handler.Key(&e) != 0 {
+	if f := ctx.keyTarget(ctx.Focus, skipPopup, focus, focusPopup); f != nil {
+		if handler, ok := f.widget.(KeyHandler); ok && (handler.Key(&e) != 0 || ctx.closed) {
 			return 1
 		}
 
 		return ctx.undoKey(e.Keysym, mods)
 	}
 
-	if len(ctx.Popups.items) > 0 {
+	if !skipPopup && ctx.Popups.Len() > 0 {
 		return ctx.Popups.key(&e)
 	}
 
-	return ctx.bubbleKey(start, &e, mods)
+	return ctx.bubbleKey(ctx.keyTarget(start, skipPopup, nil, nil), &e, mods)
 }
 
-func (ctx *Context) dispatchKeyBinding(start *Base, e *input.Event, mods int) {
-	first := ctx.Focus
-	if first == nil {
-		first = start
+func (ctx *Context) keyStart() *Base {
+	if ctx.Hover != nil {
+		return ctx.Hover
 	}
 
+	return ctx.viewport.deepest(ctx.Root, ctx.PointerX, ctx.PointerY)
+}
+
+func (ctx *Context) modalKey(keysym string) int {
+	if input.KeysymIs(keysym, "Escape") {
+		ctx.EndModal()
+	}
+
+	return 1
+}
+
+func (ctx *Context) keyTarget(n *Base, skipPopup bool, focus, focusPopup *Base) *Base {
+	if !skipPopup {
+		return n
+	}
+
+	popup := ctx.Popups.containing(n)
+	survived := n == focus && popup == focusPopup
+
+	if n.Ctx() != ctx || popup != nil && !survived {
+		return nil
+	}
+
+	return n
+}
+
+func (ctx *Context) dispatchKeyBinding(first *Base, e *input.Event, mods int) bool {
 	for n := range first.Lineage() {
 		if n.EventsEnabled() { // Tk/Qt key bindings see it first
 			nodeEvent(n, EvKey, mods, e)
 
-			return
+			break
 		}
 	}
+
+	taken := ctx.keyTaken
+
+	ctx.keyTaken = false
+
+	return taken
 }
 
 func (ctx *Context) bubbleKey(start *Base, e *input.Event, mods int) int {
@@ -3783,7 +3843,7 @@ func (ctx *Context) damageLayout(window image.Rectangle) {
 		}
 	}
 
-	for _, p := range ctx.Popups.items {
+	for p := range ctx.Popups.active {
 		if ctx.closed {
 			return
 		}
@@ -3875,15 +3935,12 @@ func (ctx *Context) layoutViewport(w, h int, rd *Renderer) bool {
 		Arrange(layer, 0, 0, float32(w), float32(h), rd)
 	}
 
-	// Placing a parent can close popups anchored to its children.
-	for i := range ctx.Popups.Len() {
+	for p := range ctx.Popups.active {
 		if ctx.closed {
 			break
 		}
 
-		if p := ctx.Popups.At(i); p != nil {
-			PopupPlace(p, w, h)
-		}
+		PopupPlace(p, w, h)
 	}
 
 	if layer := ctx.HoverLayer(); layer != nil && layer.Visible() {
@@ -3956,6 +4013,18 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) (int, error) {
 	return ctx.paintFrame(frame)
 }
 
+func (ctx *Context) takeDamage() (bool, []image.Rectangle) {
+	if !ctx.FullDirty {
+		ctx.compact()
+	}
+
+	full, dirty := ctx.FullDirty, ctx.Dirty
+
+	ctx.FullDirty, ctx.Dirty = false, nil
+
+	return full, dirty
+}
+
 func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
 	if ctx.touchLayer() != nil {
 		ctx.FullDirty = true
@@ -3976,33 +4045,35 @@ func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
 
 	var bounds image.Rectangle
 
-	full := ctx.FullDirty
+	full, dirty := ctx.takeDamage()
+
+	frame.renderer.full = full
+
 	regions := 1
 
 	if full {
 		ctx.drawRegion(frame, Pixels(0, 0, w, h))
 	} else {
-		ctx.compact()
+		regions = len(dirty)
 
-		regions = len(ctx.Dirty)
-
-		bounds = ctx.drawDirty(frame)
+		bounds = ctx.drawDirty(frame, dirty)
 	}
 
 	if ctx.closed {
 		return 0, r.EndFrame()
 	}
 
-	if err := ctx.finishFrame(r, bounds, full); err != nil {
-		return 0, err
-	}
-
 	if !full && !r.SinkAttached() {
 		ctx.checkDamage(frame)
 	}
 
-	ctx.FullDirty = false
-	ctx.Dirty = ctx.Dirty[:0]
+	if err := ctx.finishFrame(r, bounds, full); err != nil {
+		return 0, err
+	}
+
+	if ctx.Dirty == nil {
+		ctx.Dirty = dirty[:0]
+	}
 
 	if hooks := ctx.a11yHooks.Load(); ctx.A11y.Publisher != nil && hooks != nil {
 		hooks.Publish(ctx, "")
@@ -4015,11 +4086,11 @@ func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
 	return regions, nil
 }
 
-func (ctx *Context) drawDirty(frame *renderFrame) image.Rectangle {
+func (ctx *Context) drawDirty(frame *renderFrame, dirty []image.Rectangle) image.Rectangle {
 	var bounds image.Rectangle
 
 	window := image.Rect(0, 0, frame.width, frame.height)
-	for _, d := range ctx.Dirty {
+	for _, d := range dirty {
 		d = d.Intersect(window)
 		if d.Empty() {
 			continue
@@ -4035,7 +4106,7 @@ func (ctx *Context) drawDirty(frame *renderFrame) image.Rectangle {
 	}
 
 	if bounds.Empty() {
-		return ctx.Dirty[0]
+		return dirty[0]
 	}
 
 	return bounds
@@ -4091,7 +4162,7 @@ func (ctx *Context) drawRegion(frame *renderFrame, rect image.Rectangle) {
 		DrawTree(layer, rd)
 	}
 
-	for _, p := range ctx.Popups.items {
+	for p := range ctx.Popups.active {
 		DrawTree(p, rd)
 	}
 
@@ -4109,18 +4180,20 @@ func (ctx *Context) drawRegion(frame *renderFrame, rect image.Rectangle) {
 // With RASM_CHECK_DAMAGE=1, a full redraw reveals pixels missed by the partial frame.
 func (ctx *Context) checkDamage(frame *renderFrame) {
 	on := os.Getenv("RASM_CHECK_DAMAGE")
-	if on != "1" {
+	if on != "1" || ctx.NeedsRender() {
 		return
 	}
 
-	r, w, h := frame.raster, frame.width, frame.height
-	partial := append([]uint32(nil), r.Pixels()...)
-	r.BeginFrame(w, h)
-	ctx.drawRegion(frame, Pixels(0, 0, w, h))
+	px := frame.raster.Pixels()
+	partial := slices.Clone(px)
 
-	_ = r.EndFrame() // software-only damage check
+	defer copy(px, partial)
 
-	px := r.Pixels()
+	ctx.drawRegion(frame, Pixels(0, 0, frame.width, frame.height))
+
+	if ctx.NeedsRender() {
+		return
+	}
 
 	var missed int
 

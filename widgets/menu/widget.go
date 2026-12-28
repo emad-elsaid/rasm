@@ -42,7 +42,8 @@ type Menu struct {
 
 	place    rasm.PopupPlacement
 	Items    []rasm.MenuItem
-	filtered []rasm.MenuItem // search results (owned)
+	filtered []rasm.MenuItem // fresh backing array for each result set
+	index    []searchItem
 	sources  []*rasm.MenuItem
 	Title    string
 	Current  string
@@ -288,36 +289,39 @@ func menuPick(n *Menu, row int) {
 }
 
 type menuLeaf struct {
-	rasm.MenuItem
-	source *rasm.MenuItem
+	source  *rasm.MenuItem
+	path    string
+	enabled int
 }
 
-// menuFilterWalk appends leaves with their full path and inherited enabled state.
-func menuFilterWalk(dst []menuLeaf, items []rasm.MenuItem, path string, parentEnabled bool) []menuLeaf {
-	for i, it := range items {
-		if menuSpecIsSep(&it) {
+func (leaf menuLeaf) item() rasm.MenuItem {
+	it := *leaf.source
+
+	it.Text, it.Enabled, it.Sub = leaf.path, leaf.enabled, nil
+
+	return it
+}
+
+func menuFilterWalk(items []rasm.MenuItem, prefix string, parentEnabled bool, visit func(*rasm.MenuItem, string, int)) {
+	for i := range items {
+		it := &items[i]
+		if menuSpecIsSep(it) {
 			continue
 		}
 
-		if path != "" {
-			it.Text = path + pathSeparator + it.Text
-		}
-
+		enabled := it.Enabled
 		if !parentEnabled {
-			it.Enabled = 0
+			enabled = 0
 		}
 
 		if len(it.Sub) > 0 {
-			dst = menuFilterWalk(dst, it.Sub, it.Text, it.Enabled != 0)
+			menuFilterWalk(it.Sub, prefix+it.Text+pathSeparator, enabled != 0, visit)
 
 			continue
 		}
 
-		it.Sub = nil
-		dst = append(dst, menuLeaf{it, &items[i]})
+		visit(it, prefix, enabled)
 	}
-
-	return dst
 }
 
 func menuFilter(n *Menu) {
@@ -328,22 +332,11 @@ func menuFilter(n *Menu) {
 	n.sources = nil
 
 	if n.query != "" {
-		// Index every leaf by its full path, such as "Menu > Sub > Item".
-		all := menuFilterWalk(nil, n.Items, "", true)
-
-		search := newStringSearch[*menuLeaf](n.History.recent(), heuristicLastGroup)
-		for i := range all {
-			search.Add(all[i].Text, &all[i], 0)
-		}
-
-		found := search.Query(n.query)
-
-		n.filtered = make([]rasm.MenuItem, 0, len(found))
-		n.sources = make([]*rasm.MenuItem, 0, len(found))
-
-		for _, leaf := range found {
-			n.filtered = append(n.filtered, leaf.MenuItem)
-			n.sources = append(n.sources, leaf.source)
+		n.index = menuIndex(n.Items, n.index)
+		n.filtered, n.sources = n.search()
+	} else {
+		for i := range n.index {
+			n.index[i].leaf.source = nil
 		}
 	}
 
@@ -1316,12 +1309,13 @@ func OpenPalette(ctx *rasm.Context, items []Item, history *RecentSearches) {
 		return
 	}
 
-	leaves := menuFilterWalk(nil, Spec(items), "", true)
-	commands := make([]rasm.MenuItem, len(leaves))
+	var commands []rasm.MenuItem
 
-	for i := range leaves {
-		commands[i] = leaves[i].MenuItem
-	}
+	menuFilterWalk(Spec(items), "", true, func(it *rasm.MenuItem, prefix string, enabled int) {
+		leaf := menuLeaf{it, prefix + it.Text, enabled}
+
+		commands = append(commands, leaf.item())
+	})
 
 	m := rasm.Init(&Menu{Items: commands, Title: "Type a command…", History: history})
 
@@ -1379,7 +1373,8 @@ func menuSpecPick(items []Item, onPick func(label string)) []rasm.MenuItem {
 
 // RecentSearches ranks choices across menus that share it. Its zero value is ready to use.
 type RecentSearches struct {
-	cache            recentCache
+	mu               sync.Mutex
+	times            map[string]int
 	clock            int
 	disabled         bool
 	clearedSinceLoad bool
@@ -1387,27 +1382,27 @@ type RecentSearches struct {
 
 // Enable turns recent search tracking on or off.
 func (h *RecentSearches) Enable(enabled bool) {
-	h.cache.Mu.Lock()
-	defer h.cache.Mu.Unlock()
+	h.mu.Lock()
+	defer h.mu.Unlock()
 
 	h.disabled = !enabled
 }
 
 // Clear clears the shared cache in place.
 func (h *RecentSearches) Clear() {
-	h.cache.Mu.Lock()
-	defer h.cache.Mu.Unlock()
+	h.mu.Lock()
+	defer h.mu.Unlock()
 
-	clear(h.cache.LogicalTimeByStr)
+	clear(h.times)
 
 	h.clock = 0
 	h.clearedSinceLoad = true
 }
 
-// Add ranks the chosen item first for subsequent short queries.
+// Add favors the chosen path among top-scoring matches for one-byte queries.
 func (h *RecentSearches) Add(chosen string) {
-	h.cache.Mu.Lock()
-	defer h.cache.Mu.Unlock()
+	h.mu.Lock()
+	defer h.mu.Unlock()
 
 	if h.disabled {
 		return
@@ -1418,14 +1413,14 @@ func (h *RecentSearches) Add(chosen string) {
 
 // Save writes oldest first and removes the file only after an explicit clear.
 func (h *RecentSearches) Save(path string) error {
-	h.cache.Mu.Lock()
-	defer h.cache.Mu.Unlock()
+	h.mu.Lock()
+	defer h.mu.Unlock()
 
 	if h.disabled || path == "" {
 		return nil
 	}
 
-	if len(h.cache.LogicalTimeByStr) == 0 {
+	if len(h.times) == 0 {
 		if !h.clearedSinceLoad {
 			return nil
 		}
@@ -1444,8 +1439,8 @@ func (h *RecentSearches) Save(path string) error {
 		str  string
 	}
 
-	values := make([]entry, 0, len(h.cache.LogicalTimeByStr))
-	for str, t := range h.cache.LogicalTimeByStr {
+	values := make([]entry, 0, len(h.times))
+	for str, t := range h.times {
 		values = append(values, entry{t, str})
 	}
 
@@ -1480,14 +1475,14 @@ func (h *RecentSearches) LoadLimit(path string, budget int) error {
 		budget = maxRecentBytes
 	}
 
-	h.cache.Mu.Lock()
-	defer h.cache.Mu.Unlock()
+	h.mu.Lock()
+	defer h.mu.Unlock()
 
 	if h.disabled || path == "" {
 		return nil
 	}
 
-	clear(h.cache.LogicalTimeByStr)
+	clear(h.times)
 
 	h.clock = 0
 	h.clearedSinceLoad = false
@@ -1509,24 +1504,37 @@ func (h *RecentSearches) LoadLimit(path string, budget int) error {
 	return nil
 }
 
-// recent returns the shared cache or nil when tracking is disabled.
-func (h *RecentSearches) recent() *recentCache {
-	h.cache.Mu.Lock()
-	defer h.cache.Mu.Unlock()
+func (h *RecentSearches) rank(indices []int, index []searchItem) {
+	h.mu.Lock()
 
-	if h.disabled {
-		return nil
+	if h.disabled || len(h.times) == 0 {
+		h.mu.Unlock()
+
+		return
 	}
 
-	return &h.cache
+	for _, i := range indices {
+		t, ok := h.times[index[i].leaf.path]
+		if !ok {
+			t = -1
+		}
+
+		index[i].recent = t
+	}
+
+	h.mu.Unlock()
+
+	slices.SortStableFunc(indices, func(a, b int) int {
+		return cmp.Compare(index[b].recent, index[a].recent)
+	})
 }
 
 func (h *RecentSearches) record(chosen string) {
-	if h.cache.LogicalTimeByStr == nil {
-		h.cache.LogicalTimeByStr = make(map[string]int)
+	if h.times == nil {
+		h.times = make(map[string]int)
 	}
 
-	h.cache.LogicalTimeByStr[chosen] = h.clock
+	h.times[chosen] = h.clock
 	h.clock++
 }
 
@@ -1752,28 +1760,31 @@ func menuRowAt(n *Menu, y int) int {
 
 const menuArrowSep = "▸"
 
-// SearchItem represents a registered search candidate.
-type searchItem[T any] struct {
-	userData     T
+type searchItem struct {
+	leaf         menuLeaf
 	words        []string
-	wordGroupIDs []int
-	mainGroupID  int
-	mainGroupLen int
-	totalLen     int
-	weight       float32
-	recentTime   int
+	leafStart    int
+	leafLen      int
+	recent       int
 	isDeprecated bool
 }
 
-// mainWordsHeuristic selects which menu path groups receive search priority.
-type mainWordsHeuristic int
+func indexLeaf(leaf menuLeaf) searchItem {
+	words, start := extractNormalizedWords(leaf.path)
+	length := 0
 
-// Search can prioritize the first, last or all menu path groups.
-const (
-	heuristicFirstGroup mainWordsHeuristic = iota
-	heuristicLastGroup
-	heuristicAll
-)
+	for _, word := range words[start:] {
+		length += len(word)
+	}
+
+	return searchItem{
+		leaf:         leaf,
+		words:        words,
+		leafStart:    start,
+		leafLen:      length,
+		isDeprecated: strings.Contains(leaf.path, "eprecated"),
+	}
+}
 
 func countCodePoints(str string) int {
 	// Stop at NUL and ignore a truncated final sequence.
@@ -1973,24 +1984,22 @@ func getFuzzyMatchErrors(query, full string) int {
 	}
 }
 
-// extractNormalizedWords lowercases words split on spaces, dashes, underscores, slashes and menu arrows, starting a group at each arrow.
-func extractNormalizedWords(str string) (words []string, wordGroupIDs []int) {
-	isSeparator := func(u rune) bool {
-		return u == ' ' || u == '-' || u == '_' || u == '/'
-	}
-
-	groupID := 0
+// extractNormalizedWords returns lowercase words and the start of the last nonempty path group.
+func extractNormalizedWords(str string) (words []string, leafStart int) {
+	isSeparator := func(u rune) bool { return u == ' ' || u == '-' || u == '_' || u == '/' }
 
 	for group := range strings.SplitSeq(strings.ToLower(str), menuArrowSep) {
+		start := len(words)
 		for word := range strings.FieldsFuncSeq(group, isSeparator) {
 			words = append(words, word)
-			wordGroupIDs = append(wordGroupIDs, groupID)
 		}
 
-		groupID++
+		if len(words) > start {
+			leafStart = start
+		}
 	}
 
-	return words, wordGroupIDs
+	return words, leafStart
 }
 
 // initialsMatch is the result of matching a query against word initials.
@@ -1998,11 +2007,11 @@ type initialsMatch struct {
 	matchedWordIndices []int
 }
 
-func (m *initialsMatch) countMainGroupMatches[T any](item *searchItem[T]) int {
+func (m *initialsMatch) countMainGroupMatches(item *searchItem) int {
 	count := 0
 
 	for _, i := range m.matchedWordIndices {
-		if item.wordGroupIDs[i] == item.mainGroupID {
+		if i >= item.leafStart {
 			count++
 		}
 	}
@@ -2013,7 +2022,7 @@ func (m *initialsMatch) countMainGroupMatches[T any](item *searchItem[T]) int {
 // matchWordInitials tries to match a query with the first characters of
 // words: "msfv" matches "Mark Sharp from Vertices", "seboulo" matches
 // "select boundary loop". Word order matters, words can be skipped.
-func matchWordInitials[T any](query string, item *searchItem[T], wordMatchMap []int, start int) *initialsMatch {
+func matchWordInitials(query string, item *searchItem, wordMatchMap []int, start int) *initialsMatch {
 	var best, candidate initialsMatch
 
 	bestScore := -1
@@ -2089,9 +2098,9 @@ func (m *initialsMatch) match(query string, words []string, wordMatchMap []int, 
 // getBestWordIndexThatStartsWith picks the word starting with the
 // query, shortest first when another remaining query word contains it,
 // otherwise the first in the main group.
-func getBestWordIndexThatStartsWith[T any](
+func getBestWordIndexThatStartsWith(
 	query string,
-	item *searchItem[T],
+	item *searchItem,
 	wordMatchMap []int,
 	remainingQueryWords []string,
 ) int {
@@ -2116,7 +2125,7 @@ func getBestWordIndexThatStartsWith[T any](
 			continue
 		}
 
-		if item.wordGroupIDs[i] == item.mainGroupID {
+		if i >= item.leafStart {
 			return i
 		}
 
@@ -2144,7 +2153,7 @@ const unusedWord = -1
 
 // scoreQueryAgainstWords checks how well the query words match an item;
 // ok is false when it does not match, otherwise the higher the better.
-func scoreQueryAgainstWords[T any](queryWords []string, item *searchItem[T]) (score float32, ok bool) {
+func scoreQueryAgainstWords(queryWords []string, item *searchItem) (score float32, ok bool) {
 	// word match map: which query word, if any, each item word matched
 	wordMatchMap := make([]int, len(item.words))
 	for i := range wordMatchMap {
@@ -2162,7 +2171,7 @@ func scoreQueryAgainstWords[T any](queryWords []string, item *searchItem[T]) (sc
 		wordIndex := getBestWordIndexThatStartsWith(queryWord, item, wordMatchMap, queryWords[queryWordIndex+1:])
 		if wordIndex >= 0 {
 			// a match in the main group gets higher priority
-			if item.wordGroupIDs[wordIndex] == item.mainGroupID {
+			if wordIndex >= item.leafStart {
 				total += 10
 			} else {
 				total += 9
@@ -2224,88 +2233,35 @@ func wordOrderPenalty(wordMatchMap []int) float32 {
 	return penalty
 }
 
-// newStringSearch takes the optional recent cache and the group
-// heuristic for menu paths.
-func newStringSearch[T any](recentCache *recentCache, heuristic mainWordsHeuristic) *stringSearch[T] {
-	return &stringSearch[T]{recentCache: recentCache, mainWordsHeuristic: heuristic}
-}
+// Reuse normalized paths while refreshing mutable Items and their inherited state.
+func menuIndex(items []rasm.MenuItem, index []searchItem) []searchItem {
+	i := 0
 
-// recentCache tracks when each item was last selected.
-type recentCache struct {
-	Mu               sync.Mutex
-	LogicalTimeByStr map[string]int
-}
-
-// stringSearch filters and sorts search items by a query string; each
-// item carries user data of type T (stringSearch<T>).
-type stringSearch[T any] struct {
-	items              []*searchItem[T]
-	recentCache        *recentCache
-	mainWordsHeuristic mainWordsHeuristic
-}
-
-// Add registers a candidate; weight orders items with equal match score.
-func (s *stringSearch[T]) Add(str string, userData T, weight float32) {
-	words, wordGroupIDs := extractNormalizedWords(str)
-	recentTime := -1
-
-	if s.recentCache != nil {
-		s.recentCache.Mu.Lock()
-
-		if t, ok := s.recentCache.LogicalTimeByStr[str]; ok {
-			recentTime = t
+	menuFilterWalk(items, "", true, func(it *rasm.MenuItem, prefix string, enabled int) {
+		if i == len(index) {
+			index = append(index, searchItem{})
 		}
 
-		s.recentCache.Mu.Unlock()
-	}
-
-	mainGroupID := 0
-
-	if len(wordGroupIDs) > 0 {
-		switch s.mainWordsHeuristic {
-		case heuristicFirstGroup:
-		case heuristicLastGroup:
-			mainGroupID = wordGroupIDs[len(wordGroupIDs)-1]
-		case heuristicAll:
-			clear(wordGroupIDs)
+		leaf := &index[i].leaf
+		if label, ok := strings.CutPrefix(leaf.path, prefix); ok && label == it.Text {
+			leaf.source, leaf.enabled = it, enabled
+		} else {
+			index[i] = indexLeaf(menuLeaf{it, prefix + it.Text, enabled})
 		}
-	}
 
-	mainGroupLength := 0
-
-	for i := range words {
-		if wordGroupIDs[i] == mainGroupID {
-			mainGroupLength += len(words[i])
-		}
-	}
-
-	// not checking for the "D" to avoid case problems
-	isDeprecated := strings.Contains(str, "eprecated")
-
-	s.items = append(s.items, &searchItem[T]{
-		userData:     userData,
-		words:        words,
-		wordGroupIDs: wordGroupIDs,
-		mainGroupID:  mainGroupID,
-		mainGroupLen: mainGroupLength,
-		totalLen:     len(str),
-		weight:       weight,
-		recentTime:   recentTime,
-		isDeprecated: isDeprecated,
+		i++
 	})
+
+	return slices.Delete(index, i, len(index))
 }
 
-// Query filters and sorts all added items; the best matches come
-// first, ties keep insertion order unless refined by length, weight
-// and recent-ness.
-func (s *stringSearch[T]) Query(query string) []T {
-	queryWords, _ := extractNormalizedWords(query)
-
+func (n *Menu) search() ([]rasm.MenuItem, []*rasm.MenuItem) {
+	queryWords, _ := extractNormalizedWords(n.query)
 	resultIndicesByScore := make(map[float32][]int)
 	matches := 0
 
-	for i, item := range s.items {
-		if score, ok := scoreQueryAgainstWords(queryWords, item); ok {
+	for i := range n.index {
+		if score, ok := scoreQueryAgainstWords(queryWords, &n.index[i]); ok {
 			resultIndicesByScore[score] = append(resultIndicesByScore[score], i)
 			matches++
 		}
@@ -2315,41 +2271,33 @@ func (s *stringSearch[T]) Query(query string) []T {
 		return cmp.Compare(b, a)
 	})
 
-	results := make([]T, 0, matches)
+	results := make([]rasm.MenuItem, 0, matches)
+	sources := make([]*rasm.MenuItem, 0, matches)
 
-	for scoreIndex, score := range foundScores {
+	for rank, score := range foundScores {
 		indices := resultIndicesByScore[score]
+		if rank == 0 && len(indices) > 1 {
+			slices.SortFunc(indices, func(a, b int) int {
+				ia, ib := &n.index[a], &n.index[b]
 
-		if scoreIndex == 0 {
-			if len(queryWords) > 0 || len(query) > 0 {
-				// shorter items are more likely the ones looked for;
-				// exact matches outrank their superstrings
-				slices.SortFunc(indices, func(a, b int) int {
-					ia, ib := s.items[a], s.items[b]
+				return cmp.Or(cmp.Compare(ia.leafLen, ib.leafLen),
+					cmp.Compare(len(ia.leaf.path), len(ib.leaf.path)), cmp.Compare(a, b))
+			})
 
-					return cmp.Or(cmp.Compare(ia.mainGroupLen, ib.mainGroupLen),
-						cmp.Compare(ia.totalLen, ib.totalLen))
-				})
-				// then prefer larger weights, keeping equal-weight order
-				slices.SortStableFunc(indices, func(a, b int) int {
-					return cmp.Compare(s.items[b].weight, s.items[a].weight)
-				})
-			}
-
-			// a longer query means recents are less likely wanted
-			if len(query) <= 1 {
-				slices.SortStableFunc(indices, func(a, b int) int {
-					return cmp.Compare(s.items[b].recentTime, s.items[a].recentTime)
-				})
+			if len(n.query) == 1 {
+				n.History.rank(indices, n.index)
 			}
 		}
 
-		for _, index := range indices {
-			results = append(results, s.items[index].userData)
+		for _, i := range indices {
+			leaf := n.index[i].leaf
+
+			results = append(results, leaf.item())
+			sources = append(sources, leaf.source)
 		}
 	}
 
-	return results
+	return results, sources
 }
 
 // DrawButton paints a dropdown button and reserves space for the arrow.

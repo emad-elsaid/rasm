@@ -12,6 +12,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
@@ -67,6 +68,170 @@ func TestContext_InheritResources(t *testing.T) {
 	child.Theme = nil
 	require.Equal(t, "light", child.ThemeMode())
 	require.False(t, child.TextShadow())
+}
+
+type popupProbe struct {
+	rasm.Base
+	arrange, draw func()
+	placement     func() *rasm.PopupPlacement
+	keys          int
+}
+
+func (*popupProbe) FullWindow() {}
+
+func (p *popupProbe) Key(*input.Event) int {
+	p.keys++
+
+	return 0
+}
+
+func (p *popupProbe) Placement() *rasm.PopupPlacement {
+	if p.placement == nil {
+		return nil
+	}
+
+	return p.placement()
+}
+
+func (p *popupProbe) Arrange(*rasm.Renderer) {
+	if p.arrange != nil {
+		p.arrange()
+	}
+}
+
+func (p *popupProbe) Draw(*rasm.Renderer) {
+	if p.draw != nil {
+		p.draw()
+	}
+}
+
+func TestPopupStack_CloseAfter(t *testing.T) {
+	for _, phase := range []string{"partial repaint", "diagnostic redraw"} {
+		t.Run(phase+" keeps damage from child dismissal", func(t *testing.T) {
+			t.Setenv("RASM_CHECK_DAMAGE", "1")
+
+			ctx := rasm.NewContext(newDot())
+			t.Cleanup(ctx.Free)
+
+			r := gpu.NewRaster(64, 48)
+			outer, inner := &popupProbe{}, &popupProbe{}
+			rasm.InitBase(outer)
+			rasm.InitBase(inner)
+			ctx.Popups.Open(outer, ctx.Root, nil)
+			ctx.Popups.Open(inner, outer, outer)
+
+			corner := [4]uint8{0, 255, 0, 255}
+
+			inner.draw = func() {
+				rasm.RendererOf(inner).Fill(0, 0, 64, 48, [4]uint8{0, 255, 0, 255})
+				rasm.RendererOf(inner).Fill(0, 0, 1, 1, corner)
+			}
+
+			_, err := ctx.Render(r, 64, 48, true)
+			require.NoError(t, err)
+
+			const outside = 40*64 + 50
+
+			before := slices.Clone(r.Pixels())
+			childPixel := before[outside]
+
+			corner = [4]uint8{0, 0, 255, 255}
+
+			outer.draw = func() {
+				if phase == "diagnostic redraw" && rasm.RendererOf(outer).Clip.Dx() != 64 {
+					return
+				}
+
+				outer.draw = nil
+
+				ctx.Popups.CloseAfter(outer)
+			}
+
+			ctx.DirtyRect(rasm.Pixels(0, 0, 8, 8))
+
+			_, err = ctx.Render(r, 64, 48, false)
+			require.NoError(t, err)
+			require.Equal(t, 1, ctx.Popups.Len())
+			require.True(t, ctx.NeedsRender())
+			require.Equal(t, childPixel, r.Pixels()[outside])
+			require.NotEmpty(t, r.Damage())
+
+			if phase == "diagnostic redraw" {
+				before[0] = 0x0000ff
+				require.Equal(t, before, r.Pixels())
+			} else {
+				require.NotEqual(t, childPixel, r.Pixels()[0])
+			}
+
+			regions, err := ctx.Render(r, 64, 48, false)
+			require.NoError(t, err)
+			require.Positive(t, regions)
+			require.NotEqual(t, childPixel, r.Pixels()[outside])
+			require.Equal(t, r.Pixels()[0], r.Pixels()[outside])
+			require.NotEmpty(t, r.Damage())
+			require.False(t, ctx.NeedsRender())
+
+			draws := 0
+
+			outer.draw = func() { draws++ }
+
+			ctx.DirtyRect(rasm.Pixels(0, 0, 8, 8))
+
+			_, err = ctx.Render(r, 64, 48, false)
+			require.NoError(t, err)
+			require.Equal(t, 2, draws, "stable partial frames still get a diagnostic redraw")
+		})
+	}
+
+	t.Run("close nested popup during damage request", func(t *testing.T) {
+		ctx := rasm.NewContext(rasm.Init(&column.Column{}))
+		t.Cleanup(ctx.Free)
+		ctx.Configure(32, 24)
+
+		outer, inner := &popupProbe{}, &popupProbe{}
+		rasm.InitBase(outer)
+		rasm.InitBase(inner)
+		ctx.Popups.Open(outer, ctx.Root, nil)
+		ctx.Popups.Open(inner, outer, outer)
+		ctx.SetHost(rasm.HostFuncs{RequestFunc: func() {
+			ctx.SetHost(nil)
+			ctx.Popups.CloseAfter(outer)
+		}})
+
+		ctx.LayoutDirty = true
+		ctx.Layout()
+		require.Equal(t, 1, ctx.Popups.Len())
+	})
+
+	for _, phase := range []string{"Arrange", "Draw"} {
+		t.Run("close nested popup during "+phase, func(t *testing.T) {
+			ctx := rasm.NewContext(rasm.Init(&column.Column{}))
+			t.Cleanup(ctx.Free)
+
+			outer, inner := &popupProbe{}, &popupProbe{}
+			rasm.InitBase(outer)
+			rasm.InitBase(inner)
+			ctx.Popups.Open(outer, ctx.Root, nil)
+			ctx.Popups.Open(inner, outer, outer)
+			require.Equal(t, 2, ctx.Popups.Len())
+
+			closeInner := func() { ctx.Popups.CloseAfter(outer) }
+			stale := func() { t.Fatal("visited closed popup") }
+
+			if phase == "Arrange" {
+				outer.arrange = closeInner
+				inner.arrange = stale
+			} else {
+				outer.draw = closeInner
+				inner.draw = stale
+			}
+
+			_, err := ctx.Render(gpu.NewRaster(32, 24), 32, 24, true)
+			require.NoError(t, err)
+			require.Equal(t, 1, ctx.Popups.Len())
+			require.Same(t, &outer.Base, ctx.Popups.At(0))
+		})
+	}
 }
 
 func TestContext_Render(t *testing.T) {
