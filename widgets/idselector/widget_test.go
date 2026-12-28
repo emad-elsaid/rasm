@@ -469,6 +469,34 @@ func TestSetIDSelectorValueSilent(t *testing.T) {
 }
 
 func TestIdSelectorRenamed(t *testing.T) {
+	t.Run("Explicit change with redraw before delivery", func(t *testing.T) {
+		w, s := selectorSession("B")
+
+		defer s.Close()
+
+		s.Frame()
+
+		w.Name.BeforeChange = s.Ctx.Redraw
+		w.Name.Text = "Z"
+		rasm.Changed(&w.Name)
+		require.Equal(t, []string{"A", "Z"}, Items(w))
+	})
+
+	t.Run("Direct edit during selector notification", func(t *testing.T) {
+		w, s := selectorSession("B")
+
+		defer s.Close()
+
+		s.Frame()
+
+		w.OnChange = func(string) {
+			w.Name.Text = "A"
+			w.Redraw()
+		}
+		pasteName(s, w, "Z")
+		require.Equal(t, "A", w.Browse.ItemText(int(w.Browse.Value)))
+	})
+
 	for _, tc := range []struct {
 		name                   string
 		beforeUndo, beforeRedo []string
