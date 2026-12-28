@@ -950,6 +950,7 @@ func TestContext_PreservesFocus(t *testing.T) {
 		{"context menu", "returns borrowed target", "OnChange"},
 		{"press", "opens modal", "Placement"},
 		{"context menu", "opens modal", "Placement"},
+		{"TakeFocus", "opens modal", "Placement"},
 		{"press", "opens modal", "OnChange"},
 		{"context menu", "opens modal", "OnChange"},
 	} {

@@ -1965,9 +1965,10 @@ func (ctx *Context) canFocus(n *Base) bool {
 		return false
 	}
 
-	focus, popup := ctx.Focus, ctx.Popups.containing(n)
+	focus, modal, popup := ctx.Focus, ctx.Modal, ctx.Popups.containing(n)
 
-	return !ctx.PreservesFocus(n) && ctx.Focus == focus && popup == ctx.Popups.containing(n) && ctx.canInteract(n)
+	return !ctx.PreservesFocus(n) && ctx.Focus == focus && ctx.Modal == modal &&
+		popup == ctx.Popups.containing(n) && ctx.canInteract(n)
 }
 
 func (ctx *Context) canInteract(n *Base) bool {
