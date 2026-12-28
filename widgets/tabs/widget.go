@@ -453,8 +453,13 @@ func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
 	current := n.Current
 	hidPage := false
 
+	// A departing editor's commit can focus the selected page.
+	if current >= 0 && current < len(pages) && pages[current].Parent() == n.owner {
+		pages[current].SetLayoutHidden(false)
+	}
+
 	for i, c := range pages {
-		if c.Parent() != n.owner || !c.SetLayoutHidden(i != current) || i == current {
+		if i == current || c.Parent() != n.owner || !c.SetLayoutHidden(true) {
 			continue
 		}
 

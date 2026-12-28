@@ -701,6 +701,44 @@ func grabStrip(side bool, first, last rasm.Widget) (*tabs.Strip, *rasm.Base) {
 
 func TestSidetabs_Arrange(t *testing.T) {
 	for _, tc := range []struct {
+		name string
+		side bool
+		from int
+	}{
+		{"tabs forward", false, 0},
+		{"tabs backward", false, 1},
+		{"sidetabs forward", true, 0},
+		{"sidetabs backward", true, 1},
+	} {
+		t.Run(tc.name+" commit focuses selected page", func(t *testing.T) {
+			next := textfield.New("", "", textfield.Opt{})
+			old := textfield.New("", "", textfield.Opt{OnChange: func(string) {
+				next.Ctx().FocusNode(next)
+			}})
+			fields := [2]rasm.Widget{old, next}
+			strip, owner := grabStrip(tc.side, fields[tc.from], fields[1-tc.from])
+			strip.Remove(strip.Pages()[1])
+			strip.SetCurrent(tc.from)
+
+			s := coretest.New(owner, 320, 160)
+
+			defer s.Close()
+
+			s.Frame()
+			require.False(t, next.Visible())
+			s.Ctx.FocusNode(old)
+			s.Key("x", "x", 0)
+			strip.Select(1 - tc.from)
+			s.Ctx.Layout()
+
+			require.Equal(t, "x", old.Text)
+			require.Same(t, &next.Base, s.Focus())
+			s.Key("y", "y", 0)
+			require.Equal(t, "y", next.Edit.Text)
+		})
+	}
+
+	for _, tc := range []struct {
 		name   string
 		side   bool
 		target int
@@ -799,12 +837,9 @@ func TestSidetabs_Arrange(t *testing.T) {
 
 			strip, owner := grabStrip(tc.side, nil, next)
 			old := strip.CurrentPage()
-			forgotNext := false
 
 			grab.forget = func(page *rasm.Base) {
-				if page == &next.Base {
-					forgotNext = true
-				}
+				require.NotSame(t, &next.Base, page)
 
 				if page == old {
 					selected := strip.CurrentPage()
@@ -836,7 +871,6 @@ func TestSidetabs_Arrange(t *testing.T) {
 			require.Same(t, &grab.Base, s.Ctx.Grab)
 			strip.Select(1)
 			s.Ctx.Layout()
-			require.False(t, forgotNext)
 			require.Same(t, &next.Base, strip.CurrentPage())
 			require.True(t, next.Visible())
 

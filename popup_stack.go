@@ -214,15 +214,13 @@ func (s *PopupStack) closeTo(keep int, suppressed *Base) {
 	ctx.Request()
 }
 
-func (s *PopupStack) forget(subtree *Base, suppression bool) {
+func (s *PopupStack) forget(subtree *Base) {
+	s.forgetOwned(subtree, nil)
+}
+
+func (s *PopupStack) forgetOwned(subtree, suppressed *Base) {
 	for i, popup := range s.items {
 		if parent := popup.parent; parent != nil && parent.IsWithin(subtree) {
-			var suppressed *Base
-
-			if suppression {
-				suppressed = subtree
-			}
-
 			s.closeTo(i, suppressed)
 
 			break

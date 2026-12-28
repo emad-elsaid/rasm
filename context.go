@@ -1948,7 +1948,11 @@ func (ctx *Context) forgetInput(subtree *Base, suppression bool) {
 
 	ctx.contextInput.forget(subtree, suppression)
 
-	ctx.Popups.forget(subtree, suppression)
+	if suppression {
+		ctx.Popups.forgetOwned(subtree, subtree)
+	} else {
+		ctx.Popups.forget(subtree)
+	}
 }
 
 // forget clears interaction state for a departing subtree.
