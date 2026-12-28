@@ -253,46 +253,25 @@ func (s *PopupStack) containingIndex(target *Base) int {
 }
 
 func (s *PopupStack) captures(target *Base) bool {
-	// Explicitly nested popups can share an anchor instead of a widget lineage.
+	// Placement can move a borrowed target. Recheck once, then preserve focus if still unstable.
 	i := s.containingIndex(target)
-	if i < 0 {
-		return false
-	}
-
-	if s.touchOwned() {
-		return true
-	}
-
-	// Placement can move the same borrowed target into a replacement child.
-	for j := range i + 1 {
-		popup := s.At(j)
-		p := PopupPlaceOf(popup)
-
-		i = s.containingIndex(target)
+	for range 2 {
 		if i < 0 {
 			return false
 		}
 
-		if s.At(j) != popup {
-			// Check the replacement once; keep focus if placement changes ownership again.
-			live := slices.Clone(s.items[:i+1])
-			if s.capturesKeys(live) || s.At(i) != live[i] {
-				return true
-			}
+		path := slices.Clone(s.items[:i+1])
+		captured := s.capturesKeys(path)
+		next := s.containingIndex(target)
 
-			break
+		if next == i && s.At(i) == path[i] {
+			return captured || s.contextMenu != nil && s.Index(s.contextMenu) <= i
 		}
 
-		if j <= i && p != nil && p.CaptureKeys {
-			return true
-		}
-
-		if j >= i {
-			break
-		}
+		i = next
 	}
 
-	return s.contextMenu != nil && s.Index(s.contextMenu) <= i
+	return i >= 0
 }
 
 func (s *PopupStack) capturesKeys(popups []*Base) bool {

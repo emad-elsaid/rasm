@@ -813,7 +813,7 @@ func (b *touchButton) Touch(_ *input.Event, _, phase int) int {
 }
 
 func TestContext_TakeFocus(t *testing.T) {
-	for _, scope := range []string{"child", "stack"} {
+	for _, scope := range []string{"child", "stack", "deeper"} {
 		t.Run(scope+" replacement captures the same borrowed body", func(t *testing.T) {
 			editor := textfield.New("", "", textfield.Opt{})
 			field := textfield.New("", "", textfield.Opt{})
@@ -834,16 +834,23 @@ func TestContext_TakeFocus(t *testing.T) {
 
 			replacement.Placement().CaptureKeys = true
 
-			var keep rasm.Widget
-
-			if scope == "child" {
-				keep = parent
-			}
-
 			parent.placement = func() *rasm.PopupPlacement {
 				parent.placement = nil
 
-				s.Ctx.Popups.CloseAfter(keep)
+				var keep rasm.Widget = parent
+
+				switch scope {
+				case "stack":
+					keep = nil
+
+					s.Ctx.Popups.CloseAll()
+				case "deeper":
+					keep = newDot()
+					s.Ctx.Popups.Open(keep, owner, parent)
+				default:
+					s.Ctx.Popups.CloseAfter(parent)
+				}
+
 				s.Ctx.Popups.Open(replacement, owner, keep)
 
 				return nil
