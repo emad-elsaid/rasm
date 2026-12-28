@@ -21,30 +21,44 @@ import (
 // Slider maps horizontal dragging to a fraction of the value range.
 type Slider struct {
 	rasm.Base
-	children rasm.Container
 	tooltip.Support
-	caption, valueCaption *text.Text
+	caption, valueCaption text.Text
 	number.Field
 }
 
-// New creates a slider with a fill proportional to its value.
-func New(title string, value float64, o Opt) *Slider {
-	w := &Slider{}
-
-	rasm.InitBase(w, &w.Field, w.children.Component())
-	w.SetTooltip(o.Tooltip)
-
-	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
-	w.valueCaption = text.New("", text.Opt{CaptionOf: &w.children})
-	w.SetRange(0, 1)
-
-	if o.Step == nil && !o.Integer {
-		o.Step = new(0.01)
+// Init binds the slider at its final address.
+func (w *Slider) Init() {
+	if w.Widget() != nil {
+		return
 	}
 
-	number.Opt(o).Configure(&w.Field, title, value)
+	rasm.InitBase(w, &w.Field)
+	w.caption.Decorate()
+	w.valueCaption.Decorate()
 
-	return w
+	if !w.HasMax && w.Vmax == 0 {
+		w.Vmax = 1
+	}
+
+	w.HasMin, w.HasMax = true, true
+	w.Configure(0.01)
+}
+
+// ChildCount reports the number of inline controls.
+func (*Slider) ChildCount() int {
+	return 2
+}
+
+// Child returns the inline control at index i.
+func (w *Slider) Child(i int) rasm.Widget {
+	switch i {
+	case 0:
+		return &w.caption
+	case 1:
+		return &w.valueCaption
+	}
+
+	return nil
 }
 
 // WidgetInfo exposes the numeric value as a slider.
@@ -126,7 +140,7 @@ func (w *Slider) Draw(rd *rasm.Renderer) {
 	factor := rd.Tween("fill", w.fraction(w.Value), timing)
 	drawSlider(rd, &colors, r, st, w.Corners, factor)
 	number.Inset(&r)
-	text.Pair(rd, r, w.caption, w.valueCaption, w.Label, w.Display(), colors.Text)
+	text.Pair(rd, r, &w.caption, &w.valueCaption, w.Label, w.Display(), colors.Text)
 }
 
 // The slider tracks pointer motion across its width at 1/20 speed with Shift.

@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"image"
 	"iter"
+	"slices"
 	"time"
 
 	"github.com/emad-elsaid/rasm/a11y"
@@ -22,28 +23,31 @@ type Base struct {
 
 	ctxRoot   *Context // set on a context's root
 	handler   *Handlers
+	click     *ClickAction
 	frame     *frameState
 	detached  *anim.Player
 	detaching *Base
 	visuals   *paintTracks
 
-	LayoutRect                  Rect            // exact bounds for child placement
-	X, Y, W, H                  int             // snapped edges for painting and input
-	shown                       image.Rectangle // where the last layout put it (empty: not shown)
-	Reach                       int             // how far past its rect it and its kids draw
-	natW, natH                  float32
-	natGen                      *LayoutEpoch
-	natScale                    float32
-	layoutScale                 float32
-	Corners                     int
-	layoutHidden                bool
-	Retained                    bool // the host owns the widget after its parent is freed
-	visible, enabled            bool
-	events, arrange, configured bool
-	children                    childMode
-	freed, fixed                bool
-	translatable                bool
-	measurePending              bool
+	LayoutRect          Rect            // exact bounds for child placement
+	X, Y, W, H          int             // snapped edges for painting and input
+	shown               image.Rectangle // where the last layout put it (empty: not shown)
+	Reach               int             // how far past its rect it and its kids draw
+	natW, natH          float32
+	natGen              *LayoutEpoch
+	natScale            float32
+	layoutScale         float32
+	Corners             int
+	layoutHidden        bool
+	Retained            bool // the host owns the widget after its parent is freed
+	Hidden, Disabled    bool // Use SetVisible and SetEnabled after Init to end active interactions.
+	Events, ViewEvents  bool // Forward input and view changes.
+	arrange, configured bool
+	children            childMode
+	freed, fixed        bool
+	managed             bool
+	translatable        bool
+	measurePending      bool
 
 	CursorOverride int
 	FontScale      float32
@@ -65,34 +69,33 @@ const (
 	initializing
 	attachingComponents
 	probingChildren
-	managedChildren
 	declaredChildren
 )
 
 // Visible reports whether both the widget and its parent layout allow it to appear.
 func (n *Base) Visible() bool {
-	return n.visible && !n.layoutHidden
+	return !n.Hidden && !n.layoutHidden
 }
 
 // SetLayoutVisible updates visibility during arrangement without scheduling a second layout.
 func (n *Base) SetLayoutVisible(on bool) {
-	if n.visible && !on {
+	if !n.Hidden && !on {
 		if ctx := n.Ctx(); ctx != nil {
 			ctx.forgetHover(n)
 		}
 	}
 
-	n.visible = on
+	n.Hidden = !on
 }
 
 // EventsEnabled reports whether direct input and configuration events are requested.
 func (n *Base) EventsEnabled() bool {
-	return n.events
+	return n.Events
 }
 
 // ViewEventsEnabled reports whether this widget watches its visible range.
 func (n *Base) ViewEventsEnabled() bool {
-	return n.viewSeen != nil
+	return n.ViewEvents
 }
 
 // SetLayoutHidden lets a container suppress a child without changing its visibility setting.
@@ -113,7 +116,7 @@ func (n *Base) SetLayoutHidden(hidden bool) {
 
 // Enabled reports whether the widget is enabled for interaction.
 func (n *Base) Enabled() bool {
-	return n.enabled
+	return !n.Disabled
 }
 
 // Lineage yields the node and its parents up to the root.
@@ -140,7 +143,7 @@ const (
 // Init rejects direct initialization without a concrete owner.
 func (n *Base) Init() {
 	if n.widget == nil {
-		panic("rasm: use the widget's constructor or implement Init on the concrete widget")
+		panic("rasm: implement Init on the concrete widget")
 	}
 }
 
@@ -243,8 +246,7 @@ func InitBase(w Widget, parts ...Component) *Base {
 		n.Meta = info.WidgetInfo()
 	}
 
-	n.visible, n.enabled, n.arrange = true, true, true
-
+	n.arrange = true
 	n.Corners = cmp.Or(n.Corners, CnrAll)
 
 	for _, part := range parts {
@@ -638,6 +640,7 @@ func (n *Base) MoveHandlers(from Widget) {
 
 	n.On, src.On = src.On, nil
 	n.handler, src.handler = src.handler, nil
+	n.click, src.click = src.click, nil
 }
 
 // SetHeight sets the requested height in widget units.
@@ -669,37 +672,23 @@ func (n *Base) SetCursor(c int) {
 
 // SetVisible includes or excludes the widget from layout and drawing.
 func (n *Base) SetVisible(on bool) {
-	n.setInteractive(&n.visible, on, true)
+	n.setInteractive(&n.Hidden, on, true)
 }
 
 // SetEnabled controls whether the widget accepts interaction.
 func (n *Base) SetEnabled(on bool) {
-	n.setInteractive(&n.enabled, on, false)
+	n.setInteractive(&n.Disabled, on, false)
 }
 
 // SetEvents enables direct input and configuration events on the node.
 func (n *Base) SetEvents(on bool) {
-	n.UpdateStyle(&n.events, on, false)
+	n.UpdateStyle(&n.Events, on, false)
 }
 
 // SetViewEvents requests notifications when the visible range changes.
 func (n *Base) SetViewEvents(on bool) {
-	n.Stale()
-
-	if on == n.ViewEventsEnabled() {
-		return
-	}
-
-	if on {
-		if ctx := n.Ctx(); ctx != nil {
-			ctx.hasViewListeners = true
-		}
-
-		n.viewSeen = new([4]float32)
-	} else {
-		n.viewSeen = nil
-	}
-
+	n.ViewEvents = on
+	n.watchView()
 	n.Invalidate()
 }
 
@@ -752,20 +741,28 @@ func (n *Base) Reflow() {
 	}
 }
 
-func (n *Base) redrawTree() {
-	if n == nil {
+func (n *Base) watchView() {
+	if !n.ViewEvents {
+		n.viewSeen = nil
+
 		return
 	}
 
-	n.natGen = nil
-	n.arrange = true
+	if n.viewSeen == nil {
+		if ctx := n.Ctx(); ctx != nil {
+			ctx.hasViewListeners = true
+		}
+	}
+}
 
-	if cache, ok := n.widget.(interface{ InvalidateContent() }); ok {
-		cache.InvalidateContent()
+func (n *Base) deliver(e Event) {
+	on := n.On
+	if _, ok := e.(ClickEvent); ok && n.handler == nil && n.click != nil {
+		n.click.invoke()
 	}
 
-	for _, child := range n.ChildBases() {
-		child.redrawTree()
+	if on != nil {
+		on(e)
 	}
 }
 
@@ -785,10 +782,6 @@ func (n *Base) initChildren() {
 	if mode == ordinaryChildren {
 		if count != 0 {
 			panic("rasm: use a named ChildList for dynamic children alongside fixed fields")
-		}
-
-		if n.list != nil {
-			n.children = managedChildren
 		}
 
 		return
@@ -837,11 +830,33 @@ func (n *Base) borrowedBody() *Base {
 
 func (n *Base) ordinaryList() *ChildList {
 	p := n.logicalParent()
-	if p == nil || p.children != ordinaryChildren || !p.list.bound() || p.ChildIndex(n) < 0 {
+	if p == nil || n.fixed || p.managed || !p.list.bound() {
+		return nil
+	}
+
+	if !slices.Contains(p.list.nodes, n) {
 		return nil
 	}
 
 	return p.list
+}
+
+func (n *Base) redrawTree() {
+	if n == nil {
+		return
+	}
+
+	n.natGen = nil
+	n.arrange = true
+	n.watchView()
+
+	if cache, ok := n.widget.(interface{ InvalidateContent() }); ok {
+		cache.InvalidateContent()
+	}
+
+	for _, child := range n.ChildBases() {
+		child.redrawTree()
+	}
 }
 
 func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
@@ -931,14 +946,14 @@ func (n *Base) detachA11yLinks(root *Base) {
 	}
 }
 
-func (n *Base) setInteractive(field *bool, on, layout bool) {
+func (n *Base) setInteractive(off *bool, on, layout bool) {
 	n.Stale()
 
-	if *field == on {
+	if *off == !on {
 		return
 	}
 
-	*field = on
+	*off = !on
 
 	if layout {
 		n.Relayout()

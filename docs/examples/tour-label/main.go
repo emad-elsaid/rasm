@@ -4,13 +4,14 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
 	// #region tour-label
-	label := text.New("Hello, Rasm", text.Opt{Bold: true})
+	label := rasm.Init(&text.Text{Text: "Hello, Rasm", Bold: true})
 	// #endregion tour-label
 	example.Show("tour-label", 360, 90, label)
 }

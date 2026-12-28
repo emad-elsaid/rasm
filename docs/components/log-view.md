@@ -1,6 +1,6 @@
 # Log view
 
-`logview.New(opt)` displays log records with terminal escape sequences for
+`logview.LogView` displays log records with terminal escape sequences for
 text color and bold formatting. The view follows new output until the user scrolls away.
 
 ## Filter a build log
@@ -16,7 +16,7 @@ records again. `Len()` counts matching records and `Line(i)` reads a matching
 line. `Clear()` removes the records.
 
 ```go
-log := logview.New(logview.Opt{Rows: 8})
+log := rasm.Init(&logview.LogView{Rows: 8})
 log.Append("started", "\x1b[1;31mERROR\x1b[0m: missing file")
 log.SetFilter("error")
 ```

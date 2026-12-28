@@ -13,22 +13,25 @@ The parent owns the layout settings for each child.
 - [Row](/components/row) places children horizontally.
 - [Box](/components/box) adds a themed background and padding.
 - [Grid](/components/grid) flows children in order through equal-width columns.
-- [Split](/components/split) places two panes side by side in a proportion set by `Factor`.
+- [Split](/components/split) places two panes side by side. `InitialRatio` sets the starting share of the left pane.
 
 ## Flex layout
 
-Use `flex.New` for a row or column that can wrap, align, grow, or shrink
+Use `flex.Flex` for a row or column that can wrap, align, grow, or shrink
 its children. For example, let a field use the space after a label:
 
 ```go
-name := text.New("File", text.Opt{})
-field := textfield.New("", "scene.blend", textfield.Opt{})
-form := flex.New(flex.Opt{Gap: new(8), AlignItems: flex.Center}, name, field)
+name := rasm.Init(&text.Text{Text: "File"})
+field := rasm.Init(&textfield.TextField{Text: "scene.blend"})
+form := rasm.Init(&flex.Flex{
+    Spacing: 8, AlignItems: flex.Center,
+    Content: []rasm.Widget{name, field},
+})
 form.SetItem(field, flex.Item{Grow: 1, Shrink: 1, MinWidth: 80})
 ```
 
-- `Basis` sets the starting size in pixels. Use `nil` for the natural size
-  or `new(float32)` to divide space from zero.
+- `Basis` sets the starting size in pixels. Use `0` for the natural size
+  or `flex.ZeroBasis` to divide space from zero.
 - `Grow` divides spare space. `Shrink` distributes a shortage in proportion
   to each child's starting size and shrink factor. Both default to zero.
 - `Direction` defaults to `flex.Row`. Use `flex.Column` for vertical flow.
@@ -37,7 +40,7 @@ form.SetItem(field, flex.Item{Grow: 1, Shrink: 1, MinWidth: 80})
 - `Wrap: flex.Wrap` starts another line when an item no longer fits.
   `AlignContent` positions the lines. `Order` changes placement while
   preserving the tree order.
-- `Padding` adds space inside the container. `Margin` adds space around
+- `Insets` adds space inside the container. `Margin` adds space around
   one child. Both use `flex.Insets` in pixels.
 
 ## Row and column shortcuts
@@ -48,12 +51,13 @@ after adding a child. For example, keep the first child's natural width
 and divide the remaining width in a 2:1 ratio:
 
 ```go
-row.New(row.Opt{
-    Items: []flex.Item{{}, flex.Portion(2), flex.Portion(1)},
-}, title, editor, preview)
+rasm.Init(&row.Row{
+	Items:   []flex.Item{{}, flex.Portion(2), flex.Portion(1)},
+	Content: []rasm.Widget{title, editor, preview},
+})
 ```
 
-`flex.Portion(n)` sets `Grow` to `n` and `Basis` to zero. To animate
+`flex.Portion(n)` sets `Grow` to `n` and `Basis` to `flex.ZeroBasis`. To animate
 growth, call `parent.AnimateGrow(child, anim.New[float32]().To(4))`.
 The animation starts at the current growth factor and stops when the child leaves the container.
 
@@ -84,8 +88,8 @@ Rasm uses Blender's theme unit to size widgets:
 unit := ctx.Unit() // 20 pixels at scale 1
 ```
 
-Most `Size`, `Rows`, and `Height` options use widget units rather than
-pixels. `ctx.SetScale` changes the unit and triggers a relayout.
+`HeightUnits` uses widget units. `Padding` and `Spacing` use pixels.
+`ctx.SetScale` changes the unit and triggers a relayout.
 
 ## Next
 

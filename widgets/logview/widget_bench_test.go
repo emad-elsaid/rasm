@@ -11,7 +11,7 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		w := New(Opt{})
+		w := rasm.Init(&LogView{})
 		w.Append("Started", "Ready")
 
 		return w

@@ -12,10 +12,10 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New(&placement{})
+		return rasm.Init(&ScreenModal{Host: &placement{}})
 	})
 	b.Run("input", func(b *testing.B) {
-		w := New(&placement{})
+		w := rasm.Init(&ScreenModal{Host: &placement{}})
 		defer w.Free()
 
 		e := &input.Event{X: 10, Y: 10}

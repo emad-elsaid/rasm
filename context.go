@@ -530,14 +530,12 @@ func (ctx *Context) Deliver(widget Widget, e Event) bool {
 	}
 
 	if c, ok := n.widget.(EventForwarder); ok {
-		if target := c.ForwardEvent(kind); target != nil && target.On != nil {
-			target.On(e)
+		if target := c.ForwardEvent(kind); target != nil {
+			target.deliver(e)
 		}
 	}
 
-	if n.On != nil {
-		n.On(e)
-	}
+	n.deliver(e)
 
 	return false
 }
@@ -995,7 +993,7 @@ func (ctx *Context) DismissHover() int {
 
 // StartHover asks the innermost eligible widget for a passive overlay.
 func (ctx *Context) StartHover(immediate bool) {
-	if ctx.hoverLayer != nil || ctx.Grab != nil {
+	if ctx.closed || ctx.hoverLayer != nil || ctx.Grab != nil {
 		return
 	}
 

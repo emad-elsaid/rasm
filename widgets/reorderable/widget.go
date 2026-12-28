@@ -11,7 +11,6 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/flex"
 )
 
 // Reorderable preserves child identity and commits a move only on drop.
@@ -19,22 +18,10 @@ type Reorderable struct {
 	column.Column
 	source, target *rasm.Base
 	dragY, grabY   int
-	onMove         func(int, int)
+	OnMove         func(int, int)
 }
 
 type gripAlpha *rasm.Base
-
-// New adds a left grip beside each visible child.
-func New(o Opt, children ...rasm.Widget) *Reorderable {
-	w := &Reorderable{onMove: o.OnMove}
-
-	layout := flex.Opt{Opt: o.Opt, Join: o.Align, Gap: o.Spacing, Direction: flex.Column}
-	w.Layout.InitFor(w, layout, children)
-
-	w.Padding = o.Padding
-
-	return w
-}
 
 // Init binds the column to the reorderable stack.
 func (w *Reorderable) Init() {
@@ -100,8 +87,8 @@ func (w *Reorderable) Move(from, to int) {
 	w.Column.Move(w.Child(from), to)
 	w.Invalidate()
 
-	if w.onMove != nil {
-		w.onMove(from, to)
+	if w.OnMove != nil {
+		w.OnMove(from, to)
 	}
 }
 

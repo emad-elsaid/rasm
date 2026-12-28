@@ -78,9 +78,14 @@ func (r *trackedRow) Destroy() {
 }
 
 func trackedList(follow bool) *VirtualList {
-	return New(20, func(i int) rasm.Widget {
-		return &trackedRow{index: i, measures: new(int)}
-	}, Opt{Estimate: 25, FollowEnd: follow})
+	return rasm.Init(&VirtualList{
+		Count: 20,
+		Build: func(i int) rasm.Widget {
+			return &trackedRow{index: i, measures: new(int)}
+		},
+		Estimate:  25,
+		FollowEnd: follow,
+	})
 }
 
 func indices(v *VirtualList) []int {
@@ -146,7 +151,7 @@ func TestVirtualList_Init(t *testing.T) {
 func TestVirtualList_Arrange(t *testing.T) {
 	t.Run("fills the space assigned by a column", func(t *testing.T) {
 		v := trackedList(false)
-		parent := column.New(column.Opt{Items: []flex.Item{flex.Portion(1)}}, v)
+		parent := &column.Column{Items: []flex.Item{flex.Portion(1)}, Content: []rasm.Widget{v}}
 		s := coretest.New(parent, 240, 200)
 
 		defer s.Close()
@@ -161,7 +166,7 @@ func TestVirtualList_Arrange(t *testing.T) {
 
 	t.Run("a literal row binds before measurement", func(t *testing.T) {
 		row := &text.Text{Text: "first"}
-		v := New(1, func(int) rasm.Widget { return row }, Opt{})
+		v := rasm.Init(&VirtualList{Count: 1, Build: func(int) rasm.Widget { return row }})
 		rd := rasm.NewRenderer()
 		rasm.Arrange(v, 0, 0, 200, 80, rd)
 		require.Same(t, row, v.Child(0))
@@ -179,11 +184,16 @@ func TestVirtualList_Arrange(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			built := 0
 			content := strings.Repeat("wrapped text ", 30)
-			v := New(100, func(int) rasm.Widget {
-				built++
+			v := rasm.Init(&VirtualList{
+				Count: 100,
+				Build: func(int) rasm.Widget {
+					built++
 
-				return column.New(column.Opt{}, text.New(content, text.Opt{Wrap: true}))
-			}, Opt{})
+					return rasm.Init(
+						&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: content, Wrap: true})}},
+					)
+				},
+			})
 
 			rd := rasm.NewRenderer()
 			layout := func() { rasm.Arrange(v, 0, 0, 200, 100, rd) }
@@ -225,18 +235,22 @@ func TestVirtualList_Arrange(t *testing.T) {
 			var configured []int
 
 			build := rows(func(int) int { return 100 }, new(int))
-			v := New(20, func(i int) rasm.Widget {
-				row := build(i)
-				rasm.On(row, rasm.Handlers{
-					Configure: func(rasm.Widget, int, int) { configured = append(configured, i) },
-				})
+			v := rasm.Init(&VirtualList{
+				Count: 20,
+				Build: func(i int) rasm.Widget {
+					row := build(i)
+					rasm.On(row, rasm.Handlers{
+						Configure: func(rasm.Widget, int, int) { configured = append(configured, i) },
+					})
 
-				if tc.nested {
-					return column.New(column.Opt{}, row)
-				}
+					if tc.nested {
+						return rasm.Init(&column.Column{Content: []rasm.Widget{row}})
+					}
 
-				return row
-			}, Opt{Estimate: tc.estimate})
+					return row
+				},
+				Estimate: tc.estimate,
+			})
 			s := coretest.New(v, 200, 100)
 
 			defer s.Close()
@@ -251,7 +265,9 @@ func TestVirtualList_Arrange(t *testing.T) {
 	}
 
 	t.Run("shrinking the viewport during an upward scroll", func(t *testing.T) {
-		v := New(100, rows(func(int) int { return 20 }, new(int)), Opt{Estimate: 20})
+		v := rasm.Init(
+			&VirtualList{Count: 100, Build: rows(func(int) int { return 20 }, new(int)), Estimate: 20},
+		)
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -276,10 +292,10 @@ func TestVirtualList_Arrange(t *testing.T) {
 		defer s.Close()
 
 		row := v.ChildBase(1)
-		other := button.New("unrelated", button.Opt{})
+		other := rasm.Init(&button.Button{Caption: text.Text{Text: "unrelated"}})
 		require.Nil(t, rasm.Replace(v, row, other))
 		require.Nil(t, other.ParentWidget())
-		require.Zero(t, column.New(column.Opt{}, row).ChildCount())
+		require.Zero(t, rasm.Init(&column.Column{Content: []rasm.Widget{row}}).ChildCount())
 		row.Free()
 		require.Same(t, v, row.ParentWidget())
 		require.Same(t, row, v.ChildBase(1))
@@ -294,7 +310,7 @@ func TestVirtualList_Arrange(t *testing.T) {
 
 		row := v.ChildBase(0)
 		next := v.ChildBase(1).LayoutRect
-		panel := popoverpanel.New(&v.Base, row)
+		panel := rasm.Init(&popoverpanel.PopoverPanel{Owner: &v.Base, Body: row})
 		s.Ctx.Popups.Open(panel, v, nil)
 		require.Same(t, panel, row.ParentWidget())
 
@@ -313,9 +329,12 @@ func TestVirtualList_Arrange(t *testing.T) {
 	})
 
 	t.Run("overlap preserves the active edit in both directions", func(t *testing.T) {
-		v := New(100, func(int) rasm.Widget {
-			return textfield.New("", "old", textfield.Opt{})
-		}, Opt{})
+		v := rasm.Init(&VirtualList{
+			Count: 100,
+			Build: func(int) rasm.Widget {
+				return rasm.Init(&textfield.TextField{Text: "old"})
+			},
+		})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -347,9 +366,13 @@ func TestVirtualList_Arrange(t *testing.T) {
 
 		rd.ViewScale = 1.125
 
-		v := New(10, func(int) rasm.Widget {
-			return button.New("row", button.Opt{})
-		}, Opt{FollowEnd: true})
+		v := rasm.Init(&VirtualList{
+			Count: 10,
+			Build: func(int) rasm.Widget {
+				return rasm.Init(&button.Button{Caption: text.Text{Text: "row"}})
+			},
+			FollowEnd: true,
+		})
 		rasm.Arrange(v, 0.25, 0.5, 200, 80, rd)
 		require.Equal(t, 4, v.ChildCount())
 
@@ -364,9 +387,16 @@ func TestVirtualList_Arrange(t *testing.T) {
 	})
 
 	t.Run("expanded disclosure moves following rows", func(t *testing.T) {
-		v := New(10, func(int) rasm.Widget {
-			return disclosure.New("Heading", disclosure.Opt{Collapsed: true}, text.New("Details", text.Opt{}))
-		}, Opt{})
+		v := rasm.Init(&VirtualList{
+			Count: 10,
+			Build: func(int) rasm.Widget {
+				return rasm.Init(&disclosure.Disclosure{
+					Title:     "Heading",
+					Collapsed: true,
+					Content:   []rasm.Widget{rasm.Init(&text.Text{Text: "Details"})},
+				})
+			},
+		})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -384,9 +414,12 @@ func TestVirtualList_Arrange(t *testing.T) {
 	})
 
 	t.Run("font size invalidates mounted and offscreen heights", func(t *testing.T) {
-		v := New(100, rows(func(int) int {
-			return 0
-		}, new(int)), Opt{})
+		v := rasm.Init(&VirtualList{
+			Count: 100,
+			Build: rows(func(int) int {
+				return 0
+			}, new(int)),
+		})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -416,11 +449,15 @@ func TestVirtualList_Arrange(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var built, measured int
 
-			v := New(1_000_000, rows(func(i int) int {
-				built++
+			v := rasm.Init(&VirtualList{
+				Count: 1_000_000,
+				Build: rows(func(i int) int {
+					built++
 
-				return 20 + i%2*10
-			}, &measured), Opt{Estimate: tc.estimate})
+					return 20 + i%2*10
+				}, &measured),
+				Estimate: tc.estimate,
+			})
 			rd := rasm.NewRenderer()
 			_, h := v.Measure(rd)
 			require.InDelta(t, 8*rd.LayoutUnit(), h, 0)
@@ -642,13 +679,13 @@ func TestVirtualList_Mount(t *testing.T) {
 
 			switch phase {
 			case "popup cleanup", "nested popup cleanup":
-				popup := popoverpanel.New(&v.Base, &row.Base)
+				popup := &popoverpanel.PopoverPanel{Owner: &v.Base, Body: &row.Base}
 				s.Ctx.Popups.Open(popup, v, nil)
 				require.True(t, row.Borrowed())
 
 				if phase == "nested popup cleanup" {
 					row = rasm.As[*trackedRow](fourth)
-					s.Ctx.Popups.Open(popoverpanel.New(&v.Base, &row.Base), v, popup)
+					s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &v.Base, Body: &row.Base}, v, popup)
 					require.True(t, row.Borrowed())
 				}
 
@@ -764,7 +801,7 @@ func TestVirtualList_Mount(t *testing.T) {
 
 	t.Run("two new rows cannot share a widget", func(t *testing.T) {
 		row := &trackedRow{measures: new(int)}
-		v := New(2, func(int) rasm.Widget { return row }, Opt{})
+		v := rasm.Init(&VirtualList{Count: 2, Build: func(int) rasm.Widget { return row }})
 
 		require.PanicsWithValue(t, "virtuallist: Build must return a fresh detached widget", func() {
 			rasm.Arrange(v, 0, 0, 200, 100, rasm.NewRenderer())
@@ -775,7 +812,7 @@ func TestVirtualList_Mount(t *testing.T) {
 func TestVirtualList_Prepend(t *testing.T) {
 	t.Run("cached heights follow model rows", func(t *testing.T) {
 		for _, origin := range []int{0, math.MinInt + 2} {
-			v := New(6, nil, Opt{})
+			v := rasm.Init(&VirtualList{Count: 6})
 			v.heights.reset(10)
 
 			v.heights.origin = origin
@@ -808,9 +845,12 @@ func TestVirtualList_Prepend(t *testing.T) {
 
 	t.Run("focused row releases its old index", func(t *testing.T) {
 		clicked := -1
-		v := New(100, func(i int) rasm.Widget {
-			return button.New("row", button.Opt{OnClick: func() { clicked = i }})
-		}, Opt{})
+		v := rasm.Init(&VirtualList{
+			Count: 100,
+			Build: func(i int) rasm.Widget {
+				return rasm.Init(&button.Button{Caption: text.Text{Text: "row"}, OnClick: func() { clicked = i }})
+			},
+		})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -829,7 +869,11 @@ func TestVirtualList_Prepend(t *testing.T) {
 
 	t.Run("refresh shrink and layout resets keep the inset", func(t *testing.T) {
 		height := 30
-		v := New(100, rows(func(int) int { return height }, new(int)), Opt{Estimate: 20})
+		v := rasm.Init(&VirtualList{
+			Count:    100,
+			Build:    rows(func(int) int { return height }, new(int)),
+			Estimate: 20,
+		})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -859,7 +903,11 @@ func TestVirtualList_Prepend(t *testing.T) {
 	})
 
 	t.Run("follow end", func(t *testing.T) {
-		v := New(20, rows(func(int) int { return 30 }, new(int)), Opt{FollowEnd: true})
+		v := rasm.Init(&VirtualList{
+			Count:     20,
+			Build:     rows(func(int) int { return 30 }, new(int)),
+			FollowEnd: true,
+		})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -871,9 +919,13 @@ func TestVirtualList_Prepend(t *testing.T) {
 		require.Equal(t, v.Y-20, v.ChildBase(0).Y)
 	})
 
-	v := New(100, rows(func(int) int {
-		return 50
-	}, new(int)), Opt{Estimate: 20})
+	v := rasm.Init(&VirtualList{
+		Count: 100,
+		Build: rows(func(int) int {
+			return 50
+		}, new(int)),
+		Estimate: 20,
+	})
 	s := coretest.New(v, 200, 100)
 
 	defer s.Close()
@@ -924,17 +976,20 @@ func TestVirtualList_Refresh(t *testing.T) {
 	t.Run("only refreshed slots change", func(t *testing.T) {
 		var freed []int
 
-		v := New(20, func(i int) rasm.Widget {
-			row := &trackedRow{measures: new(int)}
+		v := rasm.Init(&VirtualList{
+			Count: 20,
+			Build: func(i int) rasm.Widget {
+				row := &trackedRow{measures: new(int)}
 
-			row.destroy = func() {
-				require.Nil(t, row.ParentWidget())
+				row.destroy = func() {
+					require.Nil(t, row.ParentWidget())
 
-				freed = append(freed, i)
-			}
+					freed = append(freed, i)
+				}
 
-			return row
-		}, Opt{})
+				return row
+			},
+		})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -959,9 +1014,14 @@ func TestVirtualList_Refresh(t *testing.T) {
 	})
 
 	t.Run("wheel after refresh before layout", func(t *testing.T) {
-		v := New(20, rows(func(int) int {
-			return 150
-		}, new(int)), Opt{Estimate: 25, FollowEnd: true})
+		v := rasm.Init(&VirtualList{
+			Count: 20,
+			Build: rows(func(int) int {
+				return 150
+			}, new(int)),
+			Estimate:  25,
+			FollowEnd: true,
+		})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -977,13 +1037,18 @@ func TestVirtualList_Refresh(t *testing.T) {
 	})
 
 	last := 25
-	v := New(20, rows(func(i int) int {
-		if i == 19 {
-			return last
-		}
+	v := rasm.Init(&VirtualList{
+		Count: 20,
+		Build: rows(func(i int) int {
+			if i == 19 {
+				return last
+			}
 
-		return 25
-	}, new(int)), Opt{Estimate: 25, FollowEnd: true})
+			return 25
+		}, new(int)),
+		Estimate:  25,
+		FollowEnd: true,
+	})
 	s := coretest.New(v, 200, 100)
 
 	defer s.Close()
@@ -1021,11 +1086,36 @@ func TestVirtualList_Refresh(t *testing.T) {
 }
 
 func TestVirtualList_SetCount(t *testing.T) {
+	t.Run("disable following before append", func(t *testing.T) {
+		v := trackedList(true)
+		s := coretest.New(v, 200, 100)
+
+		defer s.Close()
+
+		require.Equal(t, 400, v.ScrollPos())
+
+		v.FollowEnd = false
+		v.SetCount(21)
+		s.Frame()
+		require.Equal(t, 400, v.ScrollPos())
+
+		v.ScrollToEnd()
+		v.SetCount(22)
+		s.Frame()
+		require.Equal(t, 450, v.ScrollPos())
+		v.SetCount(23)
+		s.Frame()
+		require.Equal(t, 450, v.ScrollPos())
+	})
+
 	t.Run("replace history before next layout", func(t *testing.T) {
 		height := 25
-		v := New(10, rows(func(int) int {
-			return height
-		}, new(int)), Opt{})
+		v := rasm.Init(&VirtualList{
+			Count: 10,
+			Build: rows(func(int) int {
+				return height
+			}, new(int)),
+		})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -1051,9 +1141,14 @@ func TestVirtualList_SetCount(t *testing.T) {
 	})
 
 	t.Run("scroll away during streamed edit", func(t *testing.T) {
-		v := New(20, rows(func(int) int {
-			return 150
-		}, new(int)), Opt{Estimate: 25, FollowEnd: true})
+		v := rasm.Init(&VirtualList{
+			Count: 20,
+			Build: rows(func(int) int {
+				return 150
+			}, new(int)),
+			Estimate:  25,
+			FollowEnd: true,
+		})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()

@@ -65,15 +65,16 @@ type elements struct {
 }
 
 func toolButton(icon icons.Icon, desc string, click func()) *button.Button {
-	return button.New("", button.Opt{Icon: icon, Tooltip: tooltip.Text(desc), Flat: true, OnClick: click})
+	return rasm.Init(&button.Button{Icon: icon, Tooltip: tooltip.Text(desc), Flat: true, OnClick: click})
 }
 
 func shortcut(title, key string) rasm.Widget {
-	return row.New(
-		row.Opt{},
-		text.New(title, text.Opt{Muted: true}),
-		text.New(key, text.Opt{Align: rasm.AlignRight}),
-	)
+	return rasm.Init(&row.Row{
+		Content: []rasm.Widget{
+			rasm.Init(&text.Text{Text: title, Muted: true}),
+			rasm.Init(&text.Text{Text: key, Align: rasm.AlignRight}),
+		},
+	})
 }
 
 func change[T comparable](i *Inspector, n, field *rasm.Base, before, after T, set func(T)) {

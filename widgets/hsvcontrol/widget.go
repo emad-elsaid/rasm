@@ -26,17 +26,16 @@ type Picker interface {
 	SetHSV(h, s, v float32)
 }
 
-// New connects a control to the supplied picker.
-func New(picker Picker, o Opt) *HSVControl {
-	n := &HSVControl{Picker: picker, Mode: o.Mode}
-	n.Init()
-	o.Apply(n)
-
-	return n
-}
-
-// Init binds the control without making its shared color state a child.
+// Init binds the hsvcontrol at its final address.
 func (n *HSVControl) Init() {
+	if n.Widget() != nil {
+		return
+	}
+
+	if n.Picker == nil {
+		panic("hsvcontrol: missing Picker")
+	}
+
 	rasm.InitBase(n)
 }
 
@@ -171,3 +170,14 @@ func (n *HSVControl) drawCursor(rd *rasm.Renderer, hsv [3]float32, x, y float32)
 	rd.R.Circle(x, y, radius, 0, fg)
 	rd.R.Circle(x, y, radius-1, 0, col)
 }
+
+// Mode selects which HSV channels the pointer controls.
+type Mode uint8
+
+// Circle and Square select two channels; each strip selects one.
+const (
+	Circle     Mode = iota // Hue by angle, saturation by radius.
+	Square                 // Saturation across, value upward.
+	HueStrip               // Hue across.
+	ValueStrip             // Value upward.
+)

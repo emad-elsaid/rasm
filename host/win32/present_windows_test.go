@@ -21,7 +21,7 @@ func TestWindow_PresentGPU(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			t.Setenv(selection.RendererEnv, mode)
 
-			ctx := rasm.NewContext(textfield.New("Direct3D", "", textfield.Opt{}))
+			ctx := rasm.NewContext(rasm.Init(&textfield.TextField{Label: "Direct3D"}))
 
 			defer ctx.Free()
 

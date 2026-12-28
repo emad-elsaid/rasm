@@ -5,6 +5,7 @@ package screenmodal
 import (
 	"testing"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
@@ -32,7 +33,7 @@ func (p *placement) Destroy() {
 
 func TestScreenModal_Destroy(t *testing.T) {
 	p := &placement{}
-	w := New(p)
+	w := rasm.Init(&ScreenModal{Host: p})
 	require.Equal(t, input.CursorCrosshair, w.Meta.Cursor)
 	require.Equal(t, 1, w.PointerMove(&input.Event{X: 180}))
 	require.Zero(t, p.confirmed)

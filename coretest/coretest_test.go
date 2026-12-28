@@ -22,12 +22,12 @@ import (
 
 func TestBind(t *testing.T) {
 	t.Run("ListViewFacadeDispatch", func(t *testing.T) {
-		root := column.New(column.Opt{})
+		root := rasm.Init(&column.Column{})
 		ctx := coretest.Bind(root)
 
 		defer ctx.Free()
 
-		n := list.New([]string{"one", "two"}, 0, list.Opt{})
+		n := rasm.Init(&list.List{Items: []string{"one", "two"}})
 		root.Add(n)
 
 		renamed, activated := "", -1
@@ -49,12 +49,10 @@ func TestBind(t *testing.T) {
 	t.Run("SwatchFacadeCallback", func(t *testing.T) {
 		var got colors.Color
 
-		sw := swatch.New(
-			"colors.Color",
-			colors.Color{},
-			swatch.Opt{OnChange: func(c colors.Color) { got = c }},
+		sw := rasm.Init(
+			&swatch.Swatch{Label: "colors.Color", Color: colors.Color{}, OnChange: func(c colors.Color) { got = c }},
 		)
-		ctx := coretest.Bind(column.New(column.Opt{}, sw))
+		ctx := coretest.Bind(rasm.Init(&column.Column{Content: []rasm.Widget{sw}}))
 
 		defer ctx.Free()
 
@@ -66,21 +64,21 @@ func TestBind(t *testing.T) {
 	})
 
 	t.Run("TextCallbacksThroughBind", func(t *testing.T) {
-		root := column.New(column.Opt{})
+		root := rasm.Init(&column.Column{})
 		ctx := coretest.Bind(root)
 
 		defer ctx.Free()
 
 		var gotText string
 
-		tf := textfield.New("", "", textfield.Opt{OnChange: func(s string) { gotText = s }})
+		tf := rasm.Init(&textfield.TextField{OnChange: func(s string) { gotText = s }})
 		root.Add(tf)
 		tf.SetValueString("abc")
 		require.Equal(t, "abc", gotText)
 
 		var gotArea string
 
-		ta := textarea.New("", textarea.Opt{OnChange: func(s string) { gotArea = s }})
+		ta := rasm.Init(&textarea.Textarea{OnChange: func(s string) { gotArea = s }})
 		root.Add(ta)
 		ctx.Configure(300, 240)
 		ctx.FocusNode(ta)
@@ -89,14 +87,20 @@ func TestBind(t *testing.T) {
 	})
 
 	t.Run("NumberRebind", func(t *testing.T) {
-		root := column.New(column.Opt{})
+		root := rasm.Init(&column.Column{})
 		ctx := coretest.Bind(root)
 
 		defer ctx.Free()
 
 		numberEvents, lastNumber := 0, -1.0
-		num := number.New("Count", 5, number.Opt{
-			Min: new(0.0), Max: new(100.0), Integer: true,
+		num := rasm.Init(&number.Number{
+			Label:   "Count",
+			Value:   5,
+			Vmin:    0.0,
+			HasMin:  true,
+			Vmax:    100.0,
+			HasMax:  true,
+			Integer: true,
 			OnChange: func(v float64) {
 				numberEvents++
 
@@ -124,12 +128,12 @@ func TestBind(t *testing.T) {
 	})
 
 	t.Run("FeatureImportsOpenColorPicker", func(t *testing.T) {
-		root := column.New(column.Opt{})
+		root := rasm.Init(&column.Column{})
 		ctx := coretest.Bind(root)
 
 		defer ctx.Free()
 
-		cp := swatch.New("c", colors.Color{0.2, 0.4, 0.6, 1}, swatch.Opt{})
+		cp := rasm.Init(&swatch.Swatch{Label: "c", Color: colors.Color{0.2, 0.4, 0.6, 1}})
 		root.Add(cp)
 		ctx.Configure(300, 200)
 		ctx.Press(cp.X+cp.W/2, cp.Y+cp.H/2, 0)
@@ -139,17 +143,17 @@ func TestBind(t *testing.T) {
 		picker := rasm.As[*colorpicker.ColorPicker](ctx.Popups.At(0))
 
 		require.NotNil(t, picker)
-		require.NotNil(t, picker.Hex)
+		require.Same(t, picker, picker.Hex.ParentWidget())
 	})
 
 	t.Run("EventsEnableRawDelivery", func(t *testing.T) {
-		root := column.New(column.Opt{})
+		root := rasm.Init(&column.Column{})
 		ctx := coretest.Bind(root)
 
 		defer ctx.Free()
 
-		n := text.New("raw", text.Opt{Events: true, ViewEvents: true})
-		plain := text.New("plain", text.Opt{})
+		n := rasm.Init(&text.Text{Text: "raw", Events: true, ViewEvents: true})
+		plain := rasm.Init(&text.Text{Text: "plain"})
 
 		root.Add(n)
 		root.Add(plain)

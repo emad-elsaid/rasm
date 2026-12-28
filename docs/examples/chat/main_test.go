@@ -106,7 +106,10 @@ func TestChat_View(t *testing.T) {
 		measures := 0
 		root := c.view(func(i int) rasm.Widget {
 			row := &measuredRow{measures: &measures}
-			row.InitFor(row, flex.Opt{Direction: flex.Column}, []rasm.Widget{c.message(i)})
+
+			row.Direction = flex.Column
+			row.Content = []rasm.Widget{c.message(i)}
+			row.InitFor(row)
 
 			return row
 		})

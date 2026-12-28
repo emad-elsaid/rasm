@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/decorator"
 )
@@ -16,14 +17,14 @@ func main() {
 	}
 
 	// #region decorator
-	node := decorator.New(false, decorator.Opt{})
+	node := rasm.Init(&decorator.Decorator{})
 	// #endregion decorator
 	example.Show("decorator", 440, 100, node)
 }
 
 func alternate() {
 	// #region decorator-alternate
-	node := decorator.New(true, decorator.Opt{})
+	node := rasm.Init(&decorator.Decorator{Value: 1})
 	// #endregion decorator-alternate
 	example.Show("decorator", 440, 100, node)
 }

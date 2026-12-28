@@ -69,15 +69,21 @@ func appendNotifications(out []notify, n *Base) []notify {
 		out = append(out, notify{n, EvConfigure})
 	}
 
-	if n.ViewEventsEnabled() {
+	if n.ViewEvents {
 		f0, l0 := ViewFractions(n, 0)
 		f1, l1 := ViewFractions(n, 1)
 		seen := [4]float32{f0, l0, f1, l1}
+
+		if n.viewSeen == nil {
+			n.viewSeen = new([4]float32)
+		}
 
 		if seen != *n.viewSeen {
 			*n.viewSeen = seen
 			out = append(out, notify{n, EvView})
 		}
+	} else {
+		n.viewSeen = nil
 	}
 
 	for _, k := range n.ChildBases() {

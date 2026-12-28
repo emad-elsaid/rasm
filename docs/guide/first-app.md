@@ -19,7 +19,7 @@ go mod init example.com/todo
 go get github.com/emad-elsaid/rasm
 ```
 
-If an import or constructor differs in your version, run `go list -m -json github.com/emad-elsaid/rasm`.
+If an import or widget field differs in your version, run `go list -m -json github.com/emad-elsaid/rasm`.
 Open `docs/examples/` under the path in `Dir` to find the matching source for each step.
 
 Save this complete program as `main.go`:
@@ -48,7 +48,7 @@ Import `button`, `flex`, `row`, and `textfield`. Add a text field and a button i
 ::: example todo-step-2
 :::
 
-`row.New` places the field and button side by side. The button keeps its natural width,
+`row.Row` places the field and button side by side. The button keeps its natural width,
 and the field fills the rest of the row. The next step connects the button to the list.
 
 ## 3. Add a task on click
@@ -169,13 +169,15 @@ import (
 
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func TestAddButton(t *testing.T) {
 	added := false
-	button := button.New("Add", button.Opt{
+	button := &button.Button{
+		Caption: text.Text{Text: "Add"},
 		OnClick: func() { added = true },
-	})
+	}
 	a := app.New()
 	window := a.NewWindowWith("To-do", [2]int{420, 320}, app.Opts{}, button)
 	defer a.Close()

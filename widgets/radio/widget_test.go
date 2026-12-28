@@ -12,7 +12,7 @@ import (
 
 func TestRadio_Press(t *testing.T) {
 	rd := rasm.NewRenderer()
-	r := New()
+	r := rasm.Init(&Radio{})
 
 	r.SetLabel("Pick")
 

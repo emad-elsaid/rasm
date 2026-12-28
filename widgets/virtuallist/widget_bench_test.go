@@ -13,7 +13,9 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New(1000, func(int) rasm.Widget { return text.New("Scene", text.Opt{}) }, Opt{})
+		return rasm.Init(
+			&VirtualList{Count: 1000, Build: func(int) rasm.Widget { return rasm.Init(&text.Text{Text: "Scene"}) }},
+		)
 	})
 }
 
@@ -23,11 +25,15 @@ func BenchmarkVirtualList_Arrange(b *testing.B) {
 			b.Run(fmt.Sprintf("rows=%d/step=%d", count, step), func(b *testing.B) {
 				var built, measured, visited int
 
-				v := New(count, rows(func(i int) int {
-					built++
+				v := rasm.Init(&VirtualList{
+					Count: count,
+					Build: rows(func(i int) int {
+						built++
 
-					return 20 + i%2*10
-				}, &measured), Opt{Estimate: 25})
+						return 20 + i%2*10
+					}, &measured),
+					Estimate: 25,
+				})
 				rd := rasm.NewRenderer()
 				rasm.Arrange(v, 0, 0, 200, 100, rd)
 
@@ -40,10 +46,11 @@ func BenchmarkVirtualList_Arrange(b *testing.B) {
 				for b.Loop() {
 					if step > 0 {
 						v.ScrollToItem(first)
-						rasm.Arrange(v, 0, 0, 200, 100, rd)
 
 						first = step - first
 					}
+
+					rasm.Arrange(v, 0, 0, 200, 100, rd)
 
 					for i := range v.ChildCount() {
 						if v.Child(i) != nil {
@@ -67,11 +74,15 @@ func BenchmarkVirtualList_Prepend(b *testing.B) {
 				var built, measured int
 
 				rd := rasm.NewRenderer()
-				v := New(size*stride+8, rows(func(int) int {
-					built++
+				v := rasm.Init(&VirtualList{
+					Count: size*stride + 8,
+					Build: rows(func(int) int {
+						built++
 
-					return 20
-				}, &measured), Opt{Estimate: 16})
+						return 20
+					}, &measured),
+					Estimate: 16,
+				})
 				v.ScrollToItem(size * stride)
 				rasm.Arrange(v, 0, 0, 200, 160, rd)
 

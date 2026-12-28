@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/number"
 )
@@ -16,17 +17,21 @@ func main() {
 	}
 
 	// #region int
-	node := number.New("Copies", 3, number.Opt{Integer: true})
+	node := rasm.Init(&number.Number{Label: "Copies", Value: 3, Integer: true})
 	// #endregion int
 	example.Show("int", 440, 100, node)
 }
 
 func alternate() {
 	// #region int-alternate
-	node := number.New("Copies", 3, number.Opt{
+	node := rasm.Init(&number.Number{
+		Label:   "Copies",
+		Value:   3,
 		Integer: true,
-		Min:     new(1.0),
-		Max:     new(20.0),
+		Vmin:    1.0,
+		HasMin:  true,
+		Vmax:    20.0,
+		HasMax:  true,
 		Suffix:  " copies",
 	})
 	// #endregion int-alternate

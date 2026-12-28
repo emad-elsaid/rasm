@@ -20,7 +20,7 @@ func (frameClock) UIClock() time.Time {
 func BenchmarkBase_RequestFrame(b *testing.B) {
 	for _, count := range []int{1, 16, 256, 1024} {
 		b.Run(strconv.Itoa(count), func(b *testing.B) {
-			root := column.New(column.Opt{})
+			root := rasm.Init(&column.Column{})
 			for range count {
 				root.Add(newFrameProbe())
 			}

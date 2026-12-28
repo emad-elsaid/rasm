@@ -1,4 +1,4 @@
-# `zoomview.New`
+# `zoomview.ZoomView`
 
 Inspect an image or a widget subtree at 10–1600% magnification. The view
 scales the child's natural bounds and local UI metrics. Its rulers stay fixed
@@ -9,13 +9,12 @@ compose several widgets.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `zoomview.New` | `rasm.Widget, zoomview.Opt` | Creates a `*zoomview.ZoomView`. A `nil` child gives an empty workspace. |
-| `zoomview.Opt.Opt` | `rasm.Opt` | Shared sizing and event options. |
-| `zoomview.Opt.Zoom` | `float64` | Initial magnification. Zero defaults to 1. |
-| `zoomview.Opt.Rulers` | `bool` | Show the top and left rulers in unzoomed pixels. |
-| `zoomview.Opt.GuidesX`, `GuidesY` | `[]float64` | Initial vertical and horizontal snap positions. |
-| `zoomview.Opt.OnMeasure` | `func(zoomview.Point, zoomview.Point, float64)` | Receives both endpoints and their Euclidean distance on release. |
-| `zoomview.Opt.OnSelect` | `func(zoomview.Selection)` | Receives a copy of the closed polygon. Use `Contains` to test points. |
+| `Content` | `[]rasm.Widget` | Children in display order. |
+| `Scale` | `float64` | Initial magnification. Zero defaults to 1. |
+| `Rulers` | `bool` | Show the top and left rulers in unzoomed pixels. |
+| `GuidesX`, `GuidesY` | `[]float64` | Initial vertical and horizontal snap positions. |
+| `OnMeasure` | `func(zoomview.Point, zoomview.Point, float64)` | Receives both endpoints and their Euclidean distance on release. |
+| `OnSelect` | `func(zoomview.Selection)` | Receives a copy of the closed polygon. Use `Contains` to test points. |
 
 ## Interaction
 

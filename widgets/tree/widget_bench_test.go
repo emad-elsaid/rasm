@@ -12,7 +12,7 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New([]*Node{Item("Scene", NodeOpts{})}, Opt{})
+		return rasm.Init(&Tree{Roots: []*Node{Item("Scene", NodeOpts{})}})
 	})
 }
 
@@ -24,7 +24,7 @@ func BenchmarkTreeFlatten(b *testing.B) {
 				root.Add(Item("child", NodeOpts{}))
 			}
 
-			view := New([]*Node{root}, Opt{})
+			view := rasm.Init(&Tree{Roots: []*Node{root}})
 			Select(view, root.Child(count-2))
 
 			m := model{view}
@@ -52,7 +52,7 @@ func BenchmarkNode_Add(b *testing.B) {
 			}
 
 			root := Item("root", NodeOpts{})
-			view := New([]*Node{root, Item("target", NodeOpts{})}, Opt{})
+			view := rasm.Init(&Tree{Roots: []*Node{root, Item("target", NodeOpts{})}})
 			model{view}.RenameBegin(1)
 
 			for b.Loop() {
@@ -74,7 +74,7 @@ func BenchmarkSetRoots(b *testing.B) {
 				children[i] = Item("child", NodeOpts{})
 			}
 
-			view := New(parents, Opt{})
+			view := rasm.Init(&Tree{Roots: parents})
 			model{view}.RenameBegin(count - 1)
 
 			for b.Loop() {

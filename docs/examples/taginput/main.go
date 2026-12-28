@@ -4,15 +4,14 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/taginput"
 )
 
 func main() {
 	// #region taginput
-	node := taginput.New([]string{"Lighting", "Outdoor"}, taginput.Opt{
-		Placeholder: "Add a project tag",
-	})
+	node := rasm.Init(&taginput.TagInput{Initial: []string{"Lighting", "Outdoor"}, Placeholder: "Add a project tag"})
 	// #endregion taginput
 	example.Show("taginput", 480, 140, node)
 }

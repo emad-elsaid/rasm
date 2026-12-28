@@ -6,6 +6,7 @@ package main
 import (
 	"strings"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 
 	"github.com/emad-elsaid/rasm/app"
@@ -67,66 +68,78 @@ func (list *taskList) removeTask(item *todoTask) {
 func (list *taskList) addTask(title, description string) {
 	item := &todoTask{title: title, description: description}
 
-	item.view = box.New(box.Opt{}, row.New(
-		row.Opt{},
-		checkbox.New("", item.done, checkbox.Opt{
-			OnChange: func(value bool) { item.done = value },
-		}),
-		column.New(
-			column.Opt{},
-			text.New(item.title, text.Opt{Bold: true}),
-			text.New(item.description, text.Opt{}),
-		),
-		button.New("Up", button.Opt{
-			OnClick: func() { list.moveTask(item, -1) },
-		}),
-		button.New("Down", button.Opt{
-			OnClick: func() { list.moveTask(item, 1) },
-		}),
-		button.New("Delete", button.Opt{
-			OnClick: func() { list.removeTask(item) },
-		}),
-	))
+	item.view = rasm.Init(&box.Box{
+		Content: []rasm.Widget{
+			rasm.Init(&row.Row{
+				Content: []rasm.Widget{
+					rasm.Init(
+						&checkbox.Checkbox{
+							Value:    checkbox.State(item.done),
+							OnChange: func(value bool) { item.done = value },
+						},
+					),
+					rasm.Init(&column.Column{
+						Content: []rasm.Widget{
+							rasm.Init(&text.Text{Text: item.title, Bold: true}),
+							rasm.Init(&text.Text{Text: item.description}),
+						},
+					}),
+					&button.Button{Caption: text.Text{Text: "Up"}, OnClick: func() { list.moveTask(item, -1) }},
+					&button.Button{Caption: text.Text{Text: "Down"}, OnClick: func() { list.moveTask(item, 1) }},
+					&button.Button{Caption: text.Text{Text: "Delete"}, OnClick: func() { list.removeTask(item) }},
+				},
+			}),
+		},
+	})
 	list.items = append(list.items, item)
 	list.tasks.Add(item.view)
 }
 
 func buildWindow(a *app.App) *app.Window {
 	draftTitle, draftDescription := "", ""
-	list := taskList{tasks: column.New(column.Opt{})}
-	titleInput := textfield.New("Task", "", textfield.Opt{
+	list := taskList{tasks: rasm.Init(&column.Column{})}
+	titleInput := rasm.Init(&textfield.TextField{
+		Label:       "Task",
 		Placeholder: "Write a task",
 		OnChange:    func(value string) { draftTitle = value },
 	})
-	descriptionInput := textarea.New("", textarea.Opt{
-		Rows: 2, OnChange: func(value string) { draftDescription = value },
-	})
+	descriptionInput := rasm.Init(
+		&textarea.Textarea{Rows: 2, OnChange: func(value string) { draftDescription = value }},
+	)
 
-	root := column.New(column.Opt{Padding: 8, Spacing: new(6)},
-		text.New("My tasks", text.Opt{}),
-		row.New(
-			row.Opt{Items: []flex.Item{flex.Portion(1), {}}}, titleInput,
-			button.New("Add", button.Opt{
-				OnClick: func() {
-					title := strings.TrimSpace(draftTitle)
-					if title == "" {
-						return
-					}
+	root := rasm.Init(&column.Column{
+		Padding: 8,
+		Spacing: 6,
+		Content: []rasm.Widget{
+			rasm.Init(&text.Text{Text: "My tasks"}),
+			rasm.Init(&row.Row{
+				Items: []flex.Item{flex.Portion(1), {}},
+				Content: []rasm.Widget{
+					titleInput,
+					rasm.Init(&button.Button{
+						Caption: text.Text{Text: "Add"},
+						OnClick: func() {
+							title := strings.TrimSpace(draftTitle)
+							if title == "" {
+								return
+							}
 
-					list.addTask(title, strings.TrimSpace(draftDescription))
+							list.addTask(title, strings.TrimSpace(draftDescription))
 
-					draftTitle, draftDescription = "", ""
+							draftTitle, draftDescription = "", ""
 
-					titleInput.SetTextValue("")
-					descriptionInput.SetTextValue("")
+							titleInput.SetTextValue("")
+							descriptionInput.SetTextValue("")
+						},
+					}),
 				},
 			}),
-		),
-		text.New("Description (optional)", text.Opt{}),
-		descriptionInput,
-		text.New("Your tasks", text.Opt{}),
-		scroll.New(list.tasks, scroll.Opt{Height: 200}),
-	)
+			rasm.Init(&text.Text{Text: "Description (optional)"}),
+			descriptionInput,
+			rasm.Init(&text.Text{Text: "Your tasks"}),
+			rasm.Init(&scroll.Scroll{Content: list.tasks, Height: 200}),
+		},
+	})
 
 	return a.NewWindowWith("To-do", [2]int{600, 480}, app.Opts{}, root)
 }

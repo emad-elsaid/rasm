@@ -15,6 +15,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/rajveermalviya/go-wayland/wayland/client"
 	"github.com/stretchr/testify/require"
 )
@@ -23,8 +24,8 @@ func TestHostState_Present(t *testing.T) {
 	liveHost(t)
 	t.Setenv("RASM_UI_SCALE", "1")
 
-	root := column.New(column.Opt{})
-	child := button.New("A", button.Opt{})
+	root := rasm.Init(&column.Column{})
+	child := rasm.Init(&button.Button{Caption: text.Text{Text: "A"}})
 	root.Add(child)
 
 	ctx := rasm.NewContext(root)
@@ -57,7 +58,7 @@ func TestHostState_Present(t *testing.T) {
 func TestHostState_EnsureCursorShape(t *testing.T) {
 	liveHost(t)
 
-	ctx := rasm.NewContext(column.New(column.Opt{}))
+	ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 	win, err := NewWindow("cursor shape", ctx, 32, 32)
 	require.NoError(t, err)
 
@@ -143,7 +144,7 @@ func TestHostState_SetupTextInput(t *testing.T) {
 	liveHost(t)
 	t.Setenv("RASM_UI_SCALE", "1")
 
-	ctx := rasm.NewContext(column.New(column.Opt{}))
+	ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 	win, err := NewWindow("Rasm ime test", ctx, 64, 64)
 	require.NoError(t, err)
 
@@ -164,7 +165,7 @@ func TestHostState_SetupTextInput(t *testing.T) {
 func TestWindow_SetVSync(t *testing.T) {
 	liveHost(t)
 
-	win, err := NewWindow("frame pacing", rasm.NewContext(column.New(column.Opt{})), 64, 64)
+	win, err := NewWindow("frame pacing", rasm.NewContext(rasm.Init(&column.Column{})), 64, 64)
 	require.NoError(t, err)
 
 	defer win.Free()
@@ -195,8 +196,8 @@ func TestWindow_RenderNow(t *testing.T) {
 	liveHost(t)
 	t.Setenv("RASM_UI_SCALE", "1")
 
-	root := column.New(column.Opt{})
-	child := button.New("A", button.Opt{})
+	root := rasm.Init(&column.Column{})
+	child := rasm.Init(&button.Button{Caption: text.Text{Text: "A"}})
 	root.Add(child)
 
 	win, err := NewWindow("stall test", rasm.NewContext(root), 64, 64)

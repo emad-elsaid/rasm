@@ -33,7 +33,8 @@ type VirtualList struct {
 	first         int   // Scroll anchor for the next layout.
 	appliedScroll int   // Last input consumed by the row anchor.
 	inset         float32
-	pinned        bool
+	following     bool
+	seekEnd       bool
 	arranging     bool
 	changed       bool // A callback requested another layout.
 	discard       bool // A callback invalidated staged rows.
@@ -44,17 +45,6 @@ type incoming struct {
 	row   *rasm.Base
 }
 
-// New builds rows on demand; build must return a fresh detached widget for each zero-based index.
-func New(count int, build func(index int) rasm.Widget, o Opt) *VirtualList {
-	v := &VirtualList{
-		Count: count, Build: build, Estimate: o.Estimate, FollowEnd: o.FollowEnd,
-	}
-	v.Init()
-	o.Apply(v)
-
-	return v
-}
-
 // Init binds the viewport and its child list once without building any rows.
 func (v *VirtualList) Init() {
 	if v.Widget() != nil {
@@ -62,7 +52,7 @@ func (v *VirtualList) Init() {
 	}
 
 	v.Count = max(0, v.Count)
-	v.pinned = v.FollowEnd
+	v.following = v.FollowEnd
 	rasm.InitBase(v, &v.Viewport, &v.mounted)
 }
 
@@ -89,7 +79,7 @@ func (v *VirtualList) SetCount(total int) {
 		v.heights.reset(v.heights.estimate)
 
 		v.first, v.inset = 0, 0
-		v.pinned = v.FollowEnd
+		v.following, v.seekEnd = v.FollowEnd, false
 	} else if shrink {
 		for key := range v.heights.rows {
 			i := key - v.heights.origin
@@ -171,14 +161,14 @@ func (v *VirtualList) ScrollToItem(index int) {
 
 	v.first, v.inset = index, 0
 	v.appliedScroll = v.ScrollPos()
-	v.pinned = false
+	v.following, v.seekEnd = false, false
 	v.requestLayout()
 }
 
 // ScrollToEnd shows the last row's bottom and resumes FollowEnd when enabled.
 func (v *VirtualList) ScrollToEnd() {
 	v.appliedScroll = v.ScrollPos()
-	v.pinned = true
+	v.seekEnd = true
 	v.requestLayout()
 }
 
@@ -243,7 +233,8 @@ func (v *VirtualList) Arrange(rd *rasm.Renderer) {
 	}
 
 	v.Scroll = v.appliedScroll
-	v.pinned = v.FollowEnd && v.appliedScroll >= int(math.Round(total-float64(r.H())))
+	v.seekEnd = false
+	v.following = v.FollowEnd && v.appliedScroll >= int(math.Round(total-float64(r.H())))
 }
 
 // Destroy tells an in-progress mount to free its staged rows instead of inserting them.
@@ -286,7 +277,8 @@ func (v *VirtualList) applyScroll() {
 	delta := pos - v.appliedScroll
 
 	v.appliedScroll = pos
-	v.pinned = pos > 0 && pos >= int(math.Round(v.heights.top(v.Count)-float64(v.LayoutRect.H())))
+	v.following = false
+	v.seekEnd = pos > 0 && pos >= int(math.Round(v.heights.top(v.Count)-float64(v.LayoutRect.H())))
 
 	if pos > 0 && delta < 0 && delta >= -v.H {
 		v.inset += float32(delta)
@@ -406,7 +398,7 @@ func (v *VirtualList) buildRow(index int) *rasm.Base {
 
 func (v *VirtualList) fill(rowHeight func(int) float32) (first, last int, inset float32) {
 	first, inset = v.first, v.inset
-	if v.pinned || first >= v.Count {
+	if v.seekEnd || (v.FollowEnd && v.following) || first >= v.Count {
 		first, inset = v.Count, 0
 	}
 

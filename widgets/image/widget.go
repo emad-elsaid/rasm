@@ -4,6 +4,8 @@
 package image
 
 import (
+	"io/fs"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 )
@@ -12,17 +14,21 @@ import (
 type Image struct {
 	rasm.Base
 	rasm.ImageData
+	Source string // Initial path, consumed by Init.
+	FS     fs.FS  // Initial filesystem, consumed by Init.
 }
 
-// New displays the source fitted to the widget bounds.
-func New(src string, o Opt) *Image {
-	widget := &Image{}
-	rasm.InitBase(widget, &widget.ImageData)
-	o.Apply(widget)
-	widget.SetImageSourceFS(o.FS, src, ParseFit(o.Fit))
-	widget.SetHeldFrame(o.Frame)
+// Init binds the image at its final address.
+func (n *Image) Init() {
+	if n.Widget() != nil {
+		return
+	}
 
-	return widget
+	rasm.InitBase(n, &n.ImageData)
+	n.SetImageSourceFS(n.FS, n.Source, n.ImageFit)
+
+	n.Source, n.FS = "", nil
+	n.SetImageFrame(n.ImageFrame)
 }
 
 // SetSource changes the path, keeping the filesystem and fit.

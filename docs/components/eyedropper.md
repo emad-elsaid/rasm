@@ -1,6 +1,6 @@
 # Eyedropper
 
-Start `eyedropper.New` as a modal tool on the window's `rasm.Context`.
+Start `eyedropper.Eyedropper` as a modal tool on the window's `rasm.Context`.
 The next press ends sampling. Only a press inside the raster reports the pixel's red, green, and blue values.
 
 ## Live example

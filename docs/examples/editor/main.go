@@ -62,21 +62,34 @@ type pane struct {
 
 func newEditor() *editor {
 	e := &editor{panes: make(map[*area.Area]*pane)}
-	first := area.New("Text Editor", nil, area.Opt{})
+	first := rasm.Init(&area.Area{EditorName: "Text Editor"})
 
-	e.screen = screen.New(screen.Opt{OnArea: func(a *area.Area, _, kind int) {
-		if kind == screen.AreaNew {
-			e.addPane(a)
-		}
-	}}, first)
-	e.message = text.New("", text.Opt{Color: &colors.Color{1, .65, .3, 1}, Icon: icons.Error()})
-	e.discard = button.New("Discard all and quit", button.Opt{
-		OnClick: func() { e.app.Close() },
+	e.screen = rasm.Init(&screen.Screen{
+		OnArea: func(a *area.Area, _, kind int) {
+			if kind == screen.AreaNew {
+				e.addPane(a)
+			}
+		},
+		Areas: []*area.Area{first},
 	})
-	e.notice = row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}, {}}, Hidden: true, Padding: 4},
-		e.message, e.discard, tool(icons.X(), "Dismiss", func() { e.notice.SetVisible(false) }))
+	e.message = rasm.Init(
+		&text.Text{HasColorText: true, ColorText: (colors.Color{1, .65, .3, 1}).Bytes(), Icon: icons.Error()},
+	)
+	e.discard = rasm.Init(
+		&button.Button{Caption: text.Text{Text: "Discard all and quit"}, OnClick: func() { e.app.Close() }},
+	)
+	e.notice = rasm.Init(&row.Row{
+		Items:   []flex.Item{flex.Portion(1), {}, {}},
+		Hidden:  true,
+		Padding: 4,
+		Content: []rasm.Widget{e.message, e.discard, tool(icons.X(), "Dismiss", func() { e.notice.SetVisible(false) })},
+	})
 
-	root := column.New(column.Opt{Spacing: new(0), Items: []flex.Item{{Grow: 1}}}, e.screen, e.notice)
+	root := rasm.Init(&column.Column{
+		Spacing: flex.NoGap,
+		Items:   []flex.Item{{Grow: 1}},
+		Content: []rasm.Widget{e.screen, e.notice},
+	})
 
 	e.app = app.New().NewWindowWith(
 		"Text Editor",
@@ -142,10 +155,7 @@ func (e *editor) warn(msg string, quit bool) {
 }
 
 func tool(icon icons.Icon, desc string, click func()) *button.Button {
-	return button.New("", button.Opt{
-		Icon: icon, Flat: true,
-		Tooltip: tooltip.Text(desc), OnClick: click,
-	})
+	return rasm.Init(&button.Button{Icon: icon, Flat: true, Tooltip: tooltip.Text(desc), OnClick: click})
 }
 
 func (e *editor) addPane(a *area.Area) {
@@ -170,10 +180,12 @@ func (e *editor) addPane(a *area.Area) {
 
 	header := e.paneHeader(p)
 
-	p.status = text.New("", text.Opt{Color: &colors.Color{.5, .76, 1, 1}, Bold: true})
-	p.info = text.New("", text.Opt{Color: &colors.Color{.72, .74, .79, 1}})
+	p.status = rasm.Init(&text.Text{HasColorText: true, ColorText: (colors.Color{.5, .76, 1, 1}).Bytes(), Bold: true})
+	p.info = rasm.Init(&text.Text{HasColorText: true, ColorText: (colors.Color{.72, .74, .79, 1}).Bytes()})
 
-	footer := areaheader.New(rasm.Opt{}, p.status, separator.New(separator.Opt{Factor: new(1.0)}), p.info)
+	footer := rasm.Init(
+		&areaheader.Areaheader{Content: []rasm.Widget{p.status, rasm.Init(&separator.Separator{Factor: 1.0}), p.info}},
+	)
 
 	a.Add(header)
 	a.AddRegion(footer, area.RegionOpts{Region: area.RegionFooter, Overlap: new(false)})
@@ -191,29 +203,37 @@ func (e *editor) paneHeader(p *pane) *areaheader.Areaheader {
 			e.warn("Split the editor before joining areas.", false)
 		}
 	}
-	file := menubutton.New("File", []menu.Item{
-		{Text: "New", Icon: icons.FileNew(), Shortcut: "Ctrl N", OnClick: func() { e.blank(p) }},
-		{Text: "Open…", Icon: icons.FileFolder(), Shortcut: "Ctrl O", OnClick: open},
-		menu.Separator(),
-		{Text: "Save", Icon: icons.FileTick(), Shortcut: "Ctrl S", OnClick: save},
-		{Text: "Save As…", Shortcut: "Ctrl Shift S", OnClick: func() { e.pick(p, filebrowser.FBModeSave) }},
-		menu.Separator(),
-		{Text: "Split Side by Side", Icon: icons.SplitVertical(), OnClick: vertical},
-		{Text: "Split Top and Bottom", Icon: icons.SplitHorizontal(), OnClick: horizontal},
-		{Text: "Join into Neighbor", Icon: icons.AreaJoin(), OnClick: join},
-	}, menubutton.Opt{Icon: icons.Text()})
+	file := rasm.Init(&menubutton.Menubutton{
+		Text: "File",
+		Items: []menu.Item{
+			{Text: "New", Icon: icons.FileNew(), Shortcut: "Ctrl N", OnClick: func() { e.blank(p) }},
+			{Text: "Open…", Icon: icons.FileFolder(), Shortcut: "Ctrl O", OnClick: open},
+			menu.Separator(),
+			{Text: "Save", Icon: icons.FileTick(), Shortcut: "Ctrl S", OnClick: save},
+			{Text: "Save As…", Shortcut: "Ctrl Shift S", OnClick: func() { e.pick(p, filebrowser.FBModeSave) }},
+			menu.Separator(),
+			{Text: "Split Side by Side", Icon: icons.SplitVertical(), OnClick: vertical},
+			{Text: "Split Top and Bottom", Icon: icons.SplitHorizontal(), OnClick: horizontal},
+			{Text: "Join into Neighbor", Icon: icons.AreaJoin(), OnClick: join},
+		},
+		Icon: icons.Text(),
+	})
 
-	p.title = button.New("", button.Opt{Icon: icons.DownArrowHlt(), OnClick: func() { e.showDocuments(p) }})
+	p.title = rasm.Init(&button.Button{Icon: icons.DownArrowHlt(), OnClick: func() { e.showDocuments(p) }})
 
-	return areaheader.New(rasm.Opt{}, file,
-		tool(icons.FileNew(), "New  Ctrl N", func() { e.blank(p) }),
-		tool(icons.FileFolder(), "Open  Ctrl O", open),
-		tool(icons.FileTick(), "Save  Ctrl S", save),
-		p.title, separator.New(separator.Opt{Factor: new(1.0)}),
-		tool(icons.SplitVertical(), "Split side by side", vertical),
-		tool(icons.SplitHorizontal(), "Split top and bottom", horizontal),
-		tool(icons.AreaJoin(), "Join into a neighbor", join),
-	)
+	return rasm.Init(&areaheader.Areaheader{
+		Content: []rasm.Widget{
+			file,
+			tool(icons.FileNew(), "New  Ctrl N", func() { e.blank(p) }),
+			tool(icons.FileFolder(), "Open  Ctrl O", open),
+			tool(icons.FileTick(), "Save  Ctrl S", save),
+			p.title,
+			rasm.Init(&separator.Separator{Factor: 1.0}),
+			tool(icons.SplitVertical(), "Split side by side", vertical),
+			tool(icons.SplitHorizontal(), "Split top and bottom", horizontal),
+			tool(icons.AreaJoin(), "Join into a neighbor", join),
+		},
+	})
 }
 
 func (e *editor) showDocuments(p *pane) {
@@ -243,14 +263,15 @@ func (e *editor) blank(p *pane) {
 func (e *editor) add(p *pane, d *document) {
 	d.history.Push(d.saved, 0)
 
-	d.input = textarea.New(
-		d.saved,
-		textarea.Opt{Events: true, OnChange: func(value string) {
+	d.input = rasm.Init(&textarea.Textarea{
+		Text:   d.saved,
+		Events: true,
+		OnChange: func(value string) {
 			d.history.Push(value, textarea.Caret(d.input))
 			e.notice.SetVisible(false)
 			d.refresh()
-		}},
-	)
+		},
+	})
 	d.input.SetHTML(true)
 	rasm.On(d.input, rasm.Handlers{
 		Press: func(rasm.Widget, int, int, int, int) { e.active = d.pane },

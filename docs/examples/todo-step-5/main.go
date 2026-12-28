@@ -6,6 +6,7 @@ package main
 import (
 	"strings"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 
 	"github.com/emad-elsaid/rasm/app"
@@ -22,55 +23,59 @@ import (
 
 func main() {
 	// #region todo-step-5
-	type todoTask struct {
-		title       string
-		description string
-	}
-
 	draftTitle, draftDescription := "", ""
-	tasks := column.New(column.Opt{})
-	titleInput := textfield.New("Task", "", textfield.Opt{
+	tasks := rasm.Init(&column.Column{})
+	titleInput := rasm.Init(&textfield.TextField{
+		Label:       "Task",
 		Placeholder: "Write a task",
 		OnChange:    func(value string) { draftTitle = value },
 	})
-	descriptionInput := textarea.New("", textarea.Opt{
-		Rows:     2,
-		OnChange: func(value string) { draftDescription = value },
-	})
+	descriptionInput := rasm.Init(
+		&textarea.Textarea{Rows: 2, OnChange: func(value string) { draftDescription = value }},
+	)
 	addTask := func(title, description string) {
-		item := &todoTask{title: title, description: description}
-		tasks.Add(box.New(box.Opt{}, column.New(
-			column.Opt{},
-			text.New(item.title, text.Opt{Bold: true}),
-			text.New(item.description, text.Opt{}),
-		)))
+		card := rasm.Init(&column.Column{
+			Content: []rasm.Widget{
+				rasm.Init(&text.Text{Text: title, Bold: true}),
+				rasm.Init(&text.Text{Text: description}),
+			},
+		})
+		tasks.Add(rasm.Init(&box.Box{Content: []rasm.Widget{card}}))
 	}
 	a := app.New()
-	root := column.New(column.Opt{Padding: 8, Spacing: new(6)},
-		text.New("My tasks", text.Opt{}),
-		row.New(
-			row.Opt{Items: []flex.Item{flex.Portion(1), {}}}, titleInput,
-			button.New("Add", button.Opt{
-				OnClick: func() {
-					title := strings.TrimSpace(draftTitle)
-					if title == "" {
-						return
-					}
+	root := rasm.Init(&column.Column{
+		Padding: 8,
+		Spacing: 6,
+		Content: []rasm.Widget{
+			rasm.Init(&text.Text{Text: "My tasks"}),
+			rasm.Init(&row.Row{
+				Items: []flex.Item{flex.Portion(1), {}},
+				Content: []rasm.Widget{
+					titleInput,
+					rasm.Init(&button.Button{
+						Caption: text.Text{Text: "Add"},
+						OnClick: func() {
+							title := strings.TrimSpace(draftTitle)
+							if title == "" {
+								return
+							}
 
-					addTask(title, strings.TrimSpace(draftDescription))
+							addTask(title, strings.TrimSpace(draftDescription))
 
-					draftTitle, draftDescription = "", ""
+							draftTitle, draftDescription = "", ""
 
-					titleInput.SetTextValue("")
-					descriptionInput.SetTextValue("")
+							titleInput.SetTextValue("")
+							descriptionInput.SetTextValue("")
+						},
+					}),
 				},
 			}),
-		),
-		text.New("Description (optional)", text.Opt{}),
-		descriptionInput,
-		text.New("Your tasks", text.Opt{}),
-		scroll.New(tasks, scroll.Opt{Height: 200}),
-	)
+			rasm.Init(&text.Text{Text: "Description (optional)"}),
+			descriptionInput,
+			rasm.Init(&text.Text{Text: "Your tasks"}),
+			rasm.Init(&scroll.Scroll{Content: tasks, Height: 200}),
+		},
+	})
 	window := a.NewWindowWith("To-do", [2]int{520, 430}, app.Opts{}, root)
 	// #endregion todo-step-5
 	example.Run(window)

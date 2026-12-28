@@ -13,28 +13,38 @@ import (
 
 // Badge displays a short status label.
 type Badge struct {
+	TextColor    colors.Color
+	HasTextColor bool
+	Text         string
 	rasm.Base
-	children rasm.Container
 	tooltip.Support
-	caption *text.Text
+	caption text.Text
 	BG      [4]float32
 	HasBG   bool
 }
 
-// New creates a compact status pill with centered text.
-func New(title string, o Opt) *Badge {
-	w := &Badge{}
-	rasm.InitBase(w, w.children.Component())
-
-	w.caption = text.New(title, text.Opt{CaptionOf: &w.children, Color: o.TextColor})
-	o.Apply(w)
-	w.SetTooltip(o.Tooltip)
-
-	if o.Color != nil {
-		w.SetBG([4]float32(*o.Color))
+// Init binds the badge at its final address.
+func (n *Badge) Init() {
+	if n.Widget() != nil {
+		return
 	}
 
-	return w
+	rasm.InitBase(n)
+	n.caption.Decorate()
+}
+
+// ChildCount reports the number of inline controls.
+func (*Badge) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (n *Badge) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &n.caption
+	}
+
+	return nil
 }
 
 // SetBG sets the pill fill, restoring the theme color for zero alpha.
@@ -46,17 +56,20 @@ func (n *Badge) SetBG(c [4]float32) {
 
 // DisplayText returns the status caption.
 func (n *Badge) DisplayText() string {
-	return n.caption.Text
+	return n.Text
 }
 
 // SetText replaces the status caption and requests layout.
 func (n *Badge) SetText(s string) {
-	n.caption.SetText(s)
+	n.Text = s
+	n.Relayout()
+	n.Invalidate()
 }
 
 // SetTextColorF overrides the status caption's foreground color.
 func (n *Badge) SetTextColorF(c colors.Color) {
-	n.caption.SetTextColorF(c)
+	n.TextColor, n.HasTextColor = c, true
+	n.Invalidate()
 }
 
 // WidgetInfo exposes the status role to accessibility clients.
@@ -68,7 +81,7 @@ func (*Badge) WidgetInfo() rasm.Metadata {
 func (n *Badge) Measure(rd *rasm.Renderer) (width, height float32) {
 	h := max(rd.LayoutUnit(), rd.LineHeight())
 	pad := rd.LayoutPad()
-	w := text.PlainWidth(rd, n.caption.Text) + 2*pad
+	w := text.PlainWidth(rd, n.Text) + 2*pad
 
 	return max(w, h), h
 }
@@ -76,10 +89,7 @@ func (n *Badge) Measure(rd *rasm.Renderer) (width, height float32) {
 // Arrange fits the captions to the control.
 func (n *Badge) Arrange(rd *rasm.Renderer) {
 	n.caption.Fit(rd)
-
-	if n.ChildCount() == 1 && n.ChildBase(0) == &n.caption.Base {
-		rasm.AllowScrollTranslation(n)
-	}
+	rasm.AllowScrollTranslation(n)
 }
 
 // Draw paints the pill and its centered text, dimming both when disabled.
@@ -106,13 +116,13 @@ func (n *Badge) Draw(rd *rasm.Renderer) {
 	rd.RoundBox(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rad, rasm.CnrAll, bg)
 
 	tc := rd.Theme.Text
-	if n.caption.HasColorText {
-		tc = n.caption.ColorText
+	if n.HasTextColor {
+		tc = n.TextColor.Bytes()
 	}
 
 	if !n.Enabled() {
 		tc[3] /= 2
 	}
 
-	n.caption.Plain(r, n.caption.Text, tc, rasm.AlignCenter, rd.Pad())
+	n.caption.Plain(r, n.Text, tc, rasm.AlignCenter, rd.Pad())
 }

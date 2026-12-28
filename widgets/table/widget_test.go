@@ -24,7 +24,9 @@ func TestTable_SortBy(t *testing.T) {
 
 		return strconv.Itoa(i % 11)
 	}
-	w := New([]Column[int]{{Text: text}, {Text: text, Compare: cmp.Compare[int]}}, data, Opt{})
+	w := rasm.Init(
+		&Table[int]{Columns: []Column[int]{{Text: text}, {Text: text, Compare: cmp.Compare[int]}}, Data: data},
+	)
 	w.SetFilter(func(i int) bool { return i > 0 })
 	w.Select(3)
 
@@ -62,7 +64,7 @@ func TestTable_SortBy(t *testing.T) {
 	require.Empty(t, calls)
 }
 
-func TestNew(t *testing.T) {
+func TestTable_Init(t *testing.T) {
 	type entry struct {
 		name  string
 		count int
@@ -78,7 +80,7 @@ func TestNew(t *testing.T) {
 	data := []entry{{"z", 10}, {"b", 2}, {"a", 2}}
 
 	t.Run("SelectionIndependentOfRole", func(t *testing.T) {
-		table := New(cols, data, Opt{})
+		table := rasm.Init(&Table[entry]{Columns: cols, Data: data})
 
 		table.Meta.A11yRole = a11y.RoleGeneric
 		require.Zero(t, table.SelectionMode())
@@ -86,7 +88,9 @@ func TestNew(t *testing.T) {
 
 	var changes []int
 
-	w := New(cols, data, Opt{OnChange: func(index int) { changes = append(changes, index) }})
+	w := rasm.Init(
+		&Table[entry]{Columns: cols, Data: data, OnChange: func(index int) { changes = append(changes, index) }},
+	)
 	ctx := coretest.Bind(w)
 
 	defer ctx.Free()

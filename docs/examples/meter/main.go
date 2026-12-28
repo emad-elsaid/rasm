@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/meter"
 )
@@ -16,18 +17,23 @@ func main() {
 	}
 
 	// #region meter
-	node := meter.New(0.72, meter.Opt{})
+	node := rasm.Init(&meter.Meter{Value: 0.72})
 	// #endregion meter
 	example.Show("meter", 440, 100, node)
 }
 
 func alternate() {
 	// #region meter-alternate
-	node := meter.New(72, meter.Opt{
-		Max:     new(100.0),
-		Low:     new(20.0),
-		High:    new(90.0),
-		Optimum: new(95.0),
+	node := rasm.Init(&meter.Meter{
+		Value:      72,
+		Vmax:       100.0,
+		HasMax:     true,
+		LowLimit:   20.0,
+		HasLow:     true,
+		HighLimit:  90.0,
+		HasHigh:    true,
+		Target:     95.0,
+		HasOptimum: true,
 	})
 	// #endregion meter-alternate
 	example.Show("meter", 440, 100, node)

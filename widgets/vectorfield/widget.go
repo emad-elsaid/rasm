@@ -10,7 +10,6 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -19,81 +18,145 @@ import (
 // VectorField groups linked numeric axes under an optional label.
 type VectorField struct {
 	rasm.Base
-	layout   flex.Layout
-	fields   []*number.Number
-	onChange func([]float64)
+	Title     text.Text
+	Fields    []number.Number // Keep the length, order and addresses fixed after Init.
+	OnChange  func([]float64)
+	layout    flex.Layout
+	suspended []bool
 }
 
-// New builds linked axis fields under an optional label.
-func New(title string, value []float64, o Opt) *VectorField {
-	axes := []rune(o.Axes)
-	if len(axes) == 0 {
-		axes = []rune("XYZW")
+// Init links the supplied fields and labels unnamed axes X, Y, Z, W, then by index.
+func (w *VectorField) Init() {
+	if w.Widget() != nil {
+		return
 	}
 
-	w := &VectorField{fields: make([]*number.Number, len(value)), onChange: o.OnChange}
-	w.layout.InitFor(w, flex.Opt{Direction: flex.Column}, nil)
+	const axes = "XYZW"
 
-	if title != "" {
-		w.layout.Add(text.New(title, text.Opt{}))
-	}
+	w.layout = flex.Layout{Direction: flex.Column, Align: true, Resolve: w.axisItem}
 
-	block := column.New(column.Opt{Align: true})
+	w.layout.Bind(w, nil)
 
-	for i, v := range value {
-		name := strconv.Itoa(i)
-		if i < len(axes) {
-			name = string(axes[i])
+	linked := make([]*number.Field, len(w.Fields))
+
+	for i := range w.Fields {
+		field := &w.Fields[i]
+		if field.Label == "" {
+			if i < len(axes) {
+				field.Label = axes[i : i+1]
+			} else {
+				field.Label = strconv.Itoa(i)
+			}
 		}
 
-		field := number.New(name, v, number.Opt{
-			Opt: o.Opt, Tooltip: o.Tooltip, Min: o.Min, Max: o.Max, Step: o.Step,
-			Precision: o.Precision, Integer: o.Integer, Default: o.Default,
-			Suffix: o.Suffix,
-		})
+		dispatch := field.On
 
-		w.fields[i] = field
-		block.Add(field)
-	}
+		field.On = func(e rasm.Event) {
+			dispatch(e)
 
-	linked := make([]*number.Field, len(w.fields))
-	for i, field := range w.fields {
+			if _, ok := e.(rasm.ChangeEvent); ok {
+				w.notify()
+			}
+		}
+
 		linked[i] = &field.Field
 	}
 
 	number.LinkFields(linked)
 
-	for _, field := range w.fields {
-		if w.onChange != nil {
-			rasm.On(field, rasm.Handlers{Change: func(rasm.Widget) { w.notify() }})
-		}
+	if w.Disabled {
+		w.SetEnabled(false)
 	}
 
-	w.layout.Add(block)
+	if w.Hidden {
+		w.SetVisible(false)
+	}
+}
 
-	return w
+// ChildCount includes the title even when it has no text.
+func (w *VectorField) ChildCount() int {
+	return 1 + len(w.Fields)
+}
+
+// Child returns the inline title or an axis, or nil outside the column.
+func (w *VectorField) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &w.Title
+	}
+
+	if i > 0 && i <= len(w.Fields) {
+		return &w.Fields[i-1]
+	}
+
+	return nil
+}
+
+// ChildState suppresses the emboss between adjacent axes.
+func (w *VectorField) ChildState(child *rasm.Base) int {
+	if child != &w.Title.Base && child.Corners&(rasm.CnrBL|rasm.CnrBR) == 0 {
+		return rasm.STAlignDown
+	}
+
+	return 0
+}
+
+// SetEnabled suspends input without enabling axes disabled individually.
+func (w *VectorField) SetEnabled(on bool) {
+	w.Base.SetEnabled(on)
+
+	if !on && w.suspended == nil {
+		w.suspended = make([]bool, len(w.Fields))
+	}
+
+	for i := range w.suspended {
+		if !on && w.Fields[i].Enabled() || on && w.suspended[i] {
+			w.suspended[i] = !on
+			w.Fields[i].SetEnabled(on)
+		}
+	}
+}
+
+// SetVisible hides the axes with their owner without changing per-axis visibility.
+func (w *VectorField) SetVisible(on bool) {
+	w.Base.SetVisible(on)
+
+	for i := range w.Fields {
+		w.Fields[i].SetLayoutHidden(!on)
+	}
 }
 
 // SetTooltip updates the hint on every axis.
 func (w *VectorField) SetTooltip(content rasm.Widget) {
-	for _, field := range w.fields {
-		field.SetTooltip(content)
+	for i := range w.Fields {
+		w.Fields[i].SetTooltip(content)
 	}
 }
 
 // Measure returns the preferred size of the controls.
 func (w *VectorField) Measure(rd *rasm.Renderer) (width, height float32) {
+	w.Title.SetLayoutHidden(w.Title.Text == "")
+
 	return w.layout.Measure(rd)
 }
 
 // Arrange places the controls in the assigned bounds.
 func (w *VectorField) Arrange(rd *rasm.Renderer) {
+	w.Title.SetLayoutHidden(w.Title.Text == "")
 	w.layout.Arrange(rd)
-}
 
-// Detached clears the removed control's layout rules and cached size.
-func (w *VectorField) Detached(child *rasm.Base) {
-	w.layout.Detached(child)
+	if !w.Title.Visible() {
+		return
+	}
+
+	w.Title.Corners = w.Corners
+
+	for i := range w.Fields {
+		if w.Fields[i].Visible() {
+			w.Fields[i].Corners |= w.Corners & (rasm.CnrTL | rasm.CnrTR)
+
+			return
+		}
+	}
 }
 
 // WidgetInfo identifies the vectorfield composite.
@@ -103,9 +166,9 @@ func (*VectorField) WidgetInfo() rasm.Metadata {
 
 // Values returns a snapshot in axis order.
 func (w *VectorField) Values() []float64 {
-	out := make([]float64, len(w.fields))
-	for i, field := range w.fields {
-		out[i] = field.Value
+	out := make([]float64, len(w.Fields))
+	for i := range w.Fields {
+		out[i] = w.Fields[i].Value
 	}
 
 	return out
@@ -120,11 +183,11 @@ func (w *VectorField) SetValues(value []float64) {
 // SetValuesSilent updates the supplied axes without notifying.
 func (w *VectorField) SetValuesSilent(value []float64) {
 	for i, v := range value {
-		if i >= len(w.fields) {
+		if i >= len(w.Fields) {
 			break
 		}
 
-		w.fields[i].SetValueInitial(v)
+		w.Fields[i].SetValueInitial(v)
 	}
 }
 
@@ -132,7 +195,7 @@ func (w *VectorField) SetValuesSilent(value []float64) {
 func (w *VectorField) Key(e *input.Event) int {
 	const mods = input.Ctrl | input.Alt
 
-	if e.Mods&mods != mods || len(w.fields) == 0 {
+	if e.Mods&mods != mods || len(w.Fields) == 0 {
 		return 0
 	}
 
@@ -141,7 +204,8 @@ func (w *VectorField) Key(e *input.Event) int {
 		return 0
 	}
 
-	for _, field := range w.fields {
+	for i := range w.Fields {
+		field := &w.Fields[i]
 		if !field.Enabled() || !field.Visible() {
 			return 0
 		}
@@ -149,19 +213,20 @@ func (w *VectorField) Key(e *input.Event) int {
 
 	switch {
 	case input.KeysymIs(e.Keysym, "c"):
-		parts := make([]string, len(w.fields))
-		for i, field := range w.fields {
-			parts[i] = strconv.FormatFloat(field.Value, 'g', -1, 64)
+		parts := make([]string, len(w.Fields))
+		for i := range w.Fields {
+			parts[i] = strconv.FormatFloat(w.Fields[i].Value, 'g', -1, 64)
 		}
 
 		ctx.Clipboard.Set("[" + strings.Join(parts, ", ") + "]")
 	case input.KeysymIs(e.Keysym, "v"):
-		vals := parseVector(ctx.Clipboard.Get(), len(w.fields))
-		if len(vals) != len(w.fields) {
+		vals := parseVector(ctx.Clipboard.Get(), len(w.Fields))
+		if len(vals) != len(w.Fields) {
 			return 1
 		}
 
-		for i, field := range w.fields {
+		for i := range w.Fields {
+			field := &w.Fields[i]
 			if field.ClampValue(vals[i]) != field.Value {
 				rasm.RecordUndo(w, rasm.UndoNumbers)
 				w.SetValues(vals)
@@ -176,9 +241,17 @@ func (w *VectorField) Key(e *input.Event) int {
 	return 1
 }
 
+func (w *VectorField) axisItem(rd *rasm.Renderer, _, child, _ *rasm.Base, item flex.Item) flex.Item {
+	if child == &w.Title.Base {
+		item.Margin.Bottom = rd.SpaceY()
+	}
+
+	return item
+}
+
 func (w *VectorField) notify() {
-	if w.onChange != nil {
-		w.onChange(w.Values())
+	if w.OnChange != nil {
+		w.OnChange(w.Values())
 	}
 }
 

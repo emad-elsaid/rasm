@@ -13,6 +13,14 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New(Opt{}, panel.New("Scene", panel.Opt{}, text.New("Scene", text.Opt{})))
+		return rasm.Init(
+			&Sidebar{
+				Content: []rasm.Widget{
+					rasm.Init(
+						&panel.Panel{Title: "Scene", Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Scene"})}},
+					),
+				},
+			},
+		)
 	})
 }

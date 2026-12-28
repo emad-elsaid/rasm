@@ -11,6 +11,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New([]Run{{Text: "Bold", Bold: true}, {Text: " and plain"}}, Opt{})
+		return rasm.Init(&Richtext{Runs: []Run{{Text: "Bold", Bold: true}, {Text: " and plain"}}})
 	})
 }

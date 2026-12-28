@@ -6,14 +6,34 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
 func TestGrid_Arrange(t *testing.T) {
+	t.Run("reset columns on redraw", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		g := rasm.Init(&Grid{Columns: 1, Content: []rasm.Widget{&text.Text{Text: "a"}, &text.Text{Text: "b"}}})
+		_, h := rasm.Natural(g, rd)
+		rasm.Arrange(g, 0, 0, 100, h, rd)
+		require.Greater(t, g.ChildBase(1).Y, g.ChildBase(0).Y)
+
+		g.Columns = 0
+		g.Redraw()
+
+		_, reset := rasm.Natural(g, rd)
+		require.Less(t, reset, h)
+		rasm.Arrange(g, 0, 0, 100, h, rd)
+		require.Equal(t, g.ChildBase(0).Y, g.ChildBase(1).Y)
+		require.Greater(t, g.ChildBase(1).X, g.ChildBase(0).X)
+	})
+
 	t.Run("Scaled defaults and pixel overrides", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		g := New(Opt{}, text.New("a", text.Opt{}), text.New("b", text.Opt{}))
+		g := rasm.Init(
+			&Grid{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "a"}), rasm.Init(&text.Text{Text: "b"})}},
+		)
 		g.SetPaddingUnits(0.25)
 		g.SetSpacingUnits(0.125)
 
@@ -35,11 +55,11 @@ func TestGrid_Arrange(t *testing.T) {
 	})
 
 	t.Run("Adjacent columns share half-pixel boundaries", func(t *testing.T) {
-		g := New(Opt{Columns: new(12)})
-		g.SetSpacing(0)
+		g := rasm.Init(&Grid{Columns: 12})
+		g.SetSpacing(flex.NoGap)
 
 		for range 12 {
-			g.Add(text.New("x", text.Opt{}))
+			g.Add(rasm.Init(&text.Text{Text: "x"}))
 		}
 
 		rasm.Arrange(g, 0, 0, 103, 30, rasm.NewRenderer())
@@ -55,11 +75,11 @@ func TestGrid_Arrange(t *testing.T) {
 	})
 
 	t.Run("Last column reaches the parent edge", func(t *testing.T) {
-		g := New(Opt{Columns: new(7)})
-		g.SetSpacing(0)
+		g := rasm.Init(&Grid{Columns: 7})
+		g.SetSpacing(flex.NoGap)
 
 		for range 7 {
-			g.Add(text.New("x", text.Opt{}))
+			g.Add(rasm.Init(&text.Text{Text: "x"}))
 		}
 
 		rasm.Arrange(g, 0, 0, 113.5, 30, rasm.NewRenderer())
@@ -67,10 +87,10 @@ func TestGrid_Arrange(t *testing.T) {
 	})
 
 	rd := rasm.NewRenderer()
-	g := New(Opt{}) // init sets columns 2
+	g := rasm.Init(&Grid{}) // init sets columns 2
 	require.Equal(t, 2, g.Columns)
 
-	a, b, c := text.New("a", text.Opt{}), text.New("b", text.Opt{}), text.New("c", text.Opt{})
+	a, b, c := rasm.Init(&text.Text{Text: "a"}), rasm.Init(&text.Text{Text: "b"}), rasm.Init(&text.Text{Text: "c"})
 	g.Add(a)
 	g.Add(b)
 

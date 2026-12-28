@@ -36,8 +36,14 @@ func noiseNode() *graphnode.GraphNode {
 	factor.Set(t.Marble)
 
 	control := func(label string, value *float64, high float64, digits int) *slider.Slider {
-		return slider.New(label, *value, slider.Opt{
-			Min: new(0.0), Max: &high, Precision: &digits,
+		return rasm.Init(&slider.Slider{
+			Label:     label,
+			Value:     *value,
+			Vmin:      0.0,
+			HasMin:    true,
+			Vmax:      high,
+			HasMax:    true,
+			Precision: digits,
 			OnChange: func(v float64) {
 				*value = v
 
@@ -46,12 +52,18 @@ func noiseNode() *graphnode.GraphNode {
 		})
 	}
 
-	return graphnode.New("Noise Texture", graphnode.Opt{
-		Width: 204, Color: &colors.Color{.4, .32, .55, 1},
-		Outputs: []graphnode.Socket{factor.Socket},
-		Body: column.New(column.Opt{}, control("Scale", &t.Scale, 12, 2),
-			control("Detail", &t.Detail, 8, 0),
-			control("Roughness", &t.Roughness, 1, 2)),
+	return rasm.Init(&graphnode.GraphNode{
+		Label:        "Noise Texture",
+		InitialWidth: 204,
+		Color:        colors.Color{.4, .32, .55, 1},
+		Outputs:      []graphnode.Socket{factor.Socket},
+		Content: rasm.Init(&column.Column{
+			Content: []rasm.Widget{
+				control("Scale", &t.Scale, 12, 2),
+				control("Detail", &t.Detail, 8, 0),
+				control("Roughness", &t.Roughness, 1, 2),
+			},
+		}),
 	})
 }
 
@@ -72,23 +84,30 @@ func rampNode() *graphnode.GraphNode {
 		color.Set(&palette)
 	}
 
-	ramp = colorramp.New([]colorramp.ColorStop{
-		{Pos: 0, Color: colors.Color{.13, .075, .2, 1}},
-		{Pos: .265, Color: colors.Color{.34, .16, .37, 1}},
-		{Pos: .53, Color: colors.Color{.91, .275, .13, 1}},
-		{Pos: .765, Color: colors.Color{1, .56, .22, 1}},
-		{Pos: 1, Color: colors.Color{1, .9, .68, 1}},
-	}, colorramp.Opt{OnChange: publish})
+	ramp = rasm.Init(&colorramp.ColorRamp{
+		Initial: []colorramp.ColorStop{
+			{Pos: 0, Color: colors.Color{.13, .075, .2, 1}},
+			{Pos: .265, Color: colors.Color{.34, .16, .37, 1}},
+			{Pos: .53, Color: colors.Color{.91, .275, .13, 1}},
+			{Pos: .765, Color: colors.Color{1, .56, .22, 1}},
+			{Pos: 1, Color: colors.Color{1, .9, .68, 1}},
+		},
+		OnChange: publish,
+	})
 	publish(nil)
 
-	return graphnode.New("Color Ramp", graphnode.Opt{
-		Width: 224, Location: [2]float64{14, 200}, Color: &colors.Color{.65, .33, .17, 1},
-		Outputs: []graphnode.Socket{color.Socket}, Body: ramp,
+	return rasm.Init(&graphnode.GraphNode{
+		Label:        "Color Ramp",
+		InitialWidth: 224,
+		Location:     [2]float64{14, 200},
+		Color:        colors.Color{.65, .33, .17, 1},
+		Outputs:      []graphnode.Socket{color.Socket},
+		Content:      ramp,
 	})
 }
 
 func previewNode() *graphnode.GraphNode {
-	m := material.New()
+	m := rasm.Init(&material.Material{})
 	color := nodeeditor.Input("Base Color", m.SetPalette)
 
 	color.Type = "color"
@@ -97,19 +116,23 @@ func previewNode() *graphnode.GraphNode {
 
 	factor.Type = "float"
 
-	return graphnode.New("Material Preview", graphnode.Opt{
-		Width: 218, Location: [2]float64{306, 42}, Color: &colors.Color{.21, .42, .36, 1},
-		Inputs: []graphnode.Socket{factor, color},
-		Body:   m,
+	return rasm.Init(&graphnode.GraphNode{
+		Label:        "Material Preview",
+		InitialWidth: 218,
+		Location:     [2]float64{306, 42},
+		Color:        colors.Color{.21, .42, .36, 1},
+		Inputs:       []graphnode.Socket{factor, color},
+		Content:      m,
 	})
 }
 
 func newEditor() *nodeeditor.NodeEditor {
 	noise, ramp, preview := noiseNode(), rampNode(), previewNode()
-	editor := nodeeditor.New(nodeeditor.Opt{
+	editor := rasm.Init(&nodeeditor.NodeEditor{
 		Events: true,
 		Links:  []nodeeditor.NodeLink{{From: noise, To: preview}, {From: ramp, To: preview, In: 1}},
-	}, noise, ramp, preview)
+		Nodes:  []*graphnode.GraphNode{noise, ramp, preview},
+	})
 	compact := false
 
 	rasm.On(editor, rasm.Handlers{Configure: func(_ rasm.Widget, w, h int) {

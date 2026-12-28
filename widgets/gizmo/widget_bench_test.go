@@ -11,6 +11,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New(Transform{}, Opt{Mode: Bounds, Size: [3]float64{120, 80}})
+		return rasm.Init(&Gizmo{Value: Transform{}, Mode: Bounds, Size: [3]float64{120, 80}})
 	})
 }

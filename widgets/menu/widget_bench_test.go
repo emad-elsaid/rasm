@@ -13,6 +13,6 @@ func BenchmarkWidget(b *testing.B) {
 	actions := []rasm.MenuItem{{Text: "Open", Enabled: 1}, {Text: "Save", Enabled: 1}}
 
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New(actions, Opt{})
+		return rasm.Init(&Menu{Items: actions})
 	})
 }

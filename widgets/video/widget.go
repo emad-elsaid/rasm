@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"math"
+	"runtime"
 	"time"
 	"weak"
 
@@ -28,68 +29,60 @@ import (
 type Video struct {
 	rasm.Base
 	rasm.ImageData
+	Source         io.ReadSeeker // Init passes the reader to the player and clears this field.
+	Paused, Repeat bool          // Initial playback settings for Source.
+	PosterPath     string        // Initial fallback image for Source.
+	OnState        func(int)
+	OnEnded        func()
+
 	player weak.Pointer[Player]
-	meta   videoMeta
 }
 
-// videoMeta retains playback options even when no source is available.
-type videoMeta struct {
-	autoplay bool
-	loop     bool
-	poster   string
+// Init binds the video at its final address.
+func (v *Video) Init() {
+	if v.Widget() != nil {
+		return
+	}
+
+	rasm.InitBase(v, &v.ImageData)
+
+	player := OpenReader(v.Source)
+
+	v.Source = nil
+	v.SetVideo(player, v.ImageFit)
+
+	if player == nil {
+		return
+	}
+
+	player.paused, player.loop = v.Paused, v.Repeat
+	if v.PosterPath != "" {
+		player.SetPoster(v.PosterPath)
+	}
+
+	owner := weak.Make(v)
+
+	player.SetListener(func(p *Player, state int) {
+		view := owner.Value()
+		if view == nil || view.Video() != p {
+			return
+		}
+
+		if view.OnState != nil {
+			view.OnState(state)
+		}
+
+		if state == Ended && view.OnEnded != nil && view.Video() == p {
+			view.OnEnded()
+		}
+	})
+	player.changed()
+	runtime.KeepAlive(v)
 }
 
-// New displays a seekable H.264 MP4; keep src open until playback is no longer needed.
-func New(src io.ReadSeeker, o Opt) *Video {
-	widget := &Video{}
-	rasm.InitBase(widget, &widget.ImageData)
-	o.Apply(widget)
-
-	autoplay := true
-	if o.Autoplay != nil {
-		autoplay = *o.Autoplay
-	}
-
-	meta := videoMeta{
-		autoplay: autoplay, loop: o.Loop, poster: o.Poster,
-	}
-	player := OpenReader(src)
-
-	if player != nil {
-		meta.configure(player, o)
-	}
-
-	widget.SetVideo(player, image.ParseFit(o.Fit))
-
-	widget.meta = meta
-
-	return widget
-}
-
-func (meta *videoMeta) configure(player *Player, o Opt) {
-	if o.OnState != nil || o.OnEnded != nil {
-		player.SetListener(func(_ *Player, state int) {
-			if o.OnState != nil {
-				o.OnState(state)
-			}
-
-			if state == Ended && o.OnEnded != nil {
-				o.OnEnded()
-			}
-		})
-	}
-
-	if meta.autoplay {
-		player.Play()
-	} else {
-		player.Pause()
-	}
-
-	player.SetLoop(meta.loop)
-
-	if meta.poster != "" {
-		player.SetPoster(meta.poster)
-	}
+// Destroy releases the displayed player without interrupting other views.
+func (v *Video) Destroy() {
+	v.SetVideo(nil, v.ImageFit)
 }
 
 // SetVideo borrows a player and sets how its frames fit the widget.
@@ -127,7 +120,7 @@ func (v *Video) Video() *Player {
 
 // Loop reports whether looping was requested.
 func (v *Video) Loop() bool {
-	return v != nil && v.meta.loop
+	return v != nil && v.Repeat
 }
 
 // Poster returns the configured poster path.
@@ -136,7 +129,7 @@ func (v *Video) Poster() string {
 		return ""
 	}
 
-	return v.meta.poster
+	return v.PosterPath
 }
 
 // Fit returns the object-fit name used for drawing.
@@ -150,7 +143,7 @@ func (v *Video) Fit() string {
 
 // Autoplay reports whether playback was requested on open.
 func (v *Video) Autoplay() bool {
-	return v != nil && v.meta.autoplay
+	return v != nil && !v.Paused
 }
 
 // Measure uses the source size or 300 by 150 pixels if unavailable.

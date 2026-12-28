@@ -2,7 +2,7 @@
 
 package rasm
 
-// Component is a reusable widget part initialized by its owning constructor.
+// Component is a reusable widget part bound by InitBase.
 type Component interface{ AttachTo(owner *Base) }
 
 func collapsed(n *Base) bool {

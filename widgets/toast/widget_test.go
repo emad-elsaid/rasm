@@ -6,13 +6,46 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
-func TestNew(t *testing.T) {
+func TestToast_Init(t *testing.T) {
+	t.Run("mounted button keeps its owner", func(t *testing.T) {
+		w := &Toast{}
+		button := w.Child(1)
+		s := coretest.New(button, 100, 50)
+
+		defer s.Close()
+
+		require.Panics(t, w.Init)
+		require.Same(t, s.Ctx, button.BaseWidget().Ctx())
+		require.Nil(t, button.BaseWidget().Parent())
+	})
+
+	t.Run("wrapping changes the control height", func(t *testing.T) {
+		w := &Toast{Message: text.Text{Text: "Saved", Wrap: true}}
+		s := coretest.New(w, 180, 160)
+
+		defer s.Close()
+
+		s.Frame()
+
+		height := w.Message.H
+		require.Equal(t, height, w.closeButton.H)
+
+		w.Message.Text = "The project has been saved in the selected directory."
+		w.Redraw()
+		s.Frame()
+		require.Greater(t, w.Message.H, height)
+		require.Equal(t, w.Message.H, w.closeButton.H)
+		require.Less(t, w.closeButton.H, w.H)
+	})
+
 	t.Run("default lifetime starts on display", func(t *testing.T) {
-		w := New("Saved", Opt{})
+		w := rasm.Init(&Toast{Message: text.Text{Text: "Saved"}})
 		s := coretest.New(w, 360, 100)
 
 		defer s.Close()
@@ -29,7 +62,7 @@ func TestNew(t *testing.T) {
 
 	t.Run("restart and resize", func(t *testing.T) {
 		count := 0
-		w := New("Saved", Opt{Duration: time.Second, OnDismiss: func() { count++ }})
+		w := rasm.Init(&Toast{Message: text.Text{Text: "Saved"}, Duration: time.Second, OnDismiss: func() { count++ }})
 		s := coretest.New(w, 360, 100)
 
 		defer s.Close()
@@ -53,7 +86,7 @@ func TestNew(t *testing.T) {
 
 	t.Run("manual dismissal", func(t *testing.T) {
 		count := 0
-		w := New("Offline", Opt{Duration: -1, OnDismiss: func() { count++ }})
+		w := rasm.Init(&Toast{Message: text.Text{Text: "Offline"}, Duration: -1, OnDismiss: func() { count++ }})
 		s := coretest.New(w, 360, 100)
 
 		defer s.Close()
@@ -63,7 +96,14 @@ func TestNew(t *testing.T) {
 		s.Frame()
 		require.True(t, w.Visible())
 
-		closeButton := w.ChildBase(0).ChildBase(1)
+		require.Same(t, &w.Message, w.Child(0))
+		require.Same(t, &w.closeButton, w.Child(1))
+
+		closeButton := w.ChildBase(1)
+		w.SetEnabled(false)
+		s.Click(closeButton.X+5, closeButton.Y+5, 0)
+		require.True(t, w.Visible())
+		w.SetEnabled(true)
 		s.Click(closeButton.X+5, closeButton.Y+5, 0)
 		s.Frame()
 		require.False(t, w.Visible())
@@ -72,5 +112,68 @@ func TestNew(t *testing.T) {
 		w.Show("Online")
 		s.Frame()
 		require.True(t, w.Visible())
+	})
+}
+
+func TestToast_Frame(t *testing.T) {
+	t.Run("disable the timer while hidden", func(t *testing.T) {
+		w := &Toast{Duration: time.Second}
+		s := coretest.New(w, 360, 100)
+
+		defer s.Close()
+
+		s.Frame()
+		w.SetVisible(false)
+
+		w.Duration = -1
+		w.Redraw()
+		s.Advance(2 * time.Second)
+		s.Frame()
+
+		w.Duration = time.Second
+		w.SetVisible(true)
+		w.Redraw()
+		s.Frame()
+		require.True(t, w.Visible())
+		s.Advance(time.Second)
+		s.Frame()
+		require.False(t, w.Visible())
+	})
+
+	t.Run("redraw shortens the current lifetime", func(t *testing.T) {
+		w := &Toast{Duration: time.Minute}
+		s := coretest.New(w, 360, 100)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Advance(time.Second)
+
+		w.Duration = 2 * time.Second
+		w.Redraw()
+		s.Frame()
+		require.True(t, w.Visible())
+		s.Advance(time.Second)
+		s.Frame()
+		require.False(t, w.Visible())
+	})
+
+	t.Run("enable a timer on a visible toast", func(t *testing.T) {
+		w := &Toast{Duration: -1}
+		s := coretest.New(w, 360, 100)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Advance(time.Minute)
+
+		w.Duration = 0
+
+		s.Ctx.Redraw()
+		s.Frame()
+		require.True(t, w.Visible())
+		s.Advance(5 * time.Second)
+		s.Frame()
+		require.False(t, w.Visible())
 	})
 }

@@ -4,6 +4,7 @@
 package waveform
 
 import (
+	"cmp"
 	"math"
 	"slices"
 
@@ -17,27 +18,29 @@ import (
 // Waveform displays one audio channel with an optional playhead.
 type Waveform struct {
 	rasm.Base
-	samples      []float32
-	color        [4]uint8
-	onSeek       func(float64)
+	Samples []float32 // Init copies and clears this input. Use SetSamples to replace the channel.
+	Color   [4]uint8
+	OnSeek  func(float64)
+
+	channel      []float32
 	cursor       float64
 	peaks        [][2]float32
 	width, first int
 	lastX        int
 }
 
-// New copies normalized samples in playback order and starts with the cursor hidden.
-func New(samples []float32, o Opt) *Waveform {
-	if o.Color == [4]uint8{} {
-		o.Color = [4]uint8{81, 208, 202, 255}
+// Init binds the waveform at its final address.
+func (w *Waveform) Init() {
+	if w.Widget() != nil {
+		return
 	}
 
-	w := &Waveform{color: o.Color, onSeek: o.OnSeek, cursor: math.NaN()}
 	rasm.InitBase(w)
-	o.Apply(w)
-	w.SetSamples(samples)
 
-	return w
+	w.cursor = math.NaN()
+	w.SetSamples(w.Samples)
+
+	w.Samples = nil
 }
 
 // WidgetInfo enables captured scrubbing across the full clip.
@@ -52,13 +55,13 @@ func (*Waveform) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // SetSamples copies the channel, clipping to [-1,1] and replacing NaN with silence.
 func (w *Waveform) SetSamples(samples []float32) {
-	w.samples = slices.Clone(samples)
-	for i, v := range w.samples {
+	w.channel = make([]float32, len(samples))
+	for i, v := range samples {
 		if math.IsNaN(float64(v)) {
 			v = 0
 		}
 
-		w.samples[i] = scalar.Clamp(v, -1, 1)
+		w.channel[i] = scalar.Clamp(v, -1, 1)
 	}
 
 	w.width = 0
@@ -86,8 +89,8 @@ func (w *Waveform) Drag(e *input.Event) int {
 	w.lastX = e.X
 	w.SetCursor(float64(float32(e.X)-w.LayoutRect.Xmin) / float64(max(1, w.LayoutRect.W())))
 
-	if w.onSeek != nil {
-		w.onSeek(w.cursor)
+	if w.OnSeek != nil {
+		w.OnSeek(w.cursor)
 	}
 
 	return 1
@@ -122,7 +125,7 @@ func (w *Waveform) Draw(rd *rasm.Renderer) {
 		}
 	}
 
-	if len(w.samples) > 0 {
+	if len(w.channel) > 0 {
 		w.trace(rd)
 	}
 
@@ -148,15 +151,17 @@ func (w *Waveform) trace(rd *rasm.Renderer) {
 		return float32(w.Y + int((1-v)*float32(w.H-1)/2+0.5))
 	}
 
+	tint := cmp.Or(w.Color, [4]uint8{81, 208, 202, 255})
+
 	var prev float32
 
 	for i, p := range w.peaks {
 		x := float32(w.X + first + i)
 		top, bottom := row(p[1]), row(p[0])
-		rd.Fill(x, top, 1, bottom-top+1, w.color)
+		rd.Fill(x, top, 1, bottom-top+1, tint)
 
-		if i > 0 && len(w.samples) <= w.W && prev != top {
-			rd.R.Line(x-0.5, prev+0.5, x+0.5, top+0.5, 1, colors.RGBA(w.color))
+		if i > 0 && len(w.channel) <= w.W && prev != top {
+			rd.R.Line(x-0.5, prev+0.5, x+0.5, top+0.5, 1, colors.RGBA(tint))
 		}
 
 		prev = bottom
@@ -168,14 +173,14 @@ func (w *Waveform) envelope(first, last int) {
 	w.peaks = slices.Grow(w.peaks[:0], last-first)[:last-first]
 
 	index := func(x int) int {
-		return int(int64(x) * int64(len(w.samples)) / int64(w.W))
+		return int(int64(x) * int64(len(w.channel)) / int64(w.W))
 	}
 
 	for i := range w.peaks {
-		if len(w.samples) < w.W {
-			at := float64(first+i) * float64(len(w.samples)-1) / float64(w.W-1)
+		if len(w.channel) < w.W {
+			at := float64(first+i) * float64(len(w.channel)-1) / float64(w.W-1)
 			j := int(at)
-			a, b := w.samples[j], w.samples[min(j+1, len(w.samples)-1)]
+			a, b := w.channel[j], w.channel[min(j+1, len(w.channel)-1)]
 			v := a + (b-a)*float32(at-float64(j))
 
 			w.peaks[i] = [2]float32{v, v}
@@ -185,8 +190,8 @@ func (w *Waveform) envelope(first, last int) {
 
 		start, end := index(first+i), index(first+i+1)
 
-		lo, hi := w.samples[start], w.samples[start]
-		for _, v := range w.samples[start+1 : end] {
+		lo, hi := w.channel[start], w.channel[start]
+		for _, v := range w.channel[start+1 : end] {
 			lo, hi = min(lo, v), max(hi, v)
 		}
 

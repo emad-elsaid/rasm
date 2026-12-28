@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/stretchr/testify/require"
 )
@@ -21,7 +22,7 @@ func TestFireball_Tick(t *testing.T) {
 		{"TickWhilePaused", time.Second, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			f := New()
+			f := rasm.Init(&Fireball{})
 			s := coretest.New(f, 32, 24)
 
 			defer s.Close()

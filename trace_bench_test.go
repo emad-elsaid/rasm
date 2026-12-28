@@ -16,17 +16,18 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/meter"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 )
 
 func BenchmarkFrame(b *testing.B) {
 	b.Run("Idle", func(b *testing.B) {
-		benchFrames(b, button.New("Idle", button.Opt{}), nil)
+		benchFrames(b, rasm.Init(&button.Button{Caption: text.Text{Text: "Idle"}}), nil)
 	})
 	b.Run("Buttons1000", func(b *testing.B) {
-		root := column.New(column.Opt{})
+		root := rasm.Init(&column.Column{})
 		for range 1000 {
-			root.Add(button.New("Item", button.Opt{}))
+			root.Add(rasm.Init(&button.Button{Caption: text.Text{Text: "Item"}}))
 		}
 
 		benchFrames(b, root, func(ctx *rasm.Context, _ int) {
@@ -36,12 +37,12 @@ func BenchmarkFrame(b *testing.B) {
 		})
 	})
 	b.Run("Depth64", func(b *testing.B) {
-		leaf := button.New("Depth", button.Opt{})
+		leaf := rasm.Init(&button.Button{Caption: text.Text{Text: "Depth"}})
 
 		var root rasm.Widget = leaf
 
 		for range 64 {
-			root = column.New(column.Opt{}, root)
+			root = rasm.Init(&column.Column{Content: []rasm.Widget{root}})
 		}
 
 		benchFrames(b, root, func(_ *rasm.Context, _ int) { leaf.Relayout() })
@@ -52,11 +53,11 @@ func BenchmarkFrame(b *testing.B) {
 			items[j] = "List item"
 		}
 
-		w := list.New(items, 0, list.Opt{Rows: 10})
+		w := rasm.Init(&list.List{Items: items, Rows: 10})
 		benchFrames(b, w, func(ctx *rasm.Context, j int) { ctx.Wheel(w.X+5, w.Y+5, 2*(j%2)-1, 0) })
 	})
 	b.Run("Typing", func(b *testing.B) {
-		w := textarea.New("Draft", textarea.Opt{})
+		w := rasm.Init(&textarea.Textarea{Text: "Draft"})
 		benchFrames(b, w, func(ctx *rasm.Context, j int) {
 			ctx.Focus = &w.Base
 			if j%2 == 0 {
@@ -67,26 +68,28 @@ func BenchmarkFrame(b *testing.B) {
 		})
 	})
 	b.Run("Menu", func(b *testing.B) {
-		w := dropdown.New("Pick", []string{"one", "two", "three"}, "one", dropdown.Opt{})
+		w := rasm.Init(&dropdown.Dropdown{Label: "Pick", Items: []string{"one", "two", "three"}, Initial: "one"})
 		benchFrames(b, w, func(ctx *rasm.Context, _ int) {
 			ctx.Popups.CloseAll()
 			w.Activate()
 		})
 	})
 	b.Run("Move", func(b *testing.B) {
-		root := column.New(column.Opt{}, button.New("Move", button.Opt{}))
+		root := rasm.Init(
+			&column.Column{Content: []rasm.Widget{rasm.Init(&button.Button{Caption: text.Text{Text: "Move"}})}},
+		)
 		benchFrames(b, root, func(_ *rasm.Context, j int) { root.SetPadding(j%2 + 1) })
 	})
 	b.Run("Dashboard", benchDashboard)
 }
 
 func benchDashboard(b *testing.B) {
-	root := column.New(column.Opt{})
+	root := rasm.Init(&column.Column{})
 
 	var meters [12]*meter.Meter
 
 	for j := range meters {
-		meters[j] = meter.New(0, meter.Opt{})
+		meters[j] = rasm.Init(&meter.Meter{})
 		root.Add(meters[j])
 	}
 

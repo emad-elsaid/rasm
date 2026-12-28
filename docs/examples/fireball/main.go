@@ -6,6 +6,7 @@ package main
 import (
 	_ "embed"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/docs/examples/fireball/fireball"
@@ -14,10 +15,8 @@ import (
 
 // #region fireball
 func main() {
-	fire := fireball.New()
-	root := split.New(fire, fire.Controls(), split.Opt{
-		Factor: new(.64),
-	})
+	fire := rasm.Init(&fireball.Fireball{})
+	root := rasm.Init(&split.Split{Left: fire, Right: fire.Controls(), InitialRatio: .64})
 
 	window := app.New().NewWindowWith(
 		"fireball", [2]int{720, 420}, app.Opts{}, root,

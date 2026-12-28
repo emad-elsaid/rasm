@@ -25,7 +25,7 @@ const (
 )
 
 func buildScene() demoscene.Scene {
-	return demoscene.Build(column.New(column.Opt{}))
+	return demoscene.Build(rasm.Init(&column.Column{}))
 }
 
 func renderCPU(r *gpu.Raster, root *column.Column) {
@@ -249,7 +249,7 @@ func showFrame(dst *gpu.Raster, timeout time.Duration) {
 
 	// The window's own context is an opaque empty column, so its frame loop
 	// never repaints over the stream pixels copied in.
-	empty := column.New(column.Opt{})
+	empty := rasm.Init(&column.Column{})
 	windowCtx := rasm.NewContext(empty)
 	windowCtx.SetAnimations(false)
 

@@ -12,6 +12,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New("Options", Opt{}, text.New("Scene", text.Opt{}))
+		return rasm.Init(&Popover{Text: "Options", Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Scene"})}})
 	})
 }

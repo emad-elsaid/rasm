@@ -1,7 +1,7 @@
 # Virtual list
 
-`virtuallist.New(count, build, opt)` mounts visible rows and caches their
-measured heights. Return a fresh, detached widget each time `build` runs.
+`virtuallist.VirtualList` mounts visible rows and caches their measured heights.
+Return a fresh, detached widget each time `Build` runs.
 
 ## Example
 
