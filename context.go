@@ -1853,6 +1853,11 @@ func (ctx *Context) mountNodes(n *Base, pending []*anim.Player) []*anim.Player {
 	}
 
 	if n.Has(CapBorrowedBody) {
+		// Moving a borrower can evict its body's wake from the old minimum.
+		for _, child := range n.Kids {
+			walkFrames(child, func(listener *Base) { ctx.trackFrame(listener) })
+		}
+
 		return pending
 	}
 
@@ -2033,20 +2038,39 @@ func (ctx *Context) unmountTree(n *Base, next *Context) {
 }
 
 func (ctx *Context) pauseVirtualFrames(n *Base) {
-	if ctx.virtualTime() && ctx.hasFrameListeners {
-		pauseFrameWakes(n, ctx.Now())
+	if !ctx.virtualTime() || !ctx.hasFrameListeners {
+		return
 	}
-}
 
-func pauseFrameWakes(n *Base, now time.Time) {
-	if c := n.frame; c != nil && !c.wakeAt.IsZero() {
+	now := ctx.Now()
+
+	walkFrames(n, func(listener *Base) {
+		c := listener.frame
+		if c.wakeAt.IsZero() {
+			return
+		}
+
 		c.remaining = max(c.wakeAt.Sub(now), 0)
 		c.wantFrame = c.wantFrame || c.remaining == 0
 		c.wakeAt = time.Time{}
+	})
+}
+
+func walkFrames(n *Base, visit func(*Base)) {
+	if n == nil {
+		return
+	}
+
+	if n.frame != nil {
+		visit(n)
+	}
+
+	if n.Has(CapBorrowedBody) {
+		return
 	}
 
 	for _, child := range n.Kids {
-		pauseFrameWakes(child, now)
+		walkFrames(child, visit)
 	}
 }
 
@@ -2165,35 +2189,16 @@ func (ctx *Context) frameNodes() []*Base {
 		return nil
 	}
 
-	var (
-		nodes []*Base
-		walk  func(*Base)
-	)
+	var nodes []*Base
 
-	walk = func(n *Base) {
-		if n == nil {
-			return
-		}
-
-		if n.frame != nil {
-			nodes = append(nodes, n)
-		}
-
-		if n.Has(CapBorrowedBody) {
-			return
-		}
-
-		for _, child := range n.Kids {
-			walk(child)
-		}
-	}
-	walk(ctx.Root)
-	walk(ctx.Header())
-	walk(ctx.touch.layer)
-	walk(ctx.HoverLayer())
+	collect := func(n *Base) { nodes = append(nodes, n) }
+	walkFrames(ctx.Root, collect)
+	walkFrames(ctx.Header(), collect)
+	walkFrames(ctx.touch.layer, collect)
+	walkFrames(ctx.HoverLayer(), collect)
 
 	for _, popup := range ctx.Popups.items {
-		walk(popup)
+		walkFrames(popup, collect)
 	}
 
 	ctx.hasFrameListeners = len(nodes) > 0

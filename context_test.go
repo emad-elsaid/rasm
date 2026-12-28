@@ -1153,11 +1153,66 @@ func TestContext_Now(t *testing.T) {
 	require.False(t, now.After(time.Now()))
 }
 
-type wakeProbe struct{ Base }
+type wakeProbe struct {
+	Base
+	frames int
+}
 
-func (*wakeProbe) Frame() {}
+func (n *wakeProbe) Frame() {
+	n.frames++
+}
 
 func TestContext_RefreshFrameWake(t *testing.T) {
+	for _, delay := range []time.Duration{0, -time.Second} {
+		t.Run("immediate while paused "+delay.String(), func(t *testing.T) {
+			probe := new(wakeProbe)
+			child := InitBase(probe)
+			ctx := NewContext(newTestStack(child))
+
+			defer ctx.Free()
+
+			ctx.SetHost(&virtualTimerHost{now: time.Unix(0, 0)})
+
+			child.W, child.H = 10, 10
+
+			ctx.updateFrames()
+			require.Equal(t, 1, probe.frames)
+
+			child.RequestFrame(time.Hour)
+			ctx.Root.Remove(child)
+			child.RequestFrame(delay)
+			require.True(t, ctx.Root.Add(child))
+			ctx.updateFrames()
+			require.Equal(t, 2, probe.frames)
+			require.Equal(t, time.Hour, ctx.nextFrameWake().Sub(ctx.Now()))
+		})
+	}
+
+	t.Run("moving a borrower keeps the owner's wake", func(t *testing.T) {
+		child := InitBase(new(wakeProbe))
+		body := newTestStack(child).BaseWidget()
+		other := newTestStack()
+		ctx := NewContext(newTestStack(body, other))
+
+		defer ctx.Free()
+
+		ctx.SetHost(&virtualTimerHost{now: time.Unix(0, 0)})
+		child.RequestFrame(time.Hour)
+
+		panel := newTestStack().BaseWidget()
+
+		panel.Meta.Caps |= CapBorrowedBody
+
+		panel.Kids = []*Base{body}
+		body.Parent = panel
+		require.True(t, ctx.Root.Add(panel))
+
+		require.True(t, other.Add(panel))
+		require.Equal(t, ctx.Now().Add(time.Hour), ctx.nextFrameWake())
+		ctx.refreshFrameWake()
+		require.Equal(t, ctx.Now().Add(time.Hour), ctx.nextFrameWake())
+	})
+
 	t.Run("move between virtual clocks", func(t *testing.T) {
 		child := InitBase(new(wakeProbe))
 		parent := newTestStack(child)
