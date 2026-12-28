@@ -2053,7 +2053,7 @@ func (ctx *Context) pauseVirtualFrames(n *Base) {
 
 	walkFrames(n, nil, func(listener *Base) {
 		c := listener.frame
-		if c.wakeAt.IsZero() {
+		if !c.virtual || c.wakeAt.IsZero() {
 			return
 		}
 

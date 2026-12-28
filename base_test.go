@@ -383,6 +383,31 @@ func TestBase_Relayout(t *testing.T) {
 }
 
 func TestBase_Free(t *testing.T) {
+	t.Run("Detached schedules a retained child's first wall-clock frame", func(t *testing.T) {
+		child := InitBase(new(wakeProbe))
+
+		child.Retained = true
+
+		parent := &detachFixture{
+			detach:   func(*Base) {},
+			detached: func(*Base) { child.RequestFrame(time.Hour) },
+		}
+		InitBase(parent, parent.Component())
+
+		subtree := newTestStack(child)
+		parent.Add(subtree)
+
+		ctx := NewContext(parent)
+		defer ctx.Free()
+
+		host := &virtualTimerHost{now: time.Unix(0, 0)}
+		ctx.SetHost(host)
+		subtree.Free()
+		require.True(t, parent.Add(child))
+		require.Len(t, host.timers, 1)
+		require.InDelta(t, time.Hour, host.timers[0].delay, float64(time.Second))
+	})
+
 	t.Run("freeing the outgoing header preserves its replacement", func(t *testing.T) {
 		ctx := NewContext(newTestStack())
 		defer ctx.Free()
