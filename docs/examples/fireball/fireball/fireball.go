@@ -26,6 +26,7 @@ var fireShader string // shared: every fireball compiles the same embedded shade
 // Fireball owns the flame parameters and animation clock.
 type Fireball struct {
 	rasm.Base
+	children           rasm.Container
 	message            text.Text
 	timer              rasm.Timer
 	last               time.Time
@@ -42,8 +43,8 @@ func New() *Fireball {
 		brightness:  1,
 		hue:         30,
 	}
-	rasm.InitBase(f)
-	f.message.InitCaption(&f.Base)
+	rasm.InitBase(f, f.children.Component())
+	f.message.InitCaption(&f.children)
 
 	return f
 }

@@ -20,7 +20,7 @@ import (
 // Viewport lays out, scrolls and selects rows supplied by the owning widget.
 type Viewport struct {
 	base        *rasm.Base
-	labels      []*text.Text
+	labels      rasm.ChildList
 	model       rowModel
 	editable    *Editable
 	Rows        int
@@ -43,9 +43,10 @@ type rowModel interface {
 	DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]uint8)
 }
 
-// For binds a single-selection viewport to its owner.
-func For(base *rasm.Base, m rowModel) Viewport {
-	return Viewport{base: base, model: m, Hot: -1}
+// Bind connects the viewport and its recycled captions to the owning widget.
+func Bind(w *Viewport, owner rasm.Widget, m rowModel) {
+	w.base, w.model, w.Hot = owner.BaseWidget(), m, -1
+	rasm.InitBase(owner, &w.labels)
 }
 
 // RowPad returns the row inset in pixels at the current scale.
@@ -345,16 +346,16 @@ func (w *Viewport) DrawTree(rd *rasm.Renderer) {
 func (w *Viewport) Arrange(rd *rasm.Renderer) {
 	count := 2 + max(0, w.base.H)/w.RowHeight()
 
-	w.labels = text.Recycle(rd, w.base, w.labels, count)
+	text.Recycle(rd, &w.labels, count)
 }
 
 // RowLabel returns the visible row's child, with -1 reserved for the header.
 func (w *Viewport) RowLabel(row int) *text.Text {
 	if row < 0 {
-		return w.labels[0]
+		return rasm.As[*text.Text](w.labels.Child(0))
 	}
 
-	return w.labels[1+row-w.Scroll]
+	return rasm.As[*text.Text](w.labels.Child(1 + row - w.Scroll))
 }
 
 // SetNoScrollbar hides the scrollbar and reclaims its layout space.

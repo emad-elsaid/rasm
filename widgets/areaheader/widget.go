@@ -13,13 +13,14 @@ import (
 // Areaheader lays out a toolbar with flexible spacers in an area header.
 type Areaheader struct {
 	rasm.Base
+	rasm.Container
 	layout flex.Layout
 }
 
 // New keeps non-spacer children at their natural width.
 func New(o rasm.Opt, children ...rasm.Widget) *Areaheader {
 	n := &Areaheader{}
-	n.layout.InitFor(n, flex.Opt{Opt: o, Gap: new(0), Resolve: headerItem}, children)
+	n.layout.InitFor(n, flex.Opt{Opt: o, Gap: new(0), Resolve: headerItem}, children, n.Component())
 
 	return n
 }

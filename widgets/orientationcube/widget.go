@@ -31,6 +31,7 @@ func (v View) Axes() [3]complex128 {
 type OrientationCube struct {
 	caption *text.Text
 	rasm.Base
+	children      rasm.Container
 	view, initial View
 	snap          float64
 	start         complex128
@@ -41,9 +42,9 @@ type OrientationCube struct {
 // New creates a navigation cube, initially facing +Z for a zero View.
 func New(v View, o Opt) *OrientationCube {
 	w := &OrientationCube{snap: o.Snap}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
 
 	w.HeightUnits = 7
 	o.Apply(w)

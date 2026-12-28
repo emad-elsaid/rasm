@@ -15,7 +15,6 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf/svg"
 	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	widgetimage "github.com/emad-elsaid/rasm/widgets/image"
@@ -204,7 +203,12 @@ func TestSupport_HoverOverlay(t *testing.T) {
 
 	t.Run("Child replaces passive owner before expiry", func(t *testing.T) {
 		b := button.New("Save", button.Opt{Tooltip: tooltip.Text("Save changes")})
-		root := badge.New("Actions", badge.Opt{Tooltip: tooltip.Text("Actions")})
+		root := &struct {
+			column.Column
+			tooltip.Support
+		}{}
+		root.InitFor(root)
+		root.SetTooltip(tooltip.Text("Actions"))
 		root.Add(b)
 
 		s := coretest.New(root, 400, 300)
@@ -343,6 +347,26 @@ func TestSupport_AccessibleDescription(t *testing.T) {
 }
 
 func TestSupport_SetTooltip(t *testing.T) {
+	t.Run("a literal hint can be borrowed again", func(t *testing.T) {
+		hint := &text.Text{Text: "Save file"}
+		owner := button.New("Save", button.Opt{Tooltip: hint})
+		s := coretest.New(owner, 240, 120)
+
+		defer s.Close()
+
+		s.Motion(10, 10, 0)
+
+		for range 2 {
+			tooltip.Show(s.Ctx)
+			s.Frame()
+			require.Same(t, s.Ctx, hint.Ctx())
+			require.Same(t, hint, s.Ctx.HoverLayer().Child(0))
+			require.Equal(t, "Save file", owner.AccessibleDescription())
+			s.Ctx.DismissHover()
+			require.Nil(t, hint.Parent())
+		}
+	})
+
 	b := button.New("Save", button.Opt{})
 	s := coretest.New(b, 400, 300)
 

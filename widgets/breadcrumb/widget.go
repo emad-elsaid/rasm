@@ -46,16 +46,16 @@ func (w *Breadcrumb) SetPath(path []string) {
 
 	for i, name := range path {
 		if i > 0 {
-			w.Add(text.New("", text.Opt{Icon: icons.RightArrow(), Muted: true}))
+			w.layout.Add(text.New("", text.Opt{Icon: icons.RightArrow(), Muted: true}))
 		}
 
 		if i == len(path)-1 {
-			w.Add(text.New(name, text.Opt{Bold: true}))
+			w.layout.Add(text.New(name, text.Opt{Bold: true}))
 
 			break
 		}
 
-		w.Add(button.New(name, button.Opt{
+		w.layout.Add(button.New(name, button.Opt{
 			Tooltip: tooltip.Text("Go to " + name), Disabled: !w.Enabled(), Flat: true,
 			OnClick: func() {
 				if w.Enabled() && w.onNavigate != nil {

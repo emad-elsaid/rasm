@@ -244,7 +244,7 @@ type contextFrame struct {
 	hasFrameListeners bool
 }
 
-// NewContext binds a detached root; an already mounted widget leaves the context empty.
+// NewContext initializes and mounts a detached root, leaving the context empty on rejection.
 func NewContext(w Widget) *Context {
 	return NewContextWithGPU(w, nil)
 }
@@ -256,7 +256,7 @@ func NewContextWithGPU(w Widget, rt *gpu.Runtime) *Context {
 
 // NewContextWithResources borrows application resources; nil caches select isolated storage.
 func NewContextWithResources(w Widget, rt *gpu.Runtime, caches *Caches) *Context {
-	root := constructedBase(w)
+	root := InitWidget(w)
 	if root != nil && (root.parent != nil || root.ctxRoot != nil) {
 		root = nil
 	}
@@ -451,8 +451,12 @@ func (ctx *Context) HeaderHeight() int {
 
 // SetHeader installs a detached header, ignores mounted widgets and removes the header for nil.
 func (ctx *Context) SetHeader(w Widget) {
-	header := constructedBase(w)
+	header := InitWidget(w)
 	old := ctx.Header()
+
+	if header == nil && BaseOf(w) != nil {
+		return
+	}
 
 	if header == old || (header != nil && (header.parent != nil || header.ctxRoot != nil)) {
 		return
@@ -836,7 +840,7 @@ func (ctx *Context) ShowTouchOverlay() bool {
 		return false
 	}
 
-	layer := BaseOf(provider.TouchOverlay())
+	layer := InitWidget(provider.TouchOverlay())
 	if layer == nil || layer.parent != nil || layer.ctxRoot != nil {
 		return false
 	}
@@ -985,7 +989,7 @@ func (ctx *Context) StartHover(immediate bool) {
 	}
 
 	layer := provider.HoverOverlay(owner, immediate)
-	n := BaseOf(layer)
+	n := InitWidget(layer)
 
 	if n == nil || n.parent != nil || n.ctxRoot != nil {
 		return
@@ -1009,8 +1013,12 @@ func (ctx *Context) HoverTarget() *Base {
 
 // BeginModal activates a detached tool on this context's root.
 func (ctx *Context) BeginModal(w Widget) {
-	tool := BaseOf(w)
-	if ctx == nil || tool == nil || tool.ctxRoot != nil || tool.parent != nil {
+	if ctx == nil || ctx.Root == nil {
+		return
+	}
+
+	tool := InitWidget(w)
+	if tool == nil || tool.ctxRoot != nil || tool.parent != nil {
 		return
 	}
 
@@ -1842,7 +1850,7 @@ func (ctx *Context) mountNodes(n *Base, pending []*anim.Player) []*anim.Player {
 		n.detached = nil
 	}
 
-	for _, child := range n.kids {
+	for _, child := range n.ChildBases() {
 		pending = ctx.mountNodes(child, pending)
 	}
 
@@ -1883,6 +1891,21 @@ func (ctx *Context) flushImageDamage() {
 	ctx.pending = ctx.pending[:0]
 }
 
+func (ctx *Context) releaseLayer(n *Base) {
+	switch n {
+	case ctx.touch.layer:
+		ctx.HideTouchOverlay()
+	case ctx.HoverLayer():
+		ctx.DismissHover()
+	case ctx.Modal:
+		ctx.EndModal()
+	default:
+		if i := ctx.Popups.Index(n); i >= 0 {
+			ctx.Popups.CloseAfter(ctx.Popups.At(i - 1))
+		}
+	}
+}
+
 func (ctx *Context) forgetHover(subtree *Base) {
 	if layer := ctx.HoverLayer(); layer != nil && layer.parent.IsWithin(subtree) {
 		ctx.DismissHover()
@@ -1892,9 +1915,7 @@ func (ctx *Context) forgetHover(subtree *Base) {
 func (ctx *Context) forgetInput(subtree *Base) {
 	ctx.forgetHover(subtree)
 
-	if layer := ctx.touch.layer; layer == subtree && subtree.Detaching() {
-		ctx.touch.layer = nil
-	} else if layer != nil && layer.parent.IsWithin(subtree) {
+	if layer := ctx.touch.layer; layer != nil && layer.parent.IsWithin(subtree) {
 		ctx.HideTouchOverlay()
 	}
 
@@ -1938,7 +1959,7 @@ func (ctx *Context) damageForget(n *Base, inPopup bool) {
 	}
 
 	n.shown = image.Rectangle{}
-	for _, k := range n.kids {
+	for _, k := range n.ChildBases() {
 		ctx.damageForget(k, inPopup || n.Meta.Flags&ClsPopup != 0)
 	}
 }
@@ -2005,15 +2026,40 @@ func (ctx *Context) animStep() {
 	ctx.LayoutDirty = true
 }
 
-func (ctx *Context) stopTreeMotions(n *Base) {
-	if ctx.Playback == nil {
-		return
+func (ctx *Context) motionOwners(n *Base) []*Base {
+	if !ctx.Playback.HasOwnedMotions() {
+		return nil
 	}
 
-	ctx.Playback.CancelOwner(n)
+	// A cleanup can remove a row or rearrange the remaining subtree.
+	targets := make([]*Base, 0, 16)
 
-	for _, child := range n.kids {
-		ctx.stopTreeMotions(child)
+	var collect func(*Base)
+
+	collect = func(node *Base) {
+		targets = append(targets, node)
+		for _, child := range node.ChildBases() {
+			collect(child)
+		}
+	}
+	collect(n)
+
+	return targets
+}
+
+func (ctx *Context) stopTreeMotions(n *Base) {
+	player := ctx.Playback
+
+	for _, target := range ctx.motionOwners(n) {
+		player.CancelOwner(target)
+	}
+}
+
+func (ctx *Context) stopDepartedMotions(owners []*Base) {
+	for _, owner := range owners {
+		if owner.Ctx() != ctx {
+			ctx.Playback.CancelOwner(owner)
+		}
 	}
 }
 
@@ -2134,7 +2180,7 @@ func (ctx *Context) frameNodes() []*Base {
 			nodes = append(nodes, n)
 		}
 
-		for _, child := range n.kids {
+		for _, child := range n.ChildBases() {
 			walk(child)
 		}
 	}
@@ -2369,7 +2415,7 @@ func (ctx *Context) hoverTargetAt(target *Base) (*Base, HoverProvider) {
 
 	if target == nil {
 		n = ctx.InspectAt(ctx.PointerX, ctx.PointerY)
-	} else if len(target.kids) > 0 {
+	} else if target.ChildCount() > 0 {
 		n = deepest(target, ctx.PointerX, ctx.PointerY)
 	}
 
@@ -3326,7 +3372,7 @@ func (ctx *Context) damageMoved(n *Base, shown bool, inPopup bool) int {
 	reach := damageMargin(n, popup)
 
 	_, drawsTree := n.widget.(TreeDrawer)
-	for _, k := range n.kids {
+	for _, k := range n.ChildBases() {
 		r := ctx.damageMoved(k, shown, inPopup)
 		if shown && k.Visible() && !drawsTree {
 			reach = max(reach, max(max(n.X-(k.X-r), (k.X+k.W+r)-(n.X+n.W)),
@@ -4208,8 +4254,13 @@ func Hit(widget Widget, x, y int) *Base {
 		return c.Hit(x, y)
 	}
 
-	for _, v := range slices.Backward(n.kids) {
-		if f := Hit(v, x, y); f != nil {
+	for i := n.ChildCount() - 1; i >= 0; i-- {
+		child := n.ChildBase(i)
+		if child.parent != n {
+			continue
+		}
+
+		if f := Hit(child, x, y); f != nil {
 			return f
 		}
 	}

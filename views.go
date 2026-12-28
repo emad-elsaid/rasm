@@ -80,7 +80,7 @@ func appendNotifications(out []notify, n *Base) []notify {
 		}
 	}
 
-	for _, k := range n.kids {
+	for _, k := range n.ChildBases() {
 		out = appendNotifications(out, k)
 	}
 

@@ -93,7 +93,7 @@ func TestPathField_Detached(t *testing.T) {
 	rd := rasm.NewRenderer()
 	width := rasm.NaturalW(field, rd)
 
-	field.Remove(editor)
+	field.layout.Remove(editor)
 
 	require.Less(t, rasm.NaturalW(field, rd), width)
 	require.InDelta(t, rasm.NaturalW(browse, rd), rasm.NaturalW(field, rd), 0)

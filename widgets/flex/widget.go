@@ -439,10 +439,9 @@ type box struct {
 	naturalW, naturalH                float32
 }
 
-func nextVisible(start, count int, child func(int) *rasm.Base, explicit bool) *rasm.Base {
+func nextVisible(start, count int, child func(int) *rasm.Base) *rasm.Base {
 	for i := start; i < count; i++ {
-		c := child(i)
-		if c != nil && (explicit || c.Visible()) {
+		if c := child(i); c != nil {
 			return c
 		}
 	}
@@ -451,14 +450,28 @@ func nextVisible(start, count int, child func(int) *rasm.Base, explicit bool) *r
 }
 
 func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
-	explicit := f.owner == nil
 	ordered := false
 
 	count := len(kids)
-	child := func(i int) *rasm.Base { return kids[i] }
+	child := func(i int) *rasm.Base {
+		c := kids[i]
+		if c == nil || c.Borrowed() {
+			return nil
+		}
 
-	if !explicit {
-		count, child = f.owner.ChildCount(), f.owner.ChildBase
+		return c
+	}
+
+	if f.owner != nil {
+		count = f.owner.ChildCount()
+		child = func(i int) *rasm.Base {
+			c := f.owner.ChildBase(i)
+			if c == nil || c.Parent() != f.owner || !c.Visible() {
+				return nil
+			}
+
+			return c
+		}
 	}
 
 	f.boxes = slices.Grow(f.boxes, count)
@@ -467,7 +480,7 @@ func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
 
 	for i := range count {
 		c := child(i)
-		if c == nil || !explicit && !c.Visible() {
+		if c == nil {
 			continue
 		}
 
@@ -479,7 +492,7 @@ func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
 		}
 
 		if f.resolveItem != nil {
-			item = f.resolveItem(rd, prev, c, nextVisible(i+1, count, child, explicit), item)
+			item = f.resolveItem(rd, prev, c, nextVisible(i+1, count, child), item)
 		}
 
 		n := len(f.boxes)
@@ -487,7 +500,7 @@ func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
 		f.boxes = f.boxes[:n+1]
 
 		b := &f.boxes[n]
-		f.prepareBox(b, rd, c, item, !override && !explicit && f.resolveItem == nil)
+		f.prepareBox(b, rd, c, item, !override && f.owner != nil && f.resolveItem == nil)
 
 		prev = c
 		ordered = ordered || b.order != 0
@@ -846,6 +859,7 @@ func (f *flow) place(rd *rasm.Renderer, b box, x, top, height float32) {
 
 // Gutters controls child gaps and container insets.
 type Gutters struct {
+	rasm.Container
 	Align                      bool
 	owner                      *rasm.Base
 	Spacing, Padding           int
@@ -855,11 +869,11 @@ type Gutters struct {
 // InitFor binds the gutters and components before attaching children.
 func (s *Gutters) InitFor(owner rasm.Widget, o rasm.Opt, children []rasm.Widget, parts ...rasm.Component) {
 	s.owner = rasm.BaseOf(owner)
-	rasm.InitBase(owner, parts...)
+	rasm.InitBase(owner, append(parts, s.Component())...)
 	o.Apply(s.owner)
 
 	for _, child := range children {
-		s.owner.Add(child)
+		s.Add(child)
 	}
 }
 

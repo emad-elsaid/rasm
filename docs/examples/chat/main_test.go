@@ -41,18 +41,18 @@ func TestChat_View(t *testing.T) {
 		}
 
 		v := c.history
-		for steps := 0; v.ChildBase(0).ChildCount() < 3; steps++ {
+		for steps := 0; v.Child(0).BaseWidget().ChildCount() < 3; steps++ {
 			require.Less(t, steps, 100)
 
-			row := v.ChildBase(0)
+			row := v.Child(0).BaseWidget()
 			bottom := row.Y + row.H
 			s.ScrollPx(v.X+10, v.Y+20, 0, 24, 0)
 			s.Frame()
 			require.Equal(t, bottom+24, row.Y+row.H)
 		}
 
-		table := v.ChildBase(0)
-		cell := table.ChildBase(table.ChildCount() - 1)
+		table := v.Child(0).BaseWidget()
+		cell := table.Child(table.ChildCount() - 1).BaseWidget()
 		x, y := cell.X+5, v.Y+20
 		s.ScrollPx(x, y, 0, float32(y+2-cell.Y), 0)
 		s.Frame()
@@ -129,7 +129,7 @@ func TestChat_View(t *testing.T) {
 		require.NotNil(t, c.cancel)
 		s.Frame()
 
-		heading := c.latest.ChildBase(0)
+		heading := c.latest.Child(0).BaseWidget()
 		s.Click(heading.X+2, heading.Y+heading.H/2, 0)
 		s.Key("", "a", input.Ctrl)
 		require.Same(t, heading, s.Focus())
@@ -159,7 +159,7 @@ func TestChat_View(t *testing.T) {
 		s.Frame()
 		require.Less(t, v.ScrollPos(), before)
 
-		anchor := v.ChildBase(0)
+		anchor := v.Child(0).BaseWidget()
 		y := anchor.Y
 
 		close(resume)
@@ -168,7 +168,7 @@ func TestChat_View(t *testing.T) {
 		s.Frame()
 		require.Nil(t, c.cancel)
 		require.Equal(t, "### Assistant\n"+reply("/table"), c.blocks[10002].text)
-		require.Same(t, anchor, v.ChildBase(0))
+		require.Same(t, anchor, v.Child(0).BaseWidget())
 		require.Equal(t, y, anchor.Y)
 		require.Less(t, measures, 100)
 

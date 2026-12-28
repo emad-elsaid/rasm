@@ -19,6 +19,7 @@ import (
 
 type viewportRow struct {
 	rasm.Base
+	rasm.Container
 	measures, arranges int
 	absolute, reflow   bool
 }
@@ -53,7 +54,7 @@ func newViewportTable(count int) (*flex.Flex, []*viewportRow) {
 		panel.SetChildLayout(line, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
 
 		row := &viewportRow{}
-		rasm.InitBase(row)
+		rasm.InitBase(row, row.Component())
 		row.Add(panel)
 		row.SetEvents(true)
 		root.Add(row)

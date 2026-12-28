@@ -35,8 +35,7 @@ func (a *App) NewWindow(title string, root rasm.Widget) *Window {
 	return a.NewWindowWith(title, [2]int{}, Opts{}, root)
 }
 
-// NewWindowWith mounts root in a configured window. It returns nil after Close
-// or if root is missing, uninitialized or already attached.
+// NewWindowWith initializes and mounts a detached root, returning nil for a closed app or an invalid root.
 func (a *App) NewWindowWith(title string, size [2]int, opts Opts, root rasm.Widget) *Window {
 	if a.closed {
 		return nil

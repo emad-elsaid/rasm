@@ -22,6 +22,7 @@ import (
 // TextField edits a single line with optional masking and live updates.
 type TextField struct {
 	rasm.Base
+	children rasm.Container
 	tooltip.Support
 	rasm.ChangeHook
 	caption     static.Text
@@ -36,7 +37,7 @@ type TextField struct {
 // New creates a single-line text field.
 func New(label, value string, o Opt) *TextField {
 	w := &TextField{}
-	rasm.InitBase(w)
+	w.InitFor(w)
 	w.SetTooltip(o.Tooltip)
 	w.Configure(label, value, o.Opt, o.OnChange)
 
@@ -55,10 +56,15 @@ func New(label, value string, o Opt) *TextField {
 	return w
 }
 
+// InitFor binds the field and its private caption to the concrete owner.
+func (w *TextField) InitFor(owner rasm.Widget) {
+	rasm.InitBase(owner, w.children.Component())
+}
+
 // Configure sets the initial label, value and change callback on the owning widget.
 func (w *TextField) Configure(label, value string, o rasm.Opt, onChange func(string)) {
 	if w.caption.Parent() == nil {
-		w.caption.InitCaption(&w.Base)
+		w.caption.InitCaption(&w.children)
 	}
 
 	o.Apply(w.Widget())

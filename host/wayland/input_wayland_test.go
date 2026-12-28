@@ -80,7 +80,7 @@ func newInputWindow(t *testing.T) (*Window, *inputRecorder) {
 
 	rec := &inputRecorder{}
 	widget := &inputRecorderWidget{rec: rec}
-	root := column.New(column.Opt{}).BaseWidget()
+	root := column.New(column.Opt{})
 	n := rasm.InitBase(widget)
 	root.Add(n)
 

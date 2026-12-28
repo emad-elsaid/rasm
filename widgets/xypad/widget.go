@@ -20,6 +20,7 @@ import (
 // XYPad maps increasing X rightward and increasing Y upward.
 type XYPad struct {
 	rasm.Base
+	children              rasm.Container
 	caption, valueCaption *text.Text
 	horizontal, vertical  Axis
 	x, y                  float64
@@ -31,10 +32,10 @@ type XYPad struct {
 // New initializes both coordinates within the supplied axis bounds.
 func New(title string, x, y float64, o Opt) *XYPad {
 	w := &XYPad{horizontal: o.X.normalized(), vertical: o.Y.normalized()}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
-	w.valueCaption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
+	w.valueCaption = text.New("", text.Opt{CaptionOf: &w.children})
 	o.Apply(w)
 	w.SetLabel(title)
 

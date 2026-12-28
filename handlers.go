@@ -398,29 +398,20 @@ func Replace(p, previous, next Widget) Widget {
 		return nil
 	}
 
-	if old == replacement || old.parent != parent {
+	if old == replacement || old.parent != parent || parent.children != ordinaryChildren {
 		return nil
 	}
 
-	index, at := -1, 0
-
-	for _, c := range parent.kids {
-		if c == replacement {
-			continue
-		}
-
-		if c == old {
-			index = at
-		}
-
-		at++
+	index := parent.ChildIndex(old)
+	if from := parent.ChildIndex(replacement); from >= 0 && from < index {
+		index--
 	}
 
-	if index < 0 || !parent.AddAt(replacement, index) {
+	if index < 0 || !parent.list.AddAt(next, index) {
 		return nil
 	}
 
-	parent.Remove(old)
+	parent.list.Remove(old)
 
 	return replacement.widget
 }

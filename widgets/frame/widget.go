@@ -108,6 +108,7 @@ type Frame struct {
 	caption     *text.Text
 	NoPropagate bool
 	rasm.Base
+	rasm.Container
 	layout  Layout
 	BG      [4]float32
 	HasBG   bool
@@ -119,7 +120,7 @@ type Frame struct {
 // New creates a frame node.
 func New(children ...rasm.Widget) *Frame {
 	w := &Frame{}
-	w.layout.InitLayout(rasm.InitBase(w))
+	w.layout.InitLayout(rasm.InitBase(w, w.Component()))
 
 	for _, child := range children {
 		w.Add(child)
@@ -149,7 +150,7 @@ func (w *Frame) SetText(s string) {
 	if w.caption != nil {
 		w.caption.SetText(s)
 	} else if s != "" {
-		w.caption = text.New(s, text.Opt{CaptionOf: &w.Base})
+		w.caption = text.New(s, text.Opt{CaptionOf: &w.Container})
 		w.Invalidate()
 	}
 }
@@ -659,7 +660,7 @@ func AnchorOffset(anchor int, extra float32, loBit, hiBit int) float32 {
 
 // Managed reports whether a visible child uses the manager.
 func (l *Layout) Managed(c *rasm.Base, manager int) bool {
-	return c.Visible() && l.items[c].Manager == manager
+	return c.Parent() == l.owner && c.Visible() && l.items[c].Manager == manager
 }
 
 // Place positions a visible child or clears hidden and unmanaged bounds without arranging descendants.
@@ -745,5 +746,5 @@ func (l *Layout) childSize(rd *rasm.Renderer, c *rasm.Base) (width, height float
 }
 
 func (l *Layout) geomShown(c *rasm.Base) bool {
-	return c.Visible() && l.items[c].Manager != GeomNone
+	return c.Parent() == l.owner && c.Visible() && l.items[c].Manager != GeomNone
 }

@@ -5,6 +5,7 @@ package column
 import (
 	"testing"
 
+	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/grid"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
@@ -23,11 +24,27 @@ import (
 type sidebar struct {
 	Column
 	Title  text.Text
+	Apply  button.Button
 	action sidebarAction
 }
 
 func (s *sidebar) Init() {
 	s.InitFor(s, &s.action)
+}
+
+func (*sidebar) ChildCount() int {
+	return 2
+}
+
+func (s *sidebar) Child(i int) rasm.Widget {
+	switch i {
+	case 0:
+		return &s.Title
+	case 1:
+		return &s.Apply
+	}
+
+	return nil
 }
 
 func (*sidebar) WidgetInfo() rasm.Metadata {
@@ -54,30 +71,41 @@ func (a *sidebarAction) AttachTo(owner *rasm.Base) {
 }
 
 func TestColumn_InitFor(t *testing.T) {
-	var clicks []string
+	var clicks, applied []string
 
 	a := sidebar{Padding: 12, Title: text.Text{Text: "Settings", Bold: true}}
 	b := sidebar{Spacing: 7, Align: true, Title: text.Text{Text: "Help"}}
 
 	a.action.click = func() { clicks = append(clicks, a.Title.Text) }
 	b.action.click = func() { clicks = append(clicks, b.Title.Text) }
+	a.Apply.OnClick = func() { applied = append(applied, a.Title.Text) }
+	b.Apply.OnClick = func() { applied = append(applied, b.Title.Text) }
 
 	for _, ui := range []*sidebar{&a, &b, &a} {
 		var root rasm.Widget = ui
-
-		root.Init()
 
 		s := coretest.New(root, 160, 80)
 		s.Frame()
 		require.Same(t, &ui.Base, s.Ctx.Root)
 		require.Same(t, ui, s.Ctx.Root.Widget())
+		require.Same(t, &ui.Title, s.Ctx.Root.Child(0))
+		require.Same(t, &ui.Title.Base, ui.Title.OwnerBase())
+		require.Same(t, ui, ui.Title.ParentWidget())
+
+		require.Same(t, &ui.Apply, s.Ctx.Root.Child(1))
+		require.Same(t, &ui.Apply.Base, ui.Apply.OwnerBase())
+		require.Same(t, ui, ui.Apply.ParentWidget())
+		require.Equal(t, 1, ui.Apply.ChildCount())
 		require.Equal(t, "sidebar", ui.Type())
 		require.Equal(t, 1, ui.action.attachments)
+
 		s.Click(5, 5, 0)
+		s.Click(ui.Apply.X+1, ui.Apply.Y+1, 0)
 		s.Close()
 	}
 
 	require.Equal(t, []string{"Settings", "Help", "Settings"}, clicks)
+	require.Equal(t, []string{"Settings", "Help", "Settings"}, applied)
 	require.True(t, a.Title.Bold)
 	require.Equal(t, 12, a.Padding)
 	require.InDelta(t, 24, a.action.width, 0)

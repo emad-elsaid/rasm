@@ -17,21 +17,22 @@ import (
 // Popover opens its first child in a floating panel.
 type Popover struct {
 	rasm.Base
-	Icon    icons.Icon
-	caption *text.Text
+	children rasm.Container
+	Icon     icons.Icon
+	caption  *text.Text
 }
 
 // New opens a panel containing the supplied children.
 func New(title string, opt Opt, children ...rasm.Widget) *Popover {
 	n := &Popover{Icon: opt.Icon}
-	rasm.InitBase(n)
+	rasm.InitBase(n, n.children.Component())
 
 	body := column.New(column.Opt{})
 
 	body.SetSpacingUnits(0.2)
-	n.Add(body)
+	n.children.Add(body)
 
-	n.caption = text.New(title, text.Opt{CaptionOf: &n.Base})
+	n.caption = text.New(title, text.Opt{CaptionOf: &n.children})
 	opt.Apply(n)
 
 	for _, c := range children {

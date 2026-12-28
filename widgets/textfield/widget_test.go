@@ -294,7 +294,7 @@ func TestTextField_Key(t *testing.T) {
 	t.Run("TextFieldWalkWraps", func(t *testing.T) {
 		a := New("", "", Opt{})
 		b := New("", "", Opt{})
-		root := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
 		root.Add(a)
 		root.Add(b)
 

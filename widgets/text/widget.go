@@ -82,16 +82,21 @@ func (w *Text) Init() {
 }
 
 // InitCaption initializes text, optionally attaching it as a decorative child.
-func (w *Text) InitCaption(owner *rasm.Base) {
+func (w *Text) InitCaption(owner *rasm.Container) {
 	w.Init()
 
 	if owner == nil {
 		return
 	}
 
+	w.Decorate()
+	owner.Add(w)
+}
+
+// Decorate makes the owner responsible for this caption's accessible name.
+func (w *Text) Decorate() {
 	w.caption = true
 	w.Meta.A11yRole = a11y.RoleGeneric
-	owner.Add(w)
 }
 
 // IsCaption reports whether the owner presents this text as a decorative child.
@@ -100,24 +105,28 @@ func (w *Text) IsCaption() bool {
 }
 
 // Recycle fits a bounded set of caption children to the current viewport.
-func Recycle(rd *rasm.Renderer, owner *rasm.Base, labels []*Text, count int) []*Text {
-	for len(labels) < count {
-		labels = append(labels, New("", Opt{CaptionOf: owner}))
+func Recycle(rd *rasm.Renderer, labels *rasm.ChildList, count int) {
+	for i := labels.ChildCount() - 1; i >= max(0, count); i-- {
+		child := labels.ChildBase(i)
+		if labels.Remove(child) {
+			child.Free()
+		}
 	}
 
-	for len(labels) > count {
-		i := len(labels) - 1
-		labels[i].Free()
+	for i := range count {
+		label := rasm.As[*Text](labels.Child(i))
+		if label == nil {
+			label = &Text{}
+			label.Init()
+			label.Decorate()
 
-		labels[i] = nil
-		labels = labels[:i]
+			if !labels.Add(label) {
+				return
+			}
+		}
+
+		label.Fit(rd)
 	}
-
-	for _, caption := range labels {
-		caption.Fit(rd)
-	}
-
-	return labels
 }
 
 // FontWidth measures a caption using an explicit face and size.
@@ -374,7 +383,7 @@ func Underline(c *text.Composition, rd *rasm.Renderer, line string, at int, x, b
 // Fit covers the parent so control-specific insets can vary with the painted state.
 func (w *Text) Fit(rd *rasm.Renderer) {
 	n := &w.Base
-	if p := n.Parent(); p != nil {
+	if p := n.Parent(); p != nil && !n.Borrowed() {
 		n.FontScale = p.FontScale
 		rasm.Arrange(n, float32(p.X), float32(p.Y), float32(p.W), float32(p.H), rd)
 	}

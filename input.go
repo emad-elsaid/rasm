@@ -3,7 +3,6 @@
 package rasm
 
 import (
-	"slices"
 	"strconv"
 	"time"
 
@@ -29,8 +28,13 @@ func deepest(n *Base, x, y int) *Base {
 		return n
 	}
 
-	for _, v := range slices.Backward(n.kids) {
-		if f := deepest(v, x, y); f != nil {
+	for i := n.ChildCount() - 1; i >= 0; i-- {
+		child := n.ChildBase(i)
+		if child.parent != n {
+			continue
+		}
+
+		if f := deepest(child, x, y); f != nil {
 			return f
 		}
 	}

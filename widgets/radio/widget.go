@@ -16,6 +16,7 @@ import (
 // Radio selects an option without toggling it off on a second press.
 type Radio struct {
 	rasm.Base
+	children rasm.Container
 	rasm.ChangeHook
 	caption *text.Text
 	Value   float64
@@ -25,9 +26,9 @@ type Radio struct {
 // New creates a Radio node.
 func New() *Radio {
 	w := &Radio{}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
 
 	return w
 }

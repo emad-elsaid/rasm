@@ -144,7 +144,7 @@ func collectEditable(n *Base, out []*Base) []*Base {
 		out = append(out, n)
 	}
 
-	for _, k := range n.kids {
+	for _, k := range n.ChildBases() {
 		out = collectEditable(k, out)
 	}
 

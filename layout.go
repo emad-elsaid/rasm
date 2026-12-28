@@ -94,7 +94,7 @@ func Arrange(widget Widget, x, y, w, h float32, rd *Renderer) {
 	if c, ok := n.widget.(Arranger); ok {
 		c.Arrange(rd)
 	} else {
-		n.translatable = len(n.kids) == 0
+		n.translatable = n.ChildCount() == 0
 	}
 }
 

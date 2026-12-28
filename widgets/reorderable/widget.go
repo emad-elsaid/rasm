@@ -97,7 +97,7 @@ func (w *Reorderable) Move(from, to int) {
 		return
 	}
 
-	w.Base.Move(w.Child(from), to)
+	w.Column.Move(w.Child(from), to)
 	w.Invalidate()
 
 	if w.onMove != nil {

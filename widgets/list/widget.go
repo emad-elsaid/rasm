@@ -30,8 +30,7 @@ type List struct {
 func New(items []string, value int, o Opt) *List {
 	widget := &List{}
 
-	rows.BindEditable(&widget.Editable, &widget.Base, model{widget})
-	rasm.InitBase(widget)
+	rows.BindEditable(&widget.Editable, widget, model{widget})
 
 	o.Apply(widget)
 

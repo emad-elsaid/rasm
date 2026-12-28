@@ -20,7 +20,7 @@ type PopupStack struct {
 // Open adds a detached popup above its parent using an anchor in this context.
 func (s *PopupStack) Open(w, anchor, parent Widget) {
 	ctx := s.ctx
-	popup, owner, parentPopup := BaseOf(w), BaseOf(anchor), BaseOf(parent)
+	popup, owner, parentPopup := InitWidget(w), BaseOf(anchor), BaseOf(parent)
 
 	body, ok := s.validateOpen(popup, owner)
 	if !ok {
@@ -42,16 +42,21 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 	}
 
 	if body != nil {
-		// Preserve the owner's slot and layout rules without running detach hooks.
-		popup.kids = []*Base{body}
+		// A borrowed slot is read-only and preserves the owner's layout rules.
+		popup.list = &ChildList{nodes: []*Base{body}}
 		body.parent = popup
+
+		owner.Relayout()
 		popup.ResetMeasurement()
 	}
 
 	popup.parent = cmp.Or(owner, ctx.Root)
+	s.items = append(s.items, popup)
 	ctx.mountTree(popup)
 
-	s.items = append(s.items, popup)
+	if s.Index(popup) < 0 {
+		return
+	}
 
 	if anchor := popup.parent; s.contextMenu == nil && anchor == s.contextTarget &&
 		anchor.Has(CapTextInput|CapMultilineInput) && ctx.Focus == anchor {
@@ -88,7 +93,7 @@ func (s *PopupStack) CloseAfter(widget Widget) {
 	for len(s.items) > keep {
 		p := s.items[len(s.items)-1]
 
-		s.items = s.items[:len(s.items)-1]
+		s.items = slices.Delete(s.items, len(s.items)-1, len(s.items))
 		if p == s.contextMenu {
 			s.contextMenu = nil
 		}
@@ -101,12 +106,8 @@ func (s *PopupStack) CloseAfter(widget Widget) {
 			owner.Invalidate()
 		}
 
-		// Return the borrowed panel body to its owner before freeing the popup.
-		if p.Has(CapBorrowedBody) && len(p.kids) > 0 {
-			body := p.kids[0]
-
-			p.kids = nil
-
+		if body := p.borrowedBody(); body != nil {
+			p.list = nil
 			if body.parent == p {
 				body.parent = owner
 				body.Relayout()
@@ -168,7 +169,8 @@ func (s *PopupStack) validateOpen(popup, owner *Base) (*Base, bool) {
 		return nil, false
 	}
 
-	if owner != nil && owner.Ctx() != s.ctx {
+	anchor := cmp.Or(owner, s.ctx.Root)
+	if s.ctx.closed || popup.freed || anchor == nil || anchor.Ctx() != s.ctx {
 		return nil, false
 	}
 
@@ -177,40 +179,38 @@ func (s *PopupStack) validateOpen(popup, owner *Base) (*Base, bool) {
 	}
 
 	provider, ok := popup.widget.(interface{ BorrowedBody(anchor *Base) *Base })
-	if !ok || owner == nil || owner.Has(CapBorrowedBody) || popup.ChildCount() != 0 {
+	if !ok || owner == nil || owner.borrowedBody() != nil || popup.children != ordinaryChildren {
 		return nil, false
 	}
 
 	body := provider.BorrowedBody(owner)
-
-	return body, body != nil && body.parent == owner && owner.ChildIndex(body) >= 0
-}
-
-// Dismiss before detaching a borrowed child so the original owner runs its hooks.
-func returnBody(popup, child *Base) *Base {
-	owner := popup.parent
-	if owner == nil || owner.ChildIndex(child) < 0 {
-		return popup
+	if body == nil || body.parent != owner || body.Detaching() || body.freed {
+		return nil, false
 	}
 
-	dismissPanel(popup)
-
-	if child.parent != owner {
-		return nil
-	}
-
-	return owner
+	return body, popup.ChildCount() == 0 && owner.ChildIndex(body) >= 0
 }
 
-func dismissPanel(popup *Base) {
-	ctx := popup.Ctx()
+// Dismiss before detaching so only the original owner runs its hooks.
+func returnBody(child *Base) bool {
+	popup := child.parent
+	if !child.Borrowed() {
+		return true
+	}
+
+	owner, ctx := popup.parent, popup.Ctx()
 	if ctx == nil {
-		return
+		return false
 	}
 
-	if i := ctx.Popups.Index(popup); i >= 0 {
-		ctx.Popups.CloseAfter(ctx.Popups.At(i - 1))
+	i := ctx.Popups.Index(popup)
+	if i < 0 {
+		return false
 	}
+
+	ctx.Popups.CloseAfter(ctx.Popups.At(i - 1))
+
+	return child.parent == owner
 }
 
 func (s *PopupStack) forget(subtree *Base) {

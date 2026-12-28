@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/disclosure"
+	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
@@ -47,6 +48,38 @@ func rows(height func(int) int, measures *int) func(int) rasm.Widget {
 }
 
 func TestVirtualList_Arrange(t *testing.T) {
+	t.Run("a literal row binds before measurement", func(t *testing.T) {
+		row := &text.Text{Text: "first"}
+		v := New(1, func(int) rasm.Widget { return row }, Opt{})
+		rd := rasm.NewRenderer()
+		rasm.Arrange(v, 0, 0, 200, 80, rd)
+		require.Same(t, row, v.Child(0))
+		require.Same(t, &row.Base, row.OwnerBase())
+		require.InDelta(t, rd.LineHeight(), row.LayoutRect.H(), 0)
+	})
+
+	t.Run("a borrowed row keeps its slot and popup bounds", func(t *testing.T) {
+		v := New(4, rows(func(int) int { return 20 }, new(int)), Opt{})
+		s := coretest.New(v, 300, 100)
+
+		defer s.Close()
+
+		s.Frame()
+
+		row := v.ChildBase(0)
+		popup := popoverpanel.New(&v.Base, row)
+		s.Ctx.Popups.Open(popup, v, nil)
+		require.Same(t, popup, row.ParentWidget())
+
+		bounds := row.LayoutRect
+
+		v.Relayout()
+		s.Frame()
+		require.Same(t, row, v.ChildBase(0))
+		require.Equal(t, bounds, row.LayoutRect)
+		require.Equal(t, 20, v.ChildBase(1).Y)
+	})
+
 	t.Run("fractional rows share edges and keep the bottom anchored", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 
