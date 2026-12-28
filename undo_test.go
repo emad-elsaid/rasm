@@ -40,6 +40,35 @@ func (w *childCaptureFixture) ChildUndo(child *Base) func() {
 }
 
 func TestHistory_CaptureChildren(t *testing.T) {
+	t.Run("newest child removes itself before an independent snapshot", func(t *testing.T) {
+		older, newer := &childCaptureFixture{}, &childCaptureFixture{}
+		InitBase(older, older.Component())
+		InitBase(newer, newer.Component())
+
+		first, last := newPropFixture(), newPropFixture()
+		older.Add(first)
+		newer.Add(last)
+
+		ctx := NewContext(newTestStack(older, newer))
+		defer ctx.Free()
+
+		inputBegin(ctx)
+		first.SetValue(1)
+		last.SetValue(2)
+
+		newer.capture = func() { newer.Remove(last) }
+
+		inputEnd(ctx)
+		require.Nil(t, last.Ctx())
+
+		first.Value = 9
+
+		require.True(t, ctx.History.Undo())
+		require.InDelta(t, 0, first.Value, 0)
+		require.True(t, ctx.History.Redo())
+		require.InDelta(t, 1, first.Value, 0)
+	})
+
 	for _, action := range []string{"remove", "append", "coalesce"} {
 		t.Run(action+" during capture", func(t *testing.T) {
 			owner := &childCaptureFixture{}

@@ -140,6 +140,8 @@ func (h *History) endInput() {
 
 // Keep redirects open through nested input until the same model is edited again.
 func (h *History) captureChildren(owner, child *Base) bool {
+	complete := true
+
 	for i := h.pos - 1; i >= 0 && h.entries[i].interaction >= h.captureFrom; i-- {
 		entry := &h.entries[i]
 		if !entry.pending || entry.restore[0] == nil || child != nil && entry.node != child {
@@ -159,15 +161,19 @@ func (h *History) captureChildren(owner, child *Base) bool {
 		undoCapture(&u, 1)
 
 		// Removal can shift the entry left; a newer capture supersedes this one.
-		i = min(i, h.pos-1)
-		for i >= 0 && h.entries[i].revision != u.revision {
-			i--
+		j := min(i, h.pos-1)
+		for j >= 0 && h.entries[j].revision != u.revision {
+			j--
 		}
 
-		if i < 0 {
-			return false
+		if j < 0 {
+			complete = false
+			i = min(i, h.pos)
+
+			continue
 		}
 
+		i = j
 		h.entries[i] = u
 	}
 
@@ -175,7 +181,7 @@ func (h *History) captureChildren(owner, child *Base) bool {
 		h.captureFrom = h.interaction
 	}
 
-	return true
+	return complete
 }
 
 func (h *History) finishInteraction() {
