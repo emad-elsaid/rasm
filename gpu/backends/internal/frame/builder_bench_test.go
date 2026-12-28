@@ -58,6 +58,66 @@ func BenchmarkBuilder_Sink(b *testing.B) {
 	}
 }
 
+func BenchmarkBuilder_RoundedRect(b *testing.B) {
+	for _, tc := range []struct {
+		name                string
+		shader, alternating bool
+	}{
+		{"Steady/Triangles", false, false},
+		{"Steady/Shader", true, false},
+		{"Alternating/Triangles", false, true},
+		{"Alternating/Shader", true, true},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			var builder Builder
+
+			if tc.shader {
+				builder.Sink().RoundedRectFunc = builder.RoundedRect
+			}
+
+			r := gpu.NewRaster(1024, 768)
+			r.AttachSink(builder.Sink())
+
+			box := gpu.WidgetBase{
+				Rad: 6, Radi: 5, Corners: gpu.CornerAll,
+				Inner1: [4]float32{1, 0, 0, 1}, Inner2: [4]float32{0, 0, 1, 1},
+				Outline: [4]float32{0, 0, 0, 1}, Emboss: [4]float32{1, 1, 1, 0.25},
+			}
+			draw := func() {
+				r.BeginFrame(1024, 768)
+
+				for i := range 400 {
+					box.Rect = [4]float32{float32(i%20) * 50, float32(i/20) * 36, 44, 30}
+					box.ShadeHorizontal = tc.alternating && i%2 != 0
+					r.WidgetBase(&box)
+				}
+
+				_ = r.EndFrame()
+			}
+			draw()
+
+			for b.Loop() {
+				draw()
+			}
+
+			var vertices, instances int
+
+			for _, d := range builder.Draws() {
+				if d.Kind == DrawRounded {
+					instances += d.Count
+				} else {
+					vertices += d.Count
+				}
+			}
+
+			b.ReportMetric(float64(vertices), "vertices/op")
+			b.ReportMetric(float64(instances), "instances/op")
+			b.ReportMetric(float64(len(builder.Data())), "upload-B/op")
+			b.ReportMetric(float64(len(builder.Draws())), "draws/op")
+		})
+	}
+}
+
 func BenchmarkBuilder_Triangles(b *testing.B) {
 	b.Run("PackedLists", func(b *testing.B) {
 		co := make([][2]float32, 120)
