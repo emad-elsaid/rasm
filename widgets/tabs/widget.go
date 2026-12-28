@@ -463,14 +463,39 @@ func (n *Strip) InitFor(owner *rasm.Base, reveal func(int), reorder func([]int))
 	n.titlesSet = n.Items != nil
 }
 
-// ArrangePage shows only the selected page in the space beside the strip.
+// ArrangePage suppresses inactive pages and commits edits on the departing page.
 func (n *Strip) ArrangePage(rd *rasm.Renderer, r rasm.Rect) {
-	for i, c := range n.activePages {
-		c.SetLayoutVisible(i == n.Current)
+	pages := n.pageOrder()
+	revision := n.ChildRevision()
+	current := n.Current
+	hidPage := false
+
+	// A departing editor's commit can focus the selected page.
+	if current >= 0 && current < len(pages) && pages[current].Parent() == n.owner {
+		pages[current].SetLayoutHidden(false)
 	}
 
-	if page := n.CurrentPage(); page != nil {
-		rasm.Arrange(page, r.Xmin, r.Ymin, r.W(), r.H(), rd)
+	for i, c := range pages {
+		if i == current || c.Parent() != n.owner || !c.SetLayoutHidden(true) {
+			continue
+		}
+
+		hidPage = true
+
+		if n.Current != current || n.ChildRevision() != revision {
+			n.owner.Reflow()
+
+			return
+		}
+	}
+
+	if current >= 0 && current < len(pages) && pages[current].Parent() == n.owner {
+		rasm.Arrange(pages[current], r.Xmin, r.Ymin, r.W(), r.H(), rd)
+	}
+
+	// Suppression callbacks can invalidate already arranged siblings during nested layout.
+	if hidPage || n.Current != current || n.ChildRevision() != revision {
+		n.owner.Reflow()
 	}
 }
 

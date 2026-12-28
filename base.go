@@ -98,20 +98,35 @@ func (n *Base) ViewEventsEnabled() bool {
 	return n.ViewEvents
 }
 
-// SetLayoutHidden lets a container suppress a child without changing its visibility setting.
-func (n *Base) SetLayoutHidden(hidden bool) {
+// SetLayoutHidden reports whether layout suppression changed, independently of widget visibility.
+func (n *Base) SetLayoutHidden(hidden bool) bool {
 	if n.layoutHidden == hidden {
-		return
+		return false
 	}
 
 	n.layoutHidden = hidden
-	if ctx := n.Ctx(); hidden && ctx != nil {
-		if ctx.Focus != nil && ctx.Focus.IsWithin(n) {
+
+	ctx := n.Ctx()
+	if !hidden || ctx == nil {
+		return true
+	}
+
+	// A commit callback can restore the page during a nested layout.
+	if focus := ctx.Focus; focus.IsWithin(n) {
+		hover := ctx.IME.commitPending()
+
+		if n.layoutHidden && ctx.Focus == focus {
 			ctx.EndEdit(true)
 		}
 
-		ctx.forgetInput(n)
+		ctx.dismissOriginalHover(hover)
 	}
+
+	if n.layoutHidden {
+		ctx.forgetInput(n, true)
+	}
+
+	return true
 }
 
 // Enabled reports whether the widget is enabled for interaction.
@@ -931,6 +946,7 @@ func (n *Base) freeChildren(hooks *a11y.Hooks) {
 
 	if n.list != nil {
 		n.list.nodes = nil
+		n.list.revision++
 	}
 }
 
