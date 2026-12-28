@@ -15,6 +15,7 @@ import (
 
 type scaleTree struct {
 	rasm.Base
+	rasm.Container
 	before, after float32
 }
 
@@ -27,7 +28,7 @@ func (w *scaleTree) DrawTree(rd *rasm.Renderer) {
 
 func TestDrawTreeIn(t *testing.T) {
 	parent, child := &scaleTree{}, &scaleTree{}
-	rasm.InitBase(parent)
+	rasm.InitBase(parent, parent.Component())
 	rasm.InitBase(child)
 	parent.Add(child)
 
@@ -48,11 +49,11 @@ func renderRig(t *testing.T) (*rasm.Context, *gpu.Raster, *rasm.Base) {
 	t.Helper()
 
 	r := gpu.NewRaster(200, 100)
-	root := column.New(column.Opt{}).BaseWidget()
+	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
 	root.Add(text.New("Hello render", text.Opt{}))
 
-	return ctx, r, root
+	return ctx, r, &root.Base
 }
 
 func TestContext_Configure(t *testing.T) {

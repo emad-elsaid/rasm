@@ -484,6 +484,8 @@ func (b *Backend) endFrame() error {
 		b.setScissor(d.Scissor)
 
 		switch d.Kind {
+		case frame.DrawRounded:
+			b.drawErr = sentinel("webgl: unexpected rounded box instances")
 		case frame.DrawClear:
 			b.gl.Call("clearColor", d.Color[0], d.Color[1], d.Color[2], d.Color[3])
 			b.gl.Call("clear", glColorBufferBit)
@@ -622,13 +624,9 @@ func (b *Backend) drawImage(x, y, w, h float32, img *gpu.Pixmap, src *[4]float32
 		return
 	}
 
-	if !frame.VisibleImage(img, w, h, alpha) {
-		return
-	}
-
-	uv, ok := frame.ImageSourceUV(img.W, img.H, src)
+	uv, tint, ok := frame.ImageQuad(img, src, w, h, alpha)
 	if !ok {
-		return // empty or fully clipped source: the CPU path draws nothing
+		return
 	}
 
 	slot := b.imageSlot(img, flags)
@@ -636,9 +634,7 @@ func (b *Backend) drawImage(x, y, w, h float32, img *gpu.Pixmap, src *[4]float32
 		return
 	}
 
-	// straight white: the builder premultiplies once, as the native presenters do
-	c := [4]float32{1, 1, 1, alpha}
-	b.batch.TexturedQuad([4]float32{x, y, w, h}, uv, c, slot)
+	b.batch.TexturedQuad([4]float32{x, y, w, h}, uv, tint, slot)
 }
 
 func (b *Backend) imageSlot(img *gpu.Pixmap, flags int) int {

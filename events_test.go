@@ -12,7 +12,7 @@ import (
 )
 
 func eventRig() (*Context, *Base) {
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	n := newTestCaption("").BaseWidget()
 	root.Add(n)
 
@@ -29,7 +29,7 @@ type forwardingSource struct {
 
 func (n *forwardingSource) ForwardEvent(kind EventKind) *Base {
 	if kind == BuiltinKind(EvChange) {
-		return n.Parent
+		return n.Parent()
 	}
 
 	return nil
@@ -232,7 +232,7 @@ func (c *gestureTestClass) Gesture(_ *input.Event, kind int, amount float32) int
 }
 
 func TestContext_Magnify(t *testing.T) {
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	ctx := NewContext(root)
 
 	ctx.WinW, ctx.WinH = 200, 150

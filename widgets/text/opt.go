@@ -17,5 +17,5 @@ type Opt struct {
 	Muted     bool // Reduce theme text opacity for supporting labels; explicit Color takes precedence.
 	Bold      bool
 	Wrap      bool // Wrap long paragraphs at the arranged width.
-	CaptionOf *rasm.Base
+	CaptionOf *rasm.Container
 }

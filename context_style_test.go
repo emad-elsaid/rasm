@@ -202,8 +202,8 @@ func TestContext_Render(t *testing.T) {
 		n := newDot()
 		require.NotNil(t, n)
 		require.Equal(t, "plugin-dot", n.Type())
-		require.Same(t, n, n.Widget)
-		require.Nil(t, n.Parent)
+		require.Same(t, n, n.Widget())
+		require.Nil(t, n.Parent())
 
 		root := column.New(column.Opt{})
 		require.True(t, root.Add(n))
@@ -353,7 +353,7 @@ func TestContext_Render(t *testing.T) {
 		recordingRaster := gpu.NewRaster(width, height)
 		replayRaster := gpu.NewRaster(width, height)
 
-		directRoot := column.New(column.Opt{}).BaseWidget()
+		directRoot := column.New(column.Opt{})
 		directRoot.Add(text.New("Command replay", text.Opt{}))
 		directRoot.Add(text.New(mixed, text.Opt{Wrap: true}))
 
@@ -361,7 +361,7 @@ func TestContext_Render(t *testing.T) {
 		_, drawErr := directContext.Render(directRaster, width, height, true)
 		require.NoError(t, drawErr)
 
-		recordingRoot := column.New(column.Opt{}).BaseWidget()
+		recordingRoot := column.New(column.Opt{})
 		recordingRoot.Add(text.New("Command replay", text.Opt{}))
 		recordingRoot.Add(text.New(mixed, text.Opt{Wrap: true}))
 
@@ -397,10 +397,10 @@ func TestContext_Render(t *testing.T) {
 }
 
 func concurrentTree(s string) *rasm.Base {
-	root := column.New(column.Opt{}).BaseWidget()
+	root := column.New(column.Opt{})
 	for range 4 {
 		root.Add(text.New(s, text.Opt{}))
 	}
 
-	return root
+	return &root.Base
 }

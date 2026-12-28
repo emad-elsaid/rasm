@@ -11,7 +11,7 @@ import (
 )
 
 func TestNextEditable(t *testing.T) {
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	for range 513 {
 		n := newTestStack().BaseWidget()
 
@@ -19,8 +19,8 @@ func TestNextEditable(t *testing.T) {
 		root.Add(n)
 	}
 
-	require.Same(t, root.Kids[512], nextEditable(root.Kids[511], 1))
-	require.Same(t, root.Kids[512], nextEditable(root.Kids[0], -1))
+	require.Same(t, root.ChildBase(512), nextEditable(root.ChildBase(511), 1))
+	require.Same(t, root.ChildBase(512), nextEditable(root.ChildBase(0), -1))
 }
 
 func TestMetadata_Has(t *testing.T) {
@@ -63,8 +63,8 @@ func TestNodeRect(t *testing.T) {
 	require.Equal(t, Pixels(1, 2, 3, 4), ctx.Dirty[0])
 }
 
-func rig() (*Context, *Base) {
-	root := newTestStack().BaseWidget()
+func rig() (*Context, *stackFixture) {
+	root := newTestStack()
 	ctx := NewContext(root)
 
 	ctx.WinW, ctx.WinH = 400, 300

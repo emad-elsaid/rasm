@@ -88,6 +88,131 @@ func TestBuilder_Sink(t *testing.T) {
 	})
 }
 
+func TestBuilder_RoundedRect(t *testing.T) {
+	t.Run("Batch", func(t *testing.T) {
+		var b Builder
+
+		box := gpu.WidgetBase{
+			Rect: [4]float32{1, 2, 30, 40}, Rad: 7, Radi: 3, Pixelsize: 1.5,
+			Corners: gpu.CornerTopLeft | gpu.CornerBottomRight,
+			Inner1:  [4]float32{1, 0, 0, 0.75}, Inner2: [4]float32{0, 1, 0, 0.25},
+			Outline: [4]float32{0, 0, 1, 1}, Emboss: [4]float32{1, 1, 1, 0.5},
+		}
+
+		for _, alternate := range []bool{false, true} {
+			b.Begin(96, 48)
+
+			for i := range 400 {
+				box.ShadeHorizontal = alternate && i%2 == 1
+				b.RoundedRect(box)
+			}
+
+			require.Equal(t, []Draw{{Kind: DrawRounded, Count: 400, Texture: BlankTexture}}, b.Draws())
+			require.Len(t, b.Data(), 400*96)
+			require.Empty(t, b.rounded)
+
+			flags := float32(box.Corners)
+			if alternate {
+				flags += 16
+			}
+
+			want := [RoundedVectors][4]float32{
+				box.Rect, {7, 3, 1.5, flags}, box.Inner1, box.Inner2, box.Outline, box.Emboss,
+			}
+
+			var last [RoundedVectors][4]float32
+
+			_, err := binary.Decode(b.Data()[399*RoundedBytes:], binary.LittleEndian, &last)
+			require.NoError(t, err)
+			require.Equal(t, want, last)
+		}
+	})
+
+	t.Run("PaintOrder", func(t *testing.T) {
+		var b Builder
+
+		box := gpu.WidgetBase{Rect: [4]float32{1, 2, 30, 40}}
+
+		b.Begin(96, 48)
+		b.Triangles(tri())
+		b.RoundedRect(box)
+		b.Clear(0, 0, 4, 4, box.Inner1)
+		b.RoundedRect(box)
+		b.TexturedQuad(box.Rect, [4]float32{}, box.Inner1, 7)
+		b.RoundedRect(box)
+
+		b.SetFont("", int(gpu.TextLCD))
+		b.TextQuad(box.Rect, box.Inner1, 3)
+		b.RoundedRect(box)
+		require.Equal(t, []Draw{
+			{Kind: DrawTriangles, Count: 3, Texture: BlankTexture},
+			{Kind: DrawRounded, First: 1, Count: 1, Texture: BlankTexture},
+			{Kind: DrawClear, Texture: BlankTexture, Scissor: [4]int{0, 0, 4, 4}},
+			{Kind: DrawRounded, First: 2, Count: 1, Texture: BlankTexture},
+			{Kind: DrawTriangles, First: 9, Count: 6, Texture: 7},
+			{Kind: DrawRounded, First: 5, Count: 1, Texture: BlankTexture},
+			{Kind: DrawLCD, First: 18, Count: 6, Texture: 3},
+			{Kind: DrawRounded, First: 8, Count: 1, Texture: BlankTexture},
+		}, b.Draws())
+	})
+
+	var b Builder
+
+	b.Sink().RoundedRectFunc = b.RoundedRect
+
+	r := gpu.NewRaster(96, 48)
+	r.AttachSink(b.Sink())
+	r.BeginFrame(96, 48)
+
+	red := [4]float32{1, 0, 0, 0.5}
+	r.RoundRect(0, 0, 40, 20, 6, red)
+	r.RoundRect(50, 0, 44, 24, 6, red)
+	r.SetClip(0, 25, 96, 23)
+	r.RoundRect(0, 0, 40, 20, 6, red)
+	r.RoundRect(0, 25, 40, 20, 6, red)
+	r.RoundRect(50, 25, 44, 20, 8, red)
+	r.WidgetBase(&gpu.WidgetBase{Rect: [4]float32{0, 25, 40, 20}, AlphaChecker: true})
+	require.NoError(t, r.EndFrame())
+
+	draws := b.Draws()
+	require.Len(t, draws, 3)
+	require.Equal(t, Draw{Kind: DrawRounded, Texture: BlankTexture, Count: 2}, draws[0])
+	require.Equal(t, Draw{
+		Kind: DrawRounded, Texture: BlankTexture, First: 2, Count: 2, Scissor: [4]int{0, 25, 96, 23},
+	}, draws[1])
+	require.Equal(t, DrawTriangles, draws[2].Kind, "checkerboard uses the triangle fallback")
+	require.Equal(t, 12, draws[2].First)
+
+	for _, box := range []gpu.WidgetBase{{Outline: red}, {Emboss: red}} {
+		box.Rect = [4]float32{0.5, 0.5, 1919, 1079}
+		box.Rad, box.Radi, box.Corners = 6, 5, gpu.CornerAll
+
+		r.BeginFrame(1920, 1080)
+		r.WidgetBase(&box)
+		require.NoError(t, r.EndFrame())
+		require.Len(t, b.Draws(), 1)
+		require.Equal(t, DrawTriangles, b.Draws()[0].Kind, "unfilled boxes draw only the edge geometry")
+	}
+}
+
+func TestBuilder_RoundedQuad(t *testing.T) {
+	var b Builder
+
+	b.Begin(96, 48)
+
+	box := gpu.WidgetBase{Rect: [4]float32{1, 2, 30, 40}, Rad: 6}
+	b.RoundedQuad(box)
+	b.RoundedQuad(box)
+
+	box.Rad = 8
+	b.RoundedQuad(box)
+	require.Equal(t, []Draw{
+		{Kind: DrawTriangles, Count: 12, Texture: BlankTexture, Rounded: 1},
+		{Kind: DrawTriangles, First: 12, Count: 6, Texture: BlankTexture, Rounded: 2},
+	}, b.Draws())
+	require.InDelta(t, 8, b.RoundedStyle(2)[0][0], 0)
+}
+
 func TestBuilder_Begin(t *testing.T) {
 	t.Run("AlternatingThenSmall", func(t *testing.T) {
 		var b Builder
@@ -468,6 +593,28 @@ func TestPremultiplyRGBA(t *testing.T) {
 	in := []byte{255, 128, 0, 255, 255, 128, 0, 0, 200, 100, 50, 128}
 	out := PremultiplyRGBA(in)
 	require.Equal(t, []byte{255, 128, 0, 255, 0, 0, 0, 0, 100, 50, 25, 128}, out)
+}
+
+func TestImageQuad(t *testing.T) {
+	img := &gpu.Pixmap{W: 8, H: 4}
+	uv, tint, ok := ImageQuad(img, &[4]float32{4, 1, 8, 4}, -8, 4, 0.5)
+	require.True(t, ok)
+	require.Equal(t, [4]float32{0.5, 0.25, 1, 1}, uv)
+	require.Equal(t, [4]float32{1, 1, 1, 0.5}, tint)
+
+	_, _, ok = ImageQuad(img, &[4]float32{8, 0, 1, 1}, 8, 4, 1)
+	require.False(t, ok)
+
+	for _, v := range []float32{float32(math.NaN()), float32(math.Inf(1)), float32(math.Inf(-1))} {
+		_, _, ok = ImageQuad(img, nil, v, 4, 1)
+		require.False(t, ok, "width %v", v)
+
+		_, _, ok = ImageQuad(img, nil, 8, v, 1)
+		require.False(t, ok, "height %v", v)
+
+		_, _, ok = ImageQuad(img, nil, 8, 4, v)
+		require.False(t, ok, "opacity %v", v)
+	}
 }
 
 func TestImageSourceUV(t *testing.T) {

@@ -20,7 +20,7 @@ func imeRig[T rasm.Widget](t *testing.T, n T) (*rasm.Context, T, *gpu.Raster) {
 
 	r := gpu.NewRaster(300, 200)
 
-	root := column.New(column.Opt{}).BaseWidget()
+	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
 
 	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
@@ -93,7 +93,7 @@ func TestIME_Event(t *testing.T) {
 		require.NotNil(t, te)
 
 		te.Anchor = -1 // no selection: the composition inserts at the caret
-		te.Caret = te.Len
+		te.Caret = len(te.Text)
 
 		requireInitialImeState(t, ctx, n)
 
@@ -194,7 +194,7 @@ func TestIME_State(t *testing.T) {
 		b := textfield.New("", "", textfield.Opt{})
 
 		b.Text = "b"
-		ctx.Root.Add(b)
+		rasm.As[*column.Column](ctx.Root).Add(b)
 		ctx.Configure(300, 200)
 
 		ctx.FocusNode(a)
@@ -232,7 +232,7 @@ func TestIME_DeleteSurrounding(t *testing.T) {
 		ctx, field, _ := imeRig(t, textfield.New("", "abc", textfield.Opt{
 			Live: true, OnChange: func(string) { next.Activate() },
 		}))
-		ctx.Root.Add(next)
+		rasm.As[*column.Column](ctx.Root).Add(next)
 		ctx.FocusNode(field)
 		require.True(t, ctx.IME.DeleteSurrounding(2, 0))
 		require.Equal(t, "a", field.Text)

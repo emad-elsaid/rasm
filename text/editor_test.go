@@ -148,9 +148,9 @@ func TestEditor_Key(t *testing.T) {
 		require.Equal(t, 0, te.Caret)
 		te.Key(nil, nil, "", "Right", input.Ctrl) // next word boundary
 		require.Positive(t, te.Caret)
-		require.Less(t, te.Caret, te.Len)
+		require.Less(t, te.Caret, len(te.Text))
 		te.Key(nil, nil, "", "End", 0)
-		require.Equal(t, te.Len, te.Caret)
+		require.Equal(t, len(te.Text), te.Caret)
 	})
 }
 

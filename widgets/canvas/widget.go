@@ -72,6 +72,7 @@ type canvasData struct {
 type Canvas struct {
 	caption *text.Text
 	rasm.Base
+	rasm.Container
 	layout          frame.Layout
 	BG              [4]float32
 	HasBG           bool
@@ -82,9 +83,9 @@ type Canvas struct {
 // New creates a canvas for display-list items.
 func New(o rasm.Opt) *Canvas {
 	n := &Canvas{}
-	n.layout.InitLayout(rasm.InitBase(n))
+	n.layout.InitLayout(rasm.InitBase(n, n.Component()))
 
-	n.caption = text.New("", text.Opt{CaptionOf: &n.Base})
+	n.caption = text.New("", text.Opt{CaptionOf: &n.Container})
 	o.Apply(n)
 
 	return n
@@ -857,19 +858,14 @@ func (n *Canvas) Draw(rd *rasm.Renderer) {
 // Arrange places managed children at scrolled canvas coordinates.
 func (n *Canvas) Arrange(rd *rasm.Renderer) {
 	r := n.LayoutRect
-	for _, c := range n.Kids {
+	for _, c := range n.ChildBases() {
 		if c == &n.caption.Base {
 			n.caption.Fit(rd)
 
 			continue
 		}
 
-		if n.layout.Managed(c, frame.GeomPlace) {
-			n.layout.Place(rd, c, r.Xmin-float32(n.ScrollX), r.Ymin-float32(n.Scroll), r.W(), r.H())
-		} else {
-			c.LayoutRect = rasm.Rect{}
-			c.X, c.Y, c.W, c.H = 0, 0, 0, 0
-		}
+		n.layout.Place(rd, c, r.Xmin-float32(n.ScrollX), r.Ymin-float32(n.Scroll), r.W(), r.H())
 	}
 }
 

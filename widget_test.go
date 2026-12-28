@@ -5,11 +5,14 @@
 package rasm_test
 
 import (
+	"image"
+	"slices"
 	"testing"
 
 	"github.com/emad-elsaid/rasm/text"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
@@ -24,6 +27,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/menubutton"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/popover"
+	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/search"
 	"github.com/emad-elsaid/rasm/widgets/slider"
@@ -89,10 +93,350 @@ func (b *counterButton) Press(*input.Event) int {
 	return 1
 }
 
-func TestBase_Add(t *testing.T) {
+type inlineButton struct {
+	counterButton
+	name                        string
+	inits, frames, destructions int
+	animate                     bool
+}
+
+func (b *inlineButton) Init() {
+	b.inits++
+	rasm.InitBase(b)
+
+	b.Meta.Caps = rasm.CapTabStop
+	b.Meta.A11yRole = a11y.RoleButton
+}
+
+func (b *inlineButton) LabelValue() string {
+	return b.name
+}
+
+func (b *inlineButton) Activate() {
+	b.Ctx().TakeFocus(b)
+}
+
+func (b *inlineButton) Frame() {
+	b.frames++
+	if b.animate {
+		b.RequestFrame(0)
+	}
+}
+
+func (b *inlineButton) Draw(rd *rasm.Renderer) {
+	color := [4]uint8{255, 0, 0, 255}
+	if b.name == "Top" {
+		color = [4]uint8{0, 255, 0, 255}
+	}
+
+	rd.FillF(float32(b.X), float32(b.Y), float32(b.W), float32(b.H), colors.RGBA(color))
+}
+
+func (b *inlineButton) Destroy() {
+	b.destructions++
+}
+
+type overlappingButtons struct {
+	rasm.Base
+	bottom, top inlineButton
+}
+
+func (p *overlappingButtons) Init() {
+	rasm.InitBase(p)
+}
+
+func (*overlappingButtons) ChildCount() int {
+	return 2
+}
+
+func (p *overlappingButtons) Child(i int) rasm.Widget {
+	switch i {
+	case 0:
+		return &p.bottom
+	case 1:
+		return &p.top
+	}
+
+	return nil
+}
+
+func (p *overlappingButtons) Arrange(rd *rasm.Renderer) {
+	for child := range p.Children() {
+		rasm.Arrange(child, float32(p.X), float32(p.Y), float32(p.W), float32(p.H), rd)
+	}
+}
+
+type fixedSidebar struct {
+	column.Column
+	title inlineButton
+	pair  overlappingButtons
+	inits int
+}
+
+func (s *fixedSidebar) Init() {
+	s.inits++
+	s.InitFor(s)
+}
+
+func (*fixedSidebar) ChildCount() int {
+	return 2
+}
+
+func (s *fixedSidebar) Child(i int) rasm.Widget {
+	switch i {
+	case 0:
+		return &s.title
+	case 1:
+		return &s.pair
+	}
+
+	return nil
+}
+
+type missingInit struct{ column.Column }
+
+func (*missingInit) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{Name: "outer"}
+}
+
+func TestBase_Children(t *testing.T) {
+	for _, kind := range []string{"fixed", "dynamic"} {
+		t.Run("borrowed "+kind, func(t *testing.T) {
+			w := &fixedSidebar{}
+			w.Init()
+
+			owner, body, sibling := &w.Base, &w.title, &w.pair.top
+			if kind == "dynamic" {
+				body, sibling = &inlineButton{}, &inlineButton{}
+				body.Init()
+				sibling.Init()
+
+				owner = column.New(column.Opt{}, body, sibling).BaseWidget()
+			}
+
+			body.name, sibling.name = "Body", "After"
+
+			s := coretest.New(owner, 480, 320)
+
+			defer s.Close()
+
+			s.Frame()
+
+			original := body.LayoutRect
+			panel := popoverpanel.New(owner, &body.Base)
+
+			panel.Placement().AtX, panel.Placement().AtY = 36, 0
+			s.Ctx.Popups.Open(panel, owner, nil)
+
+			bounds := body.LayoutRect
+			require.NotEqual(t, original, bounds)
+			require.Same(t, body, owner.Child(0))
+			require.Equal(t, 0, owner.ChildIndex(&body.Base))
+			require.Equal(t, []rasm.Widget{owner.Child(1)}, slices.Collect(owner.Children()))
+
+			draws, before := 0, body.frames
+
+			s.Ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, _ image.Rectangle) {
+				if n == &body.Base {
+					draws++
+				}
+			}}
+			body.animate = true
+			body.RequestFrame(0)
+			owner.Relayout()
+			s.Frame()
+
+			ids := 0
+			nodes, _ := a11y.Tree(s.Ctx, "Window")
+
+			for _, node := range nodes {
+				if node.ID == body.Accessibility.ID(-1) {
+					ids++
+				}
+			}
+
+			require.Equal(t, 1, draws)
+			require.Equal(t, 1, body.frames-before)
+			require.Equal(t, 1, ids)
+			require.Equal(t, bounds, body.LayoutRect)
+			require.Equal(t, sibling.Accessibility.ID(-1), coretest.A11yByName(t, nodes, "After").ID)
+			require.NotSame(t, &body.Base, rasm.Hit(owner, body.X+2, body.Y+2))
+
+			s.Ctx.Popups.CloseAll()
+			s.Frame()
+			require.Equal(t, original, body.LayoutRect)
+			require.Same(t, owner, body.Parent())
+		})
+	}
+}
+
+func TestBase_ChildBases(t *testing.T) {
+	t.Run("literal roots and nested fields initialize once", func(t *testing.T) {
+		w := &fixedSidebar{}
+		for range 2 {
+			ctx := rasm.NewContext(w)
+			require.Same(t, &w.Base, ctx.Root)
+			require.Same(t, w, ctx.Root.Widget())
+			require.Equal(t, 1, w.inits)
+			require.Same(t, &w.pair, w.pair.top.ParentWidget())
+			require.Equal(t, 1, w.pair.top.inits)
+			ctx.Free()
+		}
+	})
+
+	t.Run("a promoted initializer cannot substitute the inner widget", func(t *testing.T) {
+		w := &missingInit{}
+		ctx := rasm.NewContext(w)
+
+		defer ctx.Free()
+
+		require.Nil(t, ctx.Root)
+		require.Nil(t, w.Widget())
+		require.False(t, column.New(column.Opt{}).Add(w))
+
+		w.InitFor(w)
+		require.Same(t, w, w.Widget())
+		require.Equal(t, "outer", w.Type())
+	})
+
+	t.Run("nested fields through base and owner", func(t *testing.T) {
+		w := &fixedSidebar{}
+		w.Init()
+
+		base := rasm.InitBase(w)
+		require.Same(t, w, base.Widget())
+
+		for _, owner := range []rasm.Widget{base, w} {
+			require.Equal(t, 2, owner.ChildCount())
+			require.Same(t, &w.title, owner.Child(0))
+			require.Same(t, &w.pair, owner.Child(1))
+			require.Nil(t, owner.Child(-1))
+			require.Nil(t, owner.Child(2))
+		}
+
+		top := &w.pair.top
+		require.Same(t, &top.Base, base.ChildBase(1).ChildBase(1))
+		require.Same(t, &w.pair, top.ParentWidget())
+		require.Same(t, w, w.pair.ParentWidget())
+		require.Same(t, &top.Base, w.pair.A11yChild(1))
+		require.Nil(t, w.pair.A11yChild(2))
+		require.Equal(t, 1, w.pair.ChildIndex(&top.Base))
+		require.Equal(t, -1, base.ChildIndex(&top.Base))
+
+		for range 2 {
+			s := coretest.New(base, 240, 100)
+			s.Frame()
+			require.Same(t, s.Ctx, top.Ctx())
+			require.Equal(t, 1, top.inits)
+			require.Zero(t, top.ChildCount())
+			require.Nil(t, top.Child(0))
+			require.Same(t, &top.Base, coretest.FindWidget(base, func(b *rasm.Base) bool { return b == &top.Base }))
+			s.Close()
+		}
+
+		require.Nil(t, top.Ctx())
+		require.Same(t, &w.pair, top.ParentWidget())
+	})
+
+	t.Run("layout painting picking focus accessibility and damage", func(t *testing.T) {
+		w := &fixedSidebar{}
+		bottom, top := &w.pair.bottom, &w.pair.top
+
+		top.name = "Top"
+
+		w.Init()
+
+		s := coretest.New(&w.Base, 240, 120)
+
+		defer s.Close()
+
+		var painted []rasm.Widget
+
+		s.Ctx.Trace = &rasm.Trace{Draw: func(b *rasm.Base, _ image.Rectangle) { painted = append(painted, b.Widget()) }}
+
+		r := s.Frame()
+		width, height := rasm.Natural(&w.Base, s.Ctx.RD)
+		require.InDelta(t, 100, width, 0)
+		require.InDelta(t, 30+s.Ctx.RD.LayoutUnit(), height, 0)
+		require.Equal(t, w.title.Y+30, top.Y)
+		require.Equal(t, bottom.LayoutRect, top.LayoutRect)
+		require.Equal(t, []rasm.Widget{&w.title, bottom, top}, painted)
+		require.Equal(t, 1, top.frames)
+
+		x, y := top.X+3, top.Y+3
+		require.Same(t, &top.Base, s.Ctx.InspectAt(x, y))
+		require.Same(t, &top.Base, s.Ctx.HitAt(x, y))
+		s.Click(x, y, 0)
+		require.Equal(t, 1, top.clicks)
+		require.Zero(t, bottom.clicks)
+
+		bottom.Activate()
+		rasm.EditNext(bottom, 1)
+		require.Same(t, &top.Base, s.Focus())
+
+		nodes, _ := a11y.Tree(s.Ctx, "Window")
+		require.Equal(t, top.Accessibility.ID(-1), coretest.A11yByName(t, nodes, "Top").ID)
+
+		old := coretest.Pixel(r, x, y)
+
+		top.SetVisible(false)
+
+		_, err := s.Ctx.Render(r, 240, 120, false)
+		require.NoError(t, err)
+		require.NotEqual(t, old, coretest.Pixel(r, x, y))
+		require.Same(t, &bottom.Base, s.Ctx.HitAt(x, y))
+		require.Same(t, &w.pair, top.ParentWidget())
+		require.Equal(t, []rasm.Widget{bottom, top}, slices.Collect(w.pair.Children()))
+
+		w.Free()
+		require.Nil(t, s.Ctx.Root)
+		require.Nil(t, s.Focus())
+		require.Equal(t, 1, bottom.destructions)
+		require.Equal(t, 1, top.destructions)
+	})
+
+	t.Run("promoted operations cannot change declared slots", func(t *testing.T) {
+		w := &fixedSidebar{}
+		w.Init()
+
+		other := column.New(column.Opt{})
+		field := &w.title
+
+		require.False(t, w.Add(other))
+		require.False(t, w.AddAt(other, 0))
+		require.False(t, w.Move(field, 1))
+		require.Nil(t, rasm.Replace(w, field, other))
+		require.False(t, other.Add(&field.Base))
+
+		w.Remove(field)
+		field.Free()
+		require.Zero(t, field.destructions)
+		require.Same(t, w, field.ParentWidget())
+		require.Same(t, field, w.Base.Child(0))
+
+		s := coretest.New(w, 200, 80)
+		defer s.Close()
+
+		panel := popoverpanel.New(&w.Base, &field.Base)
+		s.Ctx.Popups.Open(panel, w, nil)
+		require.Same(t, panel, field.ParentWidget())
+		require.Same(t, field, w.Base.Child(0))
+		require.False(t, other.Add(field))
+		panel.Remove(field)
+		field.Free()
+		require.Zero(t, field.destructions)
+		require.Same(t, field, panel.Child(0))
+
+		s.Ctx.Popups.CloseAll()
+		require.Same(t, w, field.ParentWidget())
+		require.Zero(t, panel.ChildCount())
+	})
+}
+
+func TestContainer_Add(t *testing.T) {
 	t.Run("TreeInsertion", func(t *testing.T) {
 		t.Run("TreeAddMoveRemove", func(t *testing.T) {
-			root := column.New(column.Opt{}).BaseWidget()
+			root := column.New(column.Opt{})
 			a, b, c := column.New(column.Opt{}), row.New(row.Opt{}), column.New(column.Opt{})
 
 			require.True(t, root.Add(a))
@@ -114,11 +458,11 @@ func TestBase_Add(t *testing.T) {
 			// reparent: the child moves without being freed
 			require.True(t, b.Add(c))
 			require.True(t, root.Add(c))
-			require.Equal(t, root, c.Parent)
+			require.Same(t, root, c.ParentWidget())
 			require.Zero(t, b.ChildCount())
 
 			root.Remove(c)
-			require.Nil(t, c.Parent)
+			require.Nil(t, c.Parent())
 			require.Equal(t, 2, root.ChildCount())
 		})
 
@@ -138,8 +482,8 @@ func TestBase_Add(t *testing.T) {
 		second := newCounterButton()
 
 		require.Equal(t, "counter", first.Type())
-		require.Nil(t, first.Parent)
-		require.Same(t, first, first.Widget)
+		require.Nil(t, first.Parent())
+		require.Same(t, first, first.Widget())
 
 		require.True(t, first.Visible() && first.Enabled())
 		require.Equal(t, 1, first.Press(nil))
@@ -152,7 +496,7 @@ func TestBase_Add(t *testing.T) {
 		require.True(t, root.Add(first))
 		root.SetItem(first, flex.Item{Grow: 2})
 		require.True(t, root.Add(second))
-		require.Same(t, &first.Base, root.Kids[0])
+		require.Same(t, &first.Base, root.ChildBase(0))
 		require.Same(t, first, root.Child(0))
 		require.InDelta(t, float32(2), root.Item(first).Grow, 0)
 		ctx.Configure(200, 100)
@@ -166,14 +510,93 @@ func TestBase_Add(t *testing.T) {
 		row := row.New(row.Opt{})
 		require.True(t, root.Add(row))
 		require.True(t, row.Add(first))
-		require.Same(t, row.BaseWidget(), first.Parent)
-		require.Same(t, row, first.Parent.Widget)
+		require.Same(t, row.BaseWidget(), first.Parent())
+		require.Same(t, row, first.ParentWidget())
 		require.Same(t, first, row.Child(0))
 		require.Equal(t, 2, first.clicks)
 	})
 }
 
+type hoverProbe struct {
+	rasm.Base
+	hint *hoverProbe
+}
+
+func (w *hoverProbe) Init() {
+	rasm.InitBase(w)
+}
+
+func (w *hoverProbe) HasHoverOverlay() bool {
+	return w.hint != nil
+}
+
+func (w *hoverProbe) HoverOverlay(*rasm.Base, bool) rasm.HoverLayer {
+	return w.hint
+}
+
+func (w *hoverProbe) PlaceHover(rd *rasm.Renderer) {
+	rasm.Arrange(w, 10, 10, 40, 20, rd)
+}
+
+func TestContext_StartHover(t *testing.T) {
+	owner := &hoverProbe{hint: &hoverProbe{}}
+	s := coretest.New(owner, 240, 100)
+
+	defer s.Close()
+
+	s.Motion(5, 5, 0)
+	s.Ctx.StartHover(true)
+	s.Frame()
+	require.Same(t, owner, owner.hint.ParentWidget())
+	require.Equal(t, 40, owner.hint.W)
+
+	s.Ctx.DismissHover()
+	s.Ctx.StartHover(true)
+	require.Nil(t, s.Ctx.HoverLayer())
+}
+
+func TestContext_BeginModal(t *testing.T) {
+	tool := &inlineButton{}
+	empty := rasm.NewContext(nil)
+	empty.BeginModal(tool)
+	require.Nil(t, empty.Modal)
+	require.Zero(t, tool.inits)
+	empty.Free()
+
+	s := coretest.New(newDot(), 240, 100)
+	defer s.Close()
+
+	s.Ctx.BeginModal(tool)
+	s.Frame()
+	s.Click(10, 10, 0)
+	require.Equal(t, 1, tool.clicks)
+
+	s.Ctx.EndModal()
+	require.Equal(t, 1, tool.destructions)
+	s.Ctx.BeginModal(tool)
+	require.Nil(t, s.Ctx.Modal)
+	require.Equal(t, 1, tool.inits)
+}
+
 func TestContext_SetHeader(t *testing.T) {
+	t.Run("a freed replacement preserves the captured header", func(t *testing.T) {
+		s := coretest.New(newDot(), 300, 200)
+		defer s.Close()
+
+		header, freed := newCounterButton(), newCounterButton()
+		freed.Free()
+		s.Ctx.SetHeader(header)
+		s.Frame()
+		s.Press(5, 5, 0)
+		require.Same(t, &header.Base, s.Ctx.Grab)
+
+		s.Ctx.SetHeader(freed)
+		require.Same(t, &header.Base, s.Ctx.Header())
+		require.Same(t, &header.Base, s.Ctx.Grab)
+		s.Release(5, 5, 0)
+		require.Equal(t, 1, header.releases)
+	})
+
 	t.Run("ReplaceDuringPress", func(t *testing.T) {
 		ctx := rasm.NewContext(newDot())
 		defer ctx.Free()
@@ -221,7 +644,8 @@ func TestContext_SetHeader(t *testing.T) {
 
 		defer a.Free()
 
-		b := rasm.NewContext(column.New(column.Opt{}))
+		destination := column.New(column.Opt{})
+		b := rasm.NewContext(destination)
 
 		defer b.Free()
 
@@ -239,14 +663,14 @@ func TestContext_SetHeader(t *testing.T) {
 			require.Same(t, a, mounted.BaseWidget().Ctx())
 		}
 
-		require.False(t, b.Root.Add(root))
-		require.False(t, b.Root.Add(header))
+		require.False(t, destination.Add(root))
+		require.False(t, destination.Add(header))
 		b.Popups.Open(header, b.Root, nil)
 		b.Popups.Open(newDot(), header, nil)
 		b.BeginModal(root)
 		require.Zero(t, b.Popups.Len())
 		require.Nil(t, b.Modal)
-		require.True(t, b.Root.Add(child))
+		require.True(t, destination.Add(child))
 		require.Same(t, b, child.Ctx())
 	})
 
@@ -317,8 +741,8 @@ func TestBase_Invalidate(t *testing.T) {
 	})
 }
 
-func rig() (*rasm.Context, *rasm.Base) {
-	root := column.New(column.Opt{}).BaseWidget()
+func rig() (*rasm.Context, *column.Column) {
+	root := column.New(column.Opt{})
 	ctx := rasm.NewContext(root)
 
 	ctx.WinW, ctx.WinH = 400, 300
@@ -582,6 +1006,86 @@ func TestContext_TakeFocus(t *testing.T) {
 }
 
 func TestPopupStack_CaptureKey(t *testing.T) {
+	t.Run("dismissal restores hovered root", func(t *testing.T) {
+		root := &popupProbe{}
+		rasm.InitBase(root)
+
+		root.Meta.Flags |= rasm.ClsInteractive
+
+		s := coretest.New(root, 400, 300)
+		defer s.Close()
+
+		popup := &popupProbe{}
+		rasm.InitBase(popup)
+		s.Motion(20, 20, 0)
+		s.Ctx.Popups.Open(popup, root, nil)
+		require.Same(t, &root.Base, s.Ctx.Hover)
+
+		popup.placement = func() *rasm.PopupPlacement {
+			s.Ctx.Popups.CloseAll()
+
+			return nil
+		}
+
+		s.Key("", "Down", 0)
+		require.Zero(t, s.Ctx.Popups.Len())
+		require.Equal(t, 1, root.keys)
+	})
+
+	t.Run("dismissed popup cannot capture", func(t *testing.T) {
+		editor := textfield.New("", "", textfield.Opt{})
+		s := coretest.New(editor, 400, 300)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(editor)
+
+		popup := &popupProbe{}
+		rasm.InitBase(popup)
+		s.Ctx.Popups.Open(popup, editor, nil)
+
+		popup.placement = func() *rasm.PopupPlacement {
+			s.Ctx.Popups.CloseAll()
+
+			return &rasm.PopupPlacement{CaptureKeys: true}
+		}
+
+		s.Key("x", "x", 0)
+		require.Zero(t, s.Ctx.Popups.Len())
+		require.Equal(t, "x", editor.Edit.Text)
+	})
+
+	for _, key := range []string{"Delete", "Ctrl+X"} {
+		t.Run("context child closes during "+key, func(t *testing.T) {
+			editor := textfield.New("", "draft", textfield.Opt{})
+			s := coretest.New(editor, 400, 300)
+
+			defer s.Close()
+
+			s.Ctx.FocusNode(editor)
+
+			parent := &popupProbe{}
+			rasm.InitBase(parent)
+			rasm.BindEvent(s.Ctx, rasm.BuiltinKind(rasm.EvContextClick), func(rasm.Event) {
+				s.Ctx.Popups.Open(parent, editor, nil)
+				s.Ctx.Popups.Open(newDot(), editor, parent)
+			})
+			s.Ctx.ContextMenu(10, 10, 0)
+			require.Equal(t, 2, s.Ctx.Popups.Len())
+
+			parent.placement = func() *rasm.PopupPlacement {
+				s.Ctx.Popups.CloseAfter(parent)
+
+				return nil
+			}
+
+			mods, sym := input.ParseCombo(key)
+			s.Key("", sym, mods)
+			require.Zero(t, s.Ctx.Popups.Len())
+			require.Empty(t, editor.Edit.Text)
+		})
+	}
+
 	t.Run("placement leaves hovered parent and shortcut", func(t *testing.T) {
 		s := coretest.New(newDot(), 400, 300)
 		defer s.Close()
@@ -824,13 +1328,13 @@ func TestContext_FocusNode(t *testing.T) {
 	txt.Text = "abc"
 	root.Add(txt)
 	ctx.FocusNode(txt)
-	require.Same(t, txt, ctx.Focus.Widget) // a single-line field opens its edit
+	require.Same(t, txt, ctx.Focus.Widget()) // a single-line field opens its edit
 	ctx.EndEdit(true)
 
 	num := number.New("", 0, number.Opt{})
 	root.Add(num)
 	ctx.FocusNode(num)
-	require.Same(t, num, ctx.Focus.Widget) // a number field opens its edit
+	require.Same(t, num, ctx.Focus.Widget()) // a number field opens its edit
 	ctx.EndEdit(true)
 
 	sl := slider.New("", 0, slider.Opt{})
@@ -887,11 +1391,11 @@ func TestEditNext(t *testing.T) {
 	root.Add(b)
 
 	a.Activate()
-	require.Same(t, a, ctx.Focus.Widget)
+	require.Same(t, a, ctx.Focus.Widget())
 	require.NotNil(t, a.Edit)
 
 	rasm.EditNext(a, 1) // Tab: the next editable field activates
-	require.Same(t, b, ctx.Focus.Widget)
+	require.Same(t, b, ctx.Focus.Widget())
 	require.NotNil(t, b.Edit)
 
 	require.Equal(t, 1, b.Key(&input.Event{Keysym: "Return"}))

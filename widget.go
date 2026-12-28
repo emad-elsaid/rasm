@@ -24,10 +24,13 @@ const (
 	CapPointerGrab  // receives every pointer motion and additional buttons while grabbed
 )
 
-// Widget owns its tree state. Embed Base and use pointer receivers.
+// Widget owns its tree state and initializes in place at its final address.
 type Widget interface {
+	Init()
 	BaseWidget() *Base
 	embeddedBase() *Base
+	ChildCount() int
+	Child(i int) Widget
 }
 
 // WidgetInfoProvider supplies defaults when a widget first enters the tree.

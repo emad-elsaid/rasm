@@ -117,6 +117,7 @@ func edgeAlignTolerance(rd *rasm.Renderer) float32 {
 type Screen struct {
 	tiles map[*area.Area]*tile
 	rasm.Base
+	rasm.Container
 	rasm.AnimationProgress
 
 	verts      []*scrVert
@@ -143,11 +144,11 @@ type Screen struct {
 // New assembles areas in visual order, with Factor setting the first area’s share.
 func New(o Opt, areas ...*area.Area) *Screen {
 	s := &Screen{}
-	rasm.InitBase(s)
+	rasm.InitBase(s, s.Component())
 
 	s.dragTip = column.New(column.Opt{})
 	for range 2 {
-		text.New("", text.Opt{CaptionOf: &s.dragTip.Base})
+		text.New("", text.Opt{CaptionOf: &s.dragTip.Container})
 	}
 
 	o.Apply(s)
@@ -208,11 +209,11 @@ func (screen *Screen) Measure(rd *rasm.Renderer) (width, height float32) {
 func (screen *Screen) Arrange(rd *rasm.Renderer) {
 	rasm.Arrange(screen.dragTip, float32(screen.X), float32(screen.Y), float32(screen.W), float32(screen.H), rd)
 
-	for _, child := range screen.dragTip.Kids {
+	for _, child := range screen.dragTip.ChildBases() {
 		rasm.As[*text.Text](child).Fit(rd)
 	}
 
-	if len(screen.Kids) == 0 || screen.W < 2 || screen.H < 2 {
+	if screen.ChildCount() == 0 || screen.W < 2 || screen.H < 2 {
 		return
 	}
 
@@ -244,12 +245,12 @@ func (screen *Screen) Arrange(rd *rasm.Renderer) {
 		// The host lays the region contents out: tell it when something moved.
 		sig := uint64(1469598103934665603)
 
-		for _, a := range screen.Kids {
-			rects := 1 + len(a.Kids)
+		for _, a := range screen.ChildBases() {
+			rects := 1 + a.ChildCount()
 			for k := range rects {
 				c := a
 				if k > 0 {
-					c = a.Kids[k-1]
+					c = a.ChildBase(k - 1)
 				}
 
 				for _, v := range [4]int{c.X, c.Y, c.W, c.H} {
@@ -339,7 +340,12 @@ func (screen *Screen) Hit(x, y int) *rasm.Base {
 		}
 	}
 
-	for _, v := range slices.Backward(screen.Kids) {
+	for i := screen.ChildCount() - 1; i >= 0; i-- {
+		v := screen.ChildBase(i)
+		if v.Parent() != &screen.Base {
+			continue
+		}
+
 		if f := rasm.Hit(v, x, y); f != nil {
 			return f
 		}
@@ -381,7 +387,7 @@ func (screen *Screen) Accept(child *rasm.Base) bool {
 		return false
 	}
 
-	return len(screen.Kids) == 0 || screen.tiles[region] != nil
+	return screen.ChildCount() == 0 || screen.tiles[region] != nil
 }
 
 // Detach closes a host-removed area before unlinking its geometry.
@@ -401,7 +407,7 @@ func (screen *Screen) Detach(child *rasm.Base) {
 
 	screen.restoreAreas()
 
-	if len(screen.Kids) == 1 {
+	if screen.ChildCount() == 1 {
 		screen.freeGeometry() // the last one: the screen starts over
 	} else if screen.closeArea(region, nil) && !nested {
 		screen.removeUnusedEdges()
@@ -781,7 +787,7 @@ func (screen *Screen) firstArea(rect *image.Rectangle) {
 }
 
 func (screen *Screen) ensureVerts(rd *rasm.Renderer) {
-	if len(screen.verts) != 0 || len(screen.Kids) == 0 {
+	if len(screen.verts) != 0 || screen.ChildCount() == 0 {
 		return
 	}
 
@@ -935,11 +941,11 @@ func CloseArea(region *area.Area) bool {
 }
 
 func (screen *Screen) area(i int) *area.Area {
-	return rasm.As[*area.Area](screen.Kids[i])
+	return rasm.As[*area.Area](screen.Child(i))
 }
 
 func (screen *Screen) areas(yield func(int, *area.Area) bool) {
-	for i, child := range screen.Kids {
+	for i, child := range screen.ChildBases() {
 		if !yield(i, rasm.As[*area.Area](child)) {
 			return
 		}
@@ -1015,14 +1021,14 @@ func CreateArea(s *Screen, editor string, axis int, factor float32) *area.Area {
 		return nil
 	}
 
-	if len(s.Kids) == 0 {
+	if s.ChildCount() == 0 {
 		a := newArea(editor)
 		s.Add(a)
 
 		return a
 	}
 
-	a := SplitArea(s.area(len(s.Kids)-1), axis, factor)
+	a := SplitArea(s.area(s.ChildCount()-1), axis, factor)
 	if a != nil {
 		a.SetEditor(editor)
 	}
@@ -1175,7 +1181,7 @@ func themeColor(c [4]uint8, alphaFac float32) [4]float32 {
 
 func (screen *Screen) drawEdges(rd *rasm.Renderer) {
 	space := rasm.NodeRect(screen)
-	if screen.state != ScreenNormal || len(screen.Kids) < 2 {
+	if screen.state != ScreenNormal || screen.ChildCount() < 2 {
 		return // no edges on a screen with only one editor
 	}
 
@@ -1278,7 +1284,7 @@ func (screen *Screen) drawAreaDragTip(rd *rasm.Renderer, x, y int, hint string, 
 	line2 := rasm.Pixels(left+int(margin), top+int(margin+lheight+lineGap), int(width-2*margin), int(lheight))
 
 	for i, r := range [...]image.Rectangle{line1, line2} {
-		caption := rasm.As[*text.Text](screen.dragTip.Kids[i])
+		caption := rasm.As[*text.Text](screen.dragTip.Child(i))
 		caption.Paint(rd, r, [...]string{hint, areaName}[i], rd.Theme.Tooltip.Text, rasm.AlignLeft, 0)
 	}
 }
@@ -1517,7 +1523,7 @@ func (screen *Screen) changed() {
 	screen.Invalidate()
 
 	// Consume each notice before dispatch and rescan afterward because handlers can edit the screen.
-	for i := 0; i < len(screen.Kids); i++ {
+	for i := 0; i < screen.ChildCount(); i++ {
 		region := screen.area(i)
 		if t := screen.tiles[region]; t != nil && t.newPending {
 			t.newPending = false
@@ -1549,7 +1555,7 @@ func (screen *Screen) attachArea(region *area.Area, v1, v2, v3, v4 *scrVert) {
 
 	screen.tiles[region] = &tile{id: screen.nextArea, areaGeometry: areaGeometry{v1, v2, v3, v4}}
 
-	if region.Parent != &screen.Base {
+	if region.Parent() != &screen.Base {
 		screen.Add(region)
 	}
 }
@@ -1584,7 +1590,7 @@ func (screen *Screen) freeArea(region *area.Area) {
 	index := screen.areaIndex(region)
 	retained := region.Retained
 	// the close handler may drop the host's last hold
-	attached := region.Parent == &screen.Base
+	attached := region.Parent() == &screen.Base
 
 	t.closing = true
 
@@ -1594,7 +1600,7 @@ func (screen *Screen) freeArea(region *area.Area) {
 
 	t.newPending = false
 
-	if attached && region.Parent == &screen.Base {
+	if attached && region.Parent() == &screen.Base {
 		screen.Remove(region)
 	}
 
@@ -2725,7 +2731,7 @@ func (screen *Screen) setAreaRect(region *area.Area, windowRect *image.Rectangle
 	region.Bounds.Min.Y = t.v1.y
 	region.Bounds.Max.Y = t.v2.y
 
-	if screen.state != ScreenFull && len(screen.Kids) > 1 && screen.state == ScreenNormal {
+	if screen.state != ScreenFull && screen.ChildCount() > 1 && screen.state == ScreenNormal {
 		padAreaRect(region, windowRect, px, pxEdge)
 	} else if region.FullMode() != 0 { // the temporary screen of one area
 		region.Bounds = image.Rectangle{Min: windowRect.Min, Max: image.Pt(windowRect.Max.X-1, windowRect.Max.Y-1)}
@@ -2766,7 +2772,7 @@ func Areas(s *Screen) []*area.Area {
 
 	var areas []*area.Area
 
-	for _, child := range s.Kids {
+	for _, child := range s.ChildBases() {
 		a := rasm.As[*area.Area](child)
 
 		areas = append(areas, a)
@@ -2781,7 +2787,7 @@ func AreaByEditor(s *Screen, editor string) *area.Area {
 		return nil
 	}
 
-	for _, child := range s.Kids {
+	for _, child := range s.ChildBases() {
 		a := rasm.As[*area.Area](child)
 		if a.Editor() == editor {
 			return a
@@ -2799,7 +2805,7 @@ func AreasByEditor(s *Screen, editor string) []*area.Area {
 
 	var out []*area.Area
 
-	for _, child := range s.Kids {
+	for _, child := range s.ChildBases() {
 		a := rasm.As[*area.Area](child)
 		if a.Editor() == editor {
 			out = append(out, a)
@@ -2814,7 +2820,7 @@ func areaScreen(a *area.Area) *Screen {
 		return nil
 	}
 
-	return rasm.As[*Screen](a.Parent)
+	return rasm.As[*Screen](a.ParentWidget())
 }
 
 // MaximizeArea enters Ctrl+Space maximized mode.
@@ -3891,6 +3897,19 @@ func (layout *savedLayout) overlaps() bool {
 
 	slices.SortFunc(rects, func(a, b image.Rectangle) int { return a.Min.X - b.Min.X })
 
+	// With a shared left edge, only adjacent Y intervals need checking.
+	if len(rects) > 1 && rects[0].Min.X == rects[len(rects)-1].Min.X {
+		slices.SortFunc(rects, func(a, b image.Rectangle) int { return a.Min.Y - b.Min.Y })
+
+		for i, r := range rects[1:] {
+			if r.Min.Y < rects[i].Max.Y {
+				return true
+			}
+		}
+
+		return false
+	}
+
 	for i, r := range rects {
 		for _, other := range rects[i+1:] {
 			if other.Min.X >= r.Max.X {
@@ -3963,11 +3982,11 @@ func (screen *Screen) restoreLayout(data string) bool {
 	screen.restoreAreas()
 
 	// Areas: children in order take the saved ones; the rest are made or closed.
-	for len(screen.Kids) > nareas {
-		count := len(screen.Kids)
+	for screen.ChildCount() > nareas {
+		count := screen.ChildCount()
 		screen.freeArea(screen.area(count - 1))
 
-		if len(screen.Kids) >= count {
+		if screen.ChildCount() >= count {
 			return false
 		}
 	}
@@ -3987,7 +4006,7 @@ func (screen *Screen) restoreLayout(data string) bool {
 
 	screen.state = ScreenNormal
 
-	for i := 0; i < nareas && i < len(screen.Kids); i++ {
+	for i := 0; i < nareas && i < screen.ChildCount(); i++ {
 		full := layout.areas[i].full
 		if full == ScreenMaximized || full == ScreenFull {
 			screen.stateApply(screen.area(i), full)
@@ -4007,7 +4026,7 @@ func (screen *Screen) restoreLayoutArea(a *savedArea, vs []*scrVert, i int) {
 
 	made := false
 
-	if i < len(screen.Kids) {
+	if i < screen.ChildCount() {
 		region = screen.area(i)
 	} else {
 		region = newArea("")

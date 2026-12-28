@@ -25,7 +25,7 @@ func TestTextPage(t *testing.T) {
 	)
 
 	check = func(n *rasm.Base) {
-		if c, ok := n.Widget.(*textComparison); ok {
+		if c, ok := n.Widget().(*textComparison); ok {
 			rows++
 
 			require.NoError(t, c.err)
@@ -45,7 +45,7 @@ func TestTextPage(t *testing.T) {
 		}
 
 		for i := range n.ChildCount() {
-			check(n.Kids[i])
+			check(n.ChildBase(i))
 		}
 	}
 	check(page.BaseWidget())

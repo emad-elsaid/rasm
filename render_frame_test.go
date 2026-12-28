@@ -50,7 +50,7 @@ func TestNewRenderFrame(t *testing.T) {
 
 	for range 4 {
 		wg.Go(func() {
-			root := column.New(column.Opt{}).BaseWidget()
+			root := column.New(column.Opt{})
 			img := widgetimage.New("", widgetimage.Opt{})
 			img.SetImageSourceFS(nil, path, 0)
 
