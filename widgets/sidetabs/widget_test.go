@@ -851,6 +851,37 @@ func TestSidetabs_Arrange(t *testing.T) {
 	}
 
 	for _, name := range []string{"tabs", "sidetabs"} {
+		t.Run(name+" IME commit precedes touch overlay focus transfer", func(t *testing.T) {
+			field := &touchField{}
+			field.InitFor(field)
+			field.Configure("", "", rasm.Opt{}, nil)
+
+			next := textfield.New("", "B", textfield.Opt{})
+			strip, owner := grabStrip(name == "sidetabs", field, next)
+			s := coretest.New(owner, 320, 160)
+
+			defer s.Close()
+
+			field.layer.close = func() {
+				s.Ctx.FocusNode(next)
+			}
+
+			s.Frame()
+			s.Ctx.FocusNode(field)
+			s.Key("x", "x", 0)
+			require.True(t, s.Ctx.ShowTouchOverlay())
+			s.Ctx.IME.Event(rasm.ImeCompositionStart, nil)
+			s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Composite: "文"})
+			require.True(t, s.Ctx.IME.Composing())
+			strip.Select(2)
+			s.Ctx.Layout()
+
+			require.Nil(t, field.Edit)
+			require.Same(t, &next.Base, s.Focus())
+			require.NotNil(t, next.Edit)
+			require.Equal(t, [2]string{"x文", "B"}, [2]string{field.Text, next.Edit.Text})
+		})
+
 		t.Run(name+" touch overlay destruction restarts a deferred edit", func(t *testing.T) {
 			var changes []string
 

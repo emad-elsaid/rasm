@@ -3219,7 +3219,10 @@ func (ctx *Context) undoKey(keysym string, mods int) int {
 }
 
 func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
-	ctx.dismissTouchForInput()
+	if !imeCommit { // Overlay destruction can redirect the composition.
+		ctx.dismissTouchForInput()
+	}
+
 	ctx.DismissHover()
 
 	if ctx.IME.Composing() && (chars != "" || ctx.Popups.contextMenu == nil && input.KeysymIs(keysym, "Escape")) {
