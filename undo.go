@@ -12,6 +12,7 @@ const (
 	UndoNumbers     = 3
 	UndoTextReplace = 4 // A discrete replacement that never merges with adjacent typing.
 	undoAction      = 5
+	UndoSelection   = 6 // Consecutive choices share the first and last names.
 )
 
 // undoEntry stores one widget's state before and after an edit.
@@ -23,8 +24,13 @@ type undoEntry struct {
 	c           [2]colors.Color
 	numbers     *[2][]float64
 	interaction uint
-	mergeTyping bool
+	pending     bool
 	apply       func(redo bool)
+}
+
+type stringValue interface {
+	Value() string
+	SetValue(value string)
 }
 
 type scalarValue interface {
@@ -138,7 +144,7 @@ func recordEdit(u undoEntry) {
 		return
 	}
 
-	u.mergeTyping = kind == UndoText && ctx.History.pos == len(ctx.History.entries)
+	u.pending = kind == UndoSelection || kind == UndoText && ctx.History.pos == len(ctx.History.entries)
 
 	// drop the redo tail
 	clear(ctx.History.entries[ctx.History.pos:])
@@ -154,6 +160,16 @@ func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
 		entry := &ctx.History.entries[i]
 		if entry.interaction != ctx.History.interaction {
 			break
+		}
+
+		if kind == UndoSelection {
+			if entry.kind != kind || entry.node != n || ctx.History.pos != len(ctx.History.entries) {
+				return false
+			}
+
+			entry.pending = true
+
+			return true
 		}
 
 		if entry.node != n {
@@ -176,6 +192,15 @@ func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
 
 func undoCapture(u *undoEntry, slot int) bool {
 	switch u.kind {
+	case UndoSelection:
+		value, ok := u.node.widget.(stringValue)
+		if !ok {
+			return false
+		}
+
+		if slot == 0 || u.pending {
+			u.t[slot] = value.Value()
+		}
 	case undoAction:
 		return u.apply != nil
 	case UndoNumber:
@@ -225,6 +250,10 @@ func undoApply(u *undoEntry, slot int) {
 	n := u.node
 
 	switch u.kind {
+	case UndoSelection:
+		if v, ok := n.widget.(stringValue); ok {
+			v.SetValue(u.t[slot])
+		}
 	case undoAction:
 		u.apply(slot == 1)
 	case UndoNumber:

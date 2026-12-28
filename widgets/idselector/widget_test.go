@@ -16,6 +16,113 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestIDSelector_BrowseChanged(t *testing.T) {
+	t.Run("wheel steps keep the preceding rename", func(t *testing.T) {
+		n := New([]string{"A", "B", "C"}, "A", Opt{})
+		s := coretest.New(n, 320, 40)
+
+		defer s.Close()
+
+		s.Motion(n.name.X+10, n.name.Y+5, 0)
+		s.SetClipboard("X")
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, "X", n.Value())
+
+		s.Wheel(n.browse.X+5, n.browse.Y+5, -1, input.Ctrl)
+		s.Wheel(n.browse.X+5, n.browse.Y+5, -1, input.Ctrl)
+		require.Equal(t, "C", n.Value())
+
+		depth, _ := s.Ctx.History.Depth()
+		require.Equal(t, 2, depth)
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"A", "B", "C"}, n.Names())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"X", "B", "C"}, n.Names())
+		require.Equal(t, "C", n.Value())
+	})
+
+	t.Run("undo inside change callback", func(t *testing.T) {
+		var n *IDSelector
+
+		n = New([]string{"A", "B"}, "A", Opt{OnChange: func(name string) {
+			if name == "B" {
+				n.Ctx().History.Undo()
+			}
+		}})
+
+		s := coretest.New(n, 320, 40)
+
+		defer s.Close()
+
+		s.Wheel(n.browse.X+5, n.browse.Y+5, -1, input.Ctrl)
+		require.Equal(t, "A", n.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "B", n.Value())
+	})
+
+	t.Run("wheel steps share a single entry", func(t *testing.T) {
+		var changes []string
+
+		n := New([]string{"A", "B", "C"}, "A", Opt{
+			OnChange: func(name string) { changes = append(changes, name) },
+		})
+		s := coretest.New(n, 320, 40)
+
+		defer s.Close()
+
+		s.Ctx.History.Limit = 1
+
+		for _, delta := range []int{-1, 1, -1, -1} {
+			s.Wheel(n.browse.X+5, n.browse.Y+5, delta, input.Ctrl)
+		}
+
+		require.Equal(t, []string{"B", "A", "B", "C"}, changes)
+
+		depth, _ := s.Ctx.History.Depth()
+		require.Equal(t, 1, depth)
+
+		changes = nil
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "A", n.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "C", n.Value())
+		require.Equal(t, []string{"A", "C"}, changes)
+	})
+
+	t.Run("redo uses redirected selection", func(t *testing.T) {
+		var (
+			changes []string
+			n       *IDSelector
+		)
+
+		n = New([]string{"A", "B", "C"}, "A", Opt{OnChange: func(name string) {
+			changes = append(changes, name)
+			if len(changes) == 1 {
+				n.SetValueSilent("C")
+			}
+		}})
+
+		s := coretest.New(n, 320, 100)
+
+		defer s.Close()
+
+		s.Click(n.browse.X+5, n.browse.Y+5, 0)
+		s.Frame()
+		s.Key("", "Down", 0)
+		s.Key("", "Return", 0)
+		require.Equal(t, []string{"B"}, changes)
+		require.Equal(t, "C", n.Value())
+
+		n.SetValueSilent("B")
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "A", n.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "C", n.Value())
+		require.Equal(t, []string{"B", "A", "C"}, changes)
+	})
+}
+
 func TestIDSelector_SetValue(t *testing.T) {
 	t.Run("browse after editing an unmatched name", func(t *testing.T) {
 		n := New([]string{"A", "B"}, "missing", Opt{})

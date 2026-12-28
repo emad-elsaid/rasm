@@ -134,9 +134,16 @@ func (h *History) finishInteraction() {
 		return
 	}
 
-	merge := last.mergeTyping && last.kind == UndoText
+	merge := last.pending && last.kind == UndoText
+
 	for i := h.pos - 1; i >= 0 && h.entries[i].interaction == h.interaction; i-- {
-		h.entries[i].mergeTyping = false
+		entry := &h.entries[i]
+		if entry.pending && entry.kind == UndoSelection {
+			// Capture redirects before a later silent selection can change the value.
+			undoCapture(entry, 1)
+		}
+
+		entry.pending = false
 	}
 
 	if merge && h.pos > 1 {

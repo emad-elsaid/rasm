@@ -279,9 +279,8 @@ func updateIDSelection(n *IDSelector, name string, notify bool) {
 }
 
 func (w *IDSelector) browseChanged() {
-	name := idBrowseValue(w.browse)
-	w.recordEdit(w.Value(), name)
-	w.SetValue(name)
+	rasm.RecordUndo(w, rasm.UndoSelection)
+	w.SetValue(idBrowseValue(w.browse))
 }
 
 func (w *IDSelector) renameSource(name string) string {
