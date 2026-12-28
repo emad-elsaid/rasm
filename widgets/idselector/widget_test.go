@@ -422,8 +422,12 @@ func TestIDSelector_Arrange(t *testing.T) {
 
 func TestIDSelector_Names(t *testing.T) {
 	for _, action := range []string{"browse", "type"} {
-		t.Run(action+" then extend names", func(t *testing.T) {
-			n := New([]string{"A", "B"}, "missing", Opt{})
+		t.Run(action+" then extend and reorder names", func(t *testing.T) {
+			var changes []string
+
+			n := New([]string{"A", "B"}, "missing", Opt{
+				OnChange: func(name string) { changes = append(changes, name) },
+			})
 			s := coretest.New(n, 320, 100)
 
 			defer s.Close()
@@ -449,7 +453,11 @@ func TestIDSelector_Names(t *testing.T) {
 			require.Equal(t, names, n.Names())
 			require.Empty(t, idBrowseValue(n.browse))
 
+			names = []string{"B", "A", "C", "D"}
+			n.SetNames(names)
 			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, []string{"B", "missing", "B"}, changes)
+			require.Equal(t, "B", n.Value())
 			require.Equal(t, "B", idBrowseValue(n.browse))
 			require.Equal(t, names, n.Names())
 		})

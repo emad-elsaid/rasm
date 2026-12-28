@@ -11,6 +11,7 @@ const (
 	UndoColor       = 2
 	UndoNumbers     = 3
 	UndoTextReplace = 4 // A discrete replacement that never merges with adjacent typing.
+	UndoString      = 5
 )
 
 // undoEntry stores one widget's state before and after an edit.
@@ -22,6 +23,11 @@ type undoEntry struct {
 	c           [2]colors.Color
 	numbers     *[2][]float64
 	interaction uint
+}
+
+type stringValue interface {
+	Value() string
+	SetValue(value string)
 }
 
 type scalarValue interface {
@@ -176,6 +182,13 @@ func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
 
 func undoCapture(u *undoEntry, slot int) bool {
 	switch u.kind {
+	case UndoString:
+		value, ok := u.node.widget.(stringValue)
+		if !ok {
+			return false
+		}
+
+		u.t[slot] = value.Value()
 	case UndoNumber:
 		value, ok := u.node.widget.(scalarValue)
 		if !ok {
@@ -223,6 +236,10 @@ func undoApply(u *undoEntry, slot int) {
 	n := u.node
 
 	switch u.kind {
+	case UndoString:
+		if v, ok := n.widget.(stringValue); ok {
+			v.SetValue(u.t[slot])
+		}
 	case UndoNumber:
 		if v, ok := n.widget.(scalarValue); ok {
 			v.SetValue(u.v[slot])
