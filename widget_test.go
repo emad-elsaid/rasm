@@ -825,6 +825,55 @@ func (w *hitCounter) Hit(_, _ int) *rasm.Base {
 
 func TestContext_PreservesFocus(t *testing.T) {
 	for _, action := range []string{"press", "context menu"} {
+		t.Run(action+" returns borrowed target at the same coordinates", func(t *testing.T) {
+			editor := textfield.New("", "", textfield.Opt{})
+			button := newCounterButton()
+			owner := column.New(column.Opt{}, editor, button)
+			s := coretest.New(owner, 400, 300)
+
+			defer s.Close()
+
+			s.Ctx.FocusNode(editor)
+			s.Key("x", "x", 0)
+
+			parent := &popupProbe{}
+			rasm.InitBase(parent)
+			s.Ctx.Popups.Open(parent, owner, nil)
+
+			panel := popoverpanel.New(&owner.Base, &button.Base)
+
+			panel.Placement().AtX, panel.Placement().AtY = 20, 50
+			s.Ctx.Popups.Open(panel, owner, parent)
+			s.Frame()
+
+			x, y := button.X+button.W/2, button.Y+button.H/2
+			require.Same(t, &button.Base, s.Ctx.HitAt(x, y))
+
+			parent.placement = func() *rasm.PopupPlacement {
+				s.Ctx.Popups.CloseAll()
+
+				return nil
+			}
+
+			rasm.BindEvent(s.Ctx, rasm.BuiltinKind(rasm.EvContextClick), func(rasm.Event) {
+				button.clicks++
+			})
+
+			click := s.Press
+			if action == "context menu" {
+				click = s.Ctx.ContextMenu
+			}
+
+			require.Equal(t, 1, click(x, y, 0))
+			require.Same(t, &owner.Base, button.Parent())
+			require.Same(t, &button.Base, s.Ctx.HitAt(x, y))
+			require.Empty(t, editor.Text)
+			require.Same(t, &editor.Base, s.Focus())
+			require.Equal(t, "x", editor.Edit.Text)
+			require.Zero(t, button.clicks)
+			require.Nil(t, s.Ctx.Grab)
+		})
+
 		t.Run(action+" without popups", func(t *testing.T) {
 			root := &hitCounter{}
 			root.InitFor(root)

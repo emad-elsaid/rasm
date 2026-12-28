@@ -2886,10 +2886,10 @@ func (ctx *Context) preparePressFocus(target *Base, x, y, button int) bool {
 		return true
 	}
 
-	hadPopups := ctx.Popups.Len() > 0
+	popup := ctx.Popups.containing(target)
 	preserve := ctx.PreservesFocus(target)
 
-	if hadPopups && target != ctx.pressTarget(x, y, button) {
+	if ctx.popupHitChanged(popup, target, x, y) {
 		return false
 	}
 
@@ -2900,6 +2900,10 @@ func (ctx *Context) preparePressFocus(target *Base, x, y, button int) bool {
 	ctx.EndEdit(true)
 
 	return ctx.Focus == nil && target == ctx.pressTarget(x, y, button)
+}
+
+func (ctx *Context) popupHitChanged(popup, target *Base, x, y int) bool {
+	return popup != nil && (target != ctx.HitAt(x, y) || popup != ctx.Popups.containing(target))
 }
 
 func (ctx *Context) beginPress(x, y, button int) {
@@ -3152,9 +3156,9 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 	}
 
 	under := ctx.HitAt(x, y)
-	hadPopups := ctx.Popups.Len() > 0
+	popup := ctx.Popups.containing(under)
 
-	if ctx.PreservesFocus(under) || hadPopups && under != ctx.HitAt(x, y) {
+	if ctx.PreservesFocus(under) || ctx.popupHitChanged(popup, under, x, y) {
 		return 1
 	}
 
@@ -3219,7 +3223,7 @@ func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
 	e.Text, e.Keysym = chars, keysym
 
 	focus := ctx.Focus
-	focusPopup := ctx.Popups.At(ctx.Popups.containingIndex(focus))
+	focusPopup := ctx.Popups.containing(focus)
 
 	result, captured, skipPopup := ctx.Popups.captureKey(&e, imeCommit)
 	if captured {
@@ -3269,7 +3273,7 @@ func (ctx *Context) keyTarget(n *Base, skipPopup bool, focus, focusPopup *Base) 
 		return n
 	}
 
-	popup := ctx.Popups.At(ctx.Popups.containingIndex(n))
+	popup := ctx.Popups.containing(n)
 	survived := n == focus && popup == focusPopup
 
 	if n.Ctx() != ctx || popup != nil && !survived {

@@ -242,6 +242,10 @@ func (s *PopupStack) touchOwned() bool {
 	return len(s.items) > 0 && s.ctx.touch.layer != nil && s.items[0].IsWithin(s.ctx.touch.layer)
 }
 
+func (s *PopupStack) containing(target *Base) *Base {
+	return s.At(s.containingIndex(target))
+}
+
 func (s *PopupStack) containingIndex(target *Base) int {
 	for i, popup := range slices.Backward(s.items) {
 		if target.IsWithin(popup) {
