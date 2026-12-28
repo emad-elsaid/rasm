@@ -103,7 +103,7 @@ type api struct {
 	cmdCopyBufferToImage2 func(uint64, *copyBufferToImageInfo2)
 	cmdPipelineBarrier    func(uint64, uint32, uint32, uint32, uint32, unsafe.Pointer,
 		uint32, unsafe.Pointer, uint32, *imageMemoryBarrier)
-	cmdPushConstants func(uint64, uint64, uint32, uint32, uint32, *[2]float32)
+	cmdPushConstants func(uint64, uint64, uint32, uint32, uint32, *float32)
 
 	createFence   func(uint64, *fenceCreateInfo, unsafe.Pointer, *uint64) int32
 	destroyFence  func(uint64, uint64, unsafe.Pointer)

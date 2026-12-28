@@ -27,6 +27,24 @@ func vertexInputState() pipelineVertexInputStateCreateInfo {
 	}
 }
 
+func boxInputState() pipelineVertexInputStateCreateInfo {
+	binding := vertexInputBindingDescription{Stride: frame.RoundedBytes, InputRate: 1}
+
+	var attrs [frame.RoundedVectors]vertexInputAttributeDescription
+
+	for i := range attrs {
+		attrs[i] = vertexInputAttributeDescription{Location: uint32(i), Format: 109, Offset: uint32(i * 16)}
+	}
+
+	return pipelineVertexInputStateCreateInfo{
+		SType:                           stPipelineVertexInputState,
+		VertexBindingDescriptionCount:   1,
+		PVertexBindingDescriptions:      &binding,
+		VertexAttributeDescriptionCount: frame.RoundedVectors,
+		PVertexAttributeDescriptions:    &attrs[0],
+	}
+}
+
 func pipelineState() graphicsPipelineCreateInfo {
 	vin := vertexInputState()
 	ia := pipelineInputAssemblyStateCreateInfo{

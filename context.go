@@ -1358,8 +1358,11 @@ func (ctx *Context) Layout() {
 		defer ctx.Trace.enter(PhaseLayout)()
 	}
 
-	// A wrapped child can change a sibling's available width on a later pass.
-	// Bound work per frame and carry any outstanding measurement into the next.
+	if ctx.viewport.translate(ctx, rd) {
+		return
+	}
+
+	// Carry outstanding reflow into the next frame.
 	thumbMoved := false
 
 	for pass := range 4 {
@@ -1380,23 +1383,7 @@ func (ctx *Context) Layout() {
 		ctx.damageGrown(ctx.viewport.track(ctx, ctx.WinW, ctx.WinH), 0)
 	}
 
-	for n := range ctx.clips {
-		if n.Ctx() != ctx {
-			delete(ctx.clips, n)
-		}
-	}
-
-	window := Pixels(0, 0, w, h)
-
-	for _, r := range []*Base{ctx.Root, ctx.Header(), ctx.touch.layer} {
-		if r != nil {
-			ctx.damageMoved(r, true, false, window, window)
-		}
-	}
-
-	for _, p := range ctx.Popups.items {
-		ctx.damageMoved(p, true, false, window, window)
-	}
+	ctx.damageLayout(Pixels(0, 0, w, h))
 }
 
 // Reflowing reports whether placement is retrying a measurement in this layout.
@@ -1408,6 +1395,7 @@ func (ctx *Context) Reflowing() bool {
 func (ctx *Context) Configure(w, h int) bool {
 	changed := w != ctx.WinW || h != ctx.WinH
 	if changed {
+		ctx.viewport.pendingY = 0
 		ctx.WinW = w
 		ctx.WinH = h
 		ctx.LayoutDirty = true
@@ -3374,8 +3362,14 @@ func (ctx *Context) scrollViewport(delta int, dy float32, pixels bool) int {
 		dy = 0
 	}
 
+	old := ctx.viewport.scrollY
 	moved, consumed := ctx.viewport.wheel(ctx.WinH, delta, ctx.Unit(), dy)
+
 	if moved {
+		if !ctx.LayoutDirty || ctx.viewport.pendingY != 0 {
+			ctx.viewport.pendingY += old - ctx.viewport.scrollY
+		}
+
 		ctx.LayoutDirty = true
 		ctx.Request()
 	}
@@ -3402,6 +3396,24 @@ func (ctx *Context) recordClip(n *Base, clip image.Rectangle) image.Rectangle {
 	delete(ctx.clips, n)
 
 	return clip
+}
+
+func (ctx *Context) damageLayout(window image.Rectangle) {
+	for n := range ctx.clips {
+		if n.Ctx() != ctx {
+			delete(ctx.clips, n)
+		}
+	}
+
+	for _, r := range []*Base{ctx.Root, ctx.Header(), ctx.touch.layer} {
+		if r != nil {
+			ctx.damageMoved(r, true, false, window, window)
+		}
+	}
+
+	for _, p := range ctx.Popups.items {
+		ctx.damageMoved(p, true, false, window, window)
+	}
 }
 
 // damageMoved marks old and new bounds and computes how far the subtree draws beyond them.
