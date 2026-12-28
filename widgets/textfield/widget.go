@@ -143,12 +143,7 @@ func (w *TextField) ToText() (string, bool) {
 
 // FromText commits text without replacing the editor's undo history.
 func (w *TextField) FromText(s string) bool {
-	if w.Text != s {
-		rasm.RecordUndo(w, rasm.UndoText)
-
-		w.Text = s
-		rasm.Changed(w)
-	}
+	w.commit(s, rasm.UndoText)
 
 	return true
 }
@@ -285,7 +280,7 @@ func EditKey(n *rasm.Base, edit *text.Editor, e *input.Event) int {
 // FinishEdit applies the edit buffer only on confirmation.
 func (w *TextField) FinishEdit(confirm bool) {
 	if confirm && w.Edit != nil {
-		w.FromText(w.Edit.Text)
+		w.commit(w.Edit.Text, rasm.UndoTextReplace)
 	}
 }
 
@@ -499,6 +494,15 @@ func (w *TextField) SetMask(s string) {
 // SetLive controls whether text edits emit changes before confirmation.
 func (w *TextField) SetLive(on bool) {
 	w.UpdateStyle(&w.Live, on, false)
+}
+
+func (w *TextField) commit(s string, kind int) {
+	if w.Text != s {
+		rasm.RecordUndo(w, kind)
+
+		w.Text = s
+		rasm.Changed(w)
+	}
 }
 
 func handleKey(ctx *rasm.Context, edit *text.Editor, e *input.Event) int {

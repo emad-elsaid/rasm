@@ -169,6 +169,38 @@ func TestIDSelector_SetValueSilent(t *testing.T) {
 }
 
 func TestIdSelectorRenamed(t *testing.T) {
+	t.Run("consecutive commits from unmatched to selected", func(t *testing.T) {
+		n := New([]string{"A", "B"}, "missing", Opt{})
+		s := coretest.New(n, 320, 40)
+
+		defer s.Close()
+
+		s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+		s.Key("", "End", 0)
+		s.Key("2", "2", 0)
+		s.Key("", "Return", 0)
+		require.Equal(t, "missing2", n.Value())
+
+		s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+		s.Key("", "a", input.Ctrl)
+		s.Key("B", "B", 0)
+		s.Key("", "Return", 0)
+		require.Equal(t, "B", idBrowseValue(n.browse))
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Empty(t, idBrowseValue(n.browse))
+		require.Equal(t, "missing2", n.Value())
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "missing", n.Value())
+
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "missing2", n.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "B", n.Value())
+		require.Equal(t, "B", idBrowseValue(n.browse))
+		require.Equal(t, []string{"A", "B"}, n.Names())
+	})
+
 	t.Run("undo matching an existing name", func(t *testing.T) {
 		var changes []string
 
