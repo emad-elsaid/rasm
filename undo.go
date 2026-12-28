@@ -24,7 +24,7 @@ type undoEntry struct {
 	interaction uint
 }
 
-// A parent can snapshot a child's model value without changing its undo grouping.
+// A parent can snapshot a child's model value for one interaction.
 type childHistory interface {
 	ChildUndo(child *Base) func()
 }
@@ -114,7 +114,7 @@ func recordEdit(u undoEntry) {
 		return
 	}
 
-	for p := range n.Lineage() {
+	for p := n; p != nil; p = p.logicalParent() {
 		if p.Meta.Flags&ClsPopup != 0 {
 			return // popup internals: the owner records
 		}
@@ -157,7 +157,8 @@ func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
 	for i := ctx.History.pos - 1; i >= 0; i-- {
 		entry := &ctx.History.entries[i]
 		if entry.interaction != ctx.History.interaction {
-			return kind == UndoText && entry.kind == kind && entry.node == n &&
+			// A model restore can undo more than the field's text.
+			return kind == UndoText && entry.kind == kind && entry.node == n && entry.restore[0] == nil &&
 				i == ctx.History.pos-1 && ctx.History.pos == len(ctx.History.entries) && ctx.History.interaction-entry.interaction <= 24
 		}
 
