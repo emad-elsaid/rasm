@@ -52,20 +52,19 @@ func Changed(w Widget) {
 
 	n.Invalidate()
 
-	if owner, ok := n.widget.(interface{ changeHook() *ChangeHook }); ok {
-		hook := owner.changeHook()
-		if field, ok := n.widget.(interface{ TextValue() string }); ok {
-			previous := hook.changingText
-			value := field.TextValue()
+	// WithChangeDispatch must call dispatchChange once synchronously with its own base.
+	if owner, ok := n.widget.(interface{ WithChangeDispatch(send func(*Base)) }); ok {
+		owner.WithChangeDispatch(dispatchChange)
 
-			hook.changingText = &value
+		return
+	}
 
-			defer func() { hook.changingText = previous }()
-		}
+	dispatchChange(n)
+}
 
-		if hook.BeforeChange != nil {
-			hook.BeforeChange()
-		}
+func dispatchChange(n *Base) {
+	if hook, ok := n.widget.(interface{ beforeChange() }); ok {
+		hook.beforeChange()
 	}
 
 	var value float64
