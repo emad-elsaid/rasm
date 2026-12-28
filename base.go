@@ -433,11 +433,15 @@ func (n *Base) Invalidate() {
 
 // Redraw requests fresh layout and paint for the widget and its descendants.
 func (n *Base) Redraw() {
-	n.redrawTree()
+	ctx := n.Ctx()
+	if !n.redrawTree(ctx) {
+		return
+	}
+
 	n.Relayout()
 	invalidateReach(n)
 
-	if ctx := n.Ctx(); ctx != nil && ctx.dragging && n.IsWithin(ctx.Grab) {
+	if ctx != nil && ctx.dragging && n.IsWithin(ctx.Grab) {
 		ctx.Grab.Invalidate()
 	}
 }
@@ -740,9 +744,13 @@ func (n *Base) Reflow() {
 	}
 }
 
-func (n *Base) redrawTree() {
+func (n *Base) redrawTree(ctx *Context) bool {
+	if ctx != nil && ctx.closed {
+		return false
+	}
+
 	if n == nil {
-		return
+		return true
 	}
 
 	n.natGen = nil
@@ -750,11 +758,19 @@ func (n *Base) redrawTree() {
 
 	if cache, ok := n.widget.(interface{ InvalidateContent() }); ok {
 		cache.InvalidateContent()
+
+		if ctx != nil && ctx.closed || n.Ctx() != ctx {
+			return false
+		}
 	}
 
 	for _, child := range n.ChildBases() {
-		child.redrawTree()
+		if !child.redrawTree(ctx) {
+			return false
+		}
 	}
+
+	return true
 }
 
 func (n *Base) initChildren() {

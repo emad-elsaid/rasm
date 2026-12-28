@@ -236,8 +236,13 @@ func undoApply(u *undoEntry, slot int) {
 		}
 
 		if n.Has(CapMultilineInput) {
+			ctx := n.Ctx()
+
 			field.SetTextValue(u.t[slot])
-			Emit(n, EvChange, nil, 0, 0)
+
+			if ctx != nil && !ctx.closed && n.Ctx() == ctx {
+				ctx.Emit(n, EvChange, nil, 0, 0)
+			}
 		} else {
 			field.SetValueString(u.t[slot])
 		}

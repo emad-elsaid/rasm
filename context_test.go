@@ -565,7 +565,75 @@ func TestContext_OnFree(t *testing.T) {
 	require.Contains(t, [][]string{{"first"}, {"first", "second"}}, calls)
 }
 
+type redrawProbe struct {
+	stackFixture
+	invalidate func()
+}
+
+func (w *redrawProbe) InvalidateContent() {
+	w.invalidate()
+}
+
+type closingViewport struct{ stackFixture }
+
+func (*closingViewport) DrawTree(*Renderer) {}
+
+func (w *closingViewport) ViewportDamage() image.Rectangle {
+	w.Ctx().Free()
+
+	return NodeRect(w)
+}
+
+func TestBase_RedrawTree(t *testing.T) {
+	for _, scope := range []string{"widget", "window"} {
+		t.Run(scope+" redraw remounts tree", func(t *testing.T) {
+			root := &redrawProbe{}
+			InitBase(root, root.Component())
+
+			visits := 0
+
+			require.True(t, root.Add(InitBase(&redrawProbe{invalidate: func() { visits++ }})))
+
+			ctx := NewContext(root)
+
+			root.invalidate = func() {
+				ctx.Free()
+
+				next := NewContext(root)
+				t.Cleanup(next.Free)
+
+				next.LayoutDirty = false
+			}
+
+			if scope == "widget" {
+				root.Redraw()
+			} else {
+				ctx.Redraw()
+			}
+
+			require.True(t, ctx.closed)
+			require.False(t, root.Ctx().LayoutDirty)
+			require.Zero(t, visits)
+		})
+	}
+}
+
 func TestContext_Free(t *testing.T) {
+	t.Run("viewport damage closes before clipped child", func(t *testing.T) {
+		view := &closingViewport{}
+		InitBase(view, view.Component())
+
+		child := InitBase(&Base{})
+		child.SetGeometry(Geom{HasClip: true, Clip: Pixels(0, 0, 10, 10)})
+		require.True(t, view.Add(child))
+
+		ctx := NewContext(view)
+		ctx.Configure(100, 100)
+		ctx.Layout()
+		require.True(t, ctx.closed)
+		require.Nil(t, ctx.clips)
+	})
+
 	for _, kind := range []string{"hover", "modal"} {
 		t.Run("close while mounting "+kind, func(t *testing.T) {
 			layer := &hoverFixture{}

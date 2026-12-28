@@ -839,16 +839,16 @@ func (ctx *Context) MeasureReset() {
 
 // Redraw requests fresh layout and paint for the entire window after property changes.
 func (ctx *Context) Redraw() {
-	if ctx.closed {
-		return
-	}
-
 	for _, root := range []*Base{ctx.Root, ctx.Header(), ctx.touch.layer, ctx.HoverLayer()} {
-		root.redrawTree()
+		if !root.redrawTree(ctx) {
+			return
+		}
 	}
 
 	for _, popup := range ctx.Popups.items {
-		popup.redrawTree()
+		if !popup.redrawTree(ctx) {
+			return
+		}
 	}
 
 	ctx.MeasureReset()
@@ -3563,12 +3563,16 @@ func (ctx *Context) damageLayout(window image.Rectangle) {
 	}
 
 	for _, r := range []*Base{ctx.Root, ctx.Header(), ctx.touch.layer} {
-		if r != nil {
+		if r != nil && !ctx.closed {
 			ctx.damageMoved(r, true, false, window, window)
 		}
 	}
 
 	for _, p := range ctx.Popups.items {
+		if ctx.closed {
+			return
+		}
+
 		ctx.damageMoved(p, true, false, window, window)
 	}
 }
@@ -3585,7 +3589,6 @@ func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, previous, clip ima
 	inPopup = inPopup || popup
 
 	now := image.Rectangle{}
-
 	if shown {
 		now = NodeRect(n)
 	}
@@ -3606,16 +3609,25 @@ func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, previous, clip ima
 		n.shown = now
 	}
 
-	reach := damageMargin(n, popup)
-
 	view, viewport := n.widget.(clippedViewport)
 	if viewport {
+		damage := view.ViewportDamage()
+
+		if ctx.closed || n.Ctx() != ctx {
+			return 0
+		}
+
 		clip = clip.Intersect(now)
-		ctx.DirtyRect(view.ViewportDamage().Intersect(clip))
+		ctx.DirtyRect(damage.Intersect(clip))
 	}
 
+	reach := damageMargin(n, popup)
 	for _, k := range n.ChildBases() {
 		r := ctx.damageMoved(k, shown, inPopup, previous, clip)
+		if ctx.closed {
+			return 0
+		}
+
 		if shown && k.Visible() && !viewport {
 			b := k.Geom.clip(NodeRect(k).Inset(-r))
 			if !b.Empty() {

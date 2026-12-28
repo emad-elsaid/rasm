@@ -32,7 +32,70 @@ func (w *captureFixture) ScalarValue() float64 {
 	return w.Value
 }
 
+func (w *captureFixture) SetTextValue(value string) {
+	w.Text = value
+	if w.capture != nil {
+		w.capture()
+	}
+}
+
+func TestUndoApply(t *testing.T) {
+	field := &captureFixture{}
+	InitBase(field, field.Component())
+
+	field.Meta.Caps = CapMultilineInput
+
+	ctx := NewContext(field)
+	defer ctx.Free()
+
+	inputBegin(ctx)
+	field.SetValueString("edited")
+	inputEnd(ctx)
+	require.True(t, ctx.History.Undo())
+	require.Empty(t, field.Text)
+
+	field.capture = func() {
+		ctx.Free()
+
+		next := NewContext(field)
+		t.Cleanup(next.Free)
+		Bind(next)
+
+		next.Tap = func(e Event) {
+			require.NotEqual(t, BuiltinKind(EvChange), e.EventKind())
+		}
+	}
+
+	require.True(t, ctx.History.Redo())
+	require.True(t, ctx.closed)
+	require.Equal(t, "edited", field.Text)
+}
+
 func TestHistory_Undo(t *testing.T) {
+	t.Run("getter remounts during undo", func(t *testing.T) {
+		field := &captureFixture{}
+		InitBase(field, field.Component())
+
+		ctx := NewContext(field)
+		inputBegin(ctx)
+		field.SetValue(1)
+		inputEnd(ctx)
+
+		field.capture = func() {
+			field.capture = nil
+
+			ctx.Free()
+			t.Cleanup(NewContext(field).Free)
+
+			field.Value = 7
+		}
+
+		undone := ctx.History.Undo()
+		require.True(t, ctx.closed)
+		require.InDelta(t, 7, field.Value, 0)
+		require.False(t, undone)
+	})
+
 	for _, action := range []string{"close", "detach"} {
 		t.Run(action+" during undo capture", func(t *testing.T) {
 			field := &captureFixture{}
