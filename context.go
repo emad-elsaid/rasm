@@ -1290,6 +1290,7 @@ func (ctx *Context) Key(chars, keysym string, mods int) int {
 
 	return ctx.inputEntry(func() int {
 		ctx.dismissTouchForInput()
+		ctx.DismissHover()
 
 		return ctx.inKey(chars, keysym, mods, false)
 	})
@@ -3223,8 +3224,6 @@ func (ctx *Context) undoKey(keysym string, mods int) int {
 }
 
 func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
-	ctx.DismissHover()
-
 	if ctx.IME.Composing() && (chars != "" || ctx.Popups.contextMenu == nil && input.KeysymIs(keysym, "Escape")) {
 		return 1
 	}

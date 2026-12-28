@@ -50,7 +50,7 @@ func (m *IME) Event(typ int, e *ImeEvent) int {
 
 			c.Composing = false
 
-			ctx.inputEntry(func() int { return ctx.inKey(e.Result, "", 0, was) })
+			m.deliver(e.Result, was)
 
 			c.Composing = was
 
@@ -84,7 +84,7 @@ func (m *IME) Commit() {
 
 	c.Composing = false
 	imeCompSet(c, nil)
-	ctx.inputEntry(func() int { return ctx.inKey(value, "", 0, true) })
+	m.deliver(value, true)
 }
 
 // Composing reports whether the focused editor has an active composition.
@@ -125,6 +125,18 @@ func (m *IME) State() (ImeState, bool) {
 	next.state.Restart = scalar.Btoi(restart)
 
 	return next.state, changed
+}
+
+func (m *IME) deliver(value string, composing bool) {
+	ctx := m.ctx
+	hover := ctx.HoverLayer()
+
+	ctx.inputEntry(func() int { return ctx.inKey(value, "", 0, composing) })
+
+	// Destroying the hover layer can transfer focus to another editor.
+	if hover != nil && ctx.HoverLayer() == hover {
+		ctx.DismissHover()
+	}
 }
 
 // imeCompSet stores the composition text, cursor and target clause.

@@ -674,6 +674,8 @@ func (p *cleanupPopup) Destroy() {
 	p.close()
 }
 
+func (*cleanupPopup) PlaceHover(*rasm.Renderer) {}
+
 type touchField struct {
 	textfield.TextField
 	layer cleanupPopup
@@ -681,6 +683,27 @@ type touchField struct {
 
 func (f *touchField) TouchOverlay() rasm.Widget {
 	return rasm.InitBase(&f.layer)
+}
+
+func (*touchField) HasHoverOverlay() bool {
+	return true
+}
+
+func (f *touchField) HoverOverlay(*rasm.Base, bool) rasm.HoverLayer {
+	rasm.InitBase(&f.layer)
+
+	return &f.layer
+}
+
+func (f *touchField) showOverlay(s *coretest.Session, hover bool) bool {
+	if !hover {
+		return s.Ctx.ShowTouchOverlay()
+	}
+
+	s.Motion(f.X+5, f.Y+5, 0)
+	s.Ctx.StartHover(true)
+
+	return s.Ctx.HoverLayer() == &f.layer.Base
 }
 
 type externalGrab struct {
@@ -850,14 +873,23 @@ func TestSidetabs_Arrange(t *testing.T) {
 		})
 	}
 
-	for _, name := range []string{"tabs", "sidetabs"} {
-		t.Run(name+" IME commit precedes touch overlay focus transfer", func(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		side  bool
+		hover bool
+	}{
+		{"tabs touch", false, false},
+		{"sidetabs touch", true, false},
+		{"tabs hover", false, true},
+		{"sidetabs hover", true, true},
+	} {
+		t.Run(tc.name+" IME commit precedes overlay focus transfer", func(t *testing.T) {
 			field := &touchField{}
 			field.InitFor(field)
 			field.Configure("", "", rasm.Opt{}, nil)
 
 			next := textfield.New("", "B", textfield.Opt{})
-			strip, owner := grabStrip(name == "sidetabs", field, next)
+			strip, owner := grabStrip(tc.side, field, next)
 			s := coretest.New(owner, 320, 160)
 
 			defer s.Close()
@@ -869,7 +901,8 @@ func TestSidetabs_Arrange(t *testing.T) {
 			s.Frame()
 			s.Ctx.FocusNode(field)
 			s.Key("x", "x", 0)
-			require.True(t, s.Ctx.ShowTouchOverlay())
+
+			require.True(t, field.showOverlay(s, tc.hover))
 			s.Ctx.IME.Event(rasm.ImeCompositionStart, nil)
 			s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Composite: "文"})
 			require.True(t, s.Ctx.IME.Composing())
@@ -881,7 +914,9 @@ func TestSidetabs_Arrange(t *testing.T) {
 			require.NotNil(t, next.Edit)
 			require.Equal(t, [2]string{"x文", "B"}, [2]string{field.Text, next.Edit.Text})
 		})
+	}
 
+	for _, name := range []string{"tabs", "sidetabs"} {
 		t.Run(name+" touch overlay destruction restarts a deferred edit", func(t *testing.T) {
 			var changes []string
 
