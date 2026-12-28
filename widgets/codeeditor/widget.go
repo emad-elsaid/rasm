@@ -21,6 +21,7 @@ import (
 // CodeEditor shares textarea editing, selection, undo and IME behavior.
 type CodeEditor struct {
 	textarea.Textarea
+	children    rasm.Container
 	hint        *text.Text
 	highlight   func(string) []textarea.TextSpan
 	diagnose    func(string) []Diagnostic
@@ -35,10 +36,10 @@ type CodeEditor struct {
 // New creates a source editor with eight visible rows by default.
 func New(source string, o Opt) *CodeEditor {
 	w := &CodeEditor{highlight: o.Highlight, diagnose: o.Diagnose, complete: o.Complete}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 	w.Configure(source, textarea.Opt{Opt: o.Opt, Tooltip: o.Tooltip, Rows: o.Rows, OnChange: o.OnChange})
 
-	w.hint = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.hint = text.New("", text.Opt{CaptionOf: &w.children})
 
 	w.OnChange = w.refresh
 	w.refresh()

@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
@@ -71,6 +72,32 @@ func TestTabs_SetScrollX(t *testing.T) {
 }
 
 func TestTabs_Arrange(t *testing.T) {
+	t.Run("a borrowed page does not select its neighbor", func(t *testing.T) {
+		first, second := labelNode("First"), labelNode("Second")
+		n := New([]Tab{{Page: first}, {Page: second}}, Opt{})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.Popups.Open(popoverpanel.New(&n.Base, first), n, nil)
+		s.Frame()
+		require.True(t, first.Borrowed())
+		require.Nil(t, n.CurrentPage())
+		require.False(t, second.Visible())
+		require.Equal(t, []*rasm.Base{first, second}, n.Pages())
+
+		n.Select(1)
+		s.Frame()
+		require.Same(t, second, n.CurrentPage())
+		require.True(t, second.Visible())
+
+		s.Ctx.Popups.CloseAll()
+		s.Frame()
+		require.False(t, first.Visible())
+		require.Same(t, second, n.CurrentPage())
+	})
+
 	t.Run("add page after first frame", func(t *testing.T) {
 		n := New([]Tab{{Title: "A"}}, Opt{})
 		s := coretest.New(n, 320, 160)
@@ -920,7 +947,7 @@ func TestStrip_SetItems(t *testing.T) {
 
 		x, y, z := labelNode("X"), labelNode("Y"), labelNode("Z")
 		parent := &movingParent{move: func() { n.Add(y) }}
-		rasm.InitBase(parent)
+		rasm.InitBase(parent, parent.Component())
 		parent.Add(x)
 		n.Add(x)
 		n.AddAt(z, 0)
@@ -989,7 +1016,7 @@ func TestStrip_SetItems(t *testing.T) {
 	require.Same(t, b, n.CurrentPage())
 	s.Frame()
 	require.True(t, b.Visible())
-	require.Same(t, &n.caption.Base, n.Kids[3])
+	require.Same(t, &n.caption.Base, n.ChildBase(3))
 
 	n.Remove(b)
 	s.Frame()
@@ -1010,6 +1037,7 @@ func TestStrip_SetItems(t *testing.T) {
 
 type movingParent struct {
 	rasm.Base
+	rasm.Container
 	move func()
 }
 
@@ -1018,11 +1046,17 @@ func (p *movingParent) Detached(*rasm.Base) {
 }
 
 func TestNew(t *testing.T) {
+	t.Run("literal page keeps its concrete identity", func(t *testing.T) {
+		page := &text.Text{}
+		n := New([]Tab{{Page: page}}, Opt{})
+		require.Same(t, page, n.Page())
+	})
+
 	t.Run("detach moves earlier page", func(t *testing.T) {
 		a, b := column.New(column.Opt{}), column.New(column.Opt{})
 		other := column.New(column.Opt{})
 		parent := &movingParent{move: func() { other.Add(a) }}
-		rasm.InitBase(parent)
+		rasm.InitBase(parent, parent.Component())
 		parent.Add(b)
 
 		n := New([]Tab{{Title: "A", Page: a}, {Title: "B", Page: b}}, Opt{})
@@ -1052,4 +1086,103 @@ func TestNew(t *testing.T) {
 		require.Equal(t, 1, tabs.Current)
 		require.Equal(t, 1, current)
 	})
+}
+
+func TestStrip_AddControl(t *testing.T) {
+	n := New([]Tab{{Title: "A"}}, Opt{})
+	s := coretest.New(n, 360, 180)
+
+	defer s.Close()
+
+	control := labelNode("control")
+	n.AddControl(control)
+	s.Frame()
+
+	panel := popoverpanel.New(&n.Base, control)
+	s.Ctx.Popups.Open(panel, n, nil)
+	require.True(t, control.Borrowed())
+
+	n.AddControl(control)
+	s.Frame()
+	require.Same(t, panel, control.ParentWidget())
+	require.Equal(t, 1, n.PageCount())
+}
+
+func TestStrip_PageCount(t *testing.T) {
+	t.Run("caption and control", func(t *testing.T) {
+		n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{})
+		n.Select(2)
+		require.Zero(t, n.Current)
+		require.Equal(t, 2, n.PageCount())
+
+		n.AddControl(labelNode("control"))
+		require.Equal(t, 2, n.PageCount())
+		require.Len(t, n.Pages(), 2)
+
+		n.AddControl(&n.caption.Base)
+		require.True(t, n.Add(labelNode("C")))
+		require.Equal(t, 3, n.PageCount())
+	})
+
+	t.Run("control without pages", func(t *testing.T) {
+		n := New(nil, Opt{})
+		n.AddControl(labelNode("control"))
+		require.Zero(t, n.PageCount())
+		require.Empty(t, n.Pages())
+	})
+
+	t.Run("borrowed caption", func(t *testing.T) {
+		n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		panel := popoverpanel.New(&n.Base, &n.caption.Base)
+		s.Ctx.Popups.Open(panel, n, nil)
+		require.Same(t, panel, n.caption.ParentWidget())
+		require.Equal(t, 2, n.PageCount())
+		require.Len(t, n.Pages(), 2)
+
+		require.True(t, n.Add(labelNode("C")))
+		s.Frame()
+		require.Same(t, panel, n.caption.ParentWidget())
+		require.Equal(t, 3, n.PageCount())
+
+		s.Ctx.Popups.CloseAll()
+		s.Frame()
+		require.Same(t, n.caption, n.Child(3))
+	})
+
+	t.Run("caption borrowed from another owner", func(t *testing.T) {
+		n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{})
+		other := column.New(column.Opt{}, n.caption)
+		s := coretest.New(column.New(column.Opt{}, n, other), 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.Popups.Open(popoverpanel.New(&other.Base, &n.caption.Base), other, nil)
+		require.True(t, n.caption.Borrowed())
+		require.True(t, n.Add(labelNode("C")))
+		s.Frame()
+		require.Equal(t, 3, n.PageCount())
+	})
+}
+
+func TestStrip_Pages(t *testing.T) {
+	a, b := column.New(column.Opt{}), column.New(column.Opt{})
+	n := New([]Tab{{Title: "A", Page: a}, {Title: "B", Page: b}}, Opt{})
+	pages := n.Pages()
+	require.Equal(t, []*rasm.Base{&a.Base, &b.Base}, pages)
+
+	pages[0] = nil
+
+	require.Same(t, a, n.Child(0))
+	require.Same(t, a, n.Page())
+	require.Equal(t, []string{"A", "B"}, n.Titles())
+
+	n.Move(n.caption, 1)
+	require.Same(t, n.caption, n.Child(1))
+	n.Select(1)
+	require.Same(t, b, n.Page())
 }

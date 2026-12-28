@@ -25,19 +25,18 @@ func (p *placedPopupWidget) Placement() *rasm.PopupPlacement {
 }
 
 func placedPopup(pl rasm.PopupPlacement) (node *rasm.Base, width, height int) {
-	owner := column.New(column.Opt{}).BaseWidget()
+	owner := column.New(column.Opt{})
 	popup := &placedPopupWidget{pl: pl}
 	popup.Init()
 
-	p := popup.BaseWidget()
-	p.Add(text.New("some popup text", text.Opt{}))
-	owner.Add(p)
+	popup.Add(text.New("some popup text", text.Opt{}))
+	owner.Add(popup)
 
-	w, h := rasm.Natural(p, rasm.NewRenderer())
+	w, h := rasm.Natural(popup, rasm.NewRenderer())
 
 	bounds := rasm.R(0, 0, w, h).Snap()
 
-	return p, bounds.Dx(), bounds.Dy()
+	return &popup.Base, bounds.Dx(), bounds.Dy()
 }
 
 func TestPopupPlace(t *testing.T) {
@@ -90,7 +89,7 @@ func TestPopupPlace(t *testing.T) {
 		require.Equal(t, 0, p.Y)
 
 		p, _, _ = placedPopup(base)
-		p.Parent.X, p.Parent.Y, p.Parent.H = 5, 3, 10
+		p.Parent().X, p.Parent().Y, p.Parent().H = 5, 3, 10
 		rasm.PopupPlace(p, 1000, h+5) // below does not fit, above does not either: stays below
 		require.Equal(t, 13, p.Y)
 	})

@@ -340,7 +340,7 @@ func checkInk(
 	u := rasm.Unit()
 	pathNode := (*rasm.Base)(nil)
 
-	for _, k := range fb.Kids {
+	for _, k := range fb.ChildBases() {
 		if rasm.Is[*textfield.TextField](k) && tooltip.Of(k) == "Directory path" {
 			pathNode = k
 		}

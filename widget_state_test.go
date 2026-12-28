@@ -35,7 +35,7 @@ func kernelTypes(t *testing.T) *types.Package {
 }
 
 func TestBase_SetViewEvents(t *testing.T) {
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	ctx := NewContext(root)
 	n := InitBase(newScrollTestWidget())
 	root.Add(n)

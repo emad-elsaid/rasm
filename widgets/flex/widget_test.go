@@ -51,11 +51,11 @@ func TestLayout_Arrange(t *testing.T) {
 				case "override":
 					f.SetItem(f.Child(0), Item{Basis: new(float32(48)), Order: 1})
 				case "hide":
-					f.Kids[0].SetVisible(false)
+					f.ChildBase(0).SetVisible(false)
 				case "move":
 					f.Move(f.Child(2), 1)
 				case "replace":
-					f.Kids[1].Free()
+					f.ChildBase(1).Free()
 					f.AddAt(text.New("Paid", text.Opt{}), 1)
 				case "theme":
 					f.Ctx().SetTheme("light")
@@ -81,9 +81,9 @@ func TestLayout_Arrange(t *testing.T) {
 			require.InDelta(t, refW, w, 0, step)
 			require.InDelta(t, refH, h, 0, step)
 
-			for i, c := range row.Kids {
-				require.Equal(t, ref.Kids[i].LayoutRect, c.LayoutRect, step)
-				require.Equal(t, ref.Kids[i].Reach, c.Reach, step)
+			for i, c := range row.ChildBases() {
+				require.Equal(t, ref.ChildBase(i).LayoutRect, c.LayoutRect, step)
+				require.Equal(t, ref.ChildBase(i).Reach, c.Reach, step)
 			}
 		}
 	})
@@ -277,14 +277,14 @@ func TestLayout_Measure(t *testing.T) {
 			ctx.Configure(tc.width, 100)
 			ctx.Layout()
 			require.Equal(t, tc.height, f.H)
-			require.Equal(t, tc.height, root.Kids[1].Y)
+			require.Equal(t, tc.height, root.ChildBase(1).Y)
 		})
 	}
 }
 
 func TestLayout_Detached(t *testing.T) {
 	t.Run("PopupCleanupCannotStartGrowth", func(t *testing.T) {
-		c, dst, popup := child(), child(), child()
+		c, dst, popup := child(), New(Opt{}), child()
 		src := New(Opt{}, c)
 		ctx := rasm.NewContext(New(Opt{}, src, dst))
 

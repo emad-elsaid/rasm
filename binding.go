@@ -12,5 +12,7 @@ func (c *Binding) OwnerBase() *Base {
 
 // AttachTo binds the component during InitBase.
 func (c *Binding) AttachTo(n *Base) {
-	c.owner = n
+	if n != nil && n.children == attachingComponents && c.owner == nil {
+		c.owner = n
+	}
 }

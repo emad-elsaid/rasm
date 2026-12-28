@@ -27,6 +27,7 @@ type Point struct {
 type ZoomView struct {
 	caption *text.Text
 	rasm.Base
+	rasm.Container
 	opt                Opt
 	zoom               float64
 	offset             Point
@@ -44,7 +45,7 @@ func New(child rasm.Widget, o Opt) *ZoomView {
 	o.GuidesY = slices.Clone(o.GuidesY)
 
 	v := &ZoomView{opt: o, zoom: 1}
-	rasm.InitBase(v)
+	rasm.InitBase(v, v.Component())
 	o.Apply(v)
 
 	if o.Zoom > 0 {
@@ -55,7 +56,7 @@ func New(child rasm.Widget, o Opt) *ZoomView {
 		v.Add(child)
 	}
 
-	v.caption = text.New("", text.Opt{CaptionOf: &v.Base})
+	v.caption = text.New("", text.Opt{CaptionOf: &v.Container})
 
 	return v
 }
@@ -368,7 +369,7 @@ func (v *ZoomView) zoomAt(e *input.Event, factor float64) int {
 }
 
 func (v *ZoomView) contentChild() *rasm.Base {
-	for _, child := range v.Kids {
+	for _, child := range v.ChildBases() {
 		if child != &v.caption.Base {
 			return child
 		}

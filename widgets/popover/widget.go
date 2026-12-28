@@ -17,21 +17,22 @@ import (
 // Popover opens its first child in a floating panel.
 type Popover struct {
 	rasm.Base
-	Icon    icons.Icon
-	caption *text.Text
+	children rasm.Container
+	Icon     icons.Icon
+	caption  *text.Text
 }
 
 // New opens a panel containing the supplied children.
 func New(title string, opt Opt, children ...rasm.Widget) *Popover {
 	n := &Popover{Icon: opt.Icon}
-	rasm.InitBase(n)
+	rasm.InitBase(n, n.children.Component())
 
 	body := column.New(column.Opt{})
 
 	body.SetSpacingUnits(0.2)
-	n.Add(body)
+	n.children.Add(body)
 
-	n.caption = text.New(title, text.Opt{CaptionOf: &n.Base})
+	n.caption = text.New(title, text.Opt{CaptionOf: &n.children})
 	opt.Apply(n)
 
 	for _, c := range children {
@@ -62,11 +63,11 @@ func (n *Popover) SetIcon(icon icons.Icon) {
 
 // Body is the node that holds a popover's children.
 func Body(popover *Popover) *column.Column {
-	if popover == nil || len(popover.Kids) == 0 {
+	if popover == nil || popover.ChildCount() == 0 {
 		return nil
 	}
 
-	return rasm.As[*column.Column](popover.Kids[0])
+	return rasm.As[*column.Column](popover.Child(0))
 }
 
 // WidgetInfo marks the button as a popup owner.
@@ -100,8 +101,8 @@ func (n *Popover) Press(e *input.Event) int {
 
 	if menu.OwnsPopup(&n.Base) {
 		ctx.Popups.CloseAll()
-	} else if len(n.Kids) > 0 {
-		ctx.Popups.Open(popoverpanel.New(&n.Base, n.Kids[0]), n, nil)
+	} else if n.ChildCount() > 0 {
+		ctx.Popups.Open(popoverpanel.New(&n.Base, n.ChildBase(0)), n, nil)
 	}
 
 	return 1

@@ -192,20 +192,20 @@ func TestNew(t *testing.T) {
 		s.Frame()
 
 		recent := dialogMenus(fb)[filelist.FBCatRecent]
-		require.Len(t, recent.Kids, 1)
+		require.Equal(t, 1, recent.ChildCount())
 
 		other := t.TempDir()
 		fb.SetDir(other)
 		fb.Execute()
 		s.Frame()
-		require.Len(t, recent.Kids, 2)
-		require.Equal(t, other, filepath.Clean(tooltip.Of(recent.Kids[0])))
+		require.Equal(t, 2, recent.ChildCount())
+		require.Equal(t, other, filepath.Clean(tooltip.Of(recent.ChildBase(0))))
 
 		fb.SetDir(dir)
 		fb.Execute()
 		s.Frame()
-		require.Len(t, recent.Kids, 2)
-		require.Equal(t, dir, filepath.Clean(tooltip.Of(recent.Kids[0])))
+		require.Equal(t, 2, recent.ChildCount())
+		require.Equal(t, dir, filepath.Clean(tooltip.Of(recent.ChildBase(0))))
 	})
 
 	t.Run("Bookmark navigation and deletion", func(t *testing.T) {
@@ -223,9 +223,9 @@ func TestNew(t *testing.T) {
 		s.Frame()
 
 		list := dialogMenus(fb)[filelist.FBCatBookmarks]
-		require.Len(t, list.Kids, 1)
+		require.Equal(t, 1, list.ChildCount())
 
-		b := list.Kids[0]
+		b := list.ChildBase(0)
 		x, y := b.X+b.W/2, b.Y+b.H/2
 		s.Motion(x, y, 0)
 		require.Same(t, b, s.Ctx.Hover)
@@ -245,7 +245,7 @@ func TestNew(t *testing.T) {
 		s.Press(x, y, 0)
 		fb.SetBookmarksFile(filepath.Join(dir, "empty"))
 		s.Frame()
-		require.Empty(t, list.Kids)
+		require.Zero(t, list.ChildCount())
 
 		s.Release(x, y, 0)
 		require.Equal(t, dir, filepath.Clean(fb.Dir()))
@@ -259,7 +259,7 @@ func TestNew(t *testing.T) {
 		s.Motion(x, y, 0)
 		s.Key("", "Delete", 0)
 		s.Frame()
-		require.Empty(t, list.Kids)
+		require.Zero(t, list.ChildCount())
 	})
 
 	t.Run("LightInlineRename", func(t *testing.T) {
@@ -513,8 +513,8 @@ func TestFilebrowser_SetMode(t *testing.T) {
 }
 
 func dialogMenus(w *Filebrowser) []*fsmenu.Fsmenu {
-	menus := make([]*fsmenu.Fsmenu, len(w.state.Side.Kids))
-	for i, panel := range w.state.Side.Kids {
+	menus := make([]*fsmenu.Fsmenu, w.state.Side.ChildCount())
+	for i, panel := range w.state.Side.ChildBases() {
 		menu := coretest.FindWidget(panel, func(n *rasm.Base) bool { return rasm.Is[*fsmenu.Fsmenu](n) })
 
 		menus[i] = rasm.As[*fsmenu.Fsmenu](menu)

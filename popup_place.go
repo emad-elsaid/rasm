@@ -14,7 +14,7 @@ type FullWindowPopup interface{ FullWindow() }
 // IsFullWindowPopup reports whether n is a popup that fills the window.
 func IsFullWindowPopup(widget Widget) bool {
 	n := BaseOf(widget)
-	_, ok := n.Widget.(FullWindowPopup)
+	_, ok := n.widget.(FullWindowPopup)
 
 	return ok
 }
@@ -22,7 +22,7 @@ func IsFullWindowPopup(widget Widget) bool {
 // PopupPlaceOf returns the widget's placement settings or nil if it does not implement Placed.
 func PopupPlaceOf(widget Widget) *PopupPlacement {
 	n := BaseOf(widget)
-	if p, ok := n.Widget.(Placed); ok {
+	if p, ok := n.widget.(Placed); ok {
 		return p.Placement()
 	}
 
@@ -50,7 +50,7 @@ func PopupPlace(widget Widget, width, height int) {
 
 	var x, y float32
 
-	o := p.Parent
+	o := p.parent
 
 	switch {
 	case pl.SideX != PlaceNone: // submenu beside its row

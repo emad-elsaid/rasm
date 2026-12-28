@@ -19,6 +19,7 @@ import (
 
 type viewportRow struct {
 	rasm.Base
+	rasm.Container
 	measures, arranges int
 	absolute, reflow   bool
 }
@@ -53,7 +54,7 @@ func newViewportTable(count int) (*flex.Flex, []*viewportRow) {
 		panel.SetChildLayout(line, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
 
 		row := &viewportRow{}
-		rasm.InitBase(row)
+		rasm.InitBase(row, row.Component())
 		row.Add(panel)
 		row.SetEvents(true)
 		root.Add(row)
@@ -81,7 +82,7 @@ func (r *viewportRow) Arrange(rd *rasm.Renderer) {
 		rasm.AllowScrollTranslation(r)
 	}
 
-	rasm.Arrange(r.Kids[0], 0, float32(y), float32(r.W), 44, rd)
+	rasm.Arrange(r.ChildBase(0), 0, float32(y), float32(r.W), 44, rd)
 
 	if r.reflow {
 		r.reflow = false
@@ -165,7 +166,7 @@ func TestContext_ScrollViewport(t *testing.T) {
 		require.Equal(t, 1, s.ScrollPx(10, 70, 0, -10, 0))
 		s.Frame()
 		require.Equal(t, -10, rows[0].Y)
-		require.Zero(t, rows[0].Kids[0].Y)
+		require.Zero(t, rows[0].ChildBase(0).Y)
 	})
 
 	t.Run("placement cannot consume a pending measurement reset", func(t *testing.T) {
@@ -199,7 +200,7 @@ func TestContext_ScrollViewport(t *testing.T) {
 		root := flex.New(flex.Opt{
 			Direction: flex.Column,
 			Resolve: func(_ *rasm.Renderer, _, child, _ *rasm.Base, item flex.Item) flex.Item {
-				item.Margin.Top = float32(-child.Parent.Y)
+				item.Margin.Top = float32(-child.Parent().Y)
 
 				return item
 			},
@@ -287,11 +288,11 @@ func TestContext_ScrollViewport(t *testing.T) {
 }
 
 func viewportBounds(n *rasm.Base) []rasm.Rect {
-	out := make([]rasm.Rect, 1, len(n.Kids)+1)
+	out := make([]rasm.Rect, 1, n.ChildCount()+1)
 
 	out[0] = n.LayoutRect
 
-	for _, child := range n.Kids {
+	for _, child := range n.ChildBases() {
 		out = append(out, viewportBounds(child)...)
 	}
 

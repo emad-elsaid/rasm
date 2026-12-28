@@ -11,13 +11,15 @@ import (
 // PanelBody stacks rows and full-width subpanels.
 type PanelBody struct {
 	rasm.Base
+	rasm.Container
 	layout flex.Layout
 }
 
 // New surrounds ordinary rows with margins and leaves nested panels flush.
 func New(children ...rasm.Widget) *PanelBody {
 	body := &PanelBody{}
-	body.layout.InitFor(body, flex.Opt{Direction: flex.Column, Gap: new(0), Resolve: contentMargins}, children)
+	options := flex.Opt{Direction: flex.Column, Gap: new(0), Resolve: contentMargins}
+	body.layout.InitFor(body, options, children, body.Component())
 
 	return body
 }
@@ -63,7 +65,7 @@ func contentMargins(rd *rasm.Renderer, prev, c, next *rasm.Base, item flex.Item)
 }
 
 func isSubpanel(n *rasm.Base) bool {
-	_, ok := n.Widget.(interface{ PanelBody() *PanelBody })
+	_, ok := n.Widget().(interface{ PanelBody() *PanelBody })
 
 	return ok
 }

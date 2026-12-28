@@ -214,7 +214,7 @@ func TestOpt_Apply(t *testing.T) {
 		require.NotZero(t, sw.Square)
 		require.Zero(t, sw.Alpha)
 
-		root := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
 		root.Add(sw)
 
 		_ = coretest.Bind(root)
@@ -248,8 +248,8 @@ func TestOpt_Apply(t *testing.T) {
 			Padding: 4,
 		}, a, b)
 		require.Equal(t, "column", col.Type())
-		require.Len(t, col.Kids, 2)
-		require.Same(t, a, col.Kids[0])
+		require.Equal(t, 2, col.ChildCount())
+		require.Same(t, a, col.ChildBase(0))
 
 		require.False(t, col.Enabled())
 		require.False(t, col.Visible())
@@ -285,7 +285,7 @@ func TestOpt_Apply(t *testing.T) {
 		body := panel.Body
 
 		require.NotNil(t, body)
-		require.Same(t, child, body.Kids[0])
+		require.Same(t, child, body.ChildBase(0))
 
 		panel.Toggle()
 		require.False(t, panel.Collapsed)
@@ -335,7 +335,7 @@ func TestOpt_Apply(t *testing.T) {
 			sidetabs.Opt{},
 		)
 		require.Equal(t, "sidetabs", tabs.Type())
-		require.Same(t, page, tabs.Kids[0])
+		require.Same(t, page, tabs.ChildBase(0))
 
 		panel := panel.New("Tool", panel.Opt{Category: "Tool"})
 		sidebar := sidebar.New(sidebar.Opt{}, panel)
@@ -348,7 +348,7 @@ func TestOpt_Apply(t *testing.T) {
 		view := scroll.New(child, scroll.Opt{Rows: new(3.0)})
 		require.Equal(t, "scroll", view.Type())
 		require.InDelta(t, 3, view.HeightUnits, 0)
-		require.Same(t, child, view.Kids[0])
+		require.Same(t, child, view.ChildBase(0))
 
 		view.SetScroll(4)
 		require.Equal(t, 4, view.ScrollPos())
@@ -417,10 +417,10 @@ func TestBind(t *testing.T) {
 		node := rasm.InitBase(&contextMenuTestWidget{})
 
 		node.X, node.Y, node.W, node.H = 0, 0, 100, 100
-		ctx.Root.Add(node)
+		rasm.As[*column.Column](ctx.Root).Add(node)
 		ctx.ContextMenu(10, 10, 0)
 		require.Equal(t, 1, ctx.Popups.Len())
-		require.Same(t, node, ctx.Popups.At(0).Parent)
+		require.Same(t, node, ctx.Popups.At(0).Parent())
 	})
 
 	t.Run("BindComposesWithExistingContextHandler", func(t *testing.T) {
@@ -471,7 +471,7 @@ func TestClick(t *testing.T) {
 }
 
 func dispatchTarget() (*rasm.Base, func(rasm.Event)) {
-	root := column.New(column.Opt{}).BaseWidget()
+	root := column.New(column.Opt{})
 	ctx := coretest.Bind(root)
 	n := text.New("", text.Opt{}).BaseWidget()
 	root.Add(n)
@@ -700,7 +700,7 @@ func TestDispatch(t *testing.T) {
 	})
 
 	t.Run("DispatchChangeTogglePanelShape", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
 		ctx := coretest.Bind(root)
 		n := text.New("", text.Opt{}).BaseWidget()
 		root.Add(n)
@@ -741,7 +741,7 @@ func TestDispatch(t *testing.T) {
 	})
 
 	t.Run("DispatchCallRunsBoundFunction", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
+		root := column.New(column.Opt{})
 		ctx := coretest.Bind(root)
 		n := text.New("", text.Opt{}).BaseWidget()
 		root.Add(n)

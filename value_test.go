@@ -61,7 +61,7 @@ func valueNode() *valueTestWidget {
 }
 
 func TestValueKey(t *testing.T) {
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	ctx := NewContext(root)
 	n := valueNode()
 	root.Add(n)

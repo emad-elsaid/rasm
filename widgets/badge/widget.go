@@ -14,6 +14,7 @@ import (
 // Badge displays a short status label.
 type Badge struct {
 	rasm.Base
+	children rasm.Container
 	tooltip.Support
 	caption *text.Text
 	BG      [4]float32
@@ -23,9 +24,9 @@ type Badge struct {
 // New creates a compact status pill with centered text.
 func New(title string, o Opt) *Badge {
 	w := &Badge{}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 
-	w.caption = text.New(title, text.Opt{CaptionOf: &w.Base, Color: o.TextColor})
+	w.caption = text.New(title, text.Opt{CaptionOf: &w.children, Color: o.TextColor})
 	o.Apply(w)
 	w.SetTooltip(o.Tooltip)
 
@@ -76,7 +77,7 @@ func (n *Badge) Measure(rd *rasm.Renderer) (width, height float32) {
 func (n *Badge) Arrange(rd *rasm.Renderer) {
 	n.caption.Fit(rd)
 
-	if len(n.Kids) == 1 && n.Kids[0] == &n.caption.Base {
+	if n.ChildCount() == 1 && n.ChildBase(0) == &n.caption.Base {
 		rasm.AllowScrollTranslation(n)
 	}
 }

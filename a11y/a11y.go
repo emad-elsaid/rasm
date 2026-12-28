@@ -518,9 +518,7 @@ func a11yAddKit(a *a11yCtx, ctx Context, n Source, parent int, name string, name
 		a11yPush(a, &it, a11ySrc{node: n, item: i})
 	}
 
-	for k := range sources(n.A11yChild) {
-		a11yWalk(a, ctx, k, at)
-	}
+	a11yWalkChildren(a, ctx, n, at)
 
 	return at
 }
@@ -585,14 +583,20 @@ func a11yWalk(a *a11yCtx, ctx Context, n Source, parent int) {
 	}
 
 	if n.A11yInfo().Role == RoleGeneric {
-		for k := range sources(n.A11yChild) {
-			a11yWalk(a, ctx, k, parent)
-		}
+		a11yWalkChildren(a, ctx, n, parent)
 
 		return
 	}
 
 	a11yAddKit(a, ctx, n, parent, "", false)
+}
+
+func a11yWalkChildren(a *a11yCtx, ctx Context, n Source, parent int) {
+	for child := range sources(n.A11yChild) {
+		if p := child.A11yParent(); p != nil && p.A11yLinks() == n.A11yLinks() {
+			a11yWalk(a, ctx, child, parent)
+		}
+	}
 }
 
 func a11yFind(a *a11yCtx, id ID) int {

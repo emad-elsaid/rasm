@@ -11,7 +11,7 @@ func FindWidget(w rasm.Widget, match func(*rasm.Base) bool) *rasm.Base {
 		return nil
 	}
 
-	for _, c := range n.Kids {
+	for _, c := range n.ChildBases() {
 		if match(c) {
 			return c
 		}

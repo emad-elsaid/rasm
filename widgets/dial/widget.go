@@ -22,6 +22,7 @@ const halfSweep = 3 * math.Pi / 4
 // Dial maps a clockwise 270-degree sweep to a numeric range.
 type Dial struct {
 	rasm.Base
+	children rasm.Container
 	rasm.ChangeHook
 	caption, valueCaption *text.Text
 	Value, Defval         float64
@@ -38,10 +39,10 @@ type Dial struct {
 // New clamps the initial value and uses it as the reset target.
 func New(title string, value float64, o Opt) *Dial {
 	w := &Dial{}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
-	w.valueCaption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
+	w.valueCaption = text.New("", text.Opt{CaptionOf: &w.children})
 	o.Apply(w)
 	w.SetLabel(title)
 

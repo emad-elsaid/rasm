@@ -65,7 +65,7 @@ func (h *virtualTimerHost) UIClock() time.Time {
 func TestContext_SetHost(t *testing.T) {
 	t.Run("superseded and queued wakes", func(t *testing.T) {
 		n := InitBase(&timerWidget{})
-		ctx := NewContext(n.Widget)
+		ctx := NewContext(n.Widget())
 
 		defer ctx.Free()
 
@@ -94,7 +94,7 @@ func TestContext_SetHost(t *testing.T) {
 
 	t.Run("headless and virtual clocks", func(t *testing.T) {
 		n := InitBase(&timerWidget{})
-		ctx := NewContext(n.Widget)
+		ctx := NewContext(n.Widget())
 
 		defer ctx.Free()
 
@@ -188,7 +188,7 @@ func TestBase_Stale(t *testing.T) {
 	}
 
 	node.Invalidate()
-	invalidateReach(node.Widget)
+	invalidateReach(node.widget)
 }
 
 func TestNewContext(t *testing.T) {
@@ -215,7 +215,7 @@ func TestContextInput_Forget(t *testing.T) {
 	field := newPropFixture()
 	node := field.BaseWidget()
 
-	node.Parent = parent
+	node.parent = parent
 	field.Edit = &text.Editor{}
 	ctx.Hover, ctx.Grab, ctx.Focus, ctx.Modal = node, node, node, node
 	ctx.lastClickNode = node
@@ -235,7 +235,7 @@ func TestContextAnimation_Forget(t *testing.T) {
 	var ctx Context
 
 	parent := &Base{}
-	removed := &Base{Parent: parent}
+	removed := &Base{parent: parent}
 	kept := &Base{}
 
 	ctx.transitions = []*Base{removed, kept}
@@ -281,7 +281,7 @@ func TestHit(t *testing.T) {
 
 	interactive := &hotWidget{Meta: Metadata{Name: "hot", Flags: ClsInteractive}}
 
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 
 	root.X, root.Y, root.W, root.H = 0, 0, 100, 100
 
@@ -312,7 +312,7 @@ func TestScrollTake(t *testing.T) {
 
 func TestContext_Forget(t *testing.T) {
 	t.Run("FlagForgetOnHide", func(t *testing.T) {
-		root := newTestStack().BaseWidget()
+		root := newTestStack()
 		ctx := NewContext(root)
 		child := newTestStack().BaseWidget()
 		root.Add(child)
@@ -326,7 +326,7 @@ func TestContext_Forget(t *testing.T) {
 	})
 
 	t.Run("ContextForgetAndFreeClearAnim", func(t *testing.T) {
-		root := newTestStack().BaseWidget()
+		root := newTestStack()
 		ctx := NewContext(root)
 		a, b, c := newTestStack().BaseWidget(), newTestStack().BaseWidget(), newTestStack().BaseWidget()
 		root.Add(a)
@@ -352,7 +352,7 @@ func TestContext_Forget(t *testing.T) {
 	})
 
 	t.Run("ForgetClosesOwnedPopups", func(t *testing.T) {
-		root := newTestStack().BaseWidget()
+		root := newTestStack()
 		ctx := NewContext(root)
 		owner := newTestStack().BaseWidget()
 		root.Add(owner)
@@ -370,18 +370,18 @@ func TestContext_Forget(t *testing.T) {
 }
 
 func TestNodeInPopup(t *testing.T) {
-	type popupWidget struct{ Base }
-
-	menu := InitBase(&popupWidget{Meta: Metadata{Name: "test_popup", Flags: ClsPopup}})
 	item := newTestStack().BaseWidget()
-	menu.Add(item)
-	require.True(t, nodeInPopup(item)) // an item inside the popup
-	require.True(t, nodeInPopup(menu)) // the popup itself
+	menu := newTestStack(item)
+
+	menu.Meta.Flags = ClsPopup
+
+	require.True(t, nodeInPopup(item))       // an item inside the popup
+	require.True(t, nodeInPopup(&menu.Base)) // the popup itself
 	require.False(t, nodeInPopup(newTestStack().BaseWidget()))
 }
 
 func TestContext_HitAt(t *testing.T) {
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	ctx := NewContext(root)
 
 	ctx.WinW, ctx.WinH = 200, 100
@@ -580,7 +580,7 @@ func TestDamageMargin(t *testing.T) {
 }
 
 func TestContext_EndEdit(t *testing.T) {
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	ctx := NewContext(root)
 	n := newPropFixture()
 	root.Add(n)
@@ -680,7 +680,7 @@ func TestContext_RegionScrollUpdateAlpha(t *testing.T) {
 }
 
 func TestContext_AnimBegin(t *testing.T) {
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	ctx := NewContext(root)
 	n := newPropFixture()
 	root.Add(n)

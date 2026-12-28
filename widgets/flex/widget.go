@@ -94,7 +94,7 @@ func Measure(rd *rasm.Renderer, o Opt, children ...*rasm.Base) (width, height fl
 	var f flow
 
 	f.configure(o)
-	f.collect(rd, children, o.Items, true)
+	f.collect(rd, children, o.Items)
 
 	return f.measure(f.axes(rd, rasm.Rect{}), false)
 }
@@ -105,7 +105,7 @@ func Arrange(rd *rasm.Renderer, bounds rasm.Rect, o Opt, children ...*rasm.Base)
 	var f flow
 
 	f.configure(o)
-	f.collect(rd, children, o.Items, true)
+	f.collect(rd, children, o.Items)
 
 	a := f.axes(rd, bounds)
 	_, cross := f.breakLines(a, true)
@@ -147,7 +147,7 @@ type growthKey [2]*rasm.Base
 // AnimateGrow binds a numeric preset to a direct child's growth until detach.
 func (f *Flex) AnimateGrow(w rasm.Widget, preset anim.Animation[float32]) {
 	c := rasm.BaseOf(w)
-	if c == nil || c.Parent != &f.Base || c.Detaching() {
+	if c == nil || c.Parent() != &f.Base || c.Detaching() {
 		return
 	}
 
@@ -158,7 +158,7 @@ func (f *Flex) AnimateGrow(w rasm.Widget, preset anim.Animation[float32]) {
 	f.growing[c] = true
 
 	set := func(grow float32) {
-		if c.Parent != &f.Base {
+		if c.Parent() != &f.Base {
 			return
 		}
 
@@ -204,7 +204,7 @@ func (*Flex) WidgetInfo() rasm.Metadata {
 // SetItem replaces a direct child's layout rules and snapshots its basis.
 func (f *Layout) SetItem(w rasm.Widget, item Item) {
 	c := rasm.BaseOf(w)
-	if c == nil || f.owner == nil || c.Parent != f.owner {
+	if c == nil || f.owner == nil || c.Parent() != f.owner {
 		return
 	}
 
@@ -214,7 +214,7 @@ func (f *Layout) SetItem(w rasm.Widget, item Item) {
 // Item returns a copy of the child's layout rules.
 func (f *Layout) Item(w rasm.Widget) Item {
 	c := rasm.BaseOf(w)
-	if c == nil || f.owner == nil || c.Parent != f.owner {
+	if c == nil || f.owner == nil || c.Parent() != f.owner {
 		return Item{}
 	}
 
@@ -232,7 +232,7 @@ func (f *Layout) Measure(rd *rasm.Renderer) (width, height float32) {
 	defer f.reset()
 
 	a := f.axes(rd, f.owner.LayoutRect)
-	f.collect(rd, f.owner.Kids, nil, false)
+	f.collect(rd, nil, nil)
 
 	return f.measure(a, f.placed)
 }
@@ -255,7 +255,7 @@ func (f *Layout) ArrangeIn(rd *rasm.Renderer, r rasm.Rect) {
 	a := f.axes(rd, r)
 
 	f.mask = f.owner.Corners
-	f.collect(rd, f.owner.Kids, nil, false)
+	f.collect(rd, nil, nil)
 
 	_, cross := f.breakLines(a, true)
 	if f.wrap != NoWrap && (!f.placed || f.lastMain != a.size) {
@@ -266,7 +266,7 @@ func (f *Layout) ArrangeIn(rd *rasm.Renderer, r rasm.Rect) {
 
 	f.placeLines(rd, a, cross)
 
-	if w, ok := f.owner.Widget.(*Flex); ok && f.canTranslate(a) {
+	if w, ok := f.owner.Widget().(*Flex); ok && f.canTranslate(a) {
 		rasm.AllowScrollTranslation(w)
 	}
 }
@@ -439,9 +439,9 @@ type box struct {
 	naturalW, naturalH                float32
 }
 
-func nextVisible(children []*rasm.Base, explicit bool) *rasm.Base {
-	for _, c := range children {
-		if c != nil && (explicit || c.Visible()) {
+func nextVisible(start, count int, child func(int) *rasm.Base) *rasm.Base {
+	for i := start; i < count; i++ {
+		if c := child(i); c != nil {
 			return c
 		}
 	}
@@ -449,15 +449,38 @@ func nextVisible(children []*rasm.Base, explicit bool) *rasm.Base {
 	return nil
 }
 
-func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item, explicit bool) {
+func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
 	ordered := false
 
-	f.boxes = slices.Grow(f.boxes, len(kids))
+	count := len(kids)
+	child := func(i int) *rasm.Base {
+		c := kids[i]
+		if c == nil || c.Borrowed() {
+			return nil
+		}
+
+		return c
+	}
+
+	if f.owner != nil {
+		count = f.owner.ChildCount()
+		child = func(i int) *rasm.Base {
+			c := f.owner.ChildBase(i)
+			if c == nil || c.Parent() != f.owner || !c.Visible() {
+				return nil
+			}
+
+			return c
+		}
+	}
+
+	f.boxes = slices.Grow(f.boxes, count)
 
 	var prev *rasm.Base
 
-	for i, c := range kids {
-		if c == nil || !explicit && !c.Visible() {
+	for i := range count {
+		c := child(i)
+		if c == nil {
 			continue
 		}
 
@@ -469,7 +492,7 @@ func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item, expli
 		}
 
 		if f.resolveItem != nil {
-			item = f.resolveItem(rd, prev, c, nextVisible(kids[i+1:], explicit), item)
+			item = f.resolveItem(rd, prev, c, nextVisible(i+1, count, child), item)
 		}
 
 		n := len(f.boxes)
@@ -477,7 +500,7 @@ func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item, expli
 		f.boxes = f.boxes[:n+1]
 
 		b := &f.boxes[n]
-		f.prepareBox(b, rd, c, item, !override && !explicit && f.resolveItem == nil)
+		f.prepareBox(b, rd, c, item, !override && f.owner != nil && f.resolveItem == nil)
 
 		prev = c
 		ordered = ordered || b.order != 0
@@ -836,6 +859,7 @@ func (f *flow) place(rd *rasm.Renderer, b box, x, top, height float32) {
 
 // Gutters controls child gaps and container insets.
 type Gutters struct {
+	rasm.Container
 	Align                      bool
 	owner                      *rasm.Base
 	Spacing, Padding           int
@@ -845,11 +869,11 @@ type Gutters struct {
 // InitFor binds the gutters and components before attaching children.
 func (s *Gutters) InitFor(owner rasm.Widget, o rasm.Opt, children []rasm.Widget, parts ...rasm.Component) {
 	s.owner = rasm.BaseOf(owner)
-	rasm.InitBase(owner, parts...)
+	rasm.InitBase(owner, append(parts, s.Component())...)
 	o.Apply(s.owner)
 
 	for _, child := range children {
-		s.owner.Add(child)
+		s.Add(child)
 	}
 }
 

@@ -30,6 +30,7 @@ type row struct {
 type DiffView struct {
 	caption *text.Text
 	rasm.Base
+	children      rasm.Container
 	mode          Mode
 	first         int
 	preferredRows int
@@ -45,9 +46,9 @@ func New(patch string, o Opt) *DiffView {
 	}
 
 	w := &DiffView{mode: o.Mode, preferredRows: o.Rows}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
 	o.Apply(w)
 
 	w.SetPatch(patch)

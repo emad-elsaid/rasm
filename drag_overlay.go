@@ -12,7 +12,7 @@ type DragOverlay struct {
 }
 
 func (lift DragOverlay) hit(x, y int) *Base {
-	for p := lift.Node.Parent; p != nil; p = p.Parent {
+	for p := lift.Node.parent; p != nil; p = p.parent {
 		if !p.Visible() || !p.Contains(x, y) || p.clipExcludes(x, y) {
 			return nil
 		}
