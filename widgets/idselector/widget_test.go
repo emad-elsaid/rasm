@@ -804,6 +804,63 @@ func TestIDSelector_Arrange(t *testing.T) {
 }
 
 func TestSetIDSelectorItems(t *testing.T) {
+	t.Run("Rename after adding the edited name", func(t *testing.T) {
+		w, s := selectorSession("B")
+
+		defer s.Close()
+
+		s.Frame()
+
+		w.Name.Text = "Z"
+		w.Redraw()
+		s.Frame()
+		SetIDSelectorItems(w, []string{"B", "Z"})
+		s.Frame()
+		require.Equal(t, "Z", w.Browse.ItemText(int(w.Browse.Value)))
+
+		pasteName(s, w, "Y")
+		require.Equal(t, []string{"B", "Y"}, Items(w))
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"B", "Z"}, Items(w))
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"B", "Y"}, Items(w))
+	})
+
+	for _, action := range []string{"Pick", "Edit"} {
+		t.Run(action+" initial name after direct edit", func(t *testing.T) {
+			w, s := selectorSession("B")
+
+			defer s.Close()
+
+			s.Frame()
+
+			w.Name.Text = "A"
+			w.Redraw()
+			s.Frame()
+			SetIDSelectorItems(w, []string{"B", "A"})
+			s.Frame()
+			require.Equal(t, "A", w.Browse.ItemText(int(w.Browse.Value)))
+
+			refresh := func() { SetIDSelectorItems(w, []string{"B", "C"}) }
+			if action == "Pick" {
+				w.Browse.BeforeChange = refresh
+				pickChoice(s, w, "Home")
+				require.Equal(t, "B", Value(w))
+				require.True(t, s.Ctx.History.Undo())
+				require.Equal(t, "A", Value(w))
+				require.True(t, s.Ctx.History.Redo())
+			} else {
+				w.Name.Text = "B"
+				w.Redraw()
+				s.Frame()
+				refresh()
+				require.False(t, s.Ctx.History.Undo())
+			}
+
+			require.Equal(t, "B", w.Browse.ItemText(int(w.Browse.Value)))
+		})
+	}
+
 	for _, tc := range []struct {
 		name  string
 		items []string
