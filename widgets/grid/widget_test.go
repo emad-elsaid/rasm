@@ -12,6 +12,23 @@ import (
 )
 
 func TestGrid_Arrange(t *testing.T) {
+	t.Run("reset columns on redraw", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		g := rasm.Init(&Grid{Columns: 1, Content: []rasm.Widget{&text.Text{Text: "a"}, &text.Text{Text: "b"}}})
+		_, h := rasm.Natural(g, rd)
+		rasm.Arrange(g, 0, 0, 100, h, rd)
+		require.Greater(t, g.ChildBase(1).Y, g.ChildBase(0).Y)
+
+		g.Columns = 0
+		g.Redraw()
+
+		_, reset := rasm.Natural(g, rd)
+		require.Less(t, reset, h)
+		rasm.Arrange(g, 0, 0, 100, h, rd)
+		require.Equal(t, g.ChildBase(0).Y, g.ChildBase(1).Y)
+		require.Greater(t, g.ChildBase(1).X, g.ChildBase(0).X)
+	})
+
 	t.Run("Scaled defaults and pixel overrides", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		g := rasm.Init(

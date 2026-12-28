@@ -1086,6 +1086,28 @@ func TestVirtualList_Refresh(t *testing.T) {
 }
 
 func TestVirtualList_SetCount(t *testing.T) {
+	t.Run("disable following before append", func(t *testing.T) {
+		v := trackedList(true)
+		s := coretest.New(v, 200, 100)
+
+		defer s.Close()
+
+		require.Equal(t, 400, v.ScrollPos())
+
+		v.FollowEnd = false
+		v.SetCount(21)
+		s.Frame()
+		require.Equal(t, 400, v.ScrollPos())
+
+		v.ScrollToEnd()
+		v.SetCount(22)
+		s.Frame()
+		require.Equal(t, 450, v.ScrollPos())
+		v.SetCount(23)
+		s.Frame()
+		require.Equal(t, 450, v.ScrollPos())
+	})
+
 	t.Run("replace history before next layout", func(t *testing.T) {
 		height := 25
 		v := rasm.Init(&VirtualList{

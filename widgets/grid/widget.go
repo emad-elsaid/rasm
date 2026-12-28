@@ -4,6 +4,8 @@
 package grid
 
 import (
+	"cmp"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 )
@@ -22,9 +24,7 @@ func (n *Grid) Init() {
 		return
 	}
 
-	if n.Columns == 0 {
-		n.Columns = 2
-	}
+	n.Columns = n.columns()
 
 	n.Bind(n, n.Content)
 
@@ -51,7 +51,7 @@ func gridGaps(rd *rasm.Renderer, s *Grid) (horizontal, vertical float32) {
 
 // Measure uses the widest child for each column and the tallest in each row.
 func (n *Grid) Measure(rd *rasm.Renderer) (width, height float32) {
-	cols := max(1, n.Columns)
+	cols := max(1, n.columns())
 	gap, rowGap := gridGaps(rd, n)
 
 	var cw, h, rowh float32
@@ -89,7 +89,7 @@ func (n *Grid) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange fills equal-width columns in row-major order.
 func (n *Grid) Arrange(rd *rasm.Renderer) {
-	cols := max(1, n.Columns)
+	cols := max(1, n.columns())
 	gap, rowGap := gridGaps(rd, n)
 	r := n.LayoutRect
 	p := n.Inset(rd)
@@ -129,4 +129,8 @@ func (n *Grid) Arrange(rd *rasm.Renderer) {
 
 		k++
 	}
+}
+
+func (n *Grid) columns() int {
+	return cmp.Or(n.Columns, 2)
 }
