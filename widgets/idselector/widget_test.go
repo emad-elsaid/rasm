@@ -113,6 +113,56 @@ func pasteName(s *coretest.Session, w *IDSelector, name string) {
 }
 
 func TestIDSelector_RestoreChildUndo(t *testing.T) {
+	t.Run("rename then browse in one click", func(t *testing.T) {
+		w := &IDSelector{
+			Browse: dropdown.Dropdown{Items: []string{"A", "B"}},
+			Name:   textfield.TextField{Text: "A"},
+		}
+		btn := &button.Button{Label: "Apply", OnClick: func() {
+			w.Name.SetValueString("X")
+			w.Browse.SetValue(1)
+		}}
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{w, btn}}), 320, 100)
+
+		defer s.Close()
+
+		s.Click(btn.X+5, btn.Y+5, 0)
+		require.Equal(t, []string{"X", "B"}, w.Names())
+		require.Equal(t, "B", w.Value())
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"A", "B"}, w.Names())
+		require.Equal(t, "A", w.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"X", "B"}, w.Names())
+		require.Equal(t, "B", w.Value())
+	})
+
+	t.Run("wheel steps separated by a rename", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		w.SetNames([]string{"A", "B", "C"})
+
+		w.OnChange = func(string) {
+			w.OnChange = nil
+			w.Name.SetValueString("X")
+		}
+
+		s.Wheel(w.Browse.X+5, w.Browse.Y+5, -1, input.Ctrl)
+		require.Equal(t, "X", w.Value())
+		s.Wheel(w.Browse.X+5, w.Browse.Y+5, -1, input.Ctrl)
+		require.Equal(t, "C", w.Value())
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"A", "B", "C"}, w.Names())
+		require.Equal(t, "A", w.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"A", "X", "C"}, w.Names())
+		require.Equal(t, "C", w.Value())
+	})
+
 	for _, tc := range []struct {
 		name, first, second     string
 		firstItems, secondItems []string
@@ -829,6 +879,7 @@ func TestIdSelectorRenamed(t *testing.T) {
 		w.OnChange = func(name string) {
 			if name == "X" {
 				w.OnChange = nil
+				w.SetValueSilent("")
 				w.SetValueSilent("B")
 			}
 		}

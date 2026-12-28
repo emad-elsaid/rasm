@@ -225,7 +225,8 @@ func (w *IDSelector) SetValueSilent(name string) {
 		return
 	}
 
-	if w.Name.Text != name && !w.Name.Changing() {
+	// A mismatched item still belongs to the rename awaiting its redo snapshot.
+	if w.selection != nil && *w.selection == w.Name.Text && w.Name.Text != name && !w.Name.Changing() {
 		w.selection = nil
 	}
 

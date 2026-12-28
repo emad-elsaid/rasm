@@ -130,7 +130,8 @@ func recordEdit(u undoEntry) {
 		return
 	}
 
-	if owner := n.logicalParent(); owner != nil && ctx.History.inInput > 1 && !ctx.History.captureChildren(owner) {
+	owner := n.logicalParent()
+	if _, ok := owner.Widget().(childHistory); ok && !ctx.History.captureChildren(owner) {
 		return
 	}
 
@@ -151,9 +152,12 @@ func recordEdit(u undoEntry) {
 }
 
 func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
-	for i := ctx.History.pos - 1; i >= 0; i-- {
-		entry := &ctx.History.entries[i]
-		if entry.interaction != ctx.History.interaction {
+	h := &ctx.History
+	owner := n.logicalParent()
+
+	for i := h.pos - 1; i >= 0 && h.entries[i].interaction == h.interaction; i-- {
+		entry := &h.entries[i]
+		if entry.node != n && entry.restore[0] != nil && entry.node.logicalParent() == owner {
 			break
 		}
 
@@ -162,7 +166,7 @@ func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
 		}
 
 		if entry.restore[0] != nil {
-			if ctx.History.pos != len(ctx.History.entries) {
+			if h.pos != len(h.entries) {
 				return false
 			}
 
