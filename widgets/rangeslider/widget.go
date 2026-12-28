@@ -20,6 +20,7 @@ import (
 // RangeSlider exposes the selected endpoint as its accessible numeric value.
 type RangeSlider struct {
 	rasm.Base
+	children                    rasm.Container
 	caption, valueCaption       *text.Text
 	min, max, step              float64
 	low, high                   float64
@@ -32,10 +33,10 @@ type RangeSlider struct {
 // New clamps and orders the initial endpoints without notifying listeners.
 func New(title string, low, high float64, o Opt) *RangeSlider {
 	w := &RangeSlider{}
-	rasm.InitBase(w)
+	rasm.InitBase(w, w.children.Component())
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
-	w.valueCaption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
+	w.valueCaption = text.New("", text.Opt{CaptionOf: &w.children})
 	o.Apply(w)
 	w.SetLabel(title)
 

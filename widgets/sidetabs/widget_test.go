@@ -18,6 +18,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
@@ -46,6 +47,83 @@ func (p *removingPopup) Destroy() {
 }
 
 func TestSidetabs_SyncButtons(t *testing.T) {
+	t.Run("reorder keeps a borrowed selector until popup cleanup", func(t *testing.T) {
+		n := New([]SideTab{{Title: "A"}, {Title: "B"}}, Opt{})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+
+		a, b := n.buttons[0], n.buttons[1]
+		panel := popoverpanel.New(&n.Base, a)
+		nested := &removingPopup{remove: func() { n.Remove(b) }}
+
+		s.Ctx.Popups.Open(panel, n, nil)
+		s.Ctx.Popups.Open(rasm.InitBase(nested), a, panel)
+		s.Frame()
+		require.True(t, n.Move(n.Child(1), 0))
+		s.Frame()
+		require.Same(t, panel, a.ParentWidget())
+		require.Same(t, b, n.ChildBase(2))
+		require.Same(t, a, n.ChildBase(3))
+
+		s.Ctx.Popups.CloseAll()
+		s.Frame()
+		require.Nil(t, b.Parent())
+		require.NotSame(t, b, n.buttons[0])
+		require.Equal(t, "B", tooltip.Of(n.buttons[0]))
+		require.Same(t, a, n.buttons[1])
+		require.Equal(t, 1, n.Current)
+	})
+
+	t.Run("borrowed selectors cross after one returns", func(t *testing.T) {
+		n := New([]SideTab{{Title: "A"}, {Title: "B"}, {Title: "C"}}, Opt{})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+
+		b, c := n.buttons[1], n.buttons[2]
+		panel := popoverpanel.New(&n.Base, c)
+		s.Ctx.Popups.Open(panel, n, nil)
+		s.Ctx.Popups.Open(popoverpanel.New(&n.Base, b), n, panel)
+		require.True(t, n.Move(n.Child(2), 0))
+		s.Frame()
+		require.True(t, b.Borrowed())
+		require.Same(t, c, n.buttons[0])
+
+		s.Ctx.Popups.CloseAfter(panel)
+		s.Frame()
+		require.True(t, c.Borrowed())
+		require.Same(t, c, n.ChildBase(3))
+		require.Equal(t, []string{"C", "A", "B"}, n.Titles())
+	})
+
+	t.Run("new borrowed page precedes the selectors", func(t *testing.T) {
+		n := New([]SideTab{{Title: "A"}, {Title: "B"}}, Opt{})
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+
+		page := text.New("C", text.Opt{})
+		require.True(t, n.Add(page))
+		n.Select(2)
+		s.Ctx.Popups.Open(popoverpanel.New(&n.Base, &page.Base), n, nil)
+		s.Frame()
+		require.True(t, page.Borrowed())
+		require.Nil(t, n.CurrentPage())
+		require.Same(t, page, n.Child(2))
+		require.Same(t, n.buttons[0], n.ChildBase(3))
+
+		s.Ctx.Popups.CloseAll()
+		s.Frame()
+		require.Same(t, page, n.Page())
+	})
+
 	t.Run("popup cleanup preserves reserved titles", func(t *testing.T) {
 		n := New([]SideTab{{Title: "A"}, {Title: "B"}}, Opt{})
 		s := coretest.New(n, 320, 160)
@@ -345,7 +423,7 @@ func TestSidetabs_Detached(t *testing.T) {
 		n.Remove(n.Pages()[0])
 		s.Frame()
 		require.Empty(t, n.buttons)
-		require.Nil(t, removed.Parent)
+		require.Nil(t, removed.Parent())
 
 		require.True(t, n.Add(removed))
 		require.Len(t, n.Pages(), 1)
@@ -442,6 +520,7 @@ func sideGap(n *Sidetabs) int {
 
 type movingParent struct {
 	rasm.Base
+	rasm.Container
 	move func()
 }
 
@@ -450,6 +529,12 @@ func (p *movingParent) Detached(*rasm.Base) {
 }
 
 func TestNew(t *testing.T) {
+	t.Run("literal page keeps its concrete identity", func(t *testing.T) {
+		page := &text.Text{}
+		n := New([]SideTab{{Page: page}}, Opt{})
+		require.Same(t, page, n.Page())
+	})
+
 	for _, tc := range []struct {
 		name    string
 		inspect bool
@@ -462,12 +547,12 @@ func TestNew(t *testing.T) {
 			other := column.New(column.Opt{})
 			parent := &movingParent{move: func() {
 				if tc.inspect {
-					require.Len(t, rasm.As[*Sidetabs](a.Parent).Pages(), 1)
+					require.Len(t, rasm.As[*Sidetabs](a.Parent()).Pages(), 1)
 				}
 
 				other.Add(a)
 			}}
-			rasm.InitBase(parent)
+			rasm.InitBase(parent, parent.Component())
 			parent.Add(b)
 
 			n := New([]SideTab{{Title: "A", Page: a}, {
@@ -724,7 +809,7 @@ func TestSidetabs_Arrange(t *testing.T) {
 				if page == old {
 					selected := strip.CurrentPage()
 
-					require.True(t, owner.Move(next, 1))
+					require.True(t, strip.Move(next, 1))
 					require.Same(t, selected, strip.CurrentPage())
 					strip.SetCurrent(1)
 					owner.Ctx().Layout()
@@ -734,7 +819,8 @@ func TestSidetabs_Arrange(t *testing.T) {
 						require.Same(t, &next.Base, owner.Ctx().Focus)
 					}
 
-					first.SetFontScale(2)
+					first.FontScale = 2
+					first.Redraw()
 				}
 			}
 
@@ -944,7 +1030,7 @@ func TestSidetabs_Hit(t *testing.T) {
 			s.Frame()
 
 			require.True(t, tooltip.Visible(s.Ctx))
-			require.IsType(t, &button.Button{}, s.Ctx.Hover.Widget)
+			require.IsType(t, &button.Button{}, s.Ctx.Hover.Widget())
 			require.Equal(t, page.Title, tooltip.Of(s.Ctx.Hover))
 
 			tip := tooltip.Rect(s.Ctx)
@@ -1000,7 +1086,7 @@ func TestSidetabs_Press(t *testing.T) {
 
 		y := n.Y + n.H - sideChevronH(n)
 		s.Press(n.X+8, y-1, 0)
-		require.IsType(t, &button.Button{}, s.Ctx.Grab.Widget)
+		require.IsType(t, &button.Button{}, s.Ctx.Grab.Widget())
 		s.Motion(n.X+8, y+1, 0)
 		n.Arrange(s.Ctx.RD)
 		s.Release(n.X+8, y+1, 0)

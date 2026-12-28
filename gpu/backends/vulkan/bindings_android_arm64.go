@@ -298,8 +298,8 @@ func registerFuncGroup6(dst any, p uintptr) bool {
 
 func registerFuncGroup7(dst any, p uintptr) bool {
 	switch d := dst.(type) {
-	case *func(uint64, uint64, uint32, uint32, uint32, *[2]float32):
-		*d = func(a0 uint64, a1 uint64, a2 uint32, a3 uint32, a4 uint32, a5 *[2]float32) {
+	case *func(uint64, uint64, uint32, uint32, uint32, *float32):
+		*d = func(a0 uint64, a1 uint64, a2 uint32, a3 uint32, a4 uint32, a5 *float32) {
 			callNative(p, uintptr(a0), uintptr(a1), uintptr(a2), uintptr(a3), uintptr(a4), uintptr(unsafe.Pointer(a5)))
 		}
 	case *func(uint64, *fenceCreateInfo, unsafe.Pointer, *uint64) int32:

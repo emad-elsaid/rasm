@@ -15,7 +15,6 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf/svg"
 	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	widgetimage "github.com/emad-elsaid/rasm/widgets/image"
@@ -130,7 +129,7 @@ func TestSupport_HoverOverlay(t *testing.T) {
 		s.Ctx.PointerX, s.Ctx.PointerY = owner.X+2, owner.Y+2
 		tooltip.Show(s.Ctx)
 		require.Nil(t, s.Ctx.HoverLayer())
-		require.Same(t, &root.Base, content.Parent)
+		require.Same(t, &root.Base, content.Parent())
 		require.Empty(t, owner.AccessibleDescription())
 		require.Empty(t, tooltip.Of(owner))
 	})
@@ -180,11 +179,11 @@ func TestSupport_HoverOverlay(t *testing.T) {
 			s.Motion(10, 10, 0)
 			s.Advance(time.Second)
 			s.Frame()
-			require.Same(t, s.Ctx.HoverLayer(), content.Parent)
+			require.Same(t, s.Ctx.HoverLayer(), content.Parent())
 			require.Positive(t, content.W)
 			require.Same(t, &owner.Base, s.Ctx.HitAt(content.X+1, content.Y+1))
 			s.Ctx.DismissHover()
-			require.Nil(t, content.Parent)
+			require.Nil(t, content.Parent())
 		}
 	})
 	t.Run("A mounted widget stays in its tree", func(t *testing.T) {
@@ -199,12 +198,17 @@ func TestSupport_HoverOverlay(t *testing.T) {
 		s.Motion(owner.X+2, owner.Y+2, 0)
 		s.Advance(time.Second)
 		require.False(t, tooltip.Visible(s.Ctx))
-		require.Same(t, &root.Base, content.Parent)
+		require.Same(t, &root.Base, content.Parent())
 	})
 
 	t.Run("Child replaces passive owner before expiry", func(t *testing.T) {
 		b := button.New("Save", button.Opt{Tooltip: tooltip.Text("Save changes")})
-		root := badge.New("Actions", badge.Opt{Tooltip: tooltip.Text("Actions")})
+		root := &struct {
+			column.Column
+			tooltip.Support
+		}{}
+		root.InitFor(root)
+		root.SetTooltip(tooltip.Text("Actions"))
 		root.Add(b)
 
 		s := coretest.New(root, 400, 300)
@@ -343,6 +347,26 @@ func TestSupport_AccessibleDescription(t *testing.T) {
 }
 
 func TestSupport_SetTooltip(t *testing.T) {
+	t.Run("a literal hint can be borrowed again", func(t *testing.T) {
+		hint := &text.Text{Text: "Save file"}
+		owner := button.New("Save", button.Opt{Tooltip: hint})
+		s := coretest.New(owner, 240, 120)
+
+		defer s.Close()
+
+		s.Motion(10, 10, 0)
+
+		for range 2 {
+			tooltip.Show(s.Ctx)
+			s.Frame()
+			require.Same(t, s.Ctx, hint.Ctx())
+			require.Same(t, hint, s.Ctx.HoverLayer().Child(0))
+			require.Equal(t, "Save file", owner.AccessibleDescription())
+			s.Ctx.DismissHover()
+			require.Nil(t, hint.Parent())
+		}
+	})
+
 	b := button.New("Save", button.Opt{})
 	s := coretest.New(b, 400, 300)
 
@@ -367,20 +391,20 @@ func TestSupport_SetTooltip(t *testing.T) {
 	require.Greater(t, tooltip.Rect(s.Ctx).Dx(), r.Dx())
 	require.Greater(t, tooltip.Rect(s.Ctx).Dy(), r.Dy())
 	require.Equal(t, "Save the current document\nCtrl+S", b.AccessibleDescription())
-	require.Nil(t, rasm.BaseOf(short).Parent)
+	require.Nil(t, rasm.BaseOf(short).Parent())
 	require.Same(t, content, s.Ctx.HoverLayer().Child(0))
 	s.Frame()
 
 	s.Ctx.DismissHover()
-	require.Nil(t, content.Parent)
+	require.Nil(t, content.Parent())
 	require.False(t, content.Retained)
-	require.Len(t, content.Kids, 2)
+	require.Equal(t, 2, content.ChildCount())
 
 	tooltip.Show(s.Ctx)
 	require.Same(t, content, s.Ctx.HoverLayer().Child(0))
 	b.SetTooltip(short)
 	require.Equal(t, r, tooltip.Rect(s.Ctx))
-	require.Nil(t, content.Parent)
+	require.Nil(t, content.Parent())
 	b.SetTooltip(nil)
 	require.Empty(t, tooltip.Of(b))
 	require.False(t, tooltip.Visible(s.Ctx))
@@ -396,7 +420,7 @@ func TestTooltip_Measure(t *testing.T) {
 	width, height := w.Measure(rd)
 	require.LessOrEqual(t, width, float32(241))
 	require.Greater(t, height, 3*rd.LineHeight())
-	require.Len(t, w.Kids, 1)
+	require.Equal(t, 1, w.ChildCount())
 
 	_, height = tooltip.New(tooltip.Text("one\ntwo\nthree")).Measure(rd)
 	require.InDelta(t, (3+0.3+1.28)*rd.LineHeight(), height, 0.01)
@@ -445,7 +469,7 @@ func TestTooltip_Arrange(t *testing.T) {
 
 	s.Frame()
 
-	last := w.Kids[len(w.Kids)-1]
+	last := w.ChildBase(w.ChildCount() - 1)
 	require.LessOrEqual(t, last.Y+last.H, w.Y+w.H)
 	require.LessOrEqual(t, w.Y+w.H, next.Y)
 

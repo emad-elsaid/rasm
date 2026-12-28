@@ -5,7 +5,6 @@ package virtuallist
 
 import (
 	"math"
-	"slices"
 	"sort"
 
 	"github.com/emad-elsaid/rasm"
@@ -16,6 +15,7 @@ import (
 type VirtualList struct {
 	rasm.Base
 	scroll.Viewport
+	children                rasm.ChildList
 	Rows                    int
 	build                   func(int) rasm.Widget
 	count, height, estimate int
@@ -39,7 +39,7 @@ func New(count int, build func(index int) rasm.Widget, o Opt) *VirtualList {
 		follow: o.FollowEnd, pinned: o.FollowEnd, mounted: make(map[int]*rasm.Base),
 		pending: make(map[int]bool), Rows: 8,
 	}
-	rasm.InitBase(v, &v.Viewport)
+	rasm.InitBase(v, &v.Viewport, &v.children)
 	o.Apply(v)
 
 	return v
@@ -181,12 +181,14 @@ func (v *VirtualList) Arrange(rd *rasm.Renderer) {
 		row := v.mounted[i]
 		slot := i - v.first
 
-		if slot >= len(v.Kids) || v.Kids[slot] != row {
-			v.AddAt(row, slot)
+		if slot >= v.ChildCount() || v.ChildBase(slot) != row {
+			v.children.AddAt(row, slot)
 		}
 
 		h := v.heights.rows[v.heights.origin+i]
-		rasm.Arrange(row, r.Xmin, y, width, h, rd)
+		if row.Parent() == &v.Base {
+			rasm.Arrange(row, r.Xmin, y, width, h, rd)
+		}
 
 		y += h
 	}
@@ -279,15 +281,29 @@ func (v *VirtualList) fill(rd *rasm.Renderer) int {
 func (v *VirtualList) rowHeight(rd *rasm.Renderer, index int) float32 {
 	row := v.mounted[index]
 	if row == nil {
-		row = rasm.BaseOf(v.build(index))
+		row = rasm.InitWidget(v.build(index))
+		if row == nil || row.Parent() != nil || row.Ctx() != nil {
+			panic("virtuallist: build must return a fresh detached widget")
+		}
+
 		v.mounted[index] = row
 	}
 
-	if h := v.heights.rows[v.heights.origin+index]; h == 0 {
+	h := v.heights.rows[v.heights.origin+index]
+	if row.Parent() != nil && row.Parent() != &v.Base {
+		if h == 0 {
+			h = v.heights.estimate
+			v.heights.set(index, h)
+		}
+
+		return h
+	}
+
+	if h == 0 {
 		rasm.Arrange(row, v.LayoutRect.Xmin, v.LayoutRect.Ymin, v.width, v.heights.estimate, rd)
 
 		row.ResetMeasurement()
-	} else if row.Parent == nil {
+	} else if row.Parent() == nil {
 		return h
 	}
 
@@ -306,8 +322,9 @@ func (v *VirtualList) trim(first, last int) {
 		}
 	}
 
-	for i, row := range slices.Backward(v.Kids) {
-		if v.mounted[v.start+i] != row {
+	for i := v.ChildCount() - 1; i >= 0; i-- {
+		row := v.ChildBase(i)
+		if v.mounted[v.start+i] != row && v.children.Remove(row) {
 			row.Free()
 		}
 	}

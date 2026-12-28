@@ -54,22 +54,22 @@ func TestNew(t *testing.T) {
 		s.Frame()
 		s.Resize(210, 160)
 		s.Frame()
-		require.Greater(t, w.field.Y, w.Kids[0].Y)
+		require.Greater(t, w.field.Y, w.ChildBase(0).Y)
 		require.GreaterOrEqual(t, next.Y, w.field.Y+w.field.H)
 		s.Click(w.field.X+5, w.field.Y+5, 0)
 		s.Key("Ready", "", 0)
 
-		add := w.field.Parent.Kids[1]
+		add := w.field.Parent().ChildBase(1)
 		s.Click(add.X+5, add.Y+5, 0)
 		s.Frame()
 		require.Equal(t, []string{"Design", "Review", "Ready"}, w.Tags())
 
-		chip := w.Kids[1]
+		chip := w.ChildBase(1)
 		s.Click(chip.X+5, chip.Y+5, 0)
 		s.Frame()
 		require.Equal(t, []string{"Design", "Ready"}, w.Tags())
 		s.Resize(520, 160)
 		s.Frame()
-		require.Equal(t, w.Kids[0].Y, w.field.Y)
+		require.Equal(t, w.ChildBase(0).Y, w.field.Y)
 	})
 }

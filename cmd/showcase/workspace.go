@@ -71,7 +71,8 @@ func previewPage() rasm.Widget {
 		option.NoUndo = true
 		rasm.On(option, rasm.Handlers{Change: func(rasm.Widget) {
 			peer.SetValueSilent(0)
-			scene.Redraw()
+			scene.InvalidateContent()
+			scene.Invalidate()
 		}})
 	}
 

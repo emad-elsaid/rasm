@@ -15,6 +15,7 @@ import (
 // Dropdown shows the current choice and opens a menu of alternatives.
 type Dropdown struct {
 	rasm.Base
+	children rasm.Container
 	tooltip.Support
 	caption text.Text
 	menu.Choice
@@ -25,9 +26,9 @@ type Dropdown struct {
 // New creates an enum menu button; value is the selected item text.
 func New(label string, items []string, value string, opt Opt) *Dropdown {
 	n := &Dropdown{}
-	rasm.InitBase(n, &n.Choice)
+	rasm.InitBase(n, &n.Choice, n.children.Component())
 
-	n.caption.InitCaption(&n.Base)
+	n.caption.InitCaption(&n.children)
 	n.SetTooltip(opt.Tooltip)
 	n.Configure(label, items, value, menu.ChoiceOpts{Opt: opt.Opt, Icons: opt.Icons, OnChange: opt.OnChange})
 

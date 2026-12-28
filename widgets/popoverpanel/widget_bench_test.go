@@ -11,9 +11,11 @@ import (
 )
 
 func BenchmarkWidget(b *testing.B) {
-	content := func() *text.Text { return text.New("Scene", text.Opt{}) }
-
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New(&content().Base, &content().Base)
+		body := text.New("Scene", text.Opt{})
+		panel := New(nil, &body.Base)
+		panel.Add(body)
+
+		return panel
 	})
 }

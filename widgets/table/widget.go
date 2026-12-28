@@ -37,8 +37,7 @@ type Table[T any] struct {
 func New[T any](columns []Column[T], data []T, o Opt) *Table[T] {
 	w := &Table[T]{columns: slices.Clone(columns), sortBy: -1, selected: -1, edges: make([]int, len(columns)+1)}
 
-	w.Viewport = rows.For(&w.Base, model[T]{w})
-	rasm.InitBase(w)
+	rows.Bind(&w.Viewport, w, model[T]{w})
 	o.Apply(w)
 
 	w.Striped = true

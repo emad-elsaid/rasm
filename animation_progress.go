@@ -12,7 +12,7 @@ func (a *AnimationProgress) progress() *float32 {
 type transitioning interface{ progress() *float32 }
 
 func animTarget(n *Base) float32 {
-	if c, ok := n.Widget.(Animator); ok {
+	if c, ok := n.widget.(Animator); ok {
 		return c.AnimTarget()
 	}
 

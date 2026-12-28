@@ -484,6 +484,8 @@ func (b *Backend) endFrame() error {
 		b.setScissor(d.Scissor)
 
 		switch d.Kind {
+		case frame.DrawRounded:
+			b.drawErr = sentinel("webgl: unexpected rounded box instances")
 		case frame.DrawClear:
 			b.gl.Call("clearColor", d.Color[0], d.Color[1], d.Color[2], d.Color[3])
 			b.gl.Call("clear", glColorBufferBit)

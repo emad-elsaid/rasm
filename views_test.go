@@ -81,7 +81,7 @@ func TestViewFractions(t *testing.T) {
 	})
 
 	t.Run("ViewEventPayloadIsZero", func(t *testing.T) {
-		root := newTestStack().BaseWidget()
+		root := newTestStack()
 		ctx := NewContext(root)
 		n := InitBase(newScrollTestWidget())
 		root.Add(n)
@@ -117,7 +117,7 @@ func TestViewFractions(t *testing.T) {
 }
 
 func TestPopupStack_At(t *testing.T) {
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	ctx := NewContext(root)
 	owner := newTestStack().BaseWidget()
 	root.Add(owner)
@@ -140,7 +140,35 @@ func TestPopupStack_At(t *testing.T) {
 }
 
 func TestPopupStack_Open(t *testing.T) {
-	root := newTestStack().BaseWidget()
+	t.Run("rootless contexts reject unanchored popups", func(t *testing.T) {
+		ctx := NewContext(nil)
+		defer ctx.Free()
+
+		body := newTestRow()
+		popup := newTestStack(body)
+		ctx.Popups.Open(popup, nil, nil)
+		require.Zero(t, ctx.Popups.Len())
+
+		parent := newTestStack()
+		require.True(t, parent.Add(popup))
+		ctx.Popups.CloseAll()
+		require.Same(t, popup, parent.Child(0))
+		require.Same(t, body, popup.Child(0))
+	})
+
+	t.Run("dismissal clears the backing slot", func(t *testing.T) {
+		ctx := NewContext(newTestStack())
+		defer ctx.Free()
+
+		ctx.Popups.Open(newTestStack(), nil, nil)
+
+		backing := ctx.Popups.items
+		require.Len(t, backing, 1)
+		ctx.Popups.CloseAll()
+		require.Nil(t, backing[0])
+	})
+
+	root := newTestStack()
 	ctx := NewContext(root)
 	owner := newTestStack().BaseWidget()
 	root.Add(owner)
@@ -162,7 +190,7 @@ func TestPopupStack_Open(t *testing.T) {
 }
 
 func TestAppendNotifications(t *testing.T) {
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	for range 256 {
 		n := newTestStack().BaseWidget()
 		root.Add(n)
@@ -170,6 +198,6 @@ func TestAppendNotifications(t *testing.T) {
 		n.configured = true
 	}
 
-	require.Len(t, appendNotifications(nil, root), 256)
-	require.Empty(t, appendNotifications(nil, root))
+	require.Len(t, appendNotifications(nil, &root.Base), 256)
+	require.Empty(t, appendNotifications(nil, &root.Base))
 }

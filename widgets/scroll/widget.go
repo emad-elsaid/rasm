@@ -14,6 +14,7 @@ import (
 // Scroll provides a vertical viewport for a single child.
 type Scroll struct {
 	rasm.Base
+	rasm.Container
 	Viewport
 	height int
 	probed rasm.Rect
@@ -27,12 +28,13 @@ type Viewport struct {
 	dragStart int
 	wheelRem  float32
 	extent    float32
+	lastThumb image.Rectangle
 }
 
 // New is a fixed-height viewport over a taller child.
 func New(child rasm.Widget, o Opt) *Scroll {
 	n := &Scroll{height: o.Height}
-	rasm.InitBase(n, &n.Viewport)
+	rasm.InitBase(n, &n.Viewport, n.Component())
 	o.Apply(n)
 
 	if o.Height <= 0 {
@@ -81,12 +83,9 @@ func (n *Viewport) SetScroll(px int) {
 
 // SetExtent supplies the total content height for virtual viewports; zero restores child measurement.
 func (n *Viewport) SetExtent(height float32) {
-	owner := n.OwnerBase()
 	if n.extent != height {
 		n.extent = height
-
-		owner.Relayout()
-		owner.Invalidate()
+		n.OwnerBase().Relayout()
 	}
 }
 
@@ -94,8 +93,8 @@ func (n *Viewport) SetExtent(height float32) {
 func (n *Scroll) Measure(rd *rasm.Renderer) (width, height float32) {
 	var cw float32
 
-	if len(n.Kids) > 0 {
-		cw = rasm.NaturalW(n.Kids[0], rd)
+	if kid := n.content(); kid != nil {
+		cw = rasm.NaturalW(kid, rd)
 	}
 
 	h := float32(n.height)
@@ -114,13 +113,17 @@ func (n *Scroll) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange positions the child at the current scroll offset.
 func (n *Scroll) Arrange(rd *rasm.Renderer) {
-	if len(n.Kids) == 0 {
+	if n.ChildCount() == 0 {
 		n.Scroll = 0
 
 		return
 	}
 
-	kid := n.Kids[0]
+	kid := n.content()
+	if kid == nil {
+		return
+	}
+
 	r := n.LayoutRect
 
 	// A second full-width probe at the same bounds would make wrapping
@@ -146,6 +149,23 @@ func (n *Scroll) Arrange(rd *rasm.Renderer) {
 	rasm.Arrange(kid, r.Xmin, r.Ymin-float32(n.Scroll), r.W()-lane, max(r.H(), ch), rd)
 }
 
+// ViewportDamage returns the changed scrollbar lane once layout has settled.
+func (n *Viewport) ViewportDamage() image.Rectangle {
+	owner := n.OwnerBase()
+	thumb := n.thumbBounds(rasm.RendererOf(owner))
+
+	if thumb == n.lastThumb {
+		return image.Rectangle{}
+	}
+
+	lane := n.lastThumb.Union(thumb)
+
+	n.lastThumb = thumb
+	lane.Min.Y, lane.Max.Y = owner.Y, owner.Y+owner.H
+
+	return lane
+}
+
 // Hit routes pointer input to the scrollbar or the visible content.
 func (n *Viewport) Hit(x, y int) *rasm.Base {
 	owner := n.OwnerBase()
@@ -155,7 +175,7 @@ func (n *Viewport) Hit(x, y int) *rasm.Base {
 		return owner
 	}
 
-	for _, kid := range owner.Kids {
+	for _, kid := range owner.ChildBases() {
 		if hit := rasm.Hit(kid, x, y); hit != nil {
 			return hit
 		}
@@ -228,32 +248,39 @@ func (n *Viewport) DrawTree(rd *rasm.Renderer) {
 	}
 
 	rd.ClipPush(owner.X, owner.Y, owner.W, owner.H)
+	defer rd.ClipPop()
 
-	for _, kid := range owner.Kids {
+	for _, kid := range owner.ChildBases() {
 		rasm.DrawTree(kid, rd)
 	}
 
-	rd.ClipPop()
-
-	if bw := n.laneWidth(rd); bw > 0 {
-		ty, th := n.thumb(rd)
+	if thumb := n.thumbBounds(rd); !thumb.Empty() {
+		bw := thumb.Dx()
 		track := rasm.Pixels(owner.X+owner.W-bw*3/4, owner.Y, bw/2, owner.H)
-		slider := rasm.Pixels(track.Min.X, int(ty)+1, bw/2, int(th)-2)
+		slider := rasm.Pixels(track.Min.X, thumb.Min.Y+1, bw/2, thumb.Dy()-2)
 		DrawTrack(rd, owner, track, slider)
 	}
 }
 
+func (n *Viewport) content() *rasm.Base {
+	for _, kid := range n.OwnerBase().ChildBases() {
+		return kid
+	}
+
+	return nil
+}
+
 func (n *Viewport) contentHeight(rd *rasm.Renderer) float32 {
-	owner := n.OwnerBase()
 	if n.extent > 0 {
 		return n.extent
 	}
 
-	if len(owner.Kids) == 0 {
+	kid := n.content()
+	if kid == nil {
 		return 0
 	}
 
-	_, h := rasm.Natural(owner.Kids[0], rd)
+	_, h := rasm.Natural(kid, rd)
 
 	return h
 }
@@ -282,6 +309,18 @@ func (n *Viewport) thumb(rd *rasm.Renderer) (top, height float32) {
 	frac := float32(n.Scroll) / float32(max(1, ms))
 
 	return float32(owner.Y) + (float32(owner.H)-th)*frac, th
+}
+
+func (n *Viewport) thumbBounds(rd *rasm.Renderer) image.Rectangle {
+	bw := n.laneWidth(rd)
+	if bw <= 0 {
+		return image.Rectangle{}
+	}
+
+	owner := n.OwnerBase()
+	top, height := n.thumb(rd)
+
+	return rasm.Pixels(owner.X+owner.W-bw, int(top), bw, int(height))
 }
 
 func (n *Viewport) scrollTo(rd *rasm.Renderer, v int) {

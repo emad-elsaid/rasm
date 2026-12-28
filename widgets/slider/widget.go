@@ -21,6 +21,7 @@ import (
 // Slider maps horizontal dragging to a fraction of the value range.
 type Slider struct {
 	rasm.Base
+	children rasm.Container
 	tooltip.Support
 	caption, valueCaption *text.Text
 	number.Field
@@ -30,11 +31,11 @@ type Slider struct {
 func New(title string, value float64, o Opt) *Slider {
 	w := &Slider{}
 
-	rasm.InitBase(w, &w.Field)
+	rasm.InitBase(w, &w.Field, w.children.Component())
 	w.SetTooltip(o.Tooltip)
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.Base})
-	w.valueCaption = text.New("", text.Opt{CaptionOf: &w.Base})
+	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
+	w.valueCaption = text.New("", text.Opt{CaptionOf: &w.children})
 	w.SetRange(0, 1)
 
 	if o.Step == nil && !o.Integer {
