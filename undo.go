@@ -130,9 +130,13 @@ func recordEdit(u undoEntry) {
 		return
 	}
 
-	// Finish the same child's previous snapshot before its next capture consumes a redirect.
 	owner := n.logicalParent()
-	if _, ok := owner.Widget().(childHistory); ok && !ctx.History.captureChildren(owner, n) {
+	captureChildren := func(child *Base) bool {
+		return ctx.History.captureChildren(owner, child) && !ctx.closed && n.Ctx() == ctx
+	}
+
+	// Finish the same child's previous snapshot before its next capture consumes a redirect.
+	if _, ok := owner.Widget().(childHistory); ok && !captureChildren(n) {
 		return
 	}
 
@@ -141,7 +145,7 @@ func recordEdit(u undoEntry) {
 		return
 	}
 
-	if u.restore[0] != nil && !ctx.History.captureChildren(owner, nil) {
+	if u.restore[0] != nil && !captureChildren(nil) {
 		return
 	}
 
