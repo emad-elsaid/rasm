@@ -1075,7 +1075,7 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 
 	ib, sub, cropped := r.drawFrame(ctx, target, frame == 0, rd.ViewScale > 0)
 	if ib == nil {
-		sub.repaintIfCleared(ctx, bounds)
+		sub.register(ctx, bounds, gpu.PixmapKey{})
 
 		return
 	}

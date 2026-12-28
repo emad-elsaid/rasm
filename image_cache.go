@@ -33,7 +33,7 @@ type ImageCache struct {
 	idle       list.List
 	idleBytes  int64
 	active     []*imageSource
-	heldPixels map[gpu.PixmapKey]int
+	heldPixels map[gpu.PixmapKey]*imageHold
 	timed      map[*TimedImage][]imageDamage
 	notify     func()
 }
@@ -84,15 +84,34 @@ func (c *ImageCache) Poll() int {
 
 	c.mu.Lock()
 
-	n := c.store.Poll(func(src string, old, next *imbuf.ImBuf) {
+	n := c.store.Poll(func(src string, fit imbuf.ImageFit, old, next *imbuf.ImBuf) {
 		s := c.sources[src]
-		if s == nil {
+		if s == nil || fit.BoxW <= 0 {
 			return
 		}
 
+		if next == nil {
+			s.waiters = slices.DeleteFunc(s.waiters, func(view imageDamage) bool { return view.pending == fit })
+			if s.idle == nil {
+				c.retainIdle(s)
+			}
+
+			return
+		}
+
+		if old != nil {
+			if hold := c.heldPixels[old.Key]; hold != nil {
+				delete(c.heldPixels, old.Key)
+
+				hold.key = next.Key
+				c.heldPixels[next.Key] = hold
+			}
+		}
+
 		for i, view := range s.waiters {
-			if view.key == old.Key {
+			if view.pending == fit || (old != nil && view.key == old.Key) {
 				s.waiters[i].key = next.Key
+				s.waiters[i].pending = imbuf.ImageFit{}
 
 				damage = append(damage, view)
 			}
@@ -116,7 +135,7 @@ func (c *ImageCache) FrameBegin() {
 			return false
 		}
 
-		return c.heldPixels[ib.Key] > 0 || slices.ContainsFunc(s.waiters, func(view imageDamage) bool {
+		return c.heldPixels[ib.Key] != nil || slices.ContainsFunc(s.waiters, func(view imageDamage) bool {
 			return view.key == ib.Key
 		})
 	})
@@ -429,13 +448,15 @@ func (c *ImageCache) peekWhole(src string, want imbuf.ImageFit) *imbuf.ImBuf {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	return c.peekWholeLocked(src, want)
+	ib, _ := c.peekWholeLocked(src, want)
+
+	return ib
 }
 
-func (c *ImageCache) peekWholeLocked(src string, want imbuf.ImageFit) *imbuf.ImBuf {
+func (c *ImageCache) peekWholeLocked(src string, want imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit) {
 	whole, ok := c.store.Whole(src, c.headerLocked(src), want)
 	if !ok {
-		return nil
+		return nil, imbuf.ImageFit{}
 	}
 
 	return c.store.Peek(src, whole)

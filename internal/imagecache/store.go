@@ -107,15 +107,20 @@ func (c *Store) Whole(src string, info imbuf.ImageInfo, want imbuf.ImageFit) (im
 	return want, true
 }
 
-// Peek refreshes a published result without starting another decode.
-func (c *Store) Peek(src string, target imbuf.ImageFit) *imbuf.ImBuf {
-	if e := c.entries[keyOf(src, target)]; e != nil && e.ib != nil {
-		c.touch(e)
-
-		return e.ib
+// Peek returns published pixels or the fit still waiting for its first publication.
+func (c *Store) Peek(src string, target imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit) {
+	e := c.entries[keyOf(src, target)]
+	if e == nil {
+		return nil, imbuf.ImageFit{}
 	}
 
-	return nil
+	if e.ib == nil {
+		return nil, target
+	}
+
+	c.touch(e)
+
+	return e.ib, imbuf.ImageFit{}
 }
 
 // Lookup may return retained pixels alongside a request to replace them.
@@ -181,8 +186,8 @@ func (c *Store) Complete(req *Request) bool {
 	return true
 }
 
-// Poll publishes decoded pixels and indexes their source dimensions.
-func (c *Store) Poll(replaced func(string, *imbuf.ImBuf, *imbuf.ImBuf)) int {
+// Poll reports first publications, replacements and final failures under the caller's lock.
+func (c *Store) Poll(changed func(string, imbuf.ImageFit, *imbuf.ImBuf, *imbuf.ImBuf)) int {
 	done := c.done
 
 	c.done = nil
@@ -196,7 +201,22 @@ func (c *Store) Poll(replaced func(string, *imbuf.ImBuf, *imbuf.ImBuf)) int {
 
 		if req.ib != nil {
 			c.stats.Decoded++
-			c.publish(req, replaced)
+
+			original := e.target
+			if original.Fit >= imbuf.FitWhole && req.target.Fit < imbuf.FitWhole {
+				e = c.rekey(e, req.target)
+			}
+
+			old := e.ib
+			c.publish(e, req)
+
+			if original != e.target {
+				changed(e.source, original, nil, e.ib)
+			}
+
+			if old != e.ib {
+				changed(e.source, e.target, old, e.ib)
+			}
 
 			continue
 		}
@@ -204,6 +224,7 @@ func (c *Store) Poll(replaced func(string, *imbuf.ImBuf, *imbuf.ImBuf)) int {
 		c.stats.Failed++
 		if e.ib == nil && e.pending == 0 {
 			c.free(e)
+			changed(e.source, e.target, nil, nil)
 		} else if req.refresh == e.requested {
 			e.requested = e.refresh
 			e.width, e.height = 0, 0
@@ -262,20 +283,11 @@ func (c *Store) Reset() {
 	*c = Store{budget: c.budget, configured: c.configured}
 }
 
-func (c *Store) publish(req *Request, replaced func(string, *imbuf.ImBuf, *imbuf.ImBuf)) {
-	e := req.entry
-	if e.target.Fit >= imbuf.FitWhole && req.target.Fit < imbuf.FitWhole {
-		e = c.rekey(e, req.target)
-	}
-
+func (c *Store) publish(e *entry, req *Request) {
 	c.touch(e)
 
 	if e.ib != nil && e.refresh >= req.refresh {
 		return
-	}
-
-	if e.ib != nil && e.ib.Key != req.ib.Key {
-		replaced(e.source, e.ib, req.ib)
 	}
 
 	c.stats.Bytes -= e.bytes

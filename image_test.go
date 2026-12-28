@@ -1344,6 +1344,136 @@ func TestImageCache_Scaled(t *testing.T) {
 	}
 }
 
+func TestImageSubscription_Register(t *testing.T) {
+	for _, mode := range []string{"deferred success", "deferred failure"} {
+		t.Run(mode, func(t *testing.T) {
+			cache := NewImageCache()
+			ctx := &Context{images: cache}
+			rect := Pixels(0, 0, 4, 4)
+			ref := imageRef{kind: imageRefSource, source: newImageFile(nil, "pending")}
+
+			cache.decode = func(_ string, target imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit) {
+				frame, sub, _ := ref.drawFrame(ctx, imgFit(), false, false)
+				require.Nil(t, frame)
+				sub.register(ctx, rect, gpu.PixmapKey{})
+
+				if mode == "deferred failure" {
+					return nil, target
+				}
+
+				fit, ok := imbuf.WholeFit(imbuf.ImageInfo{Width: 4, Height: 4}, imgFit())
+				require.True(t, ok)
+
+				return imbuf.NewImBuf(4, 4, 1), fit
+			}
+
+			cache.Prefetch("pending", imgFit())
+			require.Empty(t, ctx.pending)
+			require.Equal(t, 1, cache.Poll())
+
+			if mode == "deferred failure" {
+				require.Empty(t, ctx.pending)
+				require.Zero(t, cache.Stats().Sources)
+			} else {
+				require.Equal(t, []image.Rectangle{rect}, ctx.pending)
+			}
+		})
+	}
+}
+
+func TestImageFile_DrawWhole(t *testing.T) {
+	for _, mode := range []string{"unfinished replacement", "covered replacement"} {
+		t.Run(mode, func(t *testing.T) {
+			started, release := make(chan struct{}), make(chan struct{})
+			d := svg.Decoder()
+			decode := d.Decode
+
+			d.Decode = func(data []byte, plan imbuf.ImagePlan) (*imbuf.ImBuf, error) {
+				if plan.IW == 16 {
+					close(started)
+					<-release
+				}
+
+				return decode(data, plan)
+			}
+
+			n := newTestImageWidget()
+			ctx := NewContext(n)
+
+			defer ctx.Free()
+
+			cache := NewImageCache(d)
+			cache.SetBudget(0)
+			ctx.SetImageCache(cache)
+
+			path := filepath.Join(t.TempDir(), "picture.svg")
+			require.NoError(t, os.WriteFile(path, []byte(`<svg width="8" height="8"/>`), 0o600))
+			n.SetImageSourceFS(nil, path, FitContain)
+
+			_, ok := cache.Info(path)
+			require.True(t, ok)
+
+			if mode == "unfinished replacement" {
+				require.NoError(t, os.Remove(path))
+			}
+
+			fit := imgFit()
+
+			fit.Frame = 1
+			cache.Prefetch(path, fit)
+			cache.Clear()
+			require.NoError(t, os.WriteFile(path, []byte(`<svg width="16" height="16"/>`), 0o600))
+
+			_, ok = cache.Info(path)
+			require.True(t, ok)
+
+			done := make(chan struct{})
+
+			go func() {
+				cache.Prefetch(path, fit)
+				close(done)
+			}()
+
+			<-started
+
+			rect := Pixels(0, 0, 4, 4)
+			rd := testFrame(gpu.NewRaster(4, 4))
+
+			cache.Poll()
+			rd.DrawNodeImageFit(n.BaseWidget(), FitContain, 1, [4]float32{0, 0, 4, 4}, 1)
+
+			var pass *imagePass
+
+			if mode == "covered replacement" {
+				pass = imagePassBegin(ctx, rect)
+			}
+
+			close(release)
+			<-done
+			require.Empty(t, ctx.pending)
+			require.Equal(t, 1, cache.Poll())
+
+			if pass == nil {
+				require.Equal(t, []image.Rectangle{rect}, ctx.pending)
+			}
+
+			cache.FrameBegin()
+			cache.FrameBegin()
+
+			frame := cache.peekWhole(path, fit)
+			require.NotNil(t, frame)
+			require.Equal(t, 16, frame.SrcX)
+
+			if pass != nil {
+				pass.endPass()
+				cache.FrameBegin()
+				cache.FrameBegin()
+				require.Zero(t, cache.Stats().Entries)
+			}
+		})
+	}
+}
+
 func TestImageCache_Poll(t *testing.T) {
 	t.Run("replacement repaints and protects visible fit", func(t *testing.T) {
 		cache := NewImageCache()

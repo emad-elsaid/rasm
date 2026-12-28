@@ -84,11 +84,16 @@ func imageNoteTimed(ctx *Context, v *TimedImage, rect image.Rectangle) {
 	}
 }
 
+type imageHold struct {
+	key  gpu.PixmapKey
+	refs int
+}
+
 type imagePass struct {
-	cache *ImageCache
-	held  []*imageSource
-	keys  []gpu.PixmapKey
-	outer *imagePass
+	cache  *ImageCache
+	held   []*imageSource
+	pixels []*imageHold
+	outer  *imagePass
 }
 
 // A redraw replaces the waiters it fully covers.
@@ -127,12 +132,18 @@ func (p *imagePass) holdPixels(key gpu.PixmapKey) {
 	}
 
 	if p.cache.heldPixels == nil {
-		p.cache.heldPixels = make(map[gpu.PixmapKey]int)
+		p.cache.heldPixels = make(map[gpu.PixmapKey]*imageHold)
 	}
 
-	p.cache.heldPixels[key]++
+	hold := p.cache.heldPixels[key]
+	if hold == nil {
+		hold = &imageHold{key: key}
+		p.cache.heldPixels[key] = hold
+	}
 
-	p.keys = append(p.keys, key)
+	hold.refs++
+
+	p.pixels = append(p.pixels, hold)
 }
 
 func (p *imagePass) endPass() {
@@ -140,10 +151,10 @@ func (p *imagePass) endPass() {
 		c := p.cache
 		c.mu.Lock()
 
-		for _, key := range p.keys {
-			c.heldPixels[key]--
-			if c.heldPixels[key] == 0 {
-				delete(c.heldPixels, key)
+		for _, hold := range p.pixels {
+			hold.refs--
+			if hold.refs == 0 {
+				delete(c.heldPixels, hold.key)
 			}
 		}
 
@@ -154,14 +165,14 @@ func (p *imagePass) endPass() {
 
 		c.mu.Unlock()
 		clear(p.held)
-		clear(p.keys)
+		clear(p.pixels)
 	}
 
 	if p.outer != nil {
 		*p = *p.outer
 	} else {
 		p.held = p.held[:0]
-		p.keys = p.keys[:0]
+		p.pixels = p.pixels[:0]
 		p.cache = nil
 	}
 }
@@ -233,15 +244,23 @@ func (sub imageSubscription) register(ctx *Context, rect image.Rectangle, key gp
 		return
 	}
 
-	s := c.pin(sub.source)
-	view := imageDamage{ctx, rect, key}
+	view := imageDamage{ctx: ctx, rect: rect, key: key}
 
 	if sub.want.BoxW > 0 {
-		if current := c.peekWholeLocked(sub.source, sub.want); current != nil {
+		current, pending := c.peekWholeLocked(sub.source, sub.want)
+		switch {
+		case current != nil:
 			view.key = current.Key
+		case pending.BoxW > 0:
+			view.pending = pending
+		case key == (gpu.PixmapKey{}):
+			c.mu.Unlock()
+
+			return
 		}
 	}
 
+	s := c.pin(sub.source)
 	if !slices.Contains(s.waiters, view) {
 		s.waiters = append(s.waiters, view)
 	}
@@ -254,9 +273,10 @@ func (sub imageSubscription) register(ctx *Context, rect image.Rectangle, key gp
 }
 
 type imageDamage struct {
-	ctx  *Context
-	rect image.Rectangle
-	key  gpu.PixmapKey
+	ctx     *Context
+	rect    image.Rectangle
+	key     gpu.PixmapKey
+	pending imbuf.ImageFit
 }
 
 // queueImageViews runs unlocked because host wakeups can reenter the cache.
