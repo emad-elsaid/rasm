@@ -19,7 +19,56 @@ func inputEnd(ctx *Context) {
 	ctx.viewsCheck()
 }
 
+type captureFixture struct {
+	propFixture
+	capture func()
+}
+
+func (w *captureFixture) ScalarValue() float64 {
+	if w.capture != nil {
+		w.capture()
+	}
+
+	return w.Value
+}
+
 func TestHistory_Undo(t *testing.T) {
+	for _, action := range []string{"close", "detach"} {
+		t.Run(action+" during undo capture", func(t *testing.T) {
+			field := &captureFixture{}
+			InitBase(field, field.Component())
+
+			root := newTestStack(field)
+			ctx := NewContext(root)
+
+			defer ctx.Free()
+
+			field.capture = func() {
+				field.capture = nil
+
+				if action == "close" {
+					ctx.Free()
+					t.Cleanup(NewContext(root).Free)
+				} else {
+					root.Remove(field)
+					t.Cleanup(NewContext(field).Free)
+				}
+			}
+
+			inputBegin(ctx)
+			RecordUndo(field, UndoNumber)
+			inputEnd(ctx)
+			require.NotSame(t, ctx, field.Ctx())
+
+			field.Value = 7
+
+			undone := ctx.History.Undo()
+
+			require.InDelta(t, 7, field.Value, 0)
+			require.False(t, undone)
+		})
+	}
+
 	t.Run("Remove group during undo", func(t *testing.T) {
 		root := newTestStack()
 		group := newTestStack()

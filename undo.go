@@ -123,6 +123,10 @@ func recordEdit(u undoEntry) {
 		return
 	}
 
+	if ctx.closed || n.Ctx() != ctx {
+		return
+	}
+
 	// drop the redo tail
 	clear(ctx.History.entries[ctx.History.pos:])
 
