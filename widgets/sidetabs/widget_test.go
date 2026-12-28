@@ -674,6 +674,15 @@ func (p *cleanupPopup) Destroy() {
 	p.close()
 }
 
+type touchField struct {
+	textfield.TextField
+	layer cleanupPopup
+}
+
+func (f *touchField) TouchOverlay() rasm.Widget {
+	return rasm.InitBase(&f.layer)
+}
+
 type externalGrab struct {
 	rasm.Base
 	forget func(*rasm.Base)
@@ -842,6 +851,42 @@ func TestSidetabs_Arrange(t *testing.T) {
 	}
 
 	for _, name := range []string{"tabs", "sidetabs"} {
+		t.Run(name+" touch overlay destruction restarts a deferred edit", func(t *testing.T) {
+			var changes []string
+
+			field := &touchField{}
+			field.InitFor(field)
+			field.Configure("", "A", rasm.Opt{}, func(value string) {
+				changes = append(changes, value)
+			})
+
+			strip, owner := grabStrip(name == "sidetabs", field, nil)
+			s := coretest.New(owner, 320, 160)
+
+			defer s.Close()
+
+			field.layer.close = func() {
+				strip.Select(0)
+				s.Ctx.Layout()
+				s.Ctx.FocusNode(field)
+				s.Key("y", "y", 0)
+			}
+
+			s.Frame()
+			s.Ctx.FocusNode(field)
+			s.Key("x", "x", 0)
+			require.Empty(t, changes)
+			require.True(t, s.Ctx.ShowTouchOverlay())
+			strip.Select(1)
+			s.Ctx.Layout()
+
+			require.Equal(t, []string{"x"}, changes)
+			require.Equal(t, "x", field.Text)
+			require.Same(t, &field.Base, s.Focus())
+			require.NotNil(t, field.Edit)
+			require.Equal(t, "y", field.Edit.Text)
+		})
+
 		t.Run(name+" live IME commit restarts the same field", func(t *testing.T) {
 			var (
 				field *textfield.TextField

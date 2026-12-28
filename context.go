@@ -573,14 +573,22 @@ func (ctx *Context) EndEdit(confirm bool) {
 	}
 
 	ctx.Focus = nil
-	ctx.HideTouchOverlay()
 
 	if f == nil {
+		ctx.HideTouchOverlay()
+
 		return
 	}
 
+	layer := ctx.touch.layer
+
 	if editor, ok := f.widget.(Editor); ok {
 		editor.FinishEdit(confirm)
+	}
+
+	// Destroy can restart this editor; FinishEdit can install a new overlay.
+	if layer != nil && ctx.touch.layer == layer {
+		ctx.HideTouchOverlay()
 	}
 
 	if ctx.Focus != f {
