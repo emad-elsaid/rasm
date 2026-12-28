@@ -66,6 +66,8 @@ func (f *Layout) Init(owner rasm.Widget, o Opt, children []rasm.Widget) {
 }
 
 func (f *flow) configure(o Opt) {
+	f.boxes = nil
+
 	f.resolveItem = o.Resolve
 	f.direction = o.Direction
 	f.wrap = o.Wrap
@@ -226,10 +228,10 @@ func (f *Layout) Detached(child *rasm.Base) {
 
 // Measure reports the preferred size, using the last assigned extent for line breaks.
 func (f *Layout) Measure(rd *rasm.Renderer) (width, height float32) {
+	defer f.reset()
+
 	a := f.axes(rd, f.owner.LayoutRect)
 	f.collect(rd, nil, nil)
-
-	defer f.reset()
 
 	return f.measure(a, f.placed)
 }
@@ -247,12 +249,12 @@ func (f *Layout) Arrange(rd *rasm.Renderer) {
 
 // ArrangeIn reserves space for decorations such as a reorder grip outside the content rectangle.
 func (f *Layout) ArrangeIn(rd *rasm.Renderer, r rasm.Rect) {
+	defer f.reset()
+
 	a := f.axes(rd, r)
 
 	f.mask = f.owner.Corners
 	f.collect(rd, nil, nil)
-
-	defer f.reset()
 
 	_, cross := f.breakLines(a, true)
 	if f.wrap != NoWrap && (!f.placed || f.lastMain != a.size) {
@@ -343,7 +345,9 @@ func cloneItem(item Item) Item {
 }
 
 func (f *flow) reset() {
-	clear(f.boxes)
+	for i := range f.boxes {
+		f.boxes[i].child = nil
+	}
 
 	f.boxes = f.boxes[:0]
 	f.lines = f.lines[:0]
@@ -426,11 +430,12 @@ type box struct {
 	margin, inset                     edges
 	main, cross                       limits
 	basis, size, height, grow, shrink float32
+	autoStart, collapsed, defaults    bool
 	order                             int
-	autoStart, collapsed              bool
 	align                             Alignment
 	factorValue, violation            float32
 	intrinsicExtra                    float32
+	naturalW, naturalH                float32
 }
 
 func nextVisible(start, count int, child func(int) *rasm.Base, explicit bool) *rasm.Base {
@@ -465,21 +470,26 @@ func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
 			continue
 		}
 
-		item := f.rules(c)
+		item, override := f.items[c]
 		if i < len(items) {
 			item = items[i]
+		} else if !override {
+			item = f.defaults
 		}
 
 		if f.resolveItem != nil {
 			item = f.resolveItem(rd, prev, c, nextVisible(i+1, count, child, explicit), item)
 		}
 
+		n := len(f.boxes)
+
+		f.boxes = f.boxes[:n+1]
+
+		b := &f.boxes[n]
+		f.prepareBox(b, rd, c, item, !override && !explicit && f.resolveItem == nil)
+
 		prev = c
-
-		b := f.makeBox(rd, c, item)
-
 		ordered = ordered || b.order != 0
-		f.boxes = append(f.boxes, b)
 	}
 
 	if ordered {
@@ -487,14 +497,28 @@ func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
 	}
 }
 
-func (f *flow) makeBox(rd *rasm.Renderer, c *rasm.Base, item Item) box {
+func (f *flow) prepareBox(b *box, rd *rasm.Renderer, c *rasm.Base, item Item, defaults bool) {
 	if item.Collapsed {
-		return box{child: c, collapsed: true, order: item.Order}
+		*b = box{child: c, collapsed: true, order: item.Order}
+
+		return
 	}
 
 	w, h := rasm.Natural(c, rd)
-	b := box{
+
+	// Only the immutable defaults and natural size determine a reusable box.
+	if defaults && b.defaults && b.naturalW == w && b.naturalH == h {
+		b.child = c
+		b.size = b.main.clamp(b.basis)
+
+		return
+	}
+
+	*b = box{
 		child:     c,
+		defaults:  defaults,
+		naturalW:  w,
+		naturalH:  h,
 		autoStart: item.AutoStart,
 		grow:      item.Grow,
 		shrink:    item.Shrink,
@@ -519,8 +543,6 @@ func (f *flow) makeBox(rd *rasm.Renderer, c *rasm.Base, item Item) box {
 
 	b.size = b.main.clamp(b.basis)
 	b.height = b.cross.clamp(b.height)
-
-	return b
 }
 
 type line struct {

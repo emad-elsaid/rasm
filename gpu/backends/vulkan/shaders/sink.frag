@@ -1,4 +1,5 @@
 #version 450
+// SPDX-License-Identifier: GPL-3.0-or-later
 
 layout(location = 0) in vec4 v_col;
 layout(location = 1) in vec2 v_uv;

@@ -28,8 +28,7 @@ import (
 // fenceTimeout bounds GPU waits so a hung device fails over.
 const fenceTimeout = 2 * time.Second
 
-// pushBytes is the vertex shader's push constant: the viewport size.
-const pushBytes = 8
+const pushBytes = 8 // viewport width and height
 
 // Subpass dependency constants for the single color attachment.
 const (
@@ -88,6 +87,7 @@ type Backend struct {
 	layout      uint64
 	pipeline    uint64
 	lcdPipeline uint64
+	boxPipeline uint64
 	descLayout  uint64
 	descPools   []*descriptorPool
 	samplers    [2]uint64 // 0 nearest, 1 linear
@@ -724,6 +724,7 @@ func (b *Backend) initSink() {
 		ScissorFunc:          b.batch.Scissor,
 		ClearRectFunc:        b.batch.Clear,
 		TrianglesFunc:        b.batch.Triangles,
+		RoundedRectFunc:      b.batch.RoundedRect,
 		BorrowTriangles:      true,
 		LinesFunc:            b.batch.Lines,
 		PointsFunc:           b.batch.Points,
@@ -1275,7 +1276,6 @@ func (b *Backend) recordPass(hasVertices bool, draws []frame.Draw) {
 		PClearValues:    &initial,
 	}
 	b.api.cmdBeginRenderPass(b.cmd, &rp, 0)
-	b.api.cmdBindPipeline(b.cmd, vkPipelineBindPointGraphics, b.pipeline)
 
 	vp := viewport{Width: float32(b.fw), Height: float32(b.fh), MaxDepth: 1}
 	if b.direct != nil {
@@ -1288,8 +1288,8 @@ func (b *Backend) recordPass(hasVertices bool, draws []frame.Draw) {
 		off := uint64(0)
 		b.api.cmdBindVertexBuffers(b.cmd, 0, 1, &b.vbo.handle, &off)
 
-		size := [2]float32{float32(b.fw), float32(b.fh)}
-		b.api.cmdPushConstants(b.cmd, b.layout, vkShaderStageVertex, 0, pushBytes, &size)
+		initial := [pushBytes / 4]float32{float32(b.fw), float32(b.fh)}
+		b.api.cmdPushConstants(b.cmd, b.layout, vkShaderStageVertex, 0, pushBytes, &initial[0])
 	}
 
 	b.recordDraws(draws)
@@ -1303,65 +1303,60 @@ func (b *Backend) recordPass(hasVertices bool, draws []frame.Draw) {
 func (b *Backend) recordDraws(draws []frame.Draw) {
 	b.setScissor([4]int{})
 
-	// Draws are grouped by (texture, scissor): a bind or scissor only when
-	// the state actually changes, and contiguous ranges merge into one draw.
 	curScissor := [4]int{}
 	bindKey := -2
-	runFirst, runCount, runKey := 0, 0, -2
-	flush := func() {
-		if runCount > 0 {
-			b.api.cmdDraw(b.cmd, frame.Uint32(runCount), 1, frame.Uint32(runFirst), 0)
 
-			runFirst, runCount, runKey = 0, 0, -2
+	var pipeline uint64
+
+	for i := range draws {
+		d := &draws[i]
+
+		var next uint64
+
+		switch d.Kind {
+		case frame.DrawClear:
+			b.recordClear(*d)
+
+			continue
+		case frame.DrawTriangles:
+			next = b.pipeline
+		case frame.DrawRounded:
+			next = b.boxPipeline
+		case frame.DrawLCD:
+			next = b.lcdPipeline
 		}
-	}
 
-	for _, d := range draws {
-		if d.Kind == frame.DrawClear {
-			flush()
+		if d.Scissor != curScissor {
 			b.setScissor(d.Scissor)
-			b.recordClear(d)
 
 			curScissor = d.Scissor
-			bindKey = -2
+		}
+
+		if next != pipeline {
+			b.api.cmdBindPipeline(b.cmd, vkPipelineBindPointGraphics, next)
+
+			pipeline = next
+		}
+
+		if d.Kind == frame.DrawRounded {
+			b.api.cmdDraw(b.cmd, 4, frame.Uint32(d.Count), 0, frame.Uint32(d.First))
 
 			continue
 		}
 
-		if d.Scissor != curScissor {
-			flush()
-			b.setScissor(d.Scissor)
-
-			curScissor = d.Scissor
-		}
-
 		tex, key := b.drawTexture(d.Texture)
 		if key != bindKey {
-			flush()
 			b.api.cmdBindDescriptorSets(b.cmd, vkPipelineBindPointGraphics, b.layout, 0, 1, &tex.set, 0, nil)
 
 			bindKey = key
 		}
 
 		if d.Kind == frame.DrawLCD {
-			flush()
-			b.drawLCD(d)
-
-			continue
+			b.api.cmdSetBlendConstants(b.cmd, &d.Color)
 		}
 
-		if runCount > 0 && key == runKey && d.First == runFirst+runCount {
-			runCount += d.Count
-
-			continue
-		}
-
-		flush()
-
-		runFirst, runCount, runKey = d.First, d.Count, key
+		b.api.cmdDraw(b.cmd, frame.Uint32(d.Count), 1, frame.Uint32(d.First), 0)
 	}
-
-	flush()
 }
 
 func (b *Backend) drawTexture(slot int) (*texture, int) {
@@ -1374,13 +1369,6 @@ func (b *Backend) drawTexture(slot int) (*texture, int) {
 	}
 
 	return b.blank, frame.BlankTexture
-}
-
-func (b *Backend) drawLCD(d frame.Draw) {
-	b.api.cmdBindPipeline(b.cmd, vkPipelineBindPointGraphics, b.lcdPipeline)
-	b.api.cmdSetBlendConstants(b.cmd, &d.Color)
-	b.api.cmdDraw(b.cmd, frame.Uint32(d.Count), 1, frame.Uint32(d.First), 0)
-	b.api.cmdBindPipeline(b.cmd, vkPipelineBindPointGraphics, b.pipeline)
 }
 
 func (b *Backend) beginCommands() bool {
@@ -2084,20 +2072,35 @@ func (b *Backend) createPipelineLayout() error {
 }
 
 func (b *Backend) createPipeline() error {
-	a := b.api
-	gi := pipelineState()
-
 	if err := b.createPipelineLayout(); err != nil {
 		return err
 	}
 
-	vert, err := b.shaderModule(vertSPV)
+	if err := b.buildPipeline(false); err != nil {
+		return err
+	}
+
+	return b.buildPipeline(true)
+}
+
+func (b *Backend) buildPipeline(rounded bool) error {
+	a := b.api
+	gi := pipelineState()
+	vertex, fragment, dest := vertSPV, fragSPV, &b.pipeline
+
+	if rounded {
+		vertex, fragment, dest = roundedVertSPV, roundedFragSPV, &b.boxPipeline
+		*gi.PVertexInputState = boxInputState()
+		gi.PInputAssemblyState.Topology = vkPrimitiveTriangleStrip
+	}
+
+	vert, err := b.shaderModule(vertex)
 	if err != nil {
 		return err
 	}
 	defer a.destroyShaderModule(b.dev, vert, nil)
 
-	frag, err := b.shaderModule(fragSPV)
+	frag, err := b.shaderModule(fragment)
 	if err != nil {
 		return err
 	}
@@ -2114,13 +2117,17 @@ func (b *Backend) createPipeline() error {
 	gi.Layout = b.layout
 	gi.RenderPass = b.renderPass
 
-	if res := a.createGraphicsPipeline(b.dev, 0, 1, &gi, nil, &b.pipeline); res != 0 {
+	if res := a.createGraphicsPipeline(b.dev, 0, 1, &gi, nil, dest); res != 0 {
 		return fmt.Errorf("vulkan: graphics pipeline: %d", res)
 	}
 
-	b.onClose(func() { a.destroyPipeline(b.dev, b.pipeline, nil) })
+	b.onClose(func() { a.destroyPipeline(b.dev, *dest, nil) })
 
-	return b.createLCDPipeline(&gi)
+	if !rounded {
+		return b.createLCDPipeline(&gi)
+	}
+
+	return nil
 }
 
 func (b *Backend) createLCDPipeline(gi *graphicsPipelineCreateInfo) error {

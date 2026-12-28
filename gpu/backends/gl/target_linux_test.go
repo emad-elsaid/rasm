@@ -45,7 +45,9 @@ func TestDevice_NewTarget(t *testing.T) {
 
 		return nil
 	}))
+	r.RoundRect(1, 1, 6, 6, 2, [4]float32{1, 1, 1, 1})
 	require.NoError(t, r.DrawTarget(0, 0, 8, 8, target, 0.5))
+	r.RoundRect(2, 4, 4, 3, 1, [4]float32{0, 0, 1, 1})
 
 	changed, err := target.Resize(4, 4)
 	require.NoError(t, err)
@@ -64,6 +66,8 @@ func TestDevice_NewTarget(t *testing.T) {
 	require.NoError(t, b.ReadFrame(pixels))
 	require.InDelta(t, 128, pixels[0]>>16&255, 1)
 	require.InDelta(t, 128, pixels[0]&255, 1)
+	require.InDelta(t, 128, pixels[2*8+3]>>8&255, 1)
+	require.Equal(t, uint32(0x0000ff), pixels[5*8+3])
 	require.InDelta(t, 128, pixels[63]>>8&255, 1)
 	require.Zero(t, pixels[63]>>16&255)
 }
