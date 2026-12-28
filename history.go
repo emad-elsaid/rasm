@@ -9,6 +9,7 @@ type History struct {
 	pendingKey  bool
 	interaction uint
 	captureFrom uint
+	revision    uint
 	entries     []undoEntry
 	pos         int
 	Limit       int // Entry budget; always keep the newest interaction whole. Nonpositive keeps all.
@@ -23,7 +24,7 @@ func (h *History) Undo() bool {
 	h.applying = true
 	defer func() { h.applying = false }()
 
-	if !h.captureChildren(nil) {
+	if !h.captureChildren(nil, nil) {
 		return false
 	}
 
@@ -103,6 +104,10 @@ func (h *History) forget(subtree *Base) {
 		w++
 	}
 
+	if w != len(h.entries) {
+		h.revision++
+	}
+
 	h.entries = h.entries[:w]
 	h.pos = min(newPos, w)
 }
@@ -132,18 +137,22 @@ func (h *History) beginInteraction() {
 func (h *History) endInput() {
 	h.inInput--
 	if h.inInput == 0 {
-		h.captureChildren(nil)
+		h.captureChildren(nil, nil)
 		h.finishInteraction()
 	}
 }
 
 // Keep redirects open through nested input until the same model is edited again.
-func (h *History) captureChildren(owner *Base) bool {
-	pos := h.pos
+func (h *History) captureChildren(owner, child *Base) bool {
+	pos, revision := h.pos, h.revision
 
 	for i := h.pos - 1; i >= 0 && h.entries[i].interaction >= h.captureFrom; i-- {
 		entry := &h.entries[i]
-		if !entry.pending || entry.restore[0] == nil || owner != nil && entry.node.logicalParent() != owner {
+		if !entry.pending || entry.restore[0] == nil || child != nil && entry.node != child {
+			continue
+		}
+
+		if owner != nil && entry.node.logicalParent() != owner {
 			continue
 		}
 
@@ -152,7 +161,7 @@ func (h *History) captureChildren(owner *Base) bool {
 		u := *entry
 		undoCapture(&u, 1)
 
-		if h.pos != pos {
+		if h.pos != pos || h.revision != revision {
 			return false
 		}
 

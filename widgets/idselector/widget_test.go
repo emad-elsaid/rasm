@@ -113,6 +113,30 @@ func pasteName(s *coretest.Session, w *IDSelector, name string) {
 }
 
 func TestIDSelector_RestoreChildUndo(t *testing.T) {
+	t.Run("nested rename after a silent redirect", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		w.OnChange = func(string) {
+			w.OnChange = nil
+			w.SetValueSilent("B")
+			pasteName(s, w, "Y")
+		}
+
+		pasteName(s, w, "X")
+		require.Equal(t, []string{"X", "Y"}, w.Names())
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"X", "B"}, w.Names())
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"A", "B"}, w.Names())
+
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"X", "B"}, w.Names())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"X", "Y"}, w.Names())
+	})
+
 	t.Run("rename then browse in one click", func(t *testing.T) {
 		w := &IDSelector{
 			Browse: dropdown.Dropdown{Items: []string{"A", "B"}},
@@ -376,6 +400,35 @@ func TestIDSelector_RestoreChildUndo(t *testing.T) {
 }
 
 func TestIDSelector_ChildUndo(t *testing.T) {
+	t.Run("nested fake user toggle before redirect", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		w.SetNames([]string{"A", "B", "C"})
+
+		w.OnChange = func(string) {
+			w.OnChange = nil
+			s.Click(w.FakeUser.X+5, w.FakeUser.Y+5, 0)
+			w.SetValueSilent("C")
+		}
+
+		s.Wheel(w.Browse.X+5, w.Browse.Y+5, -1, input.Ctrl)
+		require.True(t, w.IsFakeUser())
+		require.Equal(t, "C", w.Value())
+
+		require.True(t, s.Ctx.History.Undo())
+		require.False(t, w.IsFakeUser())
+		require.Equal(t, "C", w.Value())
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "A", w.Value())
+
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "C", w.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.True(t, w.IsFakeUser())
+	})
+
 	for _, action := range []string{"click", "edit"} {
 		t.Run("nested "+action+" before redirect", func(t *testing.T) {
 			w := &IDSelector{

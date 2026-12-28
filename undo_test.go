@@ -33,6 +33,37 @@ func (w *childCaptureFixture) ChildUndo(*Base) func() {
 }
 
 func TestHistory_Undo(t *testing.T) {
+	t.Run("replacement at the same position during child capture", func(t *testing.T) {
+		root := &childCaptureFixture{}
+		InitBase(root, root.Component())
+
+		field, other := newPropFixture(), newPropFixture()
+		root.Add(field)
+
+		ctx := NewContext(newTestStack(root, other))
+		defer ctx.Free()
+
+		inputBegin(ctx)
+		field.SetValue(1)
+
+		root.capture = func() {
+			root.Remove(field)
+			ctx.inputEntry(func() int {
+				other.SetValue(2)
+
+				return 1
+			})
+		}
+
+		inputEnd(ctx)
+
+		require.InDelta(t, 2, other.Value, 0)
+		require.True(t, ctx.History.Undo())
+		require.InDelta(t, 0, other.Value, 0)
+		require.True(t, ctx.History.Redo())
+		require.InDelta(t, 2, other.Value, 0)
+	})
+
 	for _, action := range []string{"close", "remove"} {
 		t.Run(action+" during pending child snapshot", func(t *testing.T) {
 			root := &childCaptureFixture{}
