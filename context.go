@@ -3143,7 +3143,9 @@ func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
 		return ctx.undoKey(e.Keysym, mods)
 	}
 
-	if !skipPopup && len(ctx.Popups.items) > 0 {
+	if skipPopup {
+		start = nil
+	} else if len(ctx.Popups.items) > 0 {
 		return ctx.Popups.key(&e)
 	}
 

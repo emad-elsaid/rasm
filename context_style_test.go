@@ -12,6 +12,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
@@ -73,9 +74,16 @@ type popupProbe struct {
 	rasm.Base
 	arrange, draw func()
 	placement     func() *rasm.PopupPlacement
+	keys          int
 }
 
 func (*popupProbe) FullWindow() {}
+
+func (p *popupProbe) Key(*input.Event) int {
+	p.keys++
+
+	return 0
+}
 
 func (p *popupProbe) Placement() *rasm.PopupPlacement {
 	if p.placement == nil {

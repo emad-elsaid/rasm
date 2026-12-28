@@ -582,6 +582,33 @@ func TestContext_TakeFocus(t *testing.T) {
 }
 
 func TestPopupStack_CaptureKey(t *testing.T) {
+	t.Run("placement leaves hovered parent and shortcut", func(t *testing.T) {
+		s := coretest.New(newDot(), 400, 300)
+		defer s.Close()
+
+		parent := &popupProbe{}
+		rasm.InitBase(parent)
+
+		parent.Meta.Flags |= rasm.ClsInteractive
+		s.Ctx.Popups.Open(parent, s.Ctx.Root, nil)
+		s.Ctx.Popups.Open(newDot(), parent, parent)
+		s.Frame()
+		s.Motion(20, 20, 0)
+		require.Same(t, &parent.Base, s.Ctx.Hover)
+		require.Nil(t, s.Focus())
+
+		parent.placement = func() *rasm.PopupPlacement {
+			s.Ctx.Popups.CloseAfter(parent)
+
+			return nil
+		}
+
+		s.Ctx.Bind("ctrl+s", "save")
+		require.Equal(t, 1, s.Key("", "s", input.Ctrl))
+		require.Equal(t, 1, s.Ctx.Popups.Len())
+		require.Zero(t, parent.keys)
+	})
+
 	for _, phase := range []string{"before dispatch", "after decline"} {
 		t.Run("placement preserves editor input "+phase, func(t *testing.T) {
 			editor := textfield.New("", "", textfield.Opt{})
