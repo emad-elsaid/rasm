@@ -207,11 +207,11 @@ func TestDropdown_Key(t *testing.T) {
 
 	owner := rasm.Init(&Dropdown{Items: []string{"One", "Two"}, Initial: "One"})
 	root.Add(owner)
-	menu.Show(ctx, owner, []menu.Item{
-		{Text: "Numbers", Sub: []menu.Item{{Text: "Two", Data: 1, Description: "Second number"}}},
-	}, menu.Opts{})
 
-	popup := rasm.As[*menu.Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
+	popup := menu.Menu{OnPick: func(string) { t.Fatal("payload reached fallback") }, Items: []menu.Item{
+		{Text: "Numbers", Sub: []menu.Item{{Text: "Two", Data: 1, Description: "Second number"}}},
+	}}
+	popup.Open(ctx, owner)
 	ctx.Layout()
 	ctx.Key("t", "t", 0)
 

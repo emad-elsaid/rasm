@@ -134,7 +134,7 @@ variable-height history, a prompt, and a [command palette](/guide/menus#command-
 |---|---|---|
 | [Menu Bar](/components/menu-bar) | `menubar.Menubar` | Header menu bar |
 | [Menu Button](/components/menu-button) | `menubutton.Menubutton` | Pulldown menu button |
-| [Menu Show](/components/menu-show) | `menu.Show(ctx, owner, items, options)` | Open a menu from code |
+| [Popup menu](/components/menu-show) | `menu.Menu` | Open a menu from code |
 | [Pie Menu Show](/components/pie-menu-show) | `pie.Show(ctx, items, title, x, y)` | Open a pie menu |
 | [Popover](/components/popover) | `popover.Popover` | Button with a floating body |
 | [Popover Panel](/components/popover-panel) | `popoverpanel.PopoverPanel` | Temporary popup container |

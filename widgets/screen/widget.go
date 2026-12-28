@@ -3605,7 +3605,8 @@ func (screen *Screen) areaTouchMenu(region *area.Area, wx, wy int) {
 		Title: "Area Options", Items: items,
 	}
 	if !ctx.Deliver(region, request) {
-		menu.OpenMenu(ctx, region, &menu.Menu{Items: items, Title: request.Title}, wx, wy)
+		popup := menu.Menu{Items: menu.FromSpec(items), Title: request.Title}
+		popup.OpenAt(ctx, region, wx, wy)
 	}
 }
 

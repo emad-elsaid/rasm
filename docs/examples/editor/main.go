@@ -252,7 +252,8 @@ func (e *editor) showDocuments(p *pane) {
 		items = append(items, menu.Item{Text: name, Checked: new(d == p.doc), OnClick: func() { e.show(p, d) }})
 	}
 
-	menu.Show(e.app.Ctx, p.title, items, menu.Opts{Title: "Open documents"})
+	popup := menu.Menu{Items: items, Title: "Open documents"}
+	popup.Open(e.app.Ctx, p.title)
 }
 
 func (e *editor) blank(p *pane) {

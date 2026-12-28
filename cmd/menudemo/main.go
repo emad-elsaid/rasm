@@ -124,28 +124,26 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 }
 
 func showMenu(ctx *rasm.Context, file *rasm.Base, win rasm.HostWindow) (*menu.Menu, image.Rectangle, uint32) {
-	menuWidget := rasm.Init(&menu.Menu{
-		Items: []rasm.MenuItem{
-			{Text: "New", Icon: icons.Plus(), Shortcut: "Ctrl+N", Checked: -1, Enabled: 1},
-			{Text: "Open...", Icon: icons.FileFolder(), Shortcut: "Ctrl+O", Checked: -1, Enabled: 1},
+	menuWidget := &menu.Menu{
+		Items: []menu.Item{
+			{Text: "New", Icon: icons.Plus(), Shortcut: "Ctrl+N"},
+			{Text: "Open...", Icon: icons.FileFolder(), Shortcut: "Ctrl+O"},
 			{Text: "-"},
-			{Text: "Auto Save", Checked: 1, Enabled: 1},
-			{Text: "Locked", Checked: 0, Enabled: 0},
+			{Text: "Auto Save", Checked: new(true)},
+			{Text: "Locked", Checked: new(false), Disabled: true},
 			{Text: "-"},
-			{Text: "Export", Checked: -1, Enabled: 1, Sub: []rasm.MenuItem{
-				{Text: "glTF", Checked: -1, Enabled: 1},
-				{Text: "OBJ", Checked: -1, Enabled: 1},
+			{Text: "Export", Sub: []menu.Item{
+				{Text: "glTF"},
+				{Text: "OBJ"},
 			}},
-			{Text: "Quit", Shortcut: "Ctrl+Q", Checked: -1, Enabled: 1},
+			{Text: "Quit", Shortcut: "Ctrl+Q"},
 		},
 		Title:   "File",
 		Current: "Auto Save",
-	})
-
-	menuWidget.Placement().AtX, menuWidget.Placement().AtY = 300, 90
+	}
 
 	ctx.Motion(file.X+file.W/2, file.Y+file.H/2, 0)
-	ctx.Popups.Open(menuWidget, file, nil)
+	menuWidget.OpenAt(ctx, file, 300, 90)
 	ctx.Key("", "Up", 0)
 
 	tooltip.Show(ctx)

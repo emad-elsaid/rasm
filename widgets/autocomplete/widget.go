@@ -103,16 +103,16 @@ func (w *Autocomplete) refreshSuggestions(committed bool) {
 		return
 	}
 
-	items := make([]rasm.MenuItem, 0, len(names))
+	items := make([]menu.Item, 0, len(names))
 
 	for _, name := range names {
 		if name == "" {
 			continue
 		}
 
-		items = append(items, rasm.MenuItem{
-			Text: string(trigger) + name, Enabled: 1, Checked: -1,
-			Fn: func(any) {
+		items = append(items, menu.Item{
+			Text: string(trigger) + name,
+			OnClick: func() {
 				if w.Ctx() != ctx || !w.Enabled() || w.TextValue() != text ||
 					textarea.Caret(&w.Textarea) != end {
 					return
@@ -132,7 +132,7 @@ func (w *Autocomplete) refreshSuggestions(committed bool) {
 	w.openSuggestions(ctx, items)
 }
 
-func (w *Autocomplete) openSuggestions(ctx *rasm.Context, items []rasm.MenuItem) {
+func (w *Autocomplete) openSuggestions(ctx *rasm.Context, items []menu.Item) {
 	if len(items) == 0 {
 		return
 	}
@@ -141,11 +141,7 @@ func (w *Autocomplete) openSuggestions(ctx *rasm.Context, items []rasm.MenuItem)
 	w.popup.Hot = 0
 
 	r := w.CaretRect()
-	p := w.popup.Placement()
-
-	p.AtX, p.AtY = r.Min.X, r.Max.Y
-
-	ctx.Popups.Open(w.popup, w, nil)
+	w.popup.OpenAt(ctx, w, r.Min.X, r.Max.Y)
 }
 
 func (w *Autocomplete) dismiss(ctx *rasm.Context) {

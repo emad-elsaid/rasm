@@ -1080,10 +1080,10 @@ func TestAction(t *testing.T) {
 
 		var calls []string
 
-		menu.OpenMenu(s.Ctx, w, &menu.Menu{Items: []rasm.MenuItem{
-			{Text: "Alpha", Enabled: 1, Fn: func(any) { calls = append(calls, "Alpha") }},
-			{Text: "Beta", Enabled: 1, Fn: func(any) { calls = append(calls, "Beta") }},
-		}}, 20, 20)
+		(&menu.Menu{Items: []menu.Item{
+			{Text: "Alpha", OnClick: func() { calls = append(calls, "Alpha") }},
+			{Text: "Beta", OnClick: func() { calls = append(calls, "Beta") }},
+		}}).OpenAt(s.Ctx, w, 20, 20)
 		s.Frame()
 
 		first := clickItem(t, s, "Alpha")
@@ -1145,7 +1145,8 @@ func TestAction(t *testing.T) {
 				s := actionSession(t, rasm.Init(&column.Column{Content: []rasm.Widget{owner}}), 320, 180)
 				called := false
 
-				menu.Show(s.Ctx, owner, []menu.Item{{Text: "Inspect", OnClick: func() { called = true }}}, menu.Opts{})
+				popup := menu.Menu{Items: []menu.Item{{Text: "Inspect", OnClick: func() { called = true }}}}
+				popup.Open(s.Ctx, owner)
 				s.Frame()
 
 				inspect := clickItem(t, s, "Inspect")

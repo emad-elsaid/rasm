@@ -991,7 +991,7 @@ func samplePanels() []rasm.Widget {
 	preview.Add(body)
 
 	return []rasm.Widget{
-		rasm.Init(&menu.Menu{Items: actions}),
+		rasm.Init(&menu.Menu{Items: menu.FromSpec(actions)}),
 		rasm.Init(&menubar.Menubar{Content: []rasm.Widget{entry()}}),
 		entry(),
 		rasm.Init(&meter.Meter{Value: 0.6}),
