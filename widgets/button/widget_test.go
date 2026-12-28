@@ -19,6 +19,20 @@ import (
 )
 
 func TestButton_Init(t *testing.T) {
+	t.Run("Parent preserves an explicit click registered before initialization", func(t *testing.T) {
+		var calls []string
+
+		b := &Button{OnClick: func() { calls = append(calls, "default") }}
+		rasm.On(b, rasm.Handlers{Click: func() { calls = append(calls, "explicit") }})
+
+		s := coretest.New(column.New(column.Opt{}, b), 160, 60)
+		defer s.Close()
+
+		s.Frame()
+		s.Click(10, 10, 0)
+		require.Equal(t, []string{"explicit"}, calls)
+	})
+
 	t.Run("Parent keeps the original caption and handler across remounts", func(t *testing.T) {
 		b := &Button{Caption: text.Text{Text: "Save"}}
 		root := column.New(column.Opt{}, b)

@@ -50,6 +50,11 @@ func (b *Button) Init() {
 
 	rasm.InitBase(b, &b.ImageData)
 	b.Caption.Decorate()
+
+	if rasm.Callbacks(b).Click != nil {
+		return
+	}
+
 	rasm.On(b, rasm.Handlers{Click: func() {
 		if b.OnClick != nil {
 			b.OnClick()
