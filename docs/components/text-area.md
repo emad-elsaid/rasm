@@ -12,6 +12,10 @@ Use `textarea.Textarea` to edit multiple lines of text.
 | `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |
 | `Disabled`, `Hidden` | `bool`, `bool` | Shared initial interaction and visibility controls. |
 
+Use `textarea.SetSpans` to style byte ranges. On each `textarea.TextSpan`,
+set `HasColor` to apply `Color` to the text and `HasBackgroundColor` to apply
+`BackgroundColor` behind it.
+
 ## Examples
 
 ### Three-row text area

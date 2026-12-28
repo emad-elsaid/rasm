@@ -378,10 +378,10 @@ func (w *CodeEditor) style() {
 
 	spans := slices.Clone(highlight(s))
 	for _, d := range w.diagnostics {
-		spans = append(
-			spans,
-			textarea.TextSpan{Start: d.Start, End: d.End, HasBg: true, Bg: [4]float32{1, 0.1, 0.1, 0.4}},
-		)
+		spans = append(spans, textarea.TextSpan{
+			Start: d.Start, End: d.End,
+			HasBackgroundColor: true, BackgroundColor: [4]float32{1, 0.1, 0.1, 0.4},
+		})
 	}
 
 	valid := spans[:0]
@@ -435,17 +435,17 @@ func goSpans(s string) []textarea.TextSpan {
 	for {
 		pos, tok, lit := scan.Scan()
 		start := file.Offset(pos)
-		span := textarea.TextSpan{Start: start, End: start + len(lit), HasFg: true}
+		span := textarea.TextSpan{Start: start, End: start + len(lit), HasColor: true}
 
 		switch {
 		case tok == token.EOF:
 			return spans
 		case tok.IsKeyword():
-			span.Fg = [4]float32{0.55, 0.6, 1, 1}
+			span.Color = [4]float32{0.55, 0.6, 1, 1}
 		case tok == token.COMMENT:
-			span.Fg = [4]float32{0.4, 0.7, 0.45, 1}
+			span.Color = [4]float32{0.4, 0.7, 0.45, 1}
 		case tok.IsLiteral() && tok != token.IDENT:
-			span.Fg = [4]float32{1, 0.65, 0.35, 1}
+			span.Color = [4]float32{1, 0.65, 0.35, 1}
 		default:
 			continue
 		}

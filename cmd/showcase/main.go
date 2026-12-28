@@ -327,9 +327,9 @@ func (d *demo) buildHeader() rasm.Widget {
 		OnChange: d.setVSync,
 	})
 	d.fps = rasm.Init(&badge.Badge{
-		String:  "— FPS",
-		BG:      &colors.Color{},
-		Tooltip: tooltip.Text("Frames presented per second · idle when no continuous redraw is needed"),
+		String:          "— FPS",
+		BackgroundColor: &colors.Color{},
+		Tooltip:         tooltip.Text("Frames presented per second · idle when no continuous redraw is needed"),
 	})
 
 	return rasm.Init(&row.Row{
@@ -356,7 +356,7 @@ func (d *demo) buildFooter() rasm.Widget {
 
 	keys := rasm.Init(&text.Text{String: "drag splits · wheel scrolls · drag curves and ramp stops", Muted: true})
 
-	d.render = &badge.Badge{BG: &colors.Color{}}
+	d.render = &badge.Badge{BackgroundColor: &colors.Color{}}
 
 	return rasm.Init(&row.Row{
 		Items:   []flex.Item{flex.Portion(1), {}, {}},
@@ -628,7 +628,7 @@ func (d *demo) clipTrack() *timeline.Timeline {
 		{Start: 8},
 		{Start: 48},
 		{Start: 108},
-		{Track: 1, Start: 8, Duration: 40, Label: "Dolly", Color: colors.RGBA([4]uint8{101, 76, 156, 255})},
+		{Track: 1, Start: 8, Duration: 40, Label: "Dolly", BackgroundColor: colors.RGBA([4]uint8{101, 76, 156, 255})},
 		{Track: 1, Start: 48, Duration: 60, Label: "Pan"},
 	})
 	track.SetCursor(cursor)
@@ -2238,8 +2238,8 @@ func (d *demo) customPage() rasm.Widget {
 	amber := colors.Color3(0.85, 0.55, 0.15)
 	plugin := section("Widget plugin", "widgets/badge is a separate package; Rasm does not import it.",
 		fixedRow(
-			&badge.Badge{String: "ready", BG: &green},
-			&badge.Badge{String: "build 42", BG: &amber},
+			&badge.Badge{String: "ready", BackgroundColor: &green},
+			&badge.Badge{String: "build 42", BackgroundColor: &amber},
 		),
 	)
 

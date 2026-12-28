@@ -122,7 +122,7 @@ func main() {
 	root.Add(ta1)
 	textarea.SetSpans(ta1, []textarea.TextSpan{{
 		Start: 13, End: 17,
-		Fg: [4]float32{0.95, 0.60, 0.25, 1}, HasFg: true,
+		Color: [4]float32{0.95, 0.60, 0.25, 1}, HasColor: true,
 	}})
 
 	root.Add(rasm.Init(&text.Text{String: "Focused area: four leading spaces selected"}))

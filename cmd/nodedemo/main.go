@@ -27,10 +27,10 @@ import (
 
 func graphNode(title string, color colors.Color, x, y float64, items []string) *graphnode.GraphNode {
 	n := rasm.Init(&graphnode.GraphNode{
-		Label:        text.Text{String: title},
-		Color:        color,
-		Location:     [2]float64{x, y},
-		InitialWidth: 150,
+		Label:           text.Text{String: title},
+		BackgroundColor: color,
+		Location:        [2]float64{x, y},
+		InitialWidth:    150,
 	})
 	n.SetItems(items)
 
@@ -213,7 +213,7 @@ func checkNodes(editor *nodeeditor.NodeEditor, value, math, rgb *graphnode.Graph
 		hx, hy, hw, _ := graphnode.ScreenRect(editor, n)
 		got := demoutil.Px(r, int(hx+hw-10), int(hy+8))
 
-		if !demoutil.Near(got, n.Color.Bytes(), 3) {
+		if !demoutil.Near(got, n.BackgroundColor.Bytes(), 3) {
 			headers = false
 		}
 	}
@@ -295,8 +295,8 @@ func checkCanvas(editor *nodeeditor.NodeEditor, value *graphnode.GraphNode, r *g
 	for y := int(vy) + 2; y < int(vy+20); y++ {
 		for x := int(vx) + 10; x < int(vx+vw)-4; x++ {
 			if !demoutil.Near(demoutil.Px(r, x, y), [4]uint8{
-				byte(value.Color[0] * 255),
-				byte(value.Color[1] * 255), byte(value.Color[2] * 255),
+				byte(value.BackgroundColor[0] * 255),
+				byte(value.BackgroundColor[1] * 255), byte(value.BackgroundColor[2] * 255),
 			}, 6) {
 				ink++
 			}

@@ -91,7 +91,7 @@ func highlight(ext, src string) (string, []textarea.TextSpan) {
 			}
 		}
 
-		spans = append(spans, textarea.TextSpan{Start: start, End: end, Fg: fg, HasFg: true})
+		spans = append(spans, textarea.TextSpan{Start: start, End: end, Color: fg, HasColor: true})
 	}
 
 	return lang, spans

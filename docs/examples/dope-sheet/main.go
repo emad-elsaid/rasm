@@ -34,7 +34,7 @@ func main() {
 		for _, f := range frames {
 			keys = append(
 				keys,
-				timeline.Event{Start: f, Track: channel, Color: colors.RGBA([4]uint8{238, 171, 58, 255})},
+				timeline.Event{Start: f, Track: channel, BackgroundColor: colors.RGBA([4]uint8{238, 171, 58, 255})},
 			)
 		}
 	}

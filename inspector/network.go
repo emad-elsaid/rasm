@@ -129,7 +129,7 @@ func (n *network) updateChart() {
 			Label:    r.method + " " + r.url,
 		}
 		if r.status == 0 || r.status >= 400 {
-			e.Color = colors.RGBA([4]uint8{184, 65, 52, 255})
+			e.BackgroundColor = colors.RGBA([4]uint8{184, 65, 52, 255})
 		}
 
 		events[j] = e

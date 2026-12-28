@@ -22,7 +22,7 @@ type Event struct {
 	Start, Duration float64
 	Track           int
 	Label           string
-	Color           colors.Color
+	BackgroundColor colors.Color
 	Child           rasm.Widget // Optional interactive content in place of the marker.
 }
 
@@ -247,7 +247,7 @@ func (w *Timeline) DrawTree(rd *rasm.Renderer) {
 			continue
 		}
 
-		color := e.Color
+		color := e.BackgroundColor
 		if color == (colors.Color{}) {
 			color = colors.RGBA(rd.Theme.Selection)
 		}

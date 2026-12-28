@@ -1427,7 +1427,7 @@ func drawNodeFrame(rd *rasm.Renderer, node *graphnode.GraphNode, x, y, w, h, hh,
 
 	// The header uses the node class color.
 	body := colors.RGBA(rd.Theme.NodeBody)
-	head := node.Color
+	head := node.BackgroundColor
 
 	head[3] = 1
 

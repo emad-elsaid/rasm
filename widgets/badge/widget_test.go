@@ -21,11 +21,11 @@ func rgb(c [4]uint8) uint32 {
 	return uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
 }
 
-func TestBadge_SetBG(t *testing.T) {
+func TestBadge_SetBackgroundColor(t *testing.T) {
 	b := rasm.Init(&badge.Badge{})
 	bg := &colors.Color{2, 0, 0, 1}
-	b.SetBG(bg)
-	require.Equal(t, bg, b.BG)
+	b.SetBackgroundColor(bg)
+	require.Equal(t, bg, b.BackgroundColor)
 
 	rd := rasm.NewRenderer()
 
@@ -34,11 +34,11 @@ func TestBadge_SetBG(t *testing.T) {
 	r := coretest.Frame(rd, b.W, b.H)
 	before := coretest.Pixel(r, 20, 10)
 
-	b.SetBG(&colors.Color{})
+	b.SetBackgroundColor(&colors.Color{})
 	b.Draw(rd)
 	require.Equal(t, before, coretest.Pixel(r, 20, 10))
 
-	b.SetBG(nil)
+	b.SetBackgroundColor(nil)
 	b.Draw(rd)
 	require.Equal(t, rgb(rd.Theme.Progress.Item), coretest.Pixel(r, 20, 10))
 }
@@ -49,8 +49,8 @@ func TestBadge_Draw(t *testing.T) {
 		textColor := colors.Color{0.9, 0.9, 0.85, 1}
 		b := rasm.Init(&badge.Badge{
 			String: "ready", Color: &textColor,
-			Tooltip: tooltip.Text("last build"),
-			BG:      &accent,
+			Tooltip:         tooltip.Text("last build"),
+			BackgroundColor: &accent,
 		})
 		require.NotNil(t, b)
 		require.Equal(t, "badge", b.Type())
@@ -101,8 +101,8 @@ func TestBadge_Draw(t *testing.T) {
 		render := func(disabled bool) (uint32, uint32, uint32) {
 			b := rasm.Init(&badge.Badge{
 				String: "ready", Color: &colors.Color{1, 0, 0, 1},
-				Disabled: disabled,
-				BG:       &accent,
+				Disabled:        disabled,
+				BackgroundColor: &accent,
 			})
 			ctx := rasm.NewContext(rasm.Init(&column.Column{Content: []rasm.Widget{b}}))
 

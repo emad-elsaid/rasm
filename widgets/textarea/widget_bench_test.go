@@ -118,7 +118,7 @@ func editorHighlights(s string, mixed bool) []TextSpan {
 			ink = 0x82aaff
 		}
 
-		spans = append(spans, TextSpan{Start: start, End: end, HasFg: true, Fg: colors.ARGB(0xff000000 | ink)})
+		spans = append(spans, TextSpan{Start: start, End: end, HasColor: true, Color: colors.ARGB(0xff000000 | ink)})
 		offset = end
 	}
 

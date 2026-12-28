@@ -893,7 +893,7 @@ func TestPanelDragState(t *testing.T) {
 		parentFrame := rasm.Init(&frame.Frame{})
 		top := rasm.Init(&column.Column{})
 		cover := rasm.Init(&frame.Frame{}).BaseWidget()
-		rasm.As[*frame.Frame](cover).SetBG([4]float32{0, 0.7, 0, 1})
+		rasm.As[*frame.Frame](cover).SetBackgroundColor([4]float32{0, 0.7, 0, 1})
 
 		a := rasm.Init(&Panel{Title: text.Text{String: "A"}})
 		a.Body.Add(labelNode("A body content"))

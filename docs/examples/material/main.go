@@ -54,10 +54,10 @@ func noiseNode() *graphnode.GraphNode {
 	}
 
 	return rasm.Init(&graphnode.GraphNode{
-		Label:        text.Text{String: "Noise Texture"},
-		InitialWidth: 204,
-		Color:        colors.Color{.4, .32, .55, 1},
-		Outputs:      []graphnode.Socket{factor.Socket},
+		Label:           text.Text{String: "Noise Texture"},
+		InitialWidth:    204,
+		BackgroundColor: colors.Color{.4, .32, .55, 1},
+		Outputs:         []graphnode.Socket{factor.Socket},
 		Content: rasm.Init(&column.Column{
 			Content: []rasm.Widget{
 				control("Scale", &t.Scale, 12, 2),
@@ -98,12 +98,12 @@ func rampNode() *graphnode.GraphNode {
 	publish(nil)
 
 	return rasm.Init(&graphnode.GraphNode{
-		Label:        text.Text{String: "Color Ramp"},
-		InitialWidth: 224,
-		Location:     [2]float64{14, 200},
-		Color:        colors.Color{.65, .33, .17, 1},
-		Outputs:      []graphnode.Socket{color.Socket},
-		Content:      ramp,
+		Label:           text.Text{String: "Color Ramp"},
+		InitialWidth:    224,
+		Location:        [2]float64{14, 200},
+		BackgroundColor: colors.Color{.65, .33, .17, 1},
+		Outputs:         []graphnode.Socket{color.Socket},
+		Content:         ramp,
 	})
 }
 
@@ -118,12 +118,12 @@ func previewNode() *graphnode.GraphNode {
 	factor.Type = "float"
 
 	return rasm.Init(&graphnode.GraphNode{
-		Label:        text.Text{String: "Material Preview"},
-		InitialWidth: 218,
-		Location:     [2]float64{306, 42},
-		Color:        colors.Color{.21, .42, .36, 1},
-		Inputs:       []graphnode.Socket{factor, color},
-		Content:      m,
+		Label:           text.Text{String: "Material Preview"},
+		InitialWidth:    218,
+		Location:        [2]float64{306, 42},
+		BackgroundColor: colors.Color{.21, .42, .36, 1},
+		Inputs:          []graphnode.Socket{factor, color},
+		Content:         m,
 	})
 }
 

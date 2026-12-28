@@ -119,9 +119,9 @@ type Frame struct {
 	NoPropagate bool
 	rasm.Base
 	rasm.Container
-	layout  Layout
-	BG      colors.Color
-	Padding int
+	layout          Layout
+	BackgroundColor colors.Color
+	Padding         int
 
 	columns, rows map[uint]track
 	paint         *panelPaint
@@ -181,9 +181,9 @@ func (w *Frame) Child(i int) rasm.Widget {
 	return w.Members().Child(i)
 }
 
-// SetBG sets the frame fill, clearing it for zero alpha.
-func (w *Frame) SetBG(c colors.Color) {
-	w.BG = c
+// SetBackgroundColor sets the frame fill, clearing it for zero alpha.
+func (w *Frame) SetBackgroundColor(c colors.Color) {
+	w.BackgroundColor = c
 	w.Invalidate()
 }
 
@@ -662,8 +662,8 @@ func (w *Frame) Draw(rd *rasm.Renderer) {
 
 		tr := rasm.Pixels(w.X+int(0.4*float32(rd.Unit())), w.Y, w.W, hh)
 		w.Paint(rd, tr, w.DisplayText(), rd.Theme.Text, rasm.AlignLeft, rd.Pad())
-	} else if w.BG[3] > 0 {
-		rd.FillF(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), w.BG)
+	} else if w.BackgroundColor[3] > 0 {
+		rd.FillF(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), w.BackgroundColor)
 	}
 }
 

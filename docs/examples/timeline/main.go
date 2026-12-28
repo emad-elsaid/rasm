@@ -26,11 +26,11 @@ func main() {
 	green := colors.RGBA([4]uint8{27, 125, 107, 255})
 	red := colors.RGBA([4]uint8{177, 65, 60, 255})
 	requests := []timeline.Event{
-		{Label: "GET /index.html", Duration: 165, Color: blue},
-		{Label: "GET /app.css", Track: 1, Start: 110, Duration: 145, Color: green},
-		{Label: "GET /app.js", Track: 2, Start: 110, Duration: 300, Color: green},
-		{Label: "GET /api/profile", Track: 3, Start: 240, Duration: 185, Color: blue},
-		{Label: "503  /api/feed", Track: 4, Start: 310, Duration: 260, Color: red},
+		{Label: "GET /index.html", Duration: 165, BackgroundColor: blue},
+		{Label: "GET /app.css", Track: 1, Start: 110, Duration: 145, BackgroundColor: green},
+		{Label: "GET /app.js", Track: 2, Start: 110, Duration: 300, BackgroundColor: green},
+		{Label: "GET /api/profile", Track: 3, Start: 240, Duration: 185, BackgroundColor: blue},
+		{Label: "503  /api/feed", Track: 4, Start: 310, Duration: 260, BackgroundColor: red},
 	}
 	detail := rasm.Init(&text.Text{String: "Select a request to inspect its timing", Muted: true})
 	chart := rasm.Init(&timeline.Timeline{
@@ -65,14 +65,14 @@ func animation() {
 	blue := colors.RGBA([4]uint8{46, 102, 171, 255})
 	green := colors.RGBA([4]uint8{26, 123, 103, 255})
 	track.SetEvents([]timeline.Event{
-		{Start: 8, Color: gold},
-		{Start: 40, Color: gold},
-		{Start: 84, Color: gold},
-		{Start: 112, Color: gold},
-		{Track: 1, Start: 8, Duration: 32, Label: "Ease in", Color: purple},
-		{Track: 1, Start: 40, Duration: 44, Label: "Camera pan", Color: blue},
-		{Track: 1, Start: 84, Duration: 28, Label: "Ease out", Color: purple},
-		{Track: 2, Start: 8, Duration: 104, Label: "Audio", Color: green},
+		{Start: 8, BackgroundColor: gold},
+		{Start: 40, BackgroundColor: gold},
+		{Start: 84, BackgroundColor: gold},
+		{Start: 112, BackgroundColor: gold},
+		{Track: 1, Start: 8, Duration: 32, Label: "Ease in", BackgroundColor: purple},
+		{Track: 1, Start: 40, Duration: 44, Label: "Camera pan", BackgroundColor: blue},
+		{Track: 1, Start: 84, Duration: 28, Label: "Ease out", BackgroundColor: purple},
+		{Track: 2, Start: 8, Duration: 104, Label: "Audio", BackgroundColor: green},
 		{Track: 3, Start: 40, Duration: 44, Child: rasm.Init(&button.Button{
 			String: "Jump to pan",
 			OnClick: func() {

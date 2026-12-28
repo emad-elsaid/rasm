@@ -21,7 +21,7 @@ frames or click the embedded button to move to the start of the camera pan.
 :::
 
 `Step` aligns ruler ticks and scrubbing to the same grid. `Format` controls ruler labels. Use `Label` and
-`Color` for lightweight intervals. A `Child` receives its own input and uses
+`BackgroundColor` for lightweight intervals. A `Child` receives its own input and uses
 its natural width at a point. `OnSelect` receives the index of a clicked
 marker or interval. `SetEvents` replaces the data and clears selection.
 Call `Select` to restore it and reveal the track without firing the callback.

@@ -19,6 +19,6 @@ func TestHighlight(t *testing.T) {
 	}
 
 	require.Equal(t, []string{"var", `"hello // 世界"`, "// note"}, tokens)
-	require.NotEqual(t, spans[0].Fg, spans[1].Fg)
-	require.NotEqual(t, spans[1].Fg, spans[2].Fg)
+	require.NotEqual(t, spans[0].Color, spans[1].Color)
+	require.NotEqual(t, spans[1].Color, spans[2].Color)
 }

@@ -75,7 +75,7 @@ type Canvas struct {
 	rasm.Base
 	rasm.Container
 	layout          frame.Layout
-	BG              colors.Color
+	BackgroundColor colors.Color
 	Scroll, ScrollX int
 	data            canvasData
 }
@@ -104,9 +104,9 @@ func (n *Canvas) Child(i int) rasm.Widget {
 	return n.Members().Child(i - 1)
 }
 
-// SetBG sets the canvas fill, clearing it for zero alpha.
-func (n *Canvas) SetBG(c colors.Color) {
-	n.BG = c
+// SetBackgroundColor sets the canvas fill, clearing it for zero alpha.
+func (n *Canvas) SetBackgroundColor(c colors.Color) {
+	n.BackgroundColor = c
 	n.Invalidate()
 }
 
@@ -828,8 +828,8 @@ func outsideCanvasClip(rd *rasm.Renderer, ci *cItem, ox, oy float32, clip image.
 
 // Draw paints the canvas background and display list.
 func (n *Canvas) Draw(rd *rasm.Renderer) {
-	if n.BG[3] > 0 {
-		rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), n.BG)
+	if n.BackgroundColor[3] > 0 {
+		rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), n.BackgroundColor)
 	}
 
 	d := &n.data
