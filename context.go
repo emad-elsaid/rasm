@@ -1200,7 +1200,7 @@ func (ctx *Context) Scroll(x, y int, dx, dy float32, mods int) int {
 func (ctx *Context) ScrollPx(x, y int, dx, dy float32, mods int) int {
 	if dx == 0 && dy == 0 && ctx.scrollPhase == input.ScrollEnd {
 		t := ctx.wheelTarget(x, y)
-		if t == nil {
+		if ctx.closed || t == nil {
 			return 0
 		}
 

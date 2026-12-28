@@ -1014,6 +1014,20 @@ func TestContext_Scroll(t *testing.T) {
 }
 
 func TestContext_ScrollPx(t *testing.T) {
+	t.Run("remount during scroll end hit", func(t *testing.T) {
+		ctx, n := hitRemountRig(t)
+		n.SetEvents(true)
+
+		var events []Event
+
+		n.On = func(e Event) { events = append(events, e) }
+
+		ctx.SetScrollPhase(input.ScrollEnd)
+		ctx.ScrollPx(10, 10, 0, 0, 0)
+		require.True(t, ctx.closed)
+		require.Empty(t, events)
+	})
+
 	ctx, root, _ := inputRig(t)
 	root.SetEvents(true)
 
