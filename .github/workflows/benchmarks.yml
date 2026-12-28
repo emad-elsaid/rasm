@@ -1,0 +1,62 @@
+name: PR benchmarks
+
+on: pull_request
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmarks-${{ github.event.number }}
+  cancel-in-progress: true
+
+jobs:
+  benchmarks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Record comparison revisions
+        run: |
+          mkdir "$RUNNER_TEMP/results"
+          echo '${{ github.event.number }}' > "$RUNNER_TEMP/results/number.txt"
+          echo '${{ github.event.pull_request.base.sha }}' > "$RUNNER_TEMP/results/base.sha"
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .base
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Measure frames before and after the change
+        run: |
+          bench() {
+            go test . -run '^$' -bench '^BenchmarkFrame$' -benchmem -count=6 -benchtime=250ms
+          }
+          (cd .base && bench) > "$RUNNER_TEMP/results/base.txt"
+          bench > "$RUNNER_TEMP/results/frames.txt"
+          grep -q '^BenchmarkFrame/' "$RUNNER_TEMP/results/frames.txt"
+      - name: Measure widgets and enforce the 1 ms paint budget
+        id: widgets
+        run: |
+          if [[ -f .base/scripts/benchmark-widgets ]]; then
+            cp scripts/benchmark-widgets .base/scripts/benchmark-widgets
+            .base/scripts/benchmark-widgets -cpu=1 -count=7 -benchtime=50ms > "$RUNNER_TEMP/results/widgets-base.txt"
+          else
+            touch "$RUNNER_TEMP/results/widgets-base.txt"
+          fi
+          scripts/benchmark-widgets --check-budget > "$RUNNER_TEMP/results/widgets.txt"
+      - name: Compare samples
+        if: ${{ !cancelled() && steps.widgets.outcome != 'skipped' }}
+        working-directory: ${{ runner.temp }}/results
+        shell: bash
+        run: |
+          go install golang.org/x/perf/cmd/benchstat@v0.0.0-20261209194708-331cfee220ce
+          benchstat before=base.txt after=frames.txt > frames.diff
+          sed -i 's|^pkg: github.com/emad-elsaid/rasm/widgets/|pkg: |' widgets*.txt
+          benchstat -table '' -row pkg,.fullname before=widgets-base.txt after=widgets.txt > widgets.diff
+          sed 's/^/    /' frames.diff widgets.diff >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frame-benchmarks
+          path: ${{ runner.temp }}/results/

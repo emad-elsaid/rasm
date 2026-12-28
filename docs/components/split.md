@@ -5,7 +5,23 @@ the available width. Set `Resizable` to drag the gap between the panes.
 Double-click the [divider](/components/divider) to restore the initial ratio.
 At `0` the right pane takes the full width. At `1` the left pane does.
 
-When you remove a pane, the divider disappears. The split remembers the ratio, including changes made with `SetSplit`, until both panes are present again.
+For a standalone split, set `s := split.Split{Left: &left, Right: &right, Resizable: true}` and add `&s` to the parent.
+The parent calls `s.Init()` once. It reads and clears `Left` and `Right`. Use `Child(i)` to read the current children in display order.
+
+If your widget embeds `split.Split`, call `s.Split.InitFor(s, &s.Left, &s.Right)` in its `Init` method.
+These pane fields stay with their owner when you add or remove the divider.
+Set `InitialRatio` to `0` for the default share of `0.4` or `split.CollapseLeft` to close the left pane.
+
+Assign `Resizable` and call `Relayout()` to apply the change during the next layout.
+To update `Resizable` and the divider immediately, call `SetResizable(true)` to insert the divider or `SetResizable(false)` to remove it.
+Removing the divider cancels an active drag. Explicit spacing in pixels or layout units survives both operations.
+
+Use `ReplacePane(old, next)` to swap a dynamic pane. Call `s.Remove(pane)` before moving the pane to another parent.
+Removing or replacing a pane during a drag restores the ratio from the start of the drag.
+With one pane, the divider disappears. The split remembers the ratio, including changes made with `SetSplit`, until both panes are present again.
+
+Use `s.Move(pane, index)` to reorder dynamic panes without interrupting an edit. Each pane keeps its weight.
+The right pane has index `2` with a divider and `1` without one. The divider stays between the panes.
 
 For a resizable split, call `panes.Divider().SetTooltip(tooltip.Text("Drag to resize"))` to add a hint to the handle. `Divider()` returns `nil` for a fixed split.
 

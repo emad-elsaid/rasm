@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/gpu/imbuf"
+	"github.com/emad-elsaid/rasm/gpu/imbuf/gif"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/text"
 	"github.com/stretchr/testify/require"
@@ -19,6 +21,104 @@ func TestNewRenderer(t *testing.T) {
 	require.InDelta(t, float32(1), rd.TextScale, 0)
 	require.Equal(t, 1, rd.Shadow)
 	require.Nil(t, rd.R)
+}
+
+func TestRenderer_DrawNodeImageFit(t *testing.T) {
+	t.Run("clear after publication requests repaint", func(t *testing.T) {
+		n := newTestImageWidget()
+		ctx := NewContext(n)
+
+		defer ctx.Free()
+
+		cache := NewImageCache()
+		ctx.SetImageCache(cache)
+		n.SetImageSourceFS(nil, writeCachePNG(t, 4, 4), FitContain)
+		cache.SetNotify(func() {
+			require.Equal(t, 1, cache.Poll())
+			cache.Clear()
+		})
+
+		rd := testFrame(gpu.NewRaster(4, 4))
+		rd.DrawNodeImageFit(n.BaseWidget(), FitContain, 0, [4]float32{0, 0, 4, 4}, 1)
+		require.Equal(t, []image.Rectangle{Pixels(0, 0, 4, 4)}, ctx.pending)
+		require.Zero(t, cache.Stats().Sources)
+	})
+
+	t.Run("exit during zoom probe cancels draw", func(t *testing.T) {
+		n := newTestImageWidget()
+		ctx := NewContext(n)
+
+		defer ctx.Free()
+
+		d := gif.Decoder()
+		probe := d.Probe
+		calls := 0
+
+		d.Probe = func(data []byte) (imbuf.ImageInfo, bool) {
+			calls++
+			if calls == 1 {
+				ctx.ImageCache().Exit()
+			}
+
+			return probe(data)
+		}
+
+		cache := NewImageCache(d)
+		ctx.SetImageCache(cache)
+		n.SetImageSourceFS(nil, writeGIF(t), FitCover)
+
+		rd := testFrame(gpu.NewRaster(4, 4))
+
+		rd.ViewScale = 2
+		rd.DrawNodeImageFit(n.BaseWidget(), FitCover, 0, [4]float32{0, 0, 4, 4}, 1)
+		require.Positive(t, calls)
+		require.Zero(t, cache.Stats().Sources)
+		require.Zero(t, cache.Stats().Entries)
+		require.Zero(t, imageNextDue(ctx))
+
+		rd.DrawNodeImageFit(n.BaseWidget(), FitCover, 0, [4]float32{0, 0, 4, 4}, 1)
+		require.NotZero(t, imageNextDue(ctx))
+	})
+
+	t.Run("switch cache during paint", func(t *testing.T) {
+		n := newTestImageWidget()
+		ctx := NewContext(n)
+
+		defer ctx.Free()
+
+		outer := NewImageCache()
+		ctx.SetImageCache(outer)
+
+		pass := imagePassBegin(ctx, Pixels(0, 0, 4, 4))
+
+		defer pass.endPass()
+
+		cache := NewImageCache(gif.Decoder())
+		cache.SetBudget(0)
+		ctx.SetImageCache(cache)
+		n.SetImageSourceFS(nil, writeGIF(t), FitContain)
+
+		rd := testFrame(gpu.NewRaster(4, 4))
+		rd.DrawNodeImageFit(n.BaseWidget(), FitContain, 0, [4]float32{0, 0, 4, 4}, 1)
+		require.NotZero(t, imageNextDue(ctx))
+		require.Same(t, outer, ctx.imagePass.cache)
+	})
+
+	n := newTestImageWidget()
+	ctx := NewContext(n)
+
+	defer ctx.Free()
+
+	cache := NewImageCache(gif.Decoder())
+	cache.SetBudget(0)
+	ctx.SetImageCache(cache)
+	n.SetImageSourceFS(nil, writeGIF(t), FitContain)
+
+	rd := testFrame(gpu.NewRaster(4, 4))
+	rd.DrawNodeImageFit(n.BaseWidget(), FitContain, 0, [4]float32{0, 0, 4, 4}, 1)
+	require.NotZero(t, imageNextDue(ctx))
+	ctx.SetImageCache(nil)
+	require.Zero(t, cache.Stats().Sources)
 }
 
 func TestRenderer_Icon(t *testing.T) {

@@ -308,6 +308,7 @@ func newRegistered(family string, flags int, data []byte) *registeredFont {
 
 // fontFace tracks synthetic styles separately so each fallback uses its own weight and slant.
 type fontFace struct {
+	identity  *byte
 	vertical  [utf8.RuneSelf][2]fixed.Int26_6
 	shape     *shapeFont
 	ascii     *asciiMetrics
@@ -654,16 +655,17 @@ func (tr *Resources) sourceFace(src *fontSource, px, style int) *fontFace {
 	}
 
 	f := &fontFace{
-		shape: &parsed.shape,
-		ascii: &parsed.ascii,
-		face:  face,
-		sfnt:  parsed.font,
-		ppem:  fixed.I(key.px),
-		data:  parsed.data,
-		kern:  parsed.kern,
-		path:  key.path,
-		index: key.index,
-		synth: key.style &^ key.have,
+		identity: new(byte),
+		shape:    &parsed.shape,
+		ascii:    &parsed.ascii,
+		face:     face,
+		sfnt:     parsed.font,
+		ppem:     fixed.I(key.px),
+		data:     parsed.data,
+		kern:     parsed.kern,
+		path:     key.path,
+		index:    key.index,
+		synth:    key.style &^ key.have,
 	}
 
 	if f.synth&FontBold != 0 {
