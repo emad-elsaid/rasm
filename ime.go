@@ -44,15 +44,7 @@ func (m *IME) Event(typ int, e *ImeEvent) int {
 		imeCompSet(c, e)
 
 		if e != nil && e.Result != "" {
-			// Use the key path so committed text supports undo and live change notifications.
-			layer, hover := ctx.touch.layer, ctx.HoverLayer()
-
-			ctx.inputEntry(func() int { return ctx.inKey(e.Result, "", 0, c.Composing) })
-			ctx.dismissOriginalHover(hover)
-
-			if layer != nil && ctx.touch.layer == layer {
-				ctx.dismissTouchForInput()
-			}
+			m.deliverResult(e.Result, c.Composing)
 		}
 	case ImeCompositionEnd:
 		c.Composing = false
@@ -66,9 +58,11 @@ func (m *IME) Event(typ int, e *ImeEvent) int {
 	return 1
 }
 
-// Commit inserts any unfinished composition when editing ends.
+// Commit inserts any unfinished composition without ending the edit.
 func (m *IME) Commit() {
-	m.ctx.dismissOriginalHover(m.commitPending())
+	if value := m.takePending(); value != "" {
+		m.deliverResult(value, true)
+	}
 }
 
 // Composing reports whether the focused editor has an active composition.
@@ -111,19 +105,42 @@ func (m *IME) State() (ImeState, bool) {
 	return next.state, changed
 }
 
-// The caller dismisses the original hover after finishing any deferred edit.
-func (m *IME) commitPending() *Base {
+func (m *IME) deliverResult(value string, composing bool) {
 	ctx := m.ctx
-	c := imeComp(ctx.Focus)
+	layer, hover := ctx.touch.layer, ctx.HoverLayer()
 
+	ctx.inputEntry(func() int { return ctx.inKey(value, "", 0, composing) })
+	ctx.dismissOriginalHover(hover)
+
+	if layer != nil && ctx.touch.layer == layer {
+		ctx.dismissTouchForInput()
+	}
+}
+
+func (m *IME) takePending() string {
+	c := imeComp(m.ctx.Focus)
 	if c == nil || !c.Composing || len(c.Text) == 0 {
-		return nil
+		return ""
 	}
 
-	value, hover := c.Text, ctx.HoverLayer()
+	value := c.Text
 
 	c.Composing = false
 	imeCompSet(c, nil)
+
+	return value
+}
+
+// The caller dismisses the original hover after finishing any deferred edit.
+func (m *IME) commitPending() *Base {
+	value := m.takePending()
+	if value == "" {
+		return nil
+	}
+
+	ctx := m.ctx
+	hover := ctx.HoverLayer()
+
 	ctx.inputEntry(func() int { return ctx.inKey(value, "", 0, true) })
 
 	return hover

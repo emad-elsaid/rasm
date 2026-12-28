@@ -261,6 +261,62 @@ func TestIME_State(t *testing.T) {
 }
 
 func TestIME_Commit(t *testing.T) {
+	t.Run("standalone commit preserves replacement touch controls", func(t *testing.T) {
+		original := newFrameProbe()
+		field := &imeTouchField{layer: original, Live: true}
+
+		field.OnChange = func(string) {
+			field.layer = newFrameProbe()
+			require.True(t, field.Ctx().ShowTouchOverlay())
+		}
+
+		s := coretest.New(field, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.FocusNode(field)
+		require.True(t, s.Ctx.ShowTouchOverlay())
+		s.Ctx.IME.Commit()
+		require.Zero(t, original.frees)
+		s.Ctx.IME.Event(rasm.ImeCompositionStart, nil)
+		s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Composite: "文"})
+		s.Ctx.IME.Commit()
+
+		require.Equal(t, "文", field.Text)
+		require.Equal(t, 1, original.frees)
+		require.Same(t, &field.Base, field.layer.Parent())
+	})
+
+	t.Run("standalone commit releases touch capture without ending the edit", func(t *testing.T) {
+		field := &textfield.TextField{Text: "one two"}
+		s := coretest.New(&column.Column{Padding: 70, Content: []rasm.Widget{field}}, 400, 300)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(field)
+		require.True(t, s.Ctx.ShowTouchOverlay())
+		s.Frame()
+
+		x, y := float32(20), float32(field.Y-30)
+		s.Touch(1, input.TouchDown, x, y, 0)
+
+		hit := s.Ctx.Grab
+		require.True(t, hit.IsWithin(&field.Base))
+		s.Ctx.IME.Event(rasm.ImeCompositionStart, nil)
+		s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Composite: "文"})
+		s.Ctx.IME.Commit()
+
+		require.False(t, s.Ctx.IME.Composing())
+		require.Same(t, &field.Base, s.Focus())
+		require.Equal(t, "one two", field.Text)
+		require.Equal(t, "文", field.Edit.Text)
+		require.Nil(t, hit.Ctx())
+		require.Nil(t, s.Ctx.Grab)
+		s.Touch(1, input.TouchUp, x, y, 0)
+		require.Empty(t, s.Clipboard())
+	})
+
 	ctx, n, _ := imeRig(t, rasm.Init(&textfield.TextField{Text: "abc"}))
 	ctx.FocusNode(n)
 
