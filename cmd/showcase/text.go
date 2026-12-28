@@ -34,6 +34,7 @@ type textComparison struct {
 
 func (c *textComparison) Init() {
 	rasm.InitBase(c)
+
 	c.Meta.Name = "textComparison"
 }
 

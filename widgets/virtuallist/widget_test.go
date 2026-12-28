@@ -174,7 +174,9 @@ func TestVirtualList_Arrange(t *testing.T) {
 				Build: func(int) rasm.Widget {
 					built++
 
-					return rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: content, Wrap: true})}})
+					return rasm.Init(
+						&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: content, Wrap: true})}},
+					)
 				},
 				Height: 100,
 			})
@@ -250,7 +252,9 @@ func TestVirtualList_Arrange(t *testing.T) {
 	}
 
 	t.Run("shrinking the viewport during an upward scroll", func(t *testing.T) {
-		v := rasm.Init(&VirtualList{Count: 100, Build: rows(func(int) int { return 20 }, new(int)), Height: 40, Estimate: 20})
+		v := rasm.Init(
+			&VirtualList{Count: 100, Build: rows(func(int) int { return 20 }, new(int)), Height: 40, Estimate: 20},
+		)
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()

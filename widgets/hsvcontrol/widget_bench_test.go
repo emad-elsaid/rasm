@@ -14,7 +14,11 @@ import (
 )
 
 func BenchmarkWidget(b *testing.B) {
-	picker := rasm.Init(&colorpicker.ColorPicker{Swatch: rasm.Init(&swatch.Swatch{Label: "Color", Color: colors.Color{0.2, 0.5, 0.8, 1}})})
+	picker := rasm.Init(
+		&colorpicker.ColorPicker{
+			Swatch: rasm.Init(&swatch.Swatch{Label: "Color", Color: colors.Color{0.2, 0.5, 0.8, 1}}),
+		},
+	)
 
 	measure := func(b *testing.B, mode hsvcontrol.Mode) {
 		b.Helper()

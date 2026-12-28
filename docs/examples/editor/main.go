@@ -75,7 +75,9 @@ func newEditor() *editor {
 	e.message = rasm.Init(
 		&text.Text{HasColorText: true, ColorText: (colors.Color{1, .65, .3, 1}).Bytes(), Icon: icons.Error()},
 	)
-	e.discard = rasm.Init(&button.Button{Caption: text.Text{Text: "Discard all and quit"}, OnClick: func() { e.app.Close() }})
+	e.discard = rasm.Init(
+		&button.Button{Caption: text.Text{Text: "Discard all and quit"}, OnClick: func() { e.app.Close() }},
+	)
 	e.notice = rasm.Init(&row.Row{
 		Items:   []flex.Item{flex.Portion(1), {}, {}},
 		Hidden:  true,

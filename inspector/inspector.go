@@ -620,7 +620,9 @@ func (i *Inspector) elementsPage() rasm.Widget {
 		},
 	})
 
-	panes := rasm.Init(&split.Split{Left: left, Right: i.properties(), InitialRatio: 0.54, Resizable: true, MinPaneUnits: 14})
+	panes := rasm.Init(
+		&split.Split{Left: left, Right: i.properties(), InitialRatio: 0.54, Resizable: true, MinPaneUnits: 14},
+	)
 	panes.Divider().SetTooltip(tooltip.Text("Drag to resize · Double-click to reset"))
 
 	return panes
@@ -748,7 +750,9 @@ func (i *Inspector) emptyPane() *column.Column {
 func (i *Inspector) propertyPane() rasm.Widget {
 	i.empty = i.emptyPane()
 	i.stackFields = rasm.Init(&row.Row{Content: []rasm.Widget{i.padding, i.spacing}})
-	i.undoButton = rasm.Init(&button.Button{Caption: text.Text{Text: "Undo edit"}, Icon: icons.LoopBack(), OnClick: i.undoEdit})
+	i.undoButton = rasm.Init(
+		&button.Button{Caption: text.Text{Text: "Undo edit"}, Icon: icons.LoopBack(), OnClick: i.undoEdit},
+	)
 	i.detailsPane = rasm.Init(&column.Column{
 		Spacing: 8,
 		Content: []rasm.Widget{

@@ -112,7 +112,8 @@ func TestMenubar_Init(t *testing.T) {
 func TestMenubar_Arrange(t *testing.T) {
 	t.Run("interleaved controls stay together", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		a, b := rasm.Init(&button.Button{Caption: text.Text{Text: "A"}}), rasm.Init(&button.Button{Caption: text.Text{Text: "B"}})
+		a := rasm.Init(&button.Button{Caption: text.Text{Text: "A"}})
+		b := rasm.Init(&button.Button{Caption: text.Text{Text: "B"}})
 		bar := rasm.Init(&Menubar{Content: []rasm.Widget{a, rasm.Init(&menubutton.Menubutton{Text: "File"}), b}})
 		rasm.Arrange(bar, 0, 0, 400, 40, rd)
 		require.InDelta(t, 0.2*rd.LayoutUnit(), b.LayoutRect.Xmin-a.LayoutRect.Xmax, 0.001)

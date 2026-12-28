@@ -213,7 +213,8 @@ func TestTimeline_Init(t *testing.T) {
 		require.InDelta(t, 80.0, end, 0)
 	})
 	t.Run("fixed headers and full child width under clipping", func(t *testing.T) {
-		a, b := rasm.Init(&button.Button{Caption: text.Text{Text: "A"}}), rasm.Init(&button.Button{Caption: text.Text{Text: "B"}})
+		a := rasm.Init(&button.Button{Caption: text.Text{Text: "A"}})
+		b := rasm.Init(&button.Button{Caption: text.Text{Text: "B"}})
 		w := rasm.Init(
 			&timeline.Timeline{Rows: 2, Tracks: []timeline.Track{{Label: "Video", Height: 2}, {Label: "Audio"}}},
 		)
