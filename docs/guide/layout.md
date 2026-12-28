@@ -21,7 +21,7 @@ Use `flex.Flex` for a row or column that can wrap, align, grow, or shrink
 its children. For example, let a field use the space after a label:
 
 ```go
-name := rasm.Init(&text.Text{Text: "File"})
+name := rasm.Init(&text.Text{String: "File"})
 field := rasm.Init(&textfield.TextField{Text: "scene.blend"})
 form := rasm.Init(&flex.Flex{
     Spacing: 8, AlignItems: flex.Center,

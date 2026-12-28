@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -60,7 +61,7 @@ func renderRig(t *testing.T) (*rasm.Context, *gpu.Raster, *rasm.Base) {
 	r := gpu.NewRaster(200, 100)
 	root := rasm.Init(&column.Column{})
 	ctx := rasm.NewContext(root)
-	root.Add(rasm.Init(&text.Text{Text: "Hello render"}))
+	root.Add(rasm.Init(&text.Text{String: "Hello render"}))
 
 	return ctx, r, &root.Base
 }
@@ -104,9 +105,9 @@ func (c *clippedColumn) Arrange(rd *rasm.Renderer) {
 
 func TestBase_Redraw(t *testing.T) {
 	t.Run("stationary drag", func(t *testing.T) {
-		first := &text.Text{Text: "First"}
-		last := &text.Text{Text: "Last"}
-		stack := &reorderable.Reorderable{Content: []rasm.Widget{first, &text.Text{Text: "Middle"}, last}}
+		first := &text.Text{String: "First"}
+		last := &text.Text{String: "Last"}
+		stack := &reorderable.Reorderable{Content: []rasm.Widget{first, &text.Text{String: "Middle"}, last}}
 		s := coretest.New(stack, 200, 200)
 
 		defer s.Close()
@@ -119,7 +120,7 @@ func TestBase_Redraw(t *testing.T) {
 		r := s.Frame()
 		require.Same(t, &stack.Base, s.Ctx.Grab)
 
-		first.ColorText, first.HasColorText = [4]uint8{255, 0, 0, 255}, true
+		first.Color = &colors.Color{1, 0, 0, 1}
 		first.Redraw()
 
 		_, err := s.Ctx.Render(r, 200, 200, false)
@@ -129,17 +130,17 @@ func TestBase_Redraw(t *testing.T) {
 	})
 
 	t.Run("reflow moves a clipped sibling", func(t *testing.T) {
-		title := &text.Text{Text: "Title"}
+		title := &text.Text{String: "Title"}
 		next := &clippedColumn{}
 		next.InitFor(next)
-		next.Add(&text.Text{Text: "Moved"})
+		next.Add(&text.Text{String: "Moved"})
 
 		ctx, draw := redrawFrames(t, &column.Column{Spacing: 50, Content: []rasm.Widget{title, next}})
 		draw()
 
 		before := next.Geom.Clip
 
-		title.Text = "Title\nSubtitle\nMore"
+		title.String = "Title\nSubtitle\nMore"
 		title.Redraw()
 
 		partial := slices.Clone(draw())
@@ -151,12 +152,12 @@ func TestBase_Redraw(t *testing.T) {
 	})
 
 	t.Run("clipped overflow stays inside sidebar", func(t *testing.T) {
-		title := &text.Text{Text: strings.Repeat("Line\n", 12)}
+		title := &text.Text{String: strings.Repeat("Line\n", 12)}
 		short := rasm.Init(&column.Column{Content: []rasm.Widget{title}})
 		short.SetGeometry(rasm.Geom{Reqh: 60, HasClip: true, Clip: image.Rect(0, 0, 200, 60)})
 
 		sidebar := &column.Column{Content: []rasm.Widget{short}}
-		next := &text.Text{Text: "Unrelated"}
+		next := &text.Text{String: "Unrelated"}
 		ctx, draw := redrawFrames(t, &column.Column{Spacing: 30, Content: []rasm.Widget{sidebar, next}})
 		draw()
 		require.Greater(t, title.H, next.Y)
@@ -181,8 +182,8 @@ func TestBase_Redraw(t *testing.T) {
 		{"color", 4, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			title := rasm.Init(&text.Text{Text: "Search", Wrap: true})
-			apply := rasm.Init(&button.Button{Caption: text.Text{Text: "Apply"}})
+			title := rasm.Init(&text.Text{String: "Search", Wrap: true})
+			apply := rasm.Init(&button.Button{String: "Apply"})
 			sidebar := rasm.Init(&column.Column{Padding: 4, Content: []rasm.Widget{title, apply}})
 			next := newDot()
 			left := rasm.Init(&column.Column{Spacing: 120, Content: []rasm.Widget{sidebar, next}})
@@ -216,11 +217,11 @@ func TestBase_Redraw(t *testing.T) {
 			ctx.Trace = &rasm.Trace{Region: func(r image.Rectangle) { regions = append(regions, r) }}
 
 			if tc.wrap {
-				title.Text = "Search results for the current project and its dependencies"
+				title.String = "Search results for the current project and its dependencies"
 				title.Bold = true
 				sidebar.Padding = tc.padding
 			} else {
-				title.ColorText, title.HasColorText = [4]uint8{255, 0, 0, 255}, true
+				title.Color = &colors.Color{1, 0, 0, 1}
 			}
 
 			require.False(t, ctx.NeedsRender())
@@ -265,12 +266,12 @@ func TestBase_Redraw(t *testing.T) {
 	}
 
 	t.Run("growing text respects a column clip", func(t *testing.T) {
-		title := rasm.Init(&text.Text{Text: "Line"})
+		title := rasm.Init(&text.Text{String: "Line"})
 		sidebar := rasm.Init(&column.Column{Content: []rasm.Widget{title}})
 		clip := image.Rect(0, 0, 200, 60)
 		sidebar.SetGeometry(rasm.Geom{Reqh: 60, HasClip: true, Clip: clip})
 
-		next := rasm.Init(&text.Text{Text: "Unrelated"})
+		next := rasm.Init(&text.Text{String: "Unrelated"})
 		ctx, draw := redrawFrames(t, &column.Column{Spacing: 30, Content: []rasm.Widget{sidebar, next}})
 		draw()
 
@@ -300,7 +301,7 @@ func TestBase_Redraw(t *testing.T) {
 			require.True(t, slices.Equal(partial, draw()))
 		}
 
-		title.Text = "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11"
+		title.String = "1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11"
 		title.Redraw()
 		check()
 
@@ -314,7 +315,7 @@ func TestBase_Redraw(t *testing.T) {
 	})
 
 	t.Run("visible overflow from a zero-height column", func(t *testing.T) {
-		title := rasm.Init(&text.Text{Text: "Search"})
+		title := rasm.Init(&text.Text{String: "Search"})
 		sidebar := rasm.Init(&column.Column{Content: []rasm.Widget{title}})
 		ctx := rasm.NewContext(
 			rasm.Init(&column.Column{Items: []flex.Item{{Basis: flex.ZeroBasis}}, Content: []rasm.Widget{sidebar}}),
@@ -328,7 +329,7 @@ func TestBase_Redraw(t *testing.T) {
 		require.Zero(t, sidebar.H)
 		require.Positive(t, title.H)
 
-		title.ColorText, title.HasColorText = [4]uint8{255, 0, 0, 255}, true
+		title.Color = &colors.Color{1, 0, 0, 1}
 
 		sidebar.Redraw()
 
@@ -354,7 +355,7 @@ func TestBase_Redraw(t *testing.T) {
 			list := rasm.Init(&virtuallist.VirtualList{
 				Count: 1,
 				Build: func(int) rasm.Widget {
-					return &text.Text{Text: strings.Repeat(label+"\n", 14) + label}
+					return &text.Text{String: strings.Repeat(label+"\n", 14) + label}
 				},
 			})
 
@@ -364,7 +365,7 @@ func TestBase_Redraw(t *testing.T) {
 				list.SetGeometry(rasm.Geom{HasClip: true, Clip: clip})
 			}
 
-			next := &text.Text{Text: "Unrelated"}
+			next := &text.Text{String: "Unrelated"}
 			ctx, draw := redrawFrames(t, &column.Column{
 				Spacing: 30, Items: []flex.Item{{Basis: 60}}, Content: []rasm.Widget{list, next},
 			})
@@ -436,8 +437,10 @@ func TestBase_SetGeometry(t *testing.T) {
 		{"clip overflowing disclosure and redraw text", false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			title := rasm.Init(&text.Text{Text: strings.Repeat("Line\n", 9) + "Line"})
-			details := rasm.Init(&disclosure.Disclosure{Title: "Details", Content: []rasm.Widget{title}})
+			title := rasm.Init(&text.Text{String: strings.Repeat("Line\n", 9) + "Line"})
+			details := rasm.Init(
+				&disclosure.Disclosure{Title: text.Text{String: "Details"}, Content: []rasm.Widget{title}},
+			)
 			details.SetGeometry(rasm.Geom{Reqh: 60})
 
 			owner := &details.Base
@@ -452,7 +455,7 @@ func TestBase_SetGeometry(t *testing.T) {
 
 			owner.SetGeometry(rasm.Geom{Reqh: 60, HasClip: true, Clip: rasm.NodeRect(owner)})
 
-			title.Text = "End"
+			title.String = "End"
 			if tc.child {
 				title.Redraw()
 			} else {
@@ -488,8 +491,8 @@ func redrawFrames(t *testing.T, root rasm.Widget) (*rasm.Context, func() []uint3
 
 func TestContext_Redraw(t *testing.T) {
 	t.Run("changes in independent branches", func(t *testing.T) {
-		left := rasm.Init(&text.Text{Text: "A"})
-		right := rasm.Init(&text.Text{Text: "B"})
+		left := rasm.Init(&text.Text{String: "A"})
+		right := rasm.Init(&text.Text{String: "B"})
 		ctx := rasm.NewContext(rasm.Init(&row.Row{Content: []rasm.Widget{left, right}}))
 
 		defer ctx.Free()
@@ -498,7 +501,7 @@ func TestContext_Redraw(t *testing.T) {
 		_, err := ctx.Render(r, 320, 100, false)
 		require.NoError(t, err)
 
-		left.Text, right.Text = "Search results", "Preferences"
+		left.String, right.String = "Search results", "Preferences"
 
 		ctx.Redraw()
 		require.True(t, ctx.LayoutDirty)
@@ -513,7 +516,7 @@ func TestContext_Redraw(t *testing.T) {
 
 		for _, label := range []*text.Text{left, right} {
 			width, _ := label.CachedSize()
-			require.InDelta(t, label.Width(ctx.RD, label.Text), width, 0)
+			require.InDelta(t, label.Width(ctx.RD, label.String), width, 0)
 		}
 	})
 
@@ -521,11 +524,13 @@ func TestContext_Redraw(t *testing.T) {
 		t.Run(scope+" preserves edit notifications and undo", func(t *testing.T) {
 			var calls, events int
 
-			check := rasm.Init(&checkbox.Checkbox{Label: "Enabled", OnChange: func(bool) { calls++ }})
+			check := rasm.Init(
+				&checkbox.Checkbox{Label: text.Text{String: "Enabled"}, OnChange: func(bool) { calls++ }},
+			)
 			sidebar := rasm.Init(&column.Column{Content: []rasm.Widget{check}})
 			redraw := sidebar.Redraw
 			apply := rasm.Init(&button.Button{
-				Caption: text.Text{Text: "Apply"},
+				String: "Apply",
 				OnClick: func() {
 					check.Value, sidebar.Padding = 1, 8
 

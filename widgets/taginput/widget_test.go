@@ -116,7 +116,7 @@ func TestTagInput_Init(t *testing.T) {
 
 	t.Run("pointer and wrapping", func(t *testing.T) {
 		w := rasm.Init(&TagInput{Initial: []string{"Design", "Review"}})
-		next := rasm.Init(&text.Text{Text: "Notes"})
+		next := rasm.Init(&text.Text{String: "Notes"})
 		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{w, next}}), 520, 160)
 
 		defer s.Close()

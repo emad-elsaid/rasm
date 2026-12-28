@@ -12,7 +12,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/row"
-	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
@@ -182,7 +181,7 @@ func (w *TagInput) insertTag(tag string) bool {
 	}
 
 	chip := &button.Button{
-		Caption: text.Text{Text: tag}, Icon: icons.X(),
+		String: tag, Icon: icons.X(),
 		Tooltip: tooltip.Text("Remove " + tag), Disabled: !w.Enabled(),
 	}
 

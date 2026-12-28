@@ -158,7 +158,7 @@ func (v *Video) Measure(rd *rasm.Renderer) (width, height float32) {
 // Draw paints only the current frame or poster inside the widget bounds.
 func (v *Video) Draw(rd *rasm.Renderer) {
 	box := [4]float32{float32(v.X), float32(v.Y), float32(v.W), float32(v.H)}
-	rd.DrawNodeImageFit(&v.Base, v.ImageFit, 0, box, rasm.AlphaOr(v, 1, 0.5))
+	rd.DrawNodeImageFit(&v.ImageData, v.ImageFit, 0, box, rasm.AlphaOr(v, 1, 0.5))
 }
 
 // WidgetInfo identifies a passive video surface.

@@ -1,7 +1,7 @@
 # Vector field
 
 Use `vectorfield.VectorField` to edit linked numbers. Supply one `number.Number`
-per axis in `Fields`. Set `Title.Text` to show a heading for the group.
+per axis in `Fields`. Set `Title.String` to show a heading for the group.
 
 Set each field's `Label`, bounds, `Precision`, and `Suffix` directly.
 Unnamed axes use `X`, `Y`, `Z`, `W`, then the zero-based index.

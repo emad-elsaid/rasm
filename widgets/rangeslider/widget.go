@@ -20,9 +20,8 @@ import (
 // RangeSlider exposes the selected endpoint as its accessible numeric value.
 type RangeSlider struct {
 	OnChange func(low, high float64)
-	Label    string
 	rasm.Base
-	caption, valueCaption       text.Text
+	Label, valueCaption         text.Text
 	Min, Max, Step              float64
 	Low, High                   float64
 	initialLow, initialHigh     float64
@@ -38,7 +37,7 @@ func (w *RangeSlider) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.Decorate()
+	w.Label.Decorate()
 	w.valueCaption.Decorate()
 
 	if span := w.Max - w.Min; !(span > 0 && !math.IsInf(span, 0)) {
@@ -71,7 +70,7 @@ func (*RangeSlider) ChildCount() int {
 func (w *RangeSlider) Child(i int) rasm.Widget {
 	switch i {
 	case 0:
-		return &w.caption
+		return &w.Label
 	case 1:
 		return &w.valueCaption
 	}
@@ -285,7 +284,7 @@ func (*RangeSlider) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange fits the captions to the control.
 func (w *RangeSlider) Arrange(rd *rasm.Renderer) {
-	w.caption.Fit(rd)
+	w.Label.Fit(rd)
 	w.valueCaption.Fit(rd)
 }
 
@@ -300,7 +299,7 @@ func (w *RangeSlider) Draw(rd *rasm.Renderer) {
 	w.valueCaption.Plain(r, value, c.Text, rasm.AlignRight, rd.Pad())
 
 	r.Max.X -= int(text.PlainWidth(rd, value)) + 2*rd.Pad()
-	w.caption.Plain(r, w.Label, c.Text, rasm.AlignLeft, rd.Pad())
+	w.Label.PresentPadded(r, c.Text, rasm.AlignLeft, rd.Pad())
 
 	pad, span := w.track()
 	x, y := float32(w.X+pad), float32(w.Y)+float32(w.H)*.75
@@ -329,14 +328,7 @@ func (w *RangeSlider) Draw(rd *rasm.Renderer) {
 
 // LabelValue returns the control's label.
 func (w *RangeSlider) LabelValue() string {
-	return w.Label
-}
-
-// SetLabel sets the control's label.
-func (w *RangeSlider) SetLabel(s string) {
-	w.Label = s
-	w.Relayout()
-	w.Invalidate()
+	return w.Label.String
 }
 
 func (w *RangeSlider) move(e *input.Event) int {

@@ -16,21 +16,16 @@ import (
 
 // Progress shows fractional completion with an optional caption.
 type Progress struct {
-	Text string
 	rasm.Base
 	tooltip.Support
-	caption text.Text
-	Factor  float64
+	text.Text
+	Factor float64
 }
 
 // Init binds the progress at its final address.
 func (w *Progress) Init() {
-	if w.Widget() != nil {
-		return
-	}
-
 	rasm.InitBase(w)
-	w.caption.Decorate()
+	w.Decorate()
 }
 
 // ChildCount reports the number of inline controls.
@@ -41,22 +36,10 @@ func (*Progress) ChildCount() int {
 // Child returns the inline control at index i.
 func (w *Progress) Child(i int) rasm.Widget {
 	if i == 0 {
-		return &w.caption
+		return &w.Text
 	}
 
 	return nil
-}
-
-// DisplayText returns the caption over the bar.
-func (w *Progress) DisplayText() string {
-	return w.Text
-}
-
-// SetText replaces the caption over the bar.
-func (w *Progress) SetText(s string) {
-	w.Text = s
-	w.Relayout()
-	w.Invalidate()
 }
 
 // SetFactor updates the completion fraction.
@@ -83,7 +66,7 @@ func (*Progress) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange fits the caption to the control.
 func (w *Progress) Arrange(rd *rasm.Renderer) {
-	w.caption.Fit(rd)
+	w.Fit(rd)
 	rasm.AllowScrollTranslation(w)
 }
 
@@ -99,7 +82,7 @@ func (w *Progress) Draw(rd *rasm.Renderer) {
 	col := rd.WidgetState(&rd.Theme.Progress, st)
 	DrawBar(rd, &col, r, w.Corners, float32(w.Factor))
 
-	w.caption.Plain(r, w.Text, col.Text, rasm.AlignCenter, rd.Pad())
+	w.PresentPadded(r, col.Text, rasm.AlignCenter, rd.Pad())
 }
 
 // WidgetInfo exposes the bar as a progress indicator.

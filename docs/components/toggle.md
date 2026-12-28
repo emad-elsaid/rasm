@@ -6,9 +6,9 @@ A button that stays pressed while its value is on.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `Label` | `string` | Text beside the toggle. |
+| `Label` | `text.Text` | Text beside the toggle. |
 | `Value` | `float64` | Zero means off. Use `1` for on or `checkbox.State(checked)` for a boolean. |
-| `Icon` | `icons.Icon` | Optional icon. |
+| `Label.Icon` | `icons.Icon` | Optional icon. |
 | `IconOn` | `icons.Icon` | Optional icon while on. |
 | `Flat` | `bool` | Remove the emboss. |
 | `Switch` | `bool` | Show a sliding switch instead of the button and its icons. |

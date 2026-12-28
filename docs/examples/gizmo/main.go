@@ -12,7 +12,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/gizmo"
 	"github.com/emad-elsaid/rasm/widgets/orientationcube"
 	"github.com/emad-elsaid/rasm/widgets/row"
-	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -25,7 +24,7 @@ func main() {
 	// #region gizmo
 	g := rasm.Init(&gizmo.Gizmo{Value: gizmo.Transform{}, Mode: gizmo.Bounds, Size: [3]float64{152, 96}, Snap: 8})
 	reset := rasm.Init(&button.Button{
-		Caption: text.Text{Text: "Reset bounds"},
+		String: "Reset bounds",
 		OnClick: func() {
 			g.SetTransform(gizmo.Transform{})
 		},
@@ -41,16 +40,16 @@ func alternate() {
 	tools := rasm.Init(&row.Row{
 		Content: []rasm.Widget{
 			rasm.Init(
-				&button.Button{Caption: text.Text{Text: "Move"}, OnClick: func() { g.SetMode(gizmo.Translate, 5) }},
+				&button.Button{String: "Move", OnClick: func() { g.SetMode(gizmo.Translate, 5) }},
 			),
 			rasm.Init(&button.Button{
-				Caption: text.Text{Text: "Rotate"},
+				String:  "Rotate",
 				OnClick: func() { g.SetMode(gizmo.Rotate, math.Pi/12) },
 			}),
 			rasm.Init(
-				&button.Button{Caption: text.Text{Text: "Scale"}, OnClick: func() { g.SetMode(gizmo.Scale, .1) }},
+				&button.Button{String: "Scale", OnClick: func() { g.SetMode(gizmo.Scale, .1) }},
 			),
-			rasm.Init(&button.Button{Caption: text.Text{Text: "Box"}, OnClick: func() { g.SetMode(gizmo.Bounds, 5) }}),
+			rasm.Init(&button.Button{String: "Box", OnClick: func() { g.SetMode(gizmo.Bounds, 5) }}),
 		},
 	})
 	// #endregion gizmo-alternate

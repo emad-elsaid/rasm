@@ -13,7 +13,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -30,12 +29,12 @@ func swatchRig(t *testing.T) (*rasm.Context, *column.Column) {
 }
 
 func TestSwatch_ColorValue(t *testing.T) {
-	w := rasm.Init(&Swatch{Color: colors.Color{}})
+	w := rasm.Init(&Swatch{})
 
 	var changes []colors.Color
 
 	w.BeforeChange = func() { changes = append(changes, w.ColorValue()) }
-	w.SetColor([4]float32{1.5, -0.5, 0.25, 2})
+	w.SetColor(colors.Color{1.5, -0.5, 0.25, 2})
 	require.Equal(t, colors.Color{1, 0, 0.25, 1}, w.ColorValue())
 
 	w.SetValueColor(colors.Color{0, 2, 0, 1})
@@ -44,17 +43,17 @@ func TestSwatch_ColorValue(t *testing.T) {
 }
 
 func TestSwatch_SetValueColor(t *testing.T) {
-	n := rasm.Init(&Swatch{Color: colors.Color{}})
+	n := rasm.Init(&Swatch{})
 	apply := rasm.Init(&button.Button{
-		Caption: text.Text{Text: "Apply"},
-		OnClick: func() { n.SetValueColor([4]float32{1.5, -1, 0.5, 1}) },
+		String:  "Apply",
+		OnClick: func() { n.SetValueColor(colors.Color{1.5, -1, 0.5, 1}) },
 	})
 	session := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{apply, n}}), 240, 100)
 
 	defer session.Close()
 
 	session.Click(10, 10, 0)
-	require.Equal(t, [4]float32{1, 0, 0.5, 1}, n.Color)
+	require.Equal(t, colors.Color{1, 0, 0.5, 1}, n.Color)
 
 	undo, _ := session.Ctx.History.Depth()
 	require.Equal(t, 1, undo)
@@ -68,14 +67,15 @@ func TestSwatch_SetValueColor(t *testing.T) {
 func TestSwatch_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 	sw := rasm.Init(&Swatch{Color: colors.Color{1, 1, 1, 1}})
-	require.Equal(t, [4]float32{1, 1, 1, 1}, sw.Color)
+	require.Equal(t, colors.Color{1, 1, 1, 1}, sw.Color)
 	require.True(t, sw.AlphaEnabled())
 
 	w, h := rasm.Natural(sw, rd)
 	require.InDelta(t, 3*rasm.Unit(), w, 0)
 	require.InDelta(t, rasm.Unit(), h, 0)
 
-	sw.SetLabel("Color")
+	sw.Label.SetText("Color")
+	require.Equal(t, "Color", sw.LabelValue())
 
 	w, _ = sw.Measure(rd)
 	require.InDelta(t, rd.TextWidth("Color", false)+2*rd.LayoutPad()+3*rd.LayoutUnit(), w, 0)
@@ -109,11 +109,8 @@ func TestSwatch_Measure(t *testing.T) {
 
 func TestSwatch_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
-	sw := rasm.Init(&Swatch{Color: colors.Color{1, 1, 1, 1}})
+	sw := rasm.Init(&Swatch{Color: colors.Color{1, 0, 0, 1}})
 	r := coretest.Frame(rd, 96, 20)
-
-	sw.Color = [4]float32{1, 0, 0, 1}
-	sw.SetLabel("")
 
 	sw.X, sw.Y, sw.W, sw.H = 0, 0, 96, 20
 	sw.Draw(rd)
@@ -124,7 +121,7 @@ func TestSwatch_Draw(t *testing.T) {
 
 	// half alpha: the right half shows the checker through the color
 	r = coretest.Frame(rd, 96, 20)
-	sw.Color = [4]float32{1, 0, 0, 0.5}
+	sw.Color = colors.Color{1, 0, 0, 0.5}
 	sw.Draw(rd)
 
 	dark := pixel(r, 52, 4)

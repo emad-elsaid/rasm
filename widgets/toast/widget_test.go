@@ -26,7 +26,7 @@ func TestToast_Init(t *testing.T) {
 	})
 
 	t.Run("wrapping changes the control height", func(t *testing.T) {
-		w := &Toast{Message: text.Text{Text: "Saved", Wrap: true}}
+		w := &Toast{Message: text.Text{String: "Saved", Wrap: true}}
 		s := coretest.New(w, 180, 160)
 
 		defer s.Close()
@@ -36,7 +36,7 @@ func TestToast_Init(t *testing.T) {
 		height := w.Message.H
 		require.Equal(t, height, w.closeButton.H)
 
-		w.Message.Text = "The project has been saved in the selected directory."
+		w.Message.String = "The project has been saved in the selected directory."
 		w.Redraw()
 		s.Frame()
 		require.Greater(t, w.Message.H, height)
@@ -45,7 +45,7 @@ func TestToast_Init(t *testing.T) {
 	})
 
 	t.Run("default lifetime starts on display", func(t *testing.T) {
-		w := rasm.Init(&Toast{Message: text.Text{Text: "Saved"}})
+		w := rasm.Init(&Toast{Message: text.Text{String: "Saved"}})
 		s := coretest.New(w, 360, 100)
 
 		defer s.Close()
@@ -62,7 +62,9 @@ func TestToast_Init(t *testing.T) {
 
 	t.Run("restart and resize", func(t *testing.T) {
 		count := 0
-		w := rasm.Init(&Toast{Message: text.Text{Text: "Saved"}, Duration: time.Second, OnDismiss: func() { count++ }})
+		w := rasm.Init(
+			&Toast{Message: text.Text{String: "Saved"}, Duration: time.Second, OnDismiss: func() { count++ }},
+		)
 		s := coretest.New(w, 360, 100)
 
 		defer s.Close()
@@ -86,7 +88,7 @@ func TestToast_Init(t *testing.T) {
 
 	t.Run("manual dismissal", func(t *testing.T) {
 		count := 0
-		w := rasm.Init(&Toast{Message: text.Text{Text: "Offline"}, Duration: -1, OnDismiss: func() { count++ }})
+		w := rasm.Init(&Toast{Message: text.Text{String: "Offline"}, Duration: -1, OnDismiss: func() { count++ }})
 		s := coretest.New(w, 360, 100)
 
 		defer s.Close()

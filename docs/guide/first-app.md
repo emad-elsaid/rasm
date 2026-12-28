@@ -169,13 +169,12 @@ import (
 
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func TestAddButton(t *testing.T) {
 	added := false
 	button := &button.Button{
-		Caption: text.Text{Text: "Add"},
+		String:  "Add",
 		OnClick: func() { added = true },
 	}
 	a := app.New()

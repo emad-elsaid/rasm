@@ -212,7 +212,7 @@ func TestDemo_SetupTabs(t *testing.T) {
 		require.Equal(t, uint32(want.RegionBg[0]), r.Pixels()[0]&255)
 
 		if want.PanelBack == theme.LightTheme().PanelBack {
-			require.Equal(t, "theme light", d.themeName.Text)
+			require.Equal(t, "theme light", d.themeName.String)
 
 			ink := 0
 
@@ -226,7 +226,7 @@ func TestDemo_SetupTabs(t *testing.T) {
 
 			require.Greater(t, ink, 20, "supporting text needs dark ink on the light footer")
 		} else {
-			require.Equal(t, "theme dark", d.themeName.Text)
+			require.Equal(t, "theme dark", d.themeName.String)
 		}
 	}
 }

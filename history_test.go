@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -17,7 +18,7 @@ func TestHistory_Redo(t *testing.T) {
 	var changes []bool
 
 	box := rasm.Init(&checkbox.Checkbox{
-		Label: "Option",
+		Label: text.Text{String: "Option"},
 		OnChange: func(checked bool) {
 			changes = append(changes, checked)
 			if len(changes) == 1 || len(changes) >= 5 {

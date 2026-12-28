@@ -23,21 +23,21 @@ func main() {
 			rasm.Init(&row.Row{
 				Items: []flex.Item{{}},
 				Content: []rasm.Widget{
-					rasm.Init(&text.Text{Text: "Name"}),
+					rasm.Init(&text.Text{String: "Name"}),
 					rasm.Init(&textfield.TextField{Text: "Cube"}),
 				},
 			}),
 			rasm.Init(&row.Row{
 				Content: []rasm.Widget{
-					rasm.Init(&button.Button{Caption: text.Text{Text: "OK"}, OnClick: func() {}}),
-					rasm.Init(&button.Button{Caption: text.Text{Text: "Cancel"}, OnClick: func() {}}),
+					rasm.Init(&button.Button{String: "OK", OnClick: func() {}}),
+					rasm.Init(&button.Button{String: "Cancel", OnClick: func() {}}),
 				},
 			}),
 		},
 	})
 	object := rasm.Init(&panel.Panel{
-		Title:   "Object",
-		Content: []rasm.Widget{form, rasm.Init(&progress.Progress{Factor: 0.6, Text: "60%"})},
+		Title:   text.Text{String: "Object"},
+		Content: []rasm.Widget{form, rasm.Init(&progress.Progress{Factor: 0.6, String: "60%"})},
 	})
 	// #endregion tour-panel
 	example.Show("tour-panel", 520, 300, object)

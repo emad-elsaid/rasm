@@ -7,8 +7,9 @@ Creates a labeled pulldown menu.
 | Attribute | Type | Description |
 | --- | --- | --- |
 | `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |
-| `menubutton.Menubutton` | `string, []menu.Item, menubutton.Menubutton` | Creates a pulldown. |
-| `Icon` | `icons.Icon` | Optional icon. |
+| `String` | `string` | Button label. |
+| `Icon` | `icons.Icon` | Optional icon beside the label. |
+| `Items` | `[]menu.Item` | Menu entries. |
 | `menu.Item.Text` | `string` | Item label. `"-"` creates a separator. |
 | `menu.Item.Icon` | `icons.Icon` | Item icon. |
 | `menu.Item.Shortcut` | `string` | Shortcut label. |

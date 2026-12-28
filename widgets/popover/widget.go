@@ -6,7 +6,6 @@ package popover
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
-	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/menu"
@@ -16,12 +15,10 @@ import (
 
 // Popover opens its first child in a floating panel.
 type Popover struct {
-	Content []rasm.Widget
-	Text    string
 	rasm.Base
-	Icon    icons.Icon
+	text.Text
+	Content []rasm.Widget
 	body    column.Column
-	caption text.Text
 }
 
 // Init binds the popover at its final address.
@@ -33,7 +30,7 @@ func (n *Popover) Init() {
 	n.body.Content, n.Content = n.Content, nil
 	n.body.GapUnits = 0.2
 	rasm.InitBase(n)
-	n.caption.Decorate()
+	n.Decorate()
 }
 
 // ChildCount includes the popup body and trigger caption.
@@ -47,29 +44,10 @@ func (n *Popover) Child(i int) rasm.Widget {
 	case 0:
 		return &n.body
 	case 1:
-		return &n.caption
+		return &n.Text
 	}
 
 	return nil
-}
-
-// DisplayText returns the trigger caption.
-func (n *Popover) DisplayText() string {
-	return n.Text
-}
-
-// SetText replaces the trigger caption and requests layout.
-func (n *Popover) SetText(s string) {
-	n.Text = s
-	n.Relayout()
-	n.Invalidate()
-}
-
-// SetIcon selects the leading icon.
-func (n *Popover) SetIcon(icon icons.Icon) {
-	n.Icon = icon
-	n.Relayout()
-	n.Invalidate()
 }
 
 // Body is the node that holds a popover's children.
@@ -95,12 +73,12 @@ func (*Popover) WidgetInfo() rasm.Metadata {
 func (n *Popover) Measure(rd *rasm.Renderer) (width, height float32) {
 	unit := rd.LayoutUnit()
 
-	return max(text.Width(rd, n.Text, n.Icon)+2*unit, 2*unit), unit
+	return max(n.CaptionWidth(rd)+2*unit, 2*unit), unit
 }
 
 // Arrange fits the caption to the trigger.
 func (n *Popover) Arrange(rd *rasm.Renderer) {
-	n.caption.Fit(rd)
+	n.Fit(rd)
 }
 
 // Press toggles the popup containing the first child.
@@ -138,6 +116,6 @@ func (n *Popover) DrawTree(rd *rasm.Renderer) {
 
 	w := rd.WidgetState(&rd.Theme.Menu, st)
 	menu.DrawButton(rd, &w, &r, st, n.Corners)
-	n.caption.Present(r, n.Text, n.Icon, w.Text, rasm.AlignLeft)
-	rasm.DrawTree(&n.caption, rd)
+	n.Present(r, w.Text, rasm.AlignLeft)
+	rasm.DrawTree(&n.Text, rd)
 }

@@ -23,7 +23,6 @@ import (
 	"github.com/emad-elsaid/rasm/shell"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/jezek/xgb"
 	"github.com/jezek/xgb/xproto"
 	"github.com/stretchr/testify/require"
@@ -300,7 +299,7 @@ func TestNewWindow(t *testing.T) {
 
 			mk := func(title string) *Window {
 				root := rasm.Init(&column.Column{})
-				root.Add(rasm.Init(&button.Button{Caption: text.Text{Text: title}}))
+				root.Add(rasm.Init(&button.Button{String: title}))
 
 				w, err := NewWindow(title, rasm.NewContext(root), 48, 48)
 				require.NoError(t, err)

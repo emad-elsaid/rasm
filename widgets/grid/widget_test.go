@@ -14,7 +14,7 @@ import (
 func TestGrid_Arrange(t *testing.T) {
 	t.Run("reset columns on redraw", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		g := rasm.Init(&Grid{Columns: 1, Content: []rasm.Widget{&text.Text{Text: "a"}, &text.Text{Text: "b"}}})
+		g := rasm.Init(&Grid{Columns: 1, Content: []rasm.Widget{&text.Text{String: "a"}, &text.Text{String: "b"}}})
 		_, h := rasm.Natural(g, rd)
 		rasm.Arrange(g, 0, 0, 100, h, rd)
 		require.Greater(t, g.ChildBase(1).Y, g.ChildBase(0).Y)
@@ -32,7 +32,7 @@ func TestGrid_Arrange(t *testing.T) {
 	t.Run("Scaled defaults and pixel overrides", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		g := rasm.Init(
-			&Grid{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "a"}), rasm.Init(&text.Text{Text: "b"})}},
+			&Grid{Content: []rasm.Widget{rasm.Init(&text.Text{String: "a"}), rasm.Init(&text.Text{String: "b"})}},
 		)
 		g.SetPaddingUnits(0.25)
 		g.SetSpacingUnits(0.125)
@@ -59,7 +59,7 @@ func TestGrid_Arrange(t *testing.T) {
 		g.SetSpacing(flex.NoGap)
 
 		for range 12 {
-			g.Add(rasm.Init(&text.Text{Text: "x"}))
+			g.Add(rasm.Init(&text.Text{String: "x"}))
 		}
 
 		rasm.Arrange(g, 0, 0, 103, 30, rasm.NewRenderer())
@@ -79,7 +79,7 @@ func TestGrid_Arrange(t *testing.T) {
 		g.SetSpacing(flex.NoGap)
 
 		for range 7 {
-			g.Add(rasm.Init(&text.Text{Text: "x"}))
+			g.Add(rasm.Init(&text.Text{String: "x"}))
 		}
 
 		rasm.Arrange(g, 0, 0, 113.5, 30, rasm.NewRenderer())
@@ -90,10 +90,9 @@ func TestGrid_Arrange(t *testing.T) {
 	g := rasm.Init(&Grid{}) // init sets columns 2
 	require.Equal(t, 2, g.Columns)
 
-	a, b, c := rasm.Init(&text.Text{Text: "a"}), rasm.Init(&text.Text{Text: "b"}), rasm.Init(&text.Text{Text: "c"})
+	a, b, c := &text.Text{String: "a"}, &text.Text{String: "b"}, &text.Text{String: "c"}
 	g.Add(a)
 	g.Add(b)
-
 	g.Add(c)
 
 	rasm.Arrange(g, 0, 0, 100, 90, rd)

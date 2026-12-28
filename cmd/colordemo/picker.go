@@ -36,15 +36,13 @@ func picker(timeout time.Duration, dump string) {
 	menu.Bind(ctx)
 	ctx.SetAnimations(false)
 
-	root.Add(rasm.Init(&text.Text{Text: "Color picker: click the swatch to open the HSV wheel popup"}))
+	root.Add(rasm.Init(&text.Text{String: "Color picker: click the swatch to open the HSV wheel popup"}))
 
 	line := rasm.Init(&row.Row{})
-	sw := rasm.Init(&swatch.Swatch{Color: colors.Color{}})
-
-	sw.Color = [4]float32{0.9, 0.35, 0.1, 0.65}
+	sw := &swatch.Swatch{Color: colors.Color{0.9, 0.35, 0.1, 0.65}}
 	line.Add(sw)
 	line.SetItem(sw, flex.Item{})
-	line.Add(rasm.Init(&text.Text{Text: "swatch with alpha 0.65"}))
+	line.Add(rasm.Init(&text.Text{String: "swatch with alpha 0.65"}))
 	root.Add(line)
 
 	if !host.Supported() {

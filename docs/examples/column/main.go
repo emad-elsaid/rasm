@@ -20,7 +20,7 @@ func main() {
 	// #region column
 	root := rasm.Init(
 		&column.Column{
-			Content: []rasm.Widget{rasm.Init(&text.Text{Text: "First"}), rasm.Init(&text.Text{Text: "Second"})},
+			Content: []rasm.Widget{rasm.Init(&text.Text{String: "First"}), rasm.Init(&text.Text{String: "Second"})},
 		},
 	)
 	// #endregion column
@@ -32,7 +32,7 @@ func alternate() {
 	root := rasm.Init(&column.Column{
 		Spacing: 16,
 		Padding: 12,
-		Content: []rasm.Widget{rasm.Init(&text.Text{Text: "First"}), rasm.Init(&text.Text{Text: "Second"})},
+		Content: []rasm.Widget{rasm.Init(&text.Text{String: "First"}), rasm.Init(&text.Text{String: "Second"})},
 	})
 	// #endregion column-alternate
 	example.Show("column", 360, 160, root)

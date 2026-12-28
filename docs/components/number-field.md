@@ -7,7 +7,7 @@ a number or expression.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `Label` | `string` | Field label. |
+| `Label` | `text.Text` | Field label. |
 | `Value` | `float64` | Initial value. |
 | `Vmin`, `Vmax` | `float64` | Numeric bounds. Set `HasMin` or `HasMax` for a bound of zero. |
 | `Step` | `float64` | Keyboard increment. Use `number.NoStep` to turn off stepping. |

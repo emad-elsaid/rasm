@@ -50,20 +50,20 @@ type Scene struct {
 
 // Build populates root with panels, tabs and scrollable controls.
 func Build(root *column.Column) Scene {
-	p1 := rasm.Init(&panel.Panel{Title: "First Panel"})
+	p1 := rasm.Init(&panel.Panel{Title: text.Text{String: "First Panel"}})
 
 	body := &p1.Body
-	body.Add(rasm.Init(&text.Text{Text: "A label in the first panel"}))
+	body.Add(rasm.Init(&text.Text{String: "A label in the first panel"}))
 
 	tabsWidget := rasm.Init(&tabs.Tabs{})
 
 	tabsWidget.SetItems([]string{"Tab A", "Tab B"})
 
 	pageA := rasm.Init(&column.Column{})
-	pageA.Add(rasm.Init(&text.Text{Text: "page A content"}))
+	pageA.Add(rasm.Init(&text.Text{String: "page A content"}))
 
 	pageB := rasm.Init(&column.Column{})
-	pageB.Add(rasm.Init(&text.Text{Text: "page B content"}))
+	pageB.Add(rasm.Init(&text.Text{String: "page B content"}))
 	tabsWidget.Add(pageA)
 	tabsWidget.Add(pageB)
 	body.Add(tabsWidget)
@@ -74,7 +74,7 @@ func Build(root *column.Column) Scene {
 
 	tall := rasm.Init(&column.Column{})
 	for i := range 6 {
-		tall.Add(rasm.Init(&text.Text{Text: fmt.Sprintf("scroll row %d", i+1)}))
+		tall.Add(rasm.Init(&text.Text{String: fmt.Sprintf("scroll row %d", i+1)}))
 	}
 
 	sc.Add(tall)
@@ -85,10 +85,10 @@ func Build(root *column.Column) Scene {
 	scene.addValues(body)
 	root.Add(p1)
 
-	p2 := rasm.Init(&panel.Panel{Title: "Collapsed"})
+	p2 := rasm.Init(&panel.Panel{Title: text.Text{String: "Collapsed"}})
 
 	p2.Collapsed = true
-	p2.Body.Add(rasm.Init(&text.Text{Text: "hidden body"}))
+	p2.Body.Add(rasm.Init(&text.Text{String: "hidden body"}))
 	root.Add(p2)
 
 	sb := rasm.Init(&scrollbar.Scrollbar{})
@@ -105,13 +105,13 @@ func Build(root *column.Column) Scene {
 }
 
 func (scene *Scene) addButtons(body *panelbody.PanelBody) {
-	btn := rasm.Init(&button.Button{Caption: text.Text{Text: "Button"}})
-	cb := rasm.Init(&checkbox.Checkbox{Label: "Check", Value: 1})
-	tg := rasm.Init(&toggle.Toggle{Label: "Toggle", Value: 1})
+	btn := rasm.Init(&button.Button{String: "Button"})
+	cb := rasm.Init(&checkbox.Checkbox{Label: text.Text{String: "Check"}, Value: 1})
+	tg := rasm.Init(&toggle.Toggle{Label: text.Text{String: "Toggle"}, Value: 1})
 	dec := rasm.Init(&decorator.Decorator{Value: 1})
 	body.Add(rasm.Init(&flex.Flex{Content: []rasm.Widget{btn, cb, tg, dec}}))
 
-	pr := rasm.Init(&progress.Progress{Factor: 0.6, Text: "60%"})
+	pr := rasm.Init(&progress.Progress{Factor: 0.6, String: "60%"})
 	body.Add(pr)
 
 	scene.Button, scene.Check, scene.Toggle = btn, cb, tg
@@ -119,34 +119,14 @@ func (scene *Scene) addButtons(body *panelbody.PanelBody) {
 }
 
 func (scene *Scene) addValues(body *panelbody.PanelBody) {
-	num := rasm.Init(&number.Number{})
-	num.SetMin(0)
-	num.SetMax(100)
+	num := &number.Number{HasMin: true, Vmax: 100, Value: 42, DefaultSet: true}
+	sl := &slider.Slider{Value: 0.4, DefaultSet: true}
+	tx := &textfield.TextField{Text: "Type here"}
+	dd := &dropdown.Dropdown{Items: []string{"Choice"}}
+	sw := &swatch.Swatch{Label: text.Text{String: "Color"}, Color: colors.Color{0.2, 0.5, 0.9, 0.6}}
 
-	num.Value = 42
-
-	sl := rasm.Init(&slider.Slider{})
-	sl.SetMin(0)
-	sl.SetMax(1)
-
-	sl.Value = 0.4
-
-	tx := rasm.Init(&textfield.TextField{})
-
-	tx.Text = "Type here"
-
-	dd := rasm.Init(&dropdown.Dropdown{})
-
-	dd.Items = []string{"Choice"}
-
-	sw := rasm.Init(&swatch.Swatch{Color: colors.Color{}})
-
-	sw.SetLabel("Color")
-
-	sw.Color = [4]float32{0.2, 0.5, 0.9, 0.6}
-
-	body.Add(rasm.Init(&flex.Flex{Content: []rasm.Widget{num, sl, tx, dd}}))
-	body.Add(rasm.Init(&flex.Flex{Content: []rasm.Widget{sw}}))
+	body.Add(&flex.Flex{Content: []rasm.Widget{num, sl, tx, dd}})
+	body.Add(&flex.Flex{Content: []rasm.Widget{sw}})
 
 	scene.Number, scene.Slider, scene.Text = num, sl, tx
 	scene.Dropdown, scene.Swatch = dd, sw

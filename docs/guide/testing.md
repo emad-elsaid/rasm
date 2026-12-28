@@ -119,7 +119,7 @@ It excludes window presentation and pixel readback.
 ```go
 a := app.New()
 window := a.NewWindowWith("test", [2]int{320, 200}, app.Opts{},
-	rasm.Init(&text.Text{Text: "hello"}),
+	rasm.Init(&text.Text{String: "hello"}),
 )
 defer a.Close()
 
@@ -132,7 +132,7 @@ if raster == nil {
 With a manual context:
 
 ```go
-root := &column.Column{Content: []rasm.Widget{&text.Text{Text: "hello"}}}
+root := &column.Column{Content: []rasm.Widget{&text.Text{String: "hello"}}}
 ctx := rasm.NewContext(root)
 defer ctx.Free()
 menu.Bind(ctx)
@@ -152,7 +152,7 @@ Keep a reference to the node, render once so it has a rect, then drive input:
 ```go
 clicked := false
 button := &button.Button{
-    Caption: text.Text{Text: "Go"},
+    String:  "Go",
     OnClick: func() { clicked = true },
 }
 a := app.New()

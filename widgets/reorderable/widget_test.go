@@ -23,7 +23,7 @@ import (
 
 func TestReorderable_Init(t *testing.T) {
 	t.Run("Layout", func(t *testing.T) {
-		row := rasm.Init(&badge.Badge{Text: "A", Tooltip: tooltip.Text("Row A")})
+		row := rasm.Init(&badge.Badge{String: "A", Tooltip: tooltip.Text("Row A")})
 		w := rasm.Init(&Reorderable{Content: []rasm.Widget{row}})
 		s := coretest.New(w, 240, 100)
 
@@ -46,14 +46,14 @@ func TestReorderable_Init(t *testing.T) {
 
 func TestReorderable_Detach(t *testing.T) {
 	w := rasm.Init(
-		&Reorderable{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "A"}), rasm.Init(&text.Text{Text: "B"})}},
+		&Reorderable{Content: []rasm.Widget{rasm.Init(&text.Text{String: "A"}), rasm.Init(&text.Text{String: "B"})}},
 	)
 	s := coretest.New(rasm.Init(&scroll.Scroll{Content: w}), 200, 16)
 
 	defer s.Close()
 
 	ref := func() weak.Pointer[rasm.Base] {
-		row := rasm.Init(&text.Text{Text: "C"})
+		row := rasm.Init(&text.Text{String: "C"})
 		w.Add(row)
 		s.Frame()
 		require.Greater(t, w.H, 16)
@@ -71,9 +71,9 @@ func TestReorderable_Detach(t *testing.T) {
 
 func TestReorderable_Move(t *testing.T) {
 	t.Run("nested content moves without changing committed geometry", func(t *testing.T) {
-		a := rasm.Init(&text.Text{Text: "First"})
+		a := rasm.Init(&text.Text{String: "First"})
 		row := rasm.Init(&column.Column{Content: []rasm.Widget{a}})
-		w := rasm.Init(&Reorderable{Content: []rasm.Widget{row, rasm.Init(&text.Text{Text: "Last"})}})
+		w := rasm.Init(&Reorderable{Content: []rasm.Widget{row, rasm.Init(&text.Text{String: "Last"})}})
 		s := coretest.New(w, 240, 100)
 
 		defer s.Close()
@@ -114,11 +114,11 @@ func TestReorderable_Release(t *testing.T) {
 		t.Run(action, func(t *testing.T) {
 			var moves [][2]int
 
-			first := rasm.Init(&checkbox.Checkbox{Label: "Bevel", Value: 1})
-			last := rasm.Init(&text.Text{Text: "Smooth"})
+			first := rasm.Init(&checkbox.Checkbox{Label: text.Text{String: "Bevel"}, Value: 1})
+			last := rasm.Init(&text.Text{String: "Smooth"})
 			w := rasm.Init(&Reorderable{
 				OnMove:  func(from, to int) { moves = append(moves, [2]int{from, to}) },
-				Content: []rasm.Widget{first, rasm.Init(&text.Text{Text: "Mirror"}), last},
+				Content: []rasm.Widget{first, rasm.Init(&text.Text{String: "Mirror"}), last},
 			})
 			s := coretest.New(w, 320, 180)
 

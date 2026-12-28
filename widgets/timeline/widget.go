@@ -22,7 +22,7 @@ type Event struct {
 	Start, Duration float64
 	Track           int
 	Label           string
-	Color           [4]uint8
+	Color           colors.Color
 	Child           rasm.Widget // Optional interactive content in place of the marker.
 }
 
@@ -248,11 +248,11 @@ func (w *Timeline) DrawTree(rd *rasm.Renderer) {
 		}
 
 		color := e.Color
-		if color == [4]uint8{} {
-			color = rd.Theme.Selection
+		if color == (colors.Color{}) {
+			color = colors.RGBA(rd.Theme.Selection)
 		}
 
-		rd.Fill(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), color)
+		rd.FillF(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), color)
 
 		if e.Child == nil && e.Label != "" && r.Dx() > rd.Unit() {
 			rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())

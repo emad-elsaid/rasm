@@ -847,14 +847,14 @@ func TestTextField_Draw(t *testing.T) {
 		n.SetPlaceholder("Search")
 		n.SetMask("*")
 		require.NotEqual(t, empty, draw())
-		require.Equal(t, "Search", caption.Text)
+		require.Equal(t, "Search", caption.String)
 
 		n.SetTextValue("secret")
 
 		masked := draw()
 
 		require.NotEqual(t, empty, masked)
-		require.Equal(t, "******", caption.Text)
+		require.Equal(t, "******", caption.String)
 		n.SetMask("")
 		n.SetTextValue("******")
 		require.Equal(t, masked, draw())
@@ -863,7 +863,7 @@ func TestTextField_Draw(t *testing.T) {
 		n.SetMask("*")
 		n.Activate()
 		require.NotEqual(t, empty, draw())
-		require.Empty(t, caption.Text)
+		require.Empty(t, caption.String)
 		require.Equal(t, '*', n.Edit.Mask)
 	})
 }

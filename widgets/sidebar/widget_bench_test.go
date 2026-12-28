@@ -17,7 +17,10 @@ func BenchmarkWidget(b *testing.B) {
 			&Sidebar{
 				Content: []rasm.Widget{
 					rasm.Init(
-						&panel.Panel{Title: "Scene", Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Scene"})}},
+						&panel.Panel{
+							Title:   text.Text{String: "Scene"},
+							Content: []rasm.Widget{rasm.Init(&text.Text{String: "Scene"})},
+						},
 					),
 				},
 			},

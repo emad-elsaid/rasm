@@ -8,6 +8,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -111,7 +112,7 @@ func TestRangeSlider_Drag(t *testing.T) {
 		var changes [][2]float64
 
 		w := rasm.Init(&RangeSlider{
-			Label:    "Frames",
+			Label:    text.Text{String: "Frames"},
 			Low:      8,
 			High:     2,
 			Max:      10,

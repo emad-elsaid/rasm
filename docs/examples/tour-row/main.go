@@ -19,9 +19,9 @@ func main() {
 	actions := rasm.Init(&row.Row{
 		Items: []flex.Item{{}},
 		Content: []rasm.Widget{
-			rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}, OnClick: func() {}}),
-			rasm.Init(&checkbox.Checkbox{Label: "Visible", Value: 1}),
-			rasm.Init(&toggle.Toggle{Label: "Enabled", Value: 1}),
+			rasm.Init(&button.Button{String: "Save", OnClick: func() {}}),
+			rasm.Init(&checkbox.Checkbox{Label: text.Text{String: "Visible"}, Value: 1}),
+			rasm.Init(&toggle.Toggle{Label: text.Text{String: "Enabled"}, Value: 1}),
 		},
 	})
 	// #endregion tour-row

@@ -33,7 +33,7 @@ const NoStep = -1
 type Number struct {
 	rasm.Base
 	tooltip.Support
-	caption, valueCaption text.Text
+	valueCaption text.Text
 	Field
 	Hot      int
 	Selected bool
@@ -47,7 +47,8 @@ type Field struct {
 	Edit     *editing.Editor
 	rasm.Binding
 	rasm.ChangeHook
-	Label, Suffix  string
+	Label          text.Text
+	Suffix         string
 	Value, Defval  float64
 	Vmin, Vmax     float64
 	HasMin, HasMax bool
@@ -90,7 +91,7 @@ func (w *Number) Init() {
 	}
 
 	rasm.InitBase(w, &w.Field)
-	w.caption.Decorate()
+	w.Label.Decorate()
 	w.valueCaption.Decorate()
 
 	w.Hot = -1
@@ -106,7 +107,7 @@ func (*Number) ChildCount() int {
 func (w *Number) Child(i int) rasm.Widget {
 	switch i {
 	case 0:
-		return &w.caption
+		return &w.Label
 	case 1:
 		return &w.valueCaption
 	}
@@ -728,8 +729,8 @@ func (w *Number) Leave() int {
 // Measure includes the label and formatted value in the preferred width.
 func (w *Field) Measure(rd *rasm.Renderer) (width, height float32) {
 	tw := text.PlainWidth(rd, w.Display())
-	if w.Label != "" {
-		tw += text.PlainWidth(rd, w.Label) + text.PlainWidth(rd, ": ")
+	if w.Label.Visible() && w.Label.String != "" {
+		tw += w.Label.Width(rd, w.Label.String) + text.PlainWidth(rd, ": ")
 	}
 
 	return max(tw+2*rd.LayoutUnit(), 5*rd.LayoutUnit()), rd.LayoutUnit()
@@ -737,14 +738,14 @@ func (w *Field) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange fits the captions to the control.
 func (w *Number) Arrange(rd *rasm.Renderer) {
-	w.caption.Fit(rd)
+	w.Label.Fit(rd)
 	w.valueCaption.Fit(rd)
 }
 
 // Draw paints the numeric field and its editing or display text.
 func (w *Number) Draw(rd *rasm.Renderer) {
 	if w.Edit != nil {
-		w.caption.Clear()
+		w.Label.HideCaption()
 		w.valueCaption.Clear()
 		w.DrawEditing(rd)
 
@@ -756,7 +757,7 @@ func (w *Number) Draw(rd *rasm.Renderer) {
 
 	ink := drawBackground(rd, r, w.Hot, w.Corners, st)
 	Inset(&r)
-	text.Pair(rd, r, &w.caption, &w.valueCaption, w.Label, w.Display(), ink)
+	text.Pair(rd, r, &w.Label, &w.valueCaption, w.Display(), ink)
 }
 
 // SetMin sets the lower bound when the field exists.
@@ -980,15 +981,7 @@ func (w *Number) endMulti(restore bool) {
 
 // LabelValue returns the control's label.
 func (w *Field) LabelValue() string {
-	return w.Label
-}
-
-// SetLabel sets the control's label.
-func (w *Field) SetLabel(s string) {
-	w.Label = s
-
-	w.OwnerBase().Relayout()
-	w.OwnerBase().Invalidate()
+	return w.Label.String
 }
 
 // updateOrigin restarts the drag when precision changes.

@@ -73,10 +73,10 @@ func newEditor() *editor {
 		Areas: []*area.Area{first},
 	})
 	e.message = rasm.Init(
-		&text.Text{HasColorText: true, ColorText: (colors.Color{1, .65, .3, 1}).Bytes(), Icon: icons.Error()},
+		&text.Text{Color: &colors.Color{1, .65, .3, 1}, Icon: icons.Error()},
 	)
 	e.discard = rasm.Init(
-		&button.Button{Caption: text.Text{Text: "Discard all and quit"}, OnClick: func() { e.app.Close() }},
+		&button.Button{String: "Discard all and quit", OnClick: func() { e.app.Close() }},
 	)
 	e.notice = rasm.Init(&row.Row{
 		Items:   []flex.Item{flex.Portion(1), {}, {}},
@@ -155,7 +155,9 @@ func (e *editor) warn(msg string, quit bool) {
 }
 
 func tool(icon icons.Icon, desc string, click func()) *button.Button {
-	return rasm.Init(&button.Button{Icon: icon, Flat: true, Tooltip: tooltip.Text(desc), OnClick: click})
+	return rasm.Init(
+		&button.Button{Icon: icon, Flat: true, Tooltip: tooltip.Text(desc), OnClick: click},
+	)
 }
 
 func (e *editor) addPane(a *area.Area) {
@@ -180,8 +182,8 @@ func (e *editor) addPane(a *area.Area) {
 
 	header := e.paneHeader(p)
 
-	p.status = rasm.Init(&text.Text{HasColorText: true, ColorText: (colors.Color{.5, .76, 1, 1}).Bytes(), Bold: true})
-	p.info = rasm.Init(&text.Text{HasColorText: true, ColorText: (colors.Color{.72, .74, .79, 1}).Bytes()})
+	p.status = rasm.Init(&text.Text{Color: &colors.Color{.5, .76, 1, 1}, Bold: true})
+	p.info = rasm.Init(&text.Text{Color: &colors.Color{.72, .74, .79, 1}})
 
 	footer := rasm.Init(
 		&areaheader.Areaheader{Content: []rasm.Widget{p.status, rasm.Init(&separator.Separator{Factor: 1.0}), p.info}},
@@ -204,8 +206,7 @@ func (e *editor) paneHeader(p *pane) *areaheader.Areaheader {
 		}
 	}
 	file := rasm.Init(&menubutton.Menubutton{
-		Text: "File",
-		Items: []menu.Item{
+		String: "File", Icon: icons.Text(), Items: []menu.Item{
 			{Text: "New", Icon: icons.FileNew(), Shortcut: "Ctrl N", OnClick: func() { e.blank(p) }},
 			{Text: "Open…", Icon: icons.FileFolder(), Shortcut: "Ctrl O", OnClick: open},
 			menu.Separator(),
@@ -216,10 +217,11 @@ func (e *editor) paneHeader(p *pane) *areaheader.Areaheader {
 			{Text: "Split Top and Bottom", Icon: icons.SplitHorizontal(), OnClick: horizontal},
 			{Text: "Join into Neighbor", Icon: icons.AreaJoin(), OnClick: join},
 		},
-		Icon: icons.Text(),
 	})
 
-	p.title = rasm.Init(&button.Button{Icon: icons.DownArrowHlt(), OnClick: func() { e.showDocuments(p) }})
+	p.title = rasm.Init(
+		&button.Button{Icon: icons.DownArrowHlt(), OnClick: func() { e.showDocuments(p) }},
+	)
 
 	return rasm.Init(&areaheader.Areaheader{
 		Content: []rasm.Widget{

@@ -55,7 +55,7 @@ func (p *resizingPane) Init() {
 
 func TestSplit_Init(t *testing.T) {
 	t.Run("Initialization inputs yield to live children", func(t *testing.T) {
-		left, right := &text.Text{Text: "A"}, &text.Text{Text: "B"}
+		left, right := &text.Text{String: "A"}, &text.Text{String: "B"}
 		w := Split{Left: left, Right: right, Resizable: true}
 		w.Init()
 
@@ -87,7 +87,7 @@ func TestSplit_Init(t *testing.T) {
 
 		require.False(t, w.Add(w.Divider()))
 
-		left, right := rasm.Init(&text.Text{Text: "A"}), rasm.Init(&text.Text{Text: "B"})
+		left, right := rasm.Init(&text.Text{String: "A"}), rasm.Init(&text.Text{String: "B"})
 		w.Add(left)
 		w.Add(right)
 		require.Same(t, left, w.Child(0))
@@ -113,8 +113,8 @@ func TestSplit_Init(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			w := Split{InitialRatio: tc.initial}
 			w.Init()
-			w.Add(rasm.Init(&text.Text{Text: "A"}))
-			w.Add(rasm.Init(&text.Text{Text: "B"}))
+			w.Add(rasm.Init(&text.Text{String: "A"}))
+			w.Add(rasm.Init(&text.Text{String: "B"}))
 			w.Init()
 
 			s := coretest.New(&w, 408, 100)
@@ -128,7 +128,7 @@ func TestSplit_Init(t *testing.T) {
 	}
 
 	t.Run("initial controls", func(t *testing.T) {
-		left, right := rasm.Init(&text.Text{Text: "l"}), rasm.Init(&text.Text{Text: "r"})
+		left, right := rasm.Init(&text.Text{String: "l"}), rasm.Init(&text.Text{String: "r"})
 		w := rasm.Init(&Split{Left: left, Right: right, InitialRatio: 0.3})
 		require.Equal(t, "split", w.Type())
 		require.InDelta(t, 0.3, w.Factor(), 1e-6)
@@ -138,7 +138,7 @@ func TestSplit_Init(t *testing.T) {
 		require.InDelta(t, 0.8, w.Item(left).Grow, 1e-6)
 		require.InDelta(t, 0.2, w.Item(right).Grow, 1e-6)
 
-		left2, right2 := rasm.Init(&text.Text{Text: "l"}), rasm.Init(&text.Text{Text: "r"})
+		left2, right2 := rasm.Init(&text.Text{String: "l"}), rasm.Init(&text.Text{String: "r"})
 		sp2 := rasm.Init(&Split{Left: left2, Right: right2})
 		require.InDelta(t, 0.4, sp2.Item(left2).Grow, 1e-6)
 	})
@@ -174,7 +174,7 @@ func TestSplit_InitFor(t *testing.T) {
 		require.True(t, root.Add(ui))
 		require.Equal(t, 1, ui.inits)
 		require.Same(t, ui, ui.Widget())
-		require.Same(t, &ui.Left.Caption, ui.Left.Child(0))
+		require.Same(t, &ui.Left.Text, ui.Left.Child(0))
 
 		require.False(t, root.Add(&ui.Left))
 		require.False(t, ui.Flex.AddAt(&text.Text{}, 1))
@@ -207,8 +207,8 @@ func TestSplit_InitFor(t *testing.T) {
 
 	ui := editor{
 		InitialRatio: 0.6, Padding: 4,
-		Left:  button.Button{Caption: text.Text{Text: "Previous"}},
-		Right: button.Button{Caption: text.Text{Text: "Next"}},
+		Left:  button.Button{String: "Previous"},
+		Right: button.Button{String: "Next"},
 	}
 	ui.Init()
 
@@ -220,7 +220,7 @@ func TestSplit_InitFor(t *testing.T) {
 	require.Same(t, &ui, ui.Right.ParentWidget())
 	require.Equal(t, "Previous", ui.Left.DisplayText())
 	require.Equal(t, "Next", ui.Right.DisplayText())
-	require.False(t, ui.ReplacePane(&ui.Left, rasm.Init(&text.Text{Text: "Other"})))
+	require.False(t, ui.ReplacePane(&ui.Left, rasm.Init(&text.Text{String: "Other"})))
 	require.Equal(t, 2, ui.ChildCount())
 	require.Nil(t, ui.Divider())
 	require.Equal(t, 4, ui.Left.X)
@@ -332,8 +332,8 @@ func TestSplit_SetResizable(t *testing.T) {
 
 	t.Run("Host removes the divider during drag cancellation", func(t *testing.T) {
 		w := rasm.Init(&Split{
-			Left:         rasm.Init(&text.Text{Text: "A"}),
-			Right:        rasm.Init(&text.Text{Text: "B"}),
+			Left:         rasm.Init(&text.Text{String: "A"}),
+			Right:        rasm.Init(&text.Text{String: "B"}),
 			Resizable:    true,
 			InitialRatio: 0.5,
 		})
@@ -363,7 +363,7 @@ func TestSplit_SetResizable(t *testing.T) {
 	})
 
 	t.Run("Explicit unit spacing survives toggling", func(t *testing.T) {
-		left, right := rasm.Init(&text.Text{Text: "A"}), rasm.Init(&text.Text{Text: "B"})
+		left, right := rasm.Init(&text.Text{String: "A"}), rasm.Init(&text.Text{String: "B"})
 		w := rasm.Init(&Split{Left: left, Right: right})
 		w.SetSpacingUnits(2)
 
@@ -379,8 +379,8 @@ func TestSplit_SetResizable(t *testing.T) {
 
 	t.Run("Detached split forgets a drag before remount", func(t *testing.T) {
 		w := rasm.Init(&Split{
-			Left:         rasm.Init(&text.Text{Text: "A"}),
-			Right:        rasm.Init(&text.Text{Text: "B"}),
+			Left:         rasm.Init(&text.Text{String: "A"}),
+			Right:        rasm.Init(&text.Text{String: "B"}),
 			Resizable:    true,
 			InitialRatio: 0.5,
 		})
@@ -403,7 +403,7 @@ func TestSplit_SetResizable(t *testing.T) {
 	})
 
 	t.Run("Cancel the grabbed divider before removing it", func(t *testing.T) {
-		left, right := rasm.Init(&text.Text{Text: "A"}), rasm.Init(&text.Text{Text: "B"})
+		left, right := rasm.Init(&text.Text{String: "A"}), rasm.Init(&text.Text{String: "B"})
 		w := rasm.Init(&Split{Left: left, Right: right, Resizable: true, Spacing: 10})
 		w.SetSplit(0.5)
 
@@ -479,8 +479,8 @@ func TestSplit_Add(t *testing.T) {
 		})
 	}
 
-	w := rasm.Init(&Split{Left: &text.Text{Text: "A"}, Right: &text.Text{Text: "B"}, Resizable: true})
-	extra := &text.Text{Text: "C"}
+	w := rasm.Init(&Split{Left: &text.Text{String: "A"}, Right: &text.Text{String: "B"}, Resizable: true})
+	extra := &text.Text{String: "C"}
 	parent := rasm.Init(&column.Column{Content: []rasm.Widget{extra}})
 	require.False(t, w.Add(extra))
 	require.False(t, w.AddAt(extra, 0))
@@ -571,7 +571,7 @@ func TestSplit_Detach(t *testing.T) {
 
 	for _, action := range []string{"remove", "replace"} {
 		t.Run(action+" while dragging", func(t *testing.T) {
-			left, right := rasm.Init(&text.Text{Text: "A"}), rasm.Init(&text.Text{Text: "B"})
+			left, right := rasm.Init(&text.Text{String: "A"}), rasm.Init(&text.Text{String: "B"})
 			w := rasm.Init(&Split{Left: left, Right: right, Resizable: true, InitialRatio: 0.5})
 			s := coretest.New(w, 1010, 100)
 
@@ -588,7 +588,7 @@ func TestSplit_Detach(t *testing.T) {
 			} else {
 				require.False(t, w.ReplacePane(right, w))
 				require.InDelta(t, 0.6, w.Factor(), 1e-6)
-				require.True(t, w.ReplacePane(right, rasm.Init(&text.Text{Text: "C"})))
+				require.True(t, w.ReplacePane(right, rasm.Init(&text.Text{String: "C"})))
 			}
 
 			require.Nil(t, s.Ctx.Grab)
@@ -733,7 +733,7 @@ func TestSplit_ReplacePane(t *testing.T) {
 	}
 
 	t.Run("Replacing a sibling preserves a borrowed pane and its share", func(t *testing.T) {
-		left, right := &text.Text{Text: "A"}, &text.Text{Text: "B"}
+		left, right := &text.Text{String: "A"}, &text.Text{String: "B"}
 		w := rasm.Init(&Split{Left: left, Right: right, Resizable: true})
 		w.SetItem(left, flex.Portion(3))
 		w.SetItem(right, flex.Portion(1))
@@ -744,7 +744,7 @@ func TestSplit_ReplacePane(t *testing.T) {
 		s.Ctx.Popups.Open(rasm.Init(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: &left.Base}), w, nil)
 		s.Frame()
 
-		next := &text.Text{Text: "C"}
+		next := &text.Text{String: "C"}
 		require.True(t, w.ReplacePane(right, next))
 		require.Same(t, s.Ctx.Popups.At(0), left.Parent())
 		require.Same(t, next, w.Child(2))
@@ -758,7 +758,7 @@ func TestSplit_ReplacePane(t *testing.T) {
 	})
 
 	t.Run("The standalone owner replaces an unbound pane in its logical slot", func(t *testing.T) {
-		left, right := &text.Text{Text: "A"}, &text.Text{Text: "B"}
+		left, right := &text.Text{String: "A"}, &text.Text{String: "B"}
 		w := &Split{Left: left, Right: right, Resizable: true}
 		root := rasm.Init(&column.Column{Content: []rasm.Widget{w}})
 		s := coretest.New(root, 410, 100)
@@ -778,7 +778,7 @@ func TestSplit_ReplacePane(t *testing.T) {
 		next := &button.Button{}
 		require.True(t, w.ReplacePane(left, next))
 		require.Zero(t, s.Ctx.Popups.Len())
-		require.Same(t, next, next.Caption.ParentWidget())
+		require.Same(t, next, next.Text.ParentWidget())
 		require.True(t, root.Add(left))
 		s.Frame()
 		require.Equal(t, []rasm.Widget{next, w.Divider(), right}, slices.Collect(w.Children()))
@@ -787,7 +787,7 @@ func TestSplit_ReplacePane(t *testing.T) {
 	})
 
 	t.Run("Replace a focused pane", func(t *testing.T) {
-		left, right := rasm.Init(&textfield.TextField{Text: "Edit"}), rasm.Init(&text.Text{Text: "B"})
+		left, right := rasm.Init(&textfield.TextField{Text: "Edit"}), rasm.Init(&text.Text{String: "B"})
 		w := rasm.Init(&Split{Left: left, Right: right, Resizable: true, Spacing: 10})
 		w.SetSplit(0.3)
 
@@ -797,7 +797,7 @@ func TestSplit_ReplacePane(t *testing.T) {
 		s.Click(10, 10, 0)
 		require.Same(t, &left.Base, s.Focus())
 
-		replacement := rasm.Init(&text.Text{Text: "C"})
+		replacement := rasm.Init(&text.Text{String: "C"})
 		require.True(t, w.ReplacePane(left, replacement))
 		require.Nil(t, s.Focus())
 		require.Nil(t, left.Parent())
@@ -817,8 +817,8 @@ func TestSplit_ReplacePane(t *testing.T) {
 
 func TestSplit_Arrange(t *testing.T) {
 	t.Run("Resizable changes move the next flex child in the same frame", func(t *testing.T) {
-		w := rasm.Init(&Split{Left: rasm.Init(&text.Text{Text: "A"}), Right: rasm.Init(&text.Text{Text: "B"})})
-		next := rasm.Init(&text.Text{Text: "C"})
+		w := rasm.Init(&Split{Left: rasm.Init(&text.Text{String: "A"}), Right: rasm.Init(&text.Text{String: "B"})})
+		next := rasm.Init(&text.Text{String: "C"})
 		s := coretest.New(rasm.Init(&flex.Flex{Content: []rasm.Widget{w, next}}), 410, 100)
 
 		defer s.Close()
@@ -841,7 +841,7 @@ func TestSplit_Arrange(t *testing.T) {
 	})
 
 	t.Run("Host removes the divider as the gap disappears", func(t *testing.T) {
-		left, right := rasm.Init(&text.Text{Text: "A"}), rasm.Init(&text.Text{Text: "B"})
+		left, right := rasm.Init(&text.Text{String: "A"}), rasm.Init(&text.Text{String: "B"})
 		w := rasm.Init(&Split{Left: left, Right: right, Resizable: true, InitialRatio: 0.5})
 		s := coretest.New(w, 410, 100)
 
@@ -856,7 +856,7 @@ func TestSplit_Arrange(t *testing.T) {
 	})
 
 	t.Run("Short divider stays inside the row", func(t *testing.T) {
-		left, right := rasm.Init(&text.Text{Text: "A"}), rasm.Init(&text.Text{Text: "B"})
+		left, right := rasm.Init(&text.Text{String: "A"}), rasm.Init(&text.Text{String: "B"})
 		w := rasm.Init(&Split{Left: left, Right: right, Resizable: true})
 		s := coretest.New(
 			rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{}), w, rasm.Init(&text.Text{})}}),
@@ -898,7 +898,7 @@ func TestSplit_Resize(t *testing.T) {
 	})
 
 	t.Run("Swipe on disabled divider scrolls parent", func(t *testing.T) {
-		left, right := rasm.Init(&text.Text{Text: "A"}), rasm.Init(&text.Text{Text: "B"})
+		left, right := rasm.Init(&text.Text{String: "A"}), rasm.Init(&text.Text{String: "B"})
 		w := rasm.Init(&Split{Left: left, Right: right, Resizable: true, Disabled: true})
 		w.SetGeometry(rasm.Geom{Reqh: 800})
 
@@ -915,7 +915,7 @@ func TestSplit_Resize(t *testing.T) {
 		require.Positive(t, parent.Scroll)
 	})
 	t.Run("Narrow pane follows the pointer", func(t *testing.T) {
-		left, right := rasm.Init(&text.Text{Text: "A"}), rasm.Init(&text.Text{Text: "B"})
+		left, right := rasm.Init(&text.Text{String: "A"}), rasm.Init(&text.Text{String: "B"})
 		w := rasm.Init(&Split{Left: left, Right: right, Resizable: true, InitialRatio: 0.2})
 		s := coretest.New(w, 400, 100)
 
@@ -931,7 +931,7 @@ func TestSplit_Resize(t *testing.T) {
 		require.Equal(t, start-6, left.W)
 	})
 	t.Run("Touch scroll outside divider", func(t *testing.T) {
-		left, right := rasm.Init(&text.Text{Text: "A"}), rasm.Init(&text.Text{Text: "B"})
+		left, right := rasm.Init(&text.Text{String: "A"}), rasm.Init(&text.Text{String: "B"})
 		w := rasm.Init(&Split{Left: left, Right: right, Resizable: true, Events: true})
 		w.SetGeometry(rasm.Geom{Reqh: 800})
 
@@ -949,7 +949,7 @@ func TestSplit_Resize(t *testing.T) {
 	})
 
 	t.Run("Touch", func(t *testing.T) {
-		left, right := rasm.Init(&text.Text{Text: "A"}), rasm.Init(&text.Text{Text: "B"})
+		left, right := rasm.Init(&text.Text{String: "A"}), rasm.Init(&text.Text{String: "B"})
 		w := rasm.Init(&Split{Left: left, Right: right, Resizable: true, InitialRatio: 0.5, Spacing: 10})
 		s := coretest.New(w, 1010, 100)
 
@@ -962,7 +962,7 @@ func TestSplit_Resize(t *testing.T) {
 	})
 
 	t.Run("Only the handle resizes, cancels and resets", func(t *testing.T) {
-		left, right := rasm.Init(&text.Text{Text: "A"}), rasm.Init(&text.Text{Text: "B"})
+		left, right := rasm.Init(&text.Text{String: "A"}), rasm.Init(&text.Text{String: "B"})
 		w := rasm.Init(&Split{Left: left, Right: right, Resizable: true, InitialRatio: 0.5, Spacing: 10, Events: true})
 		s := coretest.New(w, 1010, 100)
 
@@ -1005,7 +1005,7 @@ func TestSplit_Factor(t *testing.T) {
 		require.InDelta(t, 0.75, w.Factor(), 1e-6)
 	})
 
-	left, right := &text.Text{Text: "left"}, &text.Text{Text: "right"}
+	left, right := &text.Text{String: "left"}, &text.Text{String: "right"}
 	w := rasm.Init(&Split{Left: left, Right: right})
 	w.SetItem(left, flex.Portion(3))
 	w.SetItem(right, flex.Portion(1))
@@ -1018,7 +1018,7 @@ func TestSplit_Factor(t *testing.T) {
 
 func TestSplit_SetSplit(t *testing.T) {
 	t.Run("Sole pane expands and later rules win", func(t *testing.T) {
-		a, b := rasm.Init(&text.Text{Text: "A"}), rasm.Init(&text.Text{Text: "B"})
+		a, b := rasm.Init(&text.Text{String: "A"}), rasm.Init(&text.Text{String: "B"})
 		w := rasm.Init(&Split{Left: a, Right: b, Resizable: true, InitialRatio: CollapseLeft, Spacing: 10})
 		s := coretest.New(w, 400, 100)
 
@@ -1034,7 +1034,7 @@ func TestSplit_SetSplit(t *testing.T) {
 		require.InDelta(t, 0.75, w.Factor(), 1e-6)
 	})
 	t.Run("Explicit weights replace pending ratio", func(t *testing.T) {
-		a, b := rasm.Init(&text.Text{Text: "A"}), rasm.Init(&text.Text{Text: "B"})
+		a, b := rasm.Init(&text.Text{String: "A"}), rasm.Init(&text.Text{String: "B"})
 		w := rasm.Init(&Split{Left: a, Right: b, Resizable: true})
 		s := coretest.New(w, 400, 100)
 
@@ -1051,7 +1051,7 @@ func TestSplit_SetSplit(t *testing.T) {
 
 	for _, side := range []string{"left", "right"} {
 		t.Run("Replace "+side, func(t *testing.T) {
-			a, b := rasm.Init(&text.Text{Text: "A"}), rasm.Init(&text.Text{Text: "B"})
+			a, b := rasm.Init(&text.Text{String: "A"}), rasm.Init(&text.Text{String: "B"})
 			w := rasm.Init(&Split{Left: a, Right: b, Resizable: true, Spacing: 10})
 			s := coretest.New(w, 400, 100)
 
@@ -1084,7 +1084,7 @@ func TestSplit_SetSplit(t *testing.T) {
 	}
 
 	t.Run("collapsed pane does not set height or join corners", func(t *testing.T) {
-		a, b := rasm.Init(&text.Text{Text: "A"}), rasm.Init(&text.Text{Text: "B"})
+		a, b := rasm.Init(&text.Text{String: "A"}), rasm.Init(&text.Text{String: "B"})
 		a.SetGeometry(rasm.Geom{Reqh: 75})
 		b.SetGeometry(rasm.Geom{Reqh: 20})
 
@@ -1105,7 +1105,7 @@ func TestSplit_SetSplit(t *testing.T) {
 		require.Equal(t, 44, a.W)
 	})
 	t.Run("Endpoints collapse the opposite pane", func(t *testing.T) {
-		left, right := rasm.Init(&text.Text{Text: "left"}), rasm.Init(&text.Text{Text: "right"})
+		left, right := rasm.Init(&text.Text{String: "left"}), rasm.Init(&text.Text{String: "right"})
 		w := rasm.Init(&Split{Left: left, Right: right})
 		rd := rasm.NewRenderer()
 
@@ -1125,7 +1125,7 @@ func TestSplit_SetSplit(t *testing.T) {
 		}
 	})
 
-	left, right := rasm.Init(&text.Text{Text: "left"}), rasm.Init(&text.Text{Text: "right"})
+	left, right := rasm.Init(&text.Text{String: "left"}), rasm.Init(&text.Text{String: "right"})
 	w := rasm.Init(&Split{Left: left, Right: right, InitialRatio: 0.25})
 	require.InDelta(t, float32(0.25), w.Item(left).Grow, 0)
 	require.InDelta(t, float32(0.75), w.Item(right).Grow, 0)

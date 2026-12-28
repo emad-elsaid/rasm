@@ -15,10 +15,10 @@ import (
 
 func main() {
 	// #region popover-panel
-	grid := rasm.Init(&checkbox.Checkbox{Label: "Show grid", Value: 1})
-	owner := rasm.Init(&popover.Popover{Text: "Display", Content: []rasm.Widget{grid}})
+	grid := rasm.Init(&checkbox.Checkbox{Label: text.Text{String: "Show grid"}, Value: 1})
+	owner := rasm.Init(&popover.Popover{String: "Display", Content: []rasm.Widget{grid}})
 	shortcut := rasm.Init(&button.Button{
-		Caption: text.Text{Text: "Grid settings"},
+		String: "Grid settings",
 		OnClick: func() {
 			body := popover.Body(owner)
 			panel := rasm.Init(&popoverpanel.PopoverPanel{Owner: &owner.Base, Body: &body.Base})

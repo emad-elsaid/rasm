@@ -6,8 +6,8 @@ Click the swatch to open a color picker and adjust the color and opacity.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `Label` | `string` | Visible label. |
-| `Color` | `[4]float32` | Red, green, blue, and alpha values. Use `colors.Color3(r, g, b)` for an opaque color. |
+| `Label` | `text.Text` | Visible label. |
+| `Color` | `colors.Color` | Red, green, blue, and alpha values. Use `colors.Color3(r, g, b)` for an opaque color. |
 | `Square` | `bool` | Use a square picker instead of the wheel. |
 | `NoAlpha` | `bool` | Hides alpha controls. |
 | `OnChange` | `func(colors.Color)` | Called when the color changes. |

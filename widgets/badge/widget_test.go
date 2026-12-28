@@ -9,31 +9,38 @@ import (
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/column"
-	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 	"github.com/stretchr/testify/require"
 )
 
-func rgb(c colors.Color) uint32 {
-	r := uint32(c[0]*255 + 0.5)
-	g := uint32(c[1]*255 + 0.5)
-	b := uint32(c[2]*255 + 0.5)
-
-	return r<<16 | g<<8 | b
+func rgb(c [4]uint8) uint32 {
+	return uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
 }
 
 func TestBadge_SetBG(t *testing.T) {
-	b := rasm.Init(&badge.Badge{Text: "ready"})
-	bg := [4]float32{2, 0, 0, 1}
+	b := rasm.Init(&badge.Badge{})
+	bg := &colors.Color{2, 0, 0, 1}
 	b.SetBG(bg)
-	require.True(t, b.HasBG)
 	require.Equal(t, bg, b.BG)
 
-	b.SetBG([4]float32{})
-	require.False(t, b.HasBG)
+	rd := rasm.NewRenderer()
+
+	b.W, b.H = 40, 20
+
+	r := coretest.Frame(rd, b.W, b.H)
+	before := coretest.Pixel(r, 20, 10)
+
+	b.SetBG(&colors.Color{})
+	b.Draw(rd)
+	require.Equal(t, before, coretest.Pixel(r, 20, 10))
+
+	b.SetBG(nil)
+	b.Draw(rd)
+	require.Equal(t, rgb(rd.Theme.Progress.Item), coretest.Pixel(r, 20, 10))
 }
 
 func TestBadge_Draw(t *testing.T) {
@@ -41,21 +48,14 @@ func TestBadge_Draw(t *testing.T) {
 		accent := colors.Color{0.18, 0.55, 0.32, 1}
 		textColor := colors.Color{0.9, 0.9, 0.85, 1}
 		b := rasm.Init(&badge.Badge{
-			Text:         "ready",
-			Tooltip:      tooltip.Text("last build"),
-			BG:           accent,
-			HasBG:        true,
-			TextColor:    textColor,
-			HasTextColor: true,
+			String: "ready", Color: &textColor,
+			Tooltip: tooltip.Text("last build"),
+			BG:      &accent,
 		})
 		require.NotNil(t, b)
 		require.Equal(t, "badge", b.Type())
 		require.Equal(t, "last build", b.TooltipText())
-		require.IsType(t, &text.Text{}, b.Child(0))
-
-		require.True(t, b.HasTextColor)
-		require.Equal(t, textColor, b.TextColor)
-		require.True(t, b.HasBG)
+		require.Same(t, &b.Text, b.Child(0))
 
 		root := rasm.Init(&column.Column{Content: []rasm.Widget{b}})
 		ctx := rasm.NewContext(root)
@@ -69,15 +69,14 @@ func TestBadge_Draw(t *testing.T) {
 		require.Positive(t, b.W)
 		require.Positive(t, b.H)
 
-		px := func(x, y int) uint32 { return r.Pixels()[y*r.Width()+x] }
-		bg := px(159, 59)
-		got := px(b.X+b.H/4, b.Y+b.H/2)
-		require.Equal(t, rgb(accent), got, "the badge uses the requested color")
+		bg := coretest.Pixel(r, 159, 59)
+		got := coretest.Pixel(r, b.X+b.H/4, b.Y+b.H/2)
+		require.Equal(t, rgb(accent.Bytes()), got, "the badge uses the requested color")
 		require.NotEqual(t, bg, got, "the badge covered the region background")
 
 		before := append([]uint32(nil), r.Pixels()...)
 
-		b.SetTextColorF(colors.Color{1, 0, 0, 1})
+		b.SetColor(colors.Color{1, 0, 0, 1})
 
 		_, drawErr = ctx.Render(r, 160, 60, false)
 		require.NoError(t, drawErr)
@@ -99,8 +98,12 @@ func TestBadge_Draw(t *testing.T) {
 
 	t.Run("BadgeDisabledDimsPill", func(t *testing.T) {
 		accent := colors.Color{0.18, 0.55, 0.32, 1}
-		render := func(disabled bool) (uint32, uint32) {
-			b := rasm.Init(&badge.Badge{Text: "ready", Disabled: disabled, BG: accent, HasBG: true})
+		render := func(disabled bool) (uint32, uint32, uint32) {
+			b := rasm.Init(&badge.Badge{
+				String: "ready", Color: &colors.Color{1, 0, 0, 1},
+				Disabled: disabled,
+				BG:       &accent,
+			})
 			ctx := rasm.NewContext(rasm.Init(&column.Column{Content: []rasm.Widget{b}}))
 
 			defer ctx.Free()
@@ -109,23 +112,28 @@ func TestBadge_Draw(t *testing.T) {
 			_, drawErr := ctx.Render(r, 160, 60, true)
 			require.NoError(t, drawErr)
 
-			px := func(x, y int) uint32 { return r.Pixels()[y*r.Width()+x] }
+			var red uint32
 
-			return px(b.X+b.H/4, b.Y+b.H/2), px(159, 59)
+			for _, px := range r.Pixels() {
+				red = max(red, px>>16&0xff)
+			}
+
+			return coretest.Pixel(r, b.X+b.H/4, b.Y+b.H/2), coretest.Pixel(r, 159, 59), red
 		}
 
-		enabled, _ := render(false)
-		disabled, bg := render(true)
+		enabled, _, red := render(false)
+		disabled, bg, dimRed := render(true)
 		require.NotEqual(t, enabled, disabled, "the disabled pill is dimmed")
 		require.NotEqual(t, bg, disabled, "the disabled pill is still visible")
+		require.Less(t, dimRed, red, "the custom caption color is dimmed")
 	})
 }
 
 func TestBadge_Init(t *testing.T) {
 	t.Run("BadgeSharedOptions", func(t *testing.T) {
-		disabled := rasm.Init(&badge.Badge{Text: "disabled", Disabled: true})
-		hidden := rasm.Init(&badge.Badge{Text: "hidden", Hidden: true})
-		events := rasm.Init(&badge.Badge{Text: "events", Events: true, ViewEvents: true})
+		disabled := rasm.Init(&badge.Badge{Disabled: true})
+		hidden := rasm.Init(&badge.Badge{Hidden: true})
+		events := rasm.Init(&badge.Badge{Events: true, ViewEvents: true})
 
 		require.False(t, disabled.Enabled())
 		require.False(t, hidden.Visible())
@@ -134,7 +142,7 @@ func TestBadge_Init(t *testing.T) {
 	})
 
 	t.Run("BadgeHeightAnimation", func(t *testing.T) {
-		animated := rasm.Init(&badge.Badge{Text: "animated"})
+		animated := rasm.Init(&badge.Badge{})
 		anim.Setter(animated.SetHeight).
 			From(0).
 			To(2).

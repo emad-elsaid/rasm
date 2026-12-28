@@ -15,7 +15,7 @@ import (
 )
 
 func child() *text.Text {
-	c := rasm.Init(&text.Text{Text: "A"})
+	c := rasm.Init(&text.Text{String: "A"})
 	c.SetGeometry(rasm.Geom{Reqw: 20, Reqh: 10})
 
 	return c
@@ -27,7 +27,7 @@ func TestLayout_Arrange(t *testing.T) {
 	t.Run("retained edits match full layout and repaint", func(t *testing.T) {
 		build := func(resolve ResolveItem) *Flex {
 			return rasm.Init(&Flex{DefaultItem: Portion(1), Resolve: resolve, Content: []rasm.Widget{
-				&text.Text{Text: "Order"}, &text.Text{Text: "Pending", Wrap: true}, &text.Text{Text: "Total"},
+				&text.Text{String: "Order"}, &text.Text{String: "Pending", Wrap: true}, &text.Text{String: "Total"},
 			}})
 		}
 		row := build(nil)
@@ -62,7 +62,7 @@ func TestLayout_Arrange(t *testing.T) {
 					f.Move(f.Child(2), 1)
 				case "replace":
 					f.ChildBase(1).Free()
-					f.AddAt(&text.Text{Text: "Paid"}, 1)
+					f.AddAt(&text.Text{String: "Paid"}, 1)
 				case "theme":
 					f.Ctx().SetTheme("light")
 				case "scale":
@@ -77,7 +77,7 @@ func TestLayout_Arrange(t *testing.T) {
 					f.Direction = Column
 					f.Relayout()
 				case "reset":
-					rasm.As[*text.Text](f.Child(1)).Text = "Returned"
+					rasm.As[*text.Text](f.Child(1)).String = "Returned"
 					f.Ctx().MeasureReset()
 				}
 			}

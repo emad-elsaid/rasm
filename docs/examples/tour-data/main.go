@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tree"
 )
 
@@ -41,9 +42,9 @@ func main() {
 	})
 	views := rasm.Init(&row.Row{
 		Content: []rasm.Widget{
-			rasm.Init(&panel.Panel{Title: "List", Content: []rasm.Widget{objects}}),
-			rasm.Init(&panel.Panel{Title: "Outliner", Content: []rasm.Widget{hierarchy}}),
-			rasm.Init(&panel.Panel{Title: "Tiles", Content: []rasm.Widget{grid}}),
+			rasm.Init(&panel.Panel{Title: text.Text{String: "List"}, Content: []rasm.Widget{objects}}),
+			rasm.Init(&panel.Panel{Title: text.Text{String: "Outliner"}, Content: []rasm.Widget{hierarchy}}),
+			rasm.Init(&panel.Panel{Title: text.Text{String: "Tiles"}, Content: []rasm.Widget{grid}}),
 		},
 	})
 	// #endregion tour-data

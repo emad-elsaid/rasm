@@ -145,7 +145,8 @@ func (n *Dropdown) Draw(rd *rasm.Renderer) {
 		s = n.Label + ": " + s
 	}
 
-	n.caption.Present(r, s, n.ItemIcon(i), w.Text, rasm.AlignLeft)
+	n.caption.String, n.caption.Icon = s, n.ItemIcon(i)
+	n.caption.Present(r, w.Text, rasm.AlignLeft)
 }
 
 // Key handles the shared value shortcuts.

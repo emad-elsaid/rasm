@@ -1,7 +1,8 @@
 # Badge
 
-`badge.Badge` displays a compact status pill. The background uses the theme
-accent unless you supply `Color`. Set `TextColor` to override the foreground.
+`badge.Badge` displays `String` inside a status pill. Leave `BG` at `nil`
+for the theme accent or use `&colors.Color{}` for a transparent background.
+Use `Color` for the text color and `SetText("Ready")` to update the status.
 
 ::: example badge
 :::

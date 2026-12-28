@@ -19,11 +19,10 @@ import (
 
 // Checkbox shows a boolean value beside an optional label.
 type Checkbox struct {
-	Label string
 	rasm.Base
 	tooltip.Support
-	caption text.Text
 	Boolean
+	Label text.Text
 }
 
 // Init binds the checkbox at its final address.
@@ -34,7 +33,7 @@ func (b *Checkbox) Init() {
 
 	rasm.InitBase(b, &b.Boolean)
 	b.Configure()
-	b.caption.Decorate()
+	b.Label.Decorate()
 }
 
 // ChildCount reports the number of inline controls.
@@ -45,7 +44,7 @@ func (*Checkbox) ChildCount() int {
 // Child returns the inline control at index i.
 func (b *Checkbox) Child(i int) rasm.Widget {
 	if i == 0 {
-		return &b.caption
+		return &b.Label
 	}
 
 	return nil
@@ -54,8 +53,8 @@ func (b *Checkbox) Child(i int) rasm.Widget {
 // Measure reserves 0.7 units for an unlabeled box.
 func (b *Checkbox) Measure(rd *rasm.Renderer) (width, height float32) {
 	w := 0.7 * rd.LayoutUnit() // the box alone
-	if b.Label != "" {
-		w = rd.LayoutUnit() + text.PlainWidth(rd, b.Label) + rd.LayoutPad()
+	if b.Label.Visible() && b.Label.String != "" {
+		w = rd.LayoutUnit() + b.Label.Width(rd, b.Label.String) + rd.LayoutPad()
 	}
 
 	return w, rd.LayoutUnit()
@@ -63,7 +62,7 @@ func (b *Checkbox) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange fits the caption to the control.
 func (b *Checkbox) Arrange(rd *rasm.Renderer) {
-	b.caption.Fit(rd)
+	b.Label.Fit(rd)
 }
 
 // Draw checks the box for nonzero values and dims disabled text.
@@ -79,7 +78,7 @@ func (b *Checkbox) Draw(rd *rasm.Renderer) {
 	check := rd.Tween("check", float32(scalar.Btof(b.Value != 0)), rd.Theme.Motion.Selection)
 	DrawOption(rd, &w, &r, st, check)
 	// The checkbox already reserved space for the label.
-	b.caption.Plain(r, b.Label, w.Text, rasm.AlignLeft, 0)
+	b.Label.PresentPadded(r, w.Text, rasm.AlignLeft, 0)
 }
 
 // WidgetInfo places the checkbox in the shared toggle drag group.
@@ -397,12 +396,5 @@ func Sweep(owner *rasm.Base, x0, y0, x, y int, apply func(*rasm.Base) bool) bool
 
 // LabelValue returns the control's label.
 func (b *Checkbox) LabelValue() string {
-	return b.Label
-}
-
-// SetLabel sets the control's label.
-func (b *Checkbox) SetLabel(s string) {
-	b.Label = s
-	b.Relayout()
-	b.Invalidate()
+	return b.Label.String
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/slider"
 	"github.com/emad-elsaid/rasm/widgets/split"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -34,7 +35,7 @@ func main() {
 func lampInspector(light *lamp.Lamp) *column.Column {
 	control := func(label string, field *float32, low, high float64) *slider.Slider {
 		return rasm.Init(&slider.Slider{
-			Label: label, Value: float64(*field),
+			Label: text.Text{String: label}, Value: float64(*field),
 			Vmin: low, Vmax: high, HasMax: true, Precision: 2,
 			OnChange: func(v float64) {
 				*field = float32(v)
@@ -47,14 +48,14 @@ func lampInspector(light *lamp.Lamp) *column.Column {
 	return rasm.Init(&column.Column{
 		Content: []rasm.Widget{
 			rasm.Init(&panel.Panel{
-				Title: "Shape",
+				Title: text.Text{String: "Shape"},
 				Content: []rasm.Widget{
 					control("Size", &light.Size, .5, 1.25),
 					control("Height", &light.Height, .5, 1.8),
 				},
 			}),
 			rasm.Init(&panel.Panel{
-				Title:   "Light",
+				Title:   text.Text{String: "Light"},
 				Content: []rasm.Widget{control("Glow", &light.Glow, 0, 2), control("Hue", &light.Hue, 0, 360)},
 			}),
 		},

@@ -20,8 +20,8 @@ func main() {
 	// #region box
 	root := rasm.Init(&box.Box{
 		Content: []rasm.Widget{
-			rasm.Init(&text.Text{Text: "Grouped content", Bold: true}),
-			rasm.Init(&text.Text{Text: "Box uses the theme background."}),
+			rasm.Init(&text.Text{String: "Grouped content", Bold: true}),
+			rasm.Init(&text.Text{String: "Box uses the theme background."}),
 		},
 	})
 	// #endregion box
@@ -34,8 +34,8 @@ func alternate() {
 		Padding: 20,
 		Spacing: 12,
 		Content: []rasm.Widget{
-			rasm.Init(&text.Text{Text: "Grouped content", Bold: true}),
-			rasm.Init(&text.Text{Text: "More inset and space."}),
+			rasm.Init(&text.Text{String: "Grouped content", Bold: true}),
+			rasm.Init(&text.Text{String: "More inset and space."}),
 		},
 	})
 	// #endregion box-alternate

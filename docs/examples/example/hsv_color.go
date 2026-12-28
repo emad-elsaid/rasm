@@ -38,7 +38,7 @@ func (c *HSVColor) SetHSV(h, s, v float32) {
 // Readout connects the control to a label showing degrees and percentages.
 func (c *HSVColor) Readout(control rasm.Widget) *text.Text {
 	c.control = control
-	c.text = rasm.Init(&text.Text{Text: c.description()})
+	c.text = rasm.Init(&text.Text{String: c.description()})
 
 	return c.text
 }

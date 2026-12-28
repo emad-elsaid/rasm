@@ -920,7 +920,8 @@ func drawNode(rd *rasm.Renderer, editor *NodeEditor, node *graphnode.GraphNode, 
 	prev := rd.TextScale
 
 	rd.TextScale = editor.data.zoom
-	node.Caption.FontScale = rd.TextScale
+	node.Label.FontScale = rd.TextScale
+	node.SocketLabel.FontScale = rd.TextScale
 	// Draw the collapse arrow before the title.
 	tc := [4]uint8{230, 230, 230, 255}
 	arrowX, arrowY, size := nodeChevron(node, x, y, s)
@@ -928,7 +929,7 @@ func drawNode(rd *rasm.Renderer, editor *NodeEditor, node *graphnode.GraphNode, 
 
 	if s > 0.3 {
 		tr := rasm.Pixels(scalar.IRound(x+nodeMarginX*s), int(y), int(w-nodeMarginX*s)-rd.Pad(), int(hh))
-		node.Caption.Paint(rd, tr, node.Label, tc, rasm.AlignLeft, 0)
+		node.Label.Paint(rd, tr, node.Label.String, tc, rasm.AlignLeft, 0)
 	}
 
 	drawNodeSockets(rd, editor, node, index, linked, x, w, hh, s)
@@ -1488,7 +1489,7 @@ func drawNodeSockets(
 				m := float32(nodeDYS) * s // content margin
 				row := rasm.Pixels(int(x+m), int(cy-hh*0.5), int(w-2*m), int(hh))
 				field := isInput && so.Value != "" && !linked[[2]int{index, k}]
-				drawSocketLabel(rd, &node.Caption, isInput, field, so, row)
+				drawSocketLabel(rd, &node.SocketLabel, isInput, field, so, row)
 			}
 
 			sx0 := x + w

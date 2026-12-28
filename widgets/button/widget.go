@@ -8,7 +8,6 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
-	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -20,9 +19,8 @@ type Button struct {
 	rasm.Base
 	tooltip.Support
 	rasm.ImageData
-	Caption       text.Text
+	text.Text
 	Label         string
-	Icon          icons.Icon
 	OnClick       rasm.ClickAction
 	Flat          bool
 	PassEnter     bool
@@ -31,12 +29,8 @@ type Button struct {
 
 // Init binds the button and its decorative caption at their final addresses.
 func (b *Button) Init() {
-	if b.Widget() != nil {
-		return
-	}
-
 	rasm.InitBase(b, &b.ImageData, &b.OnClick)
-	b.Caption.Decorate()
+	b.Decorate()
 }
 
 // ChildCount includes the caption even when an image covers it.
@@ -47,7 +41,7 @@ func (*Button) ChildCount() int {
 // Child returns the button's permanent caption at index zero.
 func (b *Button) Child(i int) rasm.Widget {
 	if i == 0 {
-		return &b.Caption
+		return &b.Text
 	}
 
 	return nil
@@ -61,23 +55,6 @@ func (b *Button) Embossed() bool {
 // SetEmboss toggles the raised background.
 func (b *Button) SetEmboss(on bool) {
 	b.UpdateStyle(&b.Flat, !on, false)
-}
-
-// DisplayText returns the button caption.
-func (b *Button) DisplayText() string {
-	return b.Caption.Text
-}
-
-// SetText replaces the caption and requests layout.
-func (b *Button) SetText(s string) {
-	b.Caption.SetText(s)
-}
-
-// SetIcon selects the leading icon.
-func (b *Button) SetIcon(icon icons.Icon) {
-	b.Icon = icon
-	b.Relayout()
-	b.Invalidate()
 }
 
 // LabelValue returns the accessible label separate from the caption.
@@ -140,18 +117,18 @@ func (b *Button) Key(e *input.Event) int {
 
 // Arrange fits the caption to the control.
 func (b *Button) Arrange(rd *rasm.Renderer) {
-	b.Caption.Fit(rd)
+	b.Fit(rd)
 }
 
 // DrawRow paints the caption on a list row supplied by the parent.
 func (b *Button) DrawRow(rd *rasm.Renderer, ink [4]uint8) {
-	b.Caption.Present(rasm.NodeRect(b), b.Caption.Text, b.Icon, ink, rasm.AlignLeft)
-	rasm.DrawTree(&b.Caption, rd)
+	b.Present(rasm.NodeRect(b), ink, rasm.AlignLeft)
+	rasm.DrawTree(&b.Text, rd)
 }
 
 // DrawCaption paints the button's centered caption on a shared toolbar background.
 func (b *Button) DrawCaption(rd *rasm.Renderer, ink [4]uint8) {
-	b.Caption.Paint(rd, rasm.NodeRect(b), b.Caption.Text, ink, rasm.AlignCenter, 0)
+	b.Paint(rd, rasm.NodeRect(b), b.DisplayText(), ink, rasm.AlignCenter, 0)
 }
 
 // Draw paints the button with an image in preference to text.
@@ -168,13 +145,13 @@ func (b *Button) Draw(rd *rasm.Renderer) {
 		DrawBackground(rd, &w, r, st, b.Corners)
 	}
 
-	if rasm.NodeHasImage(b) { // Use the image even before its size is known.
-		rd.DrawNodeImage(&b.Base, r, rasm.AlphaOr(b, 1, 0.5))
+	if b.HasImage() {
+		rd.DrawNodeImage(&b.ImageData, r, rasm.AlphaOr(b, 1, 0.5))
 
 		r = image.Rectangle{}
 	}
 
-	b.Caption.Present(r, b.Caption.Text, b.Icon, w.Text, rasm.AlignCenter)
+	b.Present(r, w.Text, rasm.AlignCenter)
 }
 
 // WidgetInfo identifies a clickable button without a value.
@@ -188,7 +165,7 @@ func (b *Button) Measure(rd *rasm.Renderer) (width, height float32) {
 		return float32(iw) + rd.LayoutPad(), max(rd.LayoutUnit(), float32(ih)+rd.LayoutPad()/2)
 	}
 
-	return Measure(rd, &b.Caption, b.Icon)
+	return Measure(rd, &b.Text)
 }
 
 func (b *Button) click() {
@@ -204,10 +181,10 @@ func (b *Button) click() {
 }
 
 // Measure sizes a button or toggle to its label and icon.
-func Measure(rd *rasm.Renderer, caption *text.Text, icon icons.Icon) (width, height float32) {
+func Measure(rd *rasm.Renderer, caption *text.Text) (width, height float32) {
 	w := rd.LayoutUnit()
-	if caption.Text != "" {
-		w = max(caption.CaptionWidth(rd, icon)+2*rd.LayoutUnit(), 3*rd.LayoutUnit())
+	if caption.Visible() && caption.String != "" {
+		w = max(caption.CaptionWidth(rd)+2*rd.LayoutUnit(), 3*rd.LayoutUnit())
 	}
 
 	return w, rd.LayoutUnit()

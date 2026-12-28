@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
@@ -14,7 +15,7 @@ import (
 
 func main() {
 	// #region dope-sheet
-	state := rasm.Init(&text.Text{Text: "Drag keys or Shift-drag a frame range"})
+	state := rasm.Init(&text.Text{String: "Drag keys or Shift-drag a frame range"})
 	sheet := rasm.Init(&timeline.Timeline{
 		Rows:     3,
 		Step:     1,
@@ -31,7 +32,10 @@ func main() {
 
 	for channel, frames := range [][]float64{{5, 30, 70, 105}, {5, 45, 70}, {30, 45, 105}} {
 		for _, f := range frames {
-			keys = append(keys, timeline.Event{Start: f, Track: channel, Color: [4]uint8{238, 171, 58, 255}})
+			keys = append(
+				keys,
+				timeline.Event{Start: f, Track: channel, Color: colors.RGBA([4]uint8{238, 171, 58, 255})},
+			)
 		}
 	}
 

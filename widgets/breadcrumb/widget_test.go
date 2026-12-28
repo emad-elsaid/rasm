@@ -70,7 +70,7 @@ func TestBreadcrumb_Init(t *testing.T) {
 
 		s.Ctx.Redraw()
 		s.Frame()
-		require.Equal(t, "Notes", rasm.As[*text.Text](w.Child(4)).Text)
+		require.Equal(t, "Notes", rasm.As[*text.Text](w.Child(4)).String)
 	})
 
 	path := []string{"Home", "Work", "Reports"}

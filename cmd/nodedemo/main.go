@@ -22,48 +22,17 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/nodeeditor"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/swatch"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
-func colorBytes(c [4]float32) [4]uint8 {
-	var o [4]uint8
-
-	for i := range 3 {
-		o[i] = uint8(c[i]*255 + 0.5)
-	}
-
-	o[3] = 255
-
-	return o
-}
-
-func hexColor(s string) [4]float32 {
-	if len(s) > 0 && s[0] == '#' {
-		s = s[1:]
-	}
-
-	var c [4]float32
-
-	c[3] = 1
-
-	for i := range 3 {
-		var v int
-
-		_, _ = fmt.Sscanf(s[i*2:i*2+2], "%02x", &v)
-		c[i] = float32(v) / 255
-	}
-
-	return c
-}
-
-func graphNode(title string, color string, x, y float32, items []string) *graphnode.GraphNode {
-	n := rasm.Init(&graphnode.GraphNode{})
-
-	n.Label = title
-	n.Color = hexColor(color)
-
-	n.Items = append([]string(nil), items...)
-	n.SetPos(float64(x), float64(y))
-	n.SetWidth(150)
+func graphNode(title string, color colors.Color, x, y float64, items []string) *graphnode.GraphNode {
+	n := rasm.Init(&graphnode.GraphNode{
+		Label:        text.Text{String: title},
+		Color:        color,
+		Location:     [2]float64{x, y},
+		InitialWidth: 150,
+	})
+	n.SetItems(items)
 
 	return n
 }
@@ -160,27 +129,27 @@ func checkZoom(win rasm.HostWindow, ctx *rasm.Context, editor *nodeeditor.NodeEd
 }
 
 func buildGraph(editor *nodeeditor.NodeEditor) (valueNode, addNode, colorNode *graphnode.GraphNode) {
-	value := graphNode("Value", "#83314a", 10, 30, []string{
+	value := graphNode("Value", colors.ARGB(0xff83314a), 10, 30, []string{
 		"o||float",
 	})
-	value.Add(rasm.Init(&number.Number{Precision: 3}))
+	value.Add(&number.Number{Precision: 3})
 
-	math := graphNode("Add", "#246283", 230, 20, []string{
+	math := graphNode("Add", colors.ARGB(0xff246283), 230, 20, []string{
 		"o|Value|float",
 		"i|Value|float|0.500",
 		"i|Value|float|1.250",
 	})
-	op := rasm.Init(&dropdown.Dropdown{Items: []string{"Add", "Multiply"}, Initial: "Add", OnChange: math.SetLabel})
-	math.Add(
-		rasm.Init(&column.Column{Content: []rasm.Widget{op, rasm.Init(&checkbox.Checkbox{Label: "Clamp", Value: 1})}}),
-	)
+	math.Add(&column.Column{Content: []rasm.Widget{
+		&dropdown.Dropdown{Items: []string{"Add", "Multiply"}, Initial: "Add", OnChange: math.Label.SetText},
+		&checkbox.Checkbox{Label: text.Text{String: "Clamp"}, Value: 1},
+	}})
 
-	rgb := graphNode("Color", "#83314a", 40, 200, []string{
+	rgb := graphNode("Color", colors.ARGB(0xff83314a), 40, 200, []string{
 		"o||color",
 	})
-	rgb.Add(rasm.Init(&swatch.Swatch{Color: colors.Color{.735, .735, .735, 1}}))
+	rgb.Add(&swatch.Swatch{Color: colors.Color3(.735, .735, .735)})
 
-	shader := graphNode("Principled", "#2b652b", 470, 160, []string{
+	shader := graphNode("Principled", colors.ARGB(0xff2b652b), 470, 160, []string{
 		"o|BSDF|shader",
 		"i|Base Color|color|",
 		"i|Metallic|float|0.500",
@@ -244,7 +213,7 @@ func checkNodes(editor *nodeeditor.NodeEditor, value, math, rgb *graphnode.Graph
 		hx, hy, hw, _ := graphnode.ScreenRect(editor, n)
 		got := demoutil.Px(r, int(hx+hw-10), int(hy+8))
 
-		if !demoutil.Near(got, colorBytes(n.Color), 3) {
+		if !demoutil.Near(got, n.Color.Bytes(), 3) {
 			headers = false
 		}
 	}

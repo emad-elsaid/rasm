@@ -22,16 +22,16 @@ func main() {
 	// #region region
 	sidebar := &column.Column{
 		Content: []rasm.Widget{
-			&text.Text{Text: "Tool settings"},
+			&text.Text{String: "Tool settings"},
 			&separator.Separator{Line: true},
-			&text.Text{Text: "Options"},
+			&text.Text{String: "Options"},
 		},
 	}
 	view := &area.Area{
 		EditorName: "Viewport",
 		Body: &column.Column{
 			Content: []rasm.Widget{
-				&text.Text{Text: "Main window region"},
+				&text.Text{String: "Main window region"},
 			},
 		},
 		Regions: []*area.Region{{Content: sidebar, Type: area.RgnUI, Size: 180}},
@@ -44,16 +44,16 @@ func alternate() {
 	// #region region-alternate
 	sidebar := &column.Column{
 		Content: []rasm.Widget{
-			&text.Text{Text: "Tool settings"},
+			&text.Text{String: "Tool settings"},
 			&separator.Separator{Line: true},
-			&text.Text{Text: "Options"},
+			&text.Text{String: "Options"},
 		},
 	}
 	view := rasm.Init(&area.Area{
 		EditorName: "Viewport",
 		Body: &column.Column{
 			Content: []rasm.Widget{
-				&text.Text{Text: "Main window region"},
+				&text.Text{String: "Main window region"},
 			},
 		},
 	})

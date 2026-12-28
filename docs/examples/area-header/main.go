@@ -16,9 +16,9 @@ func main() {
 	// #region area-header
 	header := rasm.Init(&areaheader.Areaheader{
 		Content: []rasm.Widget{
-			rasm.Init(&text.Text{Text: "Scene"}),
+			rasm.Init(&text.Text{String: "Scene"}),
 			rasm.Init(&separator.Separator{Factor: 1.0}),
-			rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}}),
+			rasm.Init(&button.Button{String: "Save"}),
 		},
 	})
 	// #endregion area-header

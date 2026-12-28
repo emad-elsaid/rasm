@@ -53,6 +53,6 @@ func BenchmarkWidget(b *testing.B) {
 	})
 
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return rasm.Init(&Tabs{Tabs: []Tab{{Title: "Scene", Page: rasm.Init(&text.Text{Text: "Scene"})}}})
+		return rasm.Init(&Tabs{Tabs: []Tab{{Title: "Scene", Page: rasm.Init(&text.Text{String: "Scene"})}}})
 	})
 }

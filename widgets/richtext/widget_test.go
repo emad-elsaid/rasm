@@ -312,7 +312,7 @@ func TestRichtext_Release(t *testing.T) {
 			&Richtext{Runs: []Run{{Text: "link", Link: "/go"}}, OnLink: func(target string) { opened = target }},
 		)
 		field := rasm.Init(&textfield.TextField{Text: "draft"})
-		panel := rasm.Init(&popover.Popover{Text: "Panel", Content: []rasm.Widget{link}})
+		panel := rasm.Init(&popover.Popover{String: "Panel", Content: []rasm.Widget{link}})
 		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{field, panel}}), 480, 320)
 
 		defer s.Close()

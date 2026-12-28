@@ -41,11 +41,11 @@ func (w *VectorField) Init() {
 
 	for i := range w.Fields {
 		field := &w.Fields[i]
-		if field.Label == "" {
+		if field.Label.String == "" {
 			if i < len(axes) {
-				field.Label = axes[i : i+1]
+				field.Label.String = axes[i : i+1]
 			} else {
-				field.Label = strconv.Itoa(i)
+				field.Label.String = strconv.Itoa(i)
 			}
 		}
 
@@ -134,14 +134,14 @@ func (w *VectorField) SetTooltip(content rasm.Widget) {
 
 // Measure returns the preferred size of the controls.
 func (w *VectorField) Measure(rd *rasm.Renderer) (width, height float32) {
-	w.Title.SetLayoutHidden(w.Title.Text == "")
+	w.Title.SetLayoutHidden(w.Title.String == "")
 
 	return w.layout.Measure(rd)
 }
 
 // Arrange places the controls in the assigned bounds.
 func (w *VectorField) Arrange(rd *rasm.Renderer) {
-	w.Title.SetLayoutHidden(w.Title.Text == "")
+	w.Title.SetLayoutHidden(w.Title.String == "")
 	w.layout.Arrange(rd)
 
 	if !w.Title.Visible() {

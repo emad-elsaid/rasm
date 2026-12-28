@@ -74,14 +74,14 @@ func newDemo() (*app.Window, *demo) {
 	})
 
 	v.play = rasm.Init(&button.Button{
-		Caption: text.Text{Text: "Pause"},
+		String: "Pause",
 		OnClick: func() {
 			v.spin(!v.spinning)
 		},
 	})
 
 	reset := rasm.Init(&button.Button{
-		Caption: text.Text{Text: "Front"},
+		String: "Front",
 		OnClick: func() {
 			v.spin(false)
 
@@ -89,7 +89,7 @@ func newDemo() (*app.Window, *demo) {
 			v.invalidateScene()
 		},
 	})
-	hint := rasm.Init(&text.Text{Text: "Suzanne   /   Drag to orbit"})
+	hint := rasm.Init(&text.Text{String: "Suzanne   /   Drag to orbit"})
 
 	bar := rasm.Init(&row.Row{Items: []flex.Item{flex.Portion(5)}, Content: []rasm.Widget{hint, v.play, reset}})
 

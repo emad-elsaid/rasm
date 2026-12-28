@@ -16,6 +16,11 @@ type ImageData struct {
 	ImageFrame int
 }
 
+// HasImage reports whether an image source is set, even before its size is known.
+func (n *ImageData) HasImage() bool {
+	return n != nil && n.ref != nil
+}
+
 // SetImage copies straight RGBA pixels and premultiplies their color channels by alpha.
 func (n *ImageData) SetImage(rgba []byte, w, h int) {
 	if n == nil {
@@ -164,8 +169,4 @@ func (n *ImageData) ImageSize() (w, h int, ok bool) {
 	}
 
 	return 0, 0, false
-}
-
-func (n *ImageData) imageState() *ImageData {
-	return n
 }

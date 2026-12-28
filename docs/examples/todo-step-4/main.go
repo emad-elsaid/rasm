@@ -36,20 +36,20 @@ func main() {
 		Padding: 8,
 		Spacing: 6,
 		Content: []rasm.Widget{
-			rasm.Init(&text.Text{Text: "My tasks"}),
+			rasm.Init(&text.Text{String: "My tasks"}),
 			rasm.Init(&row.Row{
 				Items: []flex.Item{flex.Portion(1), {}},
 				Content: []rasm.Widget{
 					entry,
 					rasm.Init(&button.Button{
-						Caption: text.Text{Text: "Add"},
+						String: "Add",
 						OnClick: func() {
 							title := strings.TrimSpace(draft)
 							if title == "" {
 								return
 							}
 
-							tasks.Add(rasm.Init(&box.Box{Content: []rasm.Widget{rasm.Init(&text.Text{Text: title})}}))
+							tasks.Add(rasm.Init(&box.Box{Content: []rasm.Widget{rasm.Init(&text.Text{String: title})}}))
 
 							draft = ""
 
@@ -58,7 +58,7 @@ func main() {
 					}),
 				},
 			}),
-			rasm.Init(&text.Text{Text: "Your tasks"}),
+			rasm.Init(&text.Text{String: "Your tasks"}),
 			rasm.Init(&scroll.Scroll{Content: tasks, Height: 200}),
 		},
 	})

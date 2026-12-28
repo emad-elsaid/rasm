@@ -1,6 +1,6 @@
 # IconButton
 
-Pass an empty caption and set `Icon` in `button.Button`.
+Set `Icon` in `button.Button` and omit `String`.
 
 ## Attributes
 

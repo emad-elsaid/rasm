@@ -49,7 +49,7 @@ Browse the [component directory](/reference/components), or jump to
 5. The context lays out dirty nodes, draws damaged regions, and the host
    presents them.
 
-For example, set `label.Text` and `button.Disabled`, then call `row.Redraw()`.
+For example, set `label.String` and `button.Disabled`, then call `row.Redraw()`.
 Use `SetEnabled(false)` to cancel an active interaction immediately.
 
 ## When to drop a layer

@@ -18,13 +18,12 @@ import (
 
 // Disclosure preserves its child column when the heading is closed.
 type Disclosure struct {
-	Title    string
+	Title    text.Text
 	Content  []rasm.Widget
 	OnToggle func(bool)
 	rasm.Base
 	Collapsed bool
 	Body      column.Column
-	caption   text.Text
 }
 
 // Init binds the disclosure at its final address.
@@ -38,7 +37,7 @@ func (w *Disclosure) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.Decorate()
+	w.Title.Decorate()
 	w.SetCollapsed(w.Collapsed)
 	rasm.On(w, rasm.Handlers{Toggle: func(open bool) {
 		if w.OnToggle != nil {
@@ -58,7 +57,7 @@ func (w *Disclosure) Child(i int) rasm.Widget {
 	case 0:
 		return &w.Body
 	case 1:
-		return &w.caption
+		return &w.Title
 	}
 
 	return nil
@@ -66,14 +65,7 @@ func (w *Disclosure) Child(i int) rasm.Widget {
 
 // DisplayText returns the heading.
 func (w *Disclosure) DisplayText() string {
-	return w.Title
-}
-
-// SetText replaces the heading and requests layout.
-func (w *Disclosure) SetText(s string) {
-	w.Title = s
-	w.Relayout()
-	w.Invalidate()
+	return w.Title.String
 }
 
 // WidgetInfo exposes the heading as a collapsible group.
@@ -94,7 +86,7 @@ func (w *Disclosure) SetCollapsed(on bool) {
 
 // Measure reserves one heading row plus the visible body.
 func (w *Disclosure) Measure(rd *rasm.Renderer) (width, height float32) {
-	headerWidth := rd.LayoutUnit() + 2*rd.LayoutPad() + text.PlainWidth(rd, w.Title)
+	headerWidth := rd.LayoutUnit() + 2*rd.LayoutPad() + w.Title.Width(rd, w.Title.String)
 	if !w.showsBody() {
 		return headerWidth, rd.LayoutUnit()
 	}
@@ -106,7 +98,7 @@ func (w *Disclosure) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange places the body below the heading.
 func (w *Disclosure) Arrange(rd *rasm.Renderer) {
-	w.caption.Fit(rd)
+	w.Title.Fit(rd)
 
 	if w.showsBody() {
 		r, u := w.LayoutRect, rd.LayoutUnit()
@@ -197,7 +189,7 @@ func (w *Disclosure) DrawTree(rd *rasm.Renderer) {
 	}
 
 	r := image.Rect(w.X, w.Y, w.X+w.W, w.Y+rd.Unit())
-	w.caption.PaintAt(rd, x+u, rd.TextBaseline(r), w.Title, col, false)
+	w.Title.PaintAt(rd, x+u, rd.TextBaseline(r), w.Title.String, col, false)
 	rd.ClipPop()
 
 	if w.showsBody() {

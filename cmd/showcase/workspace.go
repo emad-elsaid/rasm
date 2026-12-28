@@ -40,7 +40,7 @@ func activityPage() rasm.Widget {
 	history := rasm.Init(&virtuallist.VirtualList{
 		Count: 10000,
 		Build: func(i int) rasm.Widget {
-			return rasm.Init(&text.Text{Text: fmt.Sprintf("Build %05d · %s", i+1, tasks[i%len(tasks)][0])})
+			return rasm.Init(&text.Text{String: fmt.Sprintf("Build %05d · %s", i+1, tasks[i%len(tasks)][0])})
 		},
 		FollowEnd: true,
 	})
@@ -51,16 +51,13 @@ func activityPage() rasm.Widget {
 }
 
 func previewPage() rasm.Widget {
-	blue, amber := rasm.Init(&radio.Radio{}), rasm.Init(&radio.Radio{})
-	blue.SetLabel("Blue")
-	amber.SetLabel("Amber")
-	blue.SetValueSilent(1)
+	blue := rasm.Init(&radio.Radio{Label: text.Text{String: "Blue"}, Value: 1})
+	amber := rasm.Init(&radio.Radio{Label: text.Text{String: "Amber"}})
 
 	preview := rasm.Init(&text.Text{
-		Text:         "Software preview",
-		Align:        rasm.AlignCenter,
-		HasColorText: true,
-		ColorText:    (colors.Color{1, 1, 1, 1}).Bytes(),
+		String: "Software preview",
+		Align:  rasm.AlignCenter,
+		Color:  &colors.Color{1, 1, 1, 1},
 	})
 
 	scene := rasm.Init(&viewport.Viewport{
@@ -90,9 +87,8 @@ func previewPage() rasm.Widget {
 	}
 
 	options := fixedRow(blue, amber)
-	form := rasm.Init(&frame.Frame{Content: []rasm.Widget{options}})
+	form := rasm.Init(&frame.Frame{String: "Background", Content: []rasm.Widget{options}})
 	form.SetChildLayout(options, frame.Item{Manager: frame.GeomGrid, Sticky: rasm.AnchorW})
-	form.SetText("Background")
 
 	return page(
 		"Viewport · Change the color of the embedded preview.",

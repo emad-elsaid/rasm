@@ -24,13 +24,13 @@ func main() {
 			{
 				Title: "General",
 				Page: rasm.Init(
-					&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "General settings"})}},
+					&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{String: "General settings"})}},
 				),
 			},
 			{
 				Title: "Advanced",
 				Page: rasm.Init(
-					&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Advanced settings"})}},
+					&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{String: "Advanced settings"})}},
 				),
 			},
 		},
@@ -46,13 +46,13 @@ func alternate() {
 			{
 				Title: "General",
 				Page: rasm.Init(
-					&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "General settings"})}},
+					&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{String: "General settings"})}},
 				),
 			},
 			{
 				Title: "Advanced",
 				Page: rasm.Init(
-					&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Advanced settings"})}},
+					&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{String: "Advanced settings"})}},
 				),
 			},
 		},

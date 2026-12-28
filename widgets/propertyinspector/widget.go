@@ -139,13 +139,12 @@ func (w *PropertyInspector) Link(source, target int) bool {
 
 	r.source = source
 
-	icon := icons.Unlinked()
-
+	r.name.Icon = icons.Unlinked()
 	if source >= 0 {
-		icon = icons.Linked()
+		r.name.Icon = icons.Linked()
 	}
 
-	r.name.SetIcon(icon)
+	r.name.Invalidate()
 	w.changed(target)
 
 	return true
@@ -158,7 +157,8 @@ func (w *PropertyInspector) Refresh() {
 		if r.source >= 0 && (len(r.field.Values) == 0 || len(w.rows[r.source].field.Values) != len(r.field.Values)) {
 			r.source = -1
 
-			r.name.SetIcon(icons.Unlinked())
+			r.name.Icon = icons.Unlinked()
+			r.name.Invalidate()
 		}
 	}
 
@@ -174,7 +174,7 @@ func (w *PropertyInspector) Refresh() {
 			copy(r.field.Values, w.rows[root].field.Values)
 		}
 
-		if r.name.Text != r.field.Name {
+		if r.name.String != r.field.Name {
 			r.name.SetText(r.field.Name)
 		}
 
@@ -199,8 +199,8 @@ func (w *PropertyInspector) Refresh() {
 			caption = "Mixed"
 		}
 
-		if r.editor.Label != caption {
-			r.editor.SetLabel(caption)
+		if r.editor.Label.String != caption {
+			r.editor.Label.SetText(caption)
 		}
 	}
 }
@@ -212,7 +212,7 @@ func (w *PropertyInspector) Press(e *input.Event) int {
 		if len(r.field.Values) > 0 && r.name.Contains(e.X, e.Y) {
 			w.drag = i
 
-			r.name.SetBold(true)
+			w.highlight(i, true)
 
 			return 1
 		}
@@ -227,14 +227,10 @@ func (w *PropertyInspector) Drag(e *input.Event) int {
 		return 0
 	}
 
-	if w.target >= 0 {
-		w.rows[w.target].name.SetBold(false)
-	}
+	w.highlight(w.target, false)
 
 	w.target = w.rowAt(e)
-	if w.target >= 0 {
-		w.rows[w.target].name.SetBold(true)
-	}
+	w.highlight(w.target, true)
 
 	return 1
 }
@@ -259,15 +255,17 @@ func (w *PropertyInspector) Release(e *input.Event) int {
 
 // Cancel clears the link preview.
 func (w *PropertyInspector) Cancel() {
-	if w.drag >= 0 {
-		w.rows[w.drag].name.SetBold(false)
-	}
-
-	if w.target >= 0 {
-		w.rows[w.target].name.SetBold(false)
-	}
+	w.highlight(w.drag, false)
+	w.highlight(w.target, false)
 
 	w.drag, w.target = -1, -1
+}
+
+func (w *PropertyInspector) highlight(i int, on bool) {
+	if i >= 0 {
+		name := &w.rows[i].name
+		name.UpdateStyle(&name.Bold, on, true)
+	}
 }
 
 func (w *PropertyInspector) rowAt(e *input.Event) int {
@@ -292,7 +290,7 @@ func (r *fieldRow) init(w *PropertyInspector, i int) {
 	f := &w.Fields[i]
 
 	r.field, r.source = f, -1
-	r.name.Text, r.name.Icon = f.Name, icons.Unlinked()
+	r.name.String, r.name.Icon = f.Name, icons.Unlinked()
 
 	if len(f.Values) > 0 {
 		r.editor.Value = f.Values[0]

@@ -4,9 +4,9 @@
 package main
 
 import (
-	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -17,15 +17,15 @@ func main() {
 	}
 
 	// #region int
-	node := rasm.Init(&number.Number{Label: "Copies", Value: 3, Integer: true})
+	node := &number.Number{Label: text.Text{String: "Copies"}, Value: 3, Integer: true}
 	// #endregion int
 	example.Show("int", 440, 100, node)
 }
 
 func alternate() {
 	// #region int-alternate
-	node := rasm.Init(&number.Number{
-		Label:   "Copies",
+	node := &number.Number{
+		Label:   text.Text{String: "Copies"},
 		Value:   3,
 		Integer: true,
 		Vmin:    1.0,
@@ -33,7 +33,7 @@ func alternate() {
 		Vmax:    20.0,
 		HasMax:  true,
 		Suffix:  " copies",
-	})
+	}
 	// #endregion int-alternate
 	example.Show("int", 440, 100, node)
 }

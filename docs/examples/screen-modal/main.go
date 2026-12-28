@@ -40,11 +40,11 @@ func (p *preview) Destroy() {
 }
 
 func main() {
-	left := rasm.Init(&text.Text{Text: "Left pane"})
-	right := rasm.Init(&text.Text{Text: "Right pane"})
+	left := rasm.Init(&text.Text{String: "Left pane"})
+	right := rasm.Init(&text.Text{String: "Right pane"})
 	panes := rasm.Init(&split.Split{Left: left, Right: right})
 	start := rasm.Init(&button.Button{
-		Caption: text.Text{Text: "Move divider"},
+		String: "Move divider",
 		OnClick: func() {
 			host := &preview{panes: panes, saved: panes.Factor()}
 			panes.Ctx().BeginModal(rasm.Init(&screenmodal.ScreenModal{Host: host}))

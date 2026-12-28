@@ -42,11 +42,10 @@ type rotationCache map[rotKey]*rotEntry
 // Text displays text, an icon, or an image.
 type Text struct {
 	rasm.Base
-	rasm.ImageData
-	Text                    string
+	ImageData               rasm.ImageData
+	String                  string
 	Icon                    icons.Icon
-	ColorText               [4]uint8
-	HasColorText            bool
+	Color                   *colors.Color // Nil uses the theme, including for control captions.
 	Align, Direction        int
 	Bold, Muted, DimIcon    bool
 	Underline, UnderlineEnd int // Half-open UTF-8 byte range.
@@ -54,11 +53,12 @@ type Text struct {
 	Wrap                    bool
 	ParagraphStyle          func(rd *rasm.Renderer, index int) (ink [4]uint8, gap float32)
 
-	wrapWidth                 float32
+	wrapWidth, iconAlpha      float32
 	paint                     *runPaint
+	choiceIcon                *icons.Icon
 	ink                       [4]uint8
 	box                       image.Rectangle
-	pad, state                int
+	pad                       int
 	x, baseline               float32
 	caption, positioned, mono bool
 }
@@ -66,20 +66,6 @@ type Text struct {
 // Init binds the text and its image data in place.
 func (w *Text) Init() {
 	rasm.InitBase(w, &w.ImageData)
-}
-
-// InitCaption initializes text, optionally attaching it as a decorative child.
-func (w *Text) InitCaption(owner *rasm.Container) {
-	if w.Widget() == nil {
-		w.Init()
-	}
-
-	if owner == nil {
-		return
-	}
-
-	w.Decorate()
-	owner.Add(w)
 }
 
 // Decorate makes the owner responsible for this caption's accessible name.
@@ -106,12 +92,11 @@ func Recycle(rd *rasm.Renderer, labels *rasm.ChildList, count int) {
 		label := rasm.As[*Text](labels.Child(i))
 		if label == nil {
 			label = &Text{}
-			label.Init()
-			label.Decorate()
-
 			if !labels.Add(label) {
 				return
 			}
+
+			label.Decorate()
 		}
 
 		label.Fit(rd)
@@ -138,8 +123,12 @@ func Width(rd *rasm.Renderer, s string, icon icons.Icon) float32 {
 }
 
 // CaptionWidth includes the leading icon and the caption's current font weight.
-func (w *Text) CaptionWidth(rd *rasm.Renderer, icon icons.Icon) float32 {
-	return captionWidth(rd, w.Text, icon, w.Bold)
+func (w *Text) CaptionWidth(rd *rasm.Renderer) float32 {
+	if !w.Visible() {
+		return 0
+	}
+
+	return captionWidth(rd, w.String, w.Icon, w.Bold)
 }
 
 func captionWidth(rd *rasm.Renderer, s string, icon icons.Icon, bold bool) float32 {
@@ -159,10 +148,17 @@ func captionWidth(rd *rasm.Renderer, s string, icon icons.Icon, bold bool) float
 }
 
 // Pair aligns a caption and value on opposite sides, centering a lone string.
-func Pair(rd *rasm.Renderer, r image.Rectangle, name, value *Text, title, s string, ink [4]uint8) {
-	if title == "" || s == "" {
-		name.Clear()
-		value.Plain(r, title+s, ink, rasm.AlignCenter, rd.Pad())
+func Pair(rd *rasm.Renderer, r image.Rectangle, name, value *Text, s string, ink [4]uint8) {
+	if !name.Visible() || name.String == "" {
+		name.HideCaption()
+		value.Plain(r, s, ink, rasm.AlignCenter, rd.Pad())
+
+		return
+	}
+
+	if s == "" {
+		value.Clear()
+		name.PresentPadded(r, ink, rasm.AlignCenter, rd.Pad())
 
 		return
 	}
@@ -170,7 +166,7 @@ func Pair(rd *rasm.Renderer, r image.Rectangle, name, value *Text, title, s stri
 	left := r
 
 	left.Max.X = int(float32(r.Max.X) - PlainWidth(rd, s) - float32(rd.Pad()))
-	name.Plain(left, title, ink, rasm.AlignLeft, rd.Pad())
+	name.PresentPadded(left, ink, rasm.AlignLeft, rd.Pad())
 	value.Plain(r, s, ink, rasm.AlignRight, rd.Pad())
 }
 
@@ -181,7 +177,7 @@ func (*Text) WidgetInfo() rasm.Metadata {
 
 // Measure returns the unwrapped width and the height at the current wrap width.
 func (w *Text) Measure(rd *rasm.Renderer) (width, height float32) {
-	if iw, ih, ok := w.ImageSize(); ok && w.Text == "" {
+	if iw, ih, ok := w.ImageData.ImageSize(); ok && w.String == "" {
 		return float32(iw), float32(ih)
 	}
 
@@ -200,7 +196,7 @@ func (w *Text) Measure(rd *rasm.Renderer) (width, height float32) {
 // Arrange requests a new natural height when the wrap width changes.
 func (w *Text) Arrange(*rasm.Renderer) {
 	width := w.LayoutRect.W()
-	if w.Wrap && w.wrapWidth != width {
+	if !w.caption && w.Wrap && w.wrapWidth != width {
 		w.Reflow()
 	}
 
@@ -220,10 +216,10 @@ func (w *Text) Draw(rd *rasm.Renderer) {
 	}
 
 	rect := rasm.NodeRect(w)
-	if rasm.NodeHasImage(w) {
-		rd.DrawNodeImage(&w.Base, rect, rasm.AlphaOr(w, 1, 0.5))
+	if w.ImageData.HasImage() {
+		rd.DrawNodeImage(&w.ImageData, rect, rasm.AlphaOr(w, 1, 0.5))
 
-		if w.Text == "" {
+		if w.String == "" {
 			return
 		}
 	}
@@ -231,19 +227,19 @@ func (w *Text) Draw(rd *rasm.Renderer) {
 	rd.ClipPush(w.X, w.Y, w.W, w.H)
 
 	ink := rd.ThemeSnapshot().Text
-	if w.HasColorText {
-		ink = w.ColorText
+	if w.Color != nil {
+		ink = w.Color.Bytes()
 	} else if w.Muted {
 		ink[3] = uint8(float32(ink[3]) * 0.75)
 	}
 
 	if !w.Icon.IsZero() {
 		x := float32(w.X) + w.Inset + float32(rd.IconSize())*0.5
-		if w.Text == "" {
+		if w.String == "" {
 			x = IconCX(rd, rect, "")
 		}
 
-		w.paintIcon(rd, rect, x, ink, rasm.AlphaOr(w, 1, 0.5))
+		paintIcon(rd, w.Icon, rect, x, ink, rasm.AlphaOr(w, 1, 0.5))
 	}
 
 	if !w.Enabled() {
@@ -257,27 +253,19 @@ func (w *Text) Draw(rd *rasm.Renderer) {
 
 // DisplayText returns the visible caption.
 func (w *Text) DisplayText() string {
-	return w.Text
+	return w.String
 }
 
 // SetText replaces the displayed text and requests layout.
 func (w *Text) SetText(s string) {
-	w.Text = s
+	w.String = s
 	w.Relayout()
 	w.Invalidate()
 }
 
-// SetIcon selects the leading icon and requests layout.
-func (w *Text) SetIcon(id icons.Icon) {
-	w.Icon = id
-	w.Relayout()
-	w.Invalidate()
-}
-
-// SetTextColorF overrides the theme's text color with RGBA components.
-func (w *Text) SetTextColorF(c colors.Color) {
-	w.ColorText = c.Bytes()
-	w.HasColorText = true
+// SetColor overrides the theme's text color.
+func (w *Text) SetColor(c colors.Color) {
+	w.Color = &c
 	w.Invalidate()
 }
 
@@ -285,11 +273,6 @@ func (w *Text) SetTextColorF(c colors.Color) {
 func (w *Text) SetTextAlign(a int) {
 	w.Align = a
 	w.Invalidate()
-}
-
-// SetBold toggles bold text and requests layout.
-func (w *Text) SetBold(on bool) {
-	w.UpdateStyle(&w.Bold, on, true)
 }
 
 // PaintRotated draws text a quarter turn clockwise.
@@ -391,7 +374,13 @@ func (w *Text) Fit(rd *rasm.Renderer) {
 
 // Clear removes content when a control displays an image instead.
 func (w *Text) Clear() {
-	w.Present(image.Rectangle{}, "", icons.Icon{}, [4]uint8{}, 0)
+	w.String, w.Icon = "", icons.Icon{}
+	w.HideCaption()
+}
+
+// HideCaption skips painting without discarding the label during editing.
+func (w *Text) HideCaption() {
+	w.box, w.positioned = image.Rectangle{}, false
 }
 
 // Paint draws a caption inside a custom tree traversal.
@@ -402,7 +391,7 @@ func (w *Text) Paint(rd *rasm.Renderer, box image.Rectangle, s string, ink [4]ui
 
 // PaintAt draws a baseline-aligned caption within the parent's clip.
 func (w *Text) PaintAt(rd *rasm.Renderer, x, baseline float32, s string, ink [4]uint8, mono bool) {
-	w.Text, w.ink, w.x, w.baseline = s, ink, x, baseline
+	w.String, w.ink, w.x, w.baseline = s, ink, x, baseline
 	w.positioned, w.mono = true, mono
 	rasm.DrawTree(&w.Base, rd)
 }
@@ -419,7 +408,7 @@ func (w *Text) PaintRun(rd *rasm.Renderer, x, y float32, run *text.Run, ink [4]f
 
 	w.Clear()
 
-	_, _, _, _, w.Text = run.Source()
+	_, _, _, _, w.String = run.Source()
 	w.x, w.baseline = x, y
 	*w.paint = runPaint{run, ink}
 	rasm.DrawTree(&w.Base, rd)
@@ -429,28 +418,40 @@ func (w *Text) PaintRun(rd *rasm.Renderer, x, y float32, run *text.Run, ink [4]f
 
 // Width measures text in this label's style.
 func (w *Text) Width(rd *rasm.Renderer, s string) float32 {
+	if !w.Visible() {
+		return 0
+	}
+
 	return rd.TextWidth(s, w.Bold)
 }
 
-// Present supplies the current caption for the upcoming child draw.
-func (w *Text) Present(box image.Rectangle, s string, icon icons.Icon, ink [4]uint8, align int) {
-	w.box, w.Text, w.Icon, w.ink, w.Align = box, s, icon, ink, align
+// Present positions the caption and its leading icon for the upcoming child draw.
+func (w *Text) Present(box image.Rectangle, ink [4]uint8, align int) {
+	w.PresentPadded(box, ink, align, -1)
+}
+
+// PresentPadded positions the current text with explicit horizontal padding.
+func (w *Text) PresentPadded(box image.Rectangle, ink [4]uint8, align, pad int) {
+	w.box, w.ink, w.Align = box, ink, align
 	w.positioned = false
-	w.pad, w.state = -1, -1
+	w.pad, w.choiceIcon = pad, nil
 }
 
 // Plain supplies a text-only caption with explicit horizontal padding.
 func (w *Text) Plain(box image.Rectangle, s string, ink [4]uint8, align, pad int) {
-	w.Present(box, s, icons.Icon{}, ink, align)
-
-	w.pad = pad
+	w.String = s
+	w.PresentPadded(box, ink, align, pad)
 }
 
-// Choice supplies a selectable caption whose icon dims while idle.
-func (w *Text) Choice(box image.Rectangle, s string, icon icons.Icon, ink [4]uint8, align, state int) {
-	w.Present(box, s, icon, ink, align)
+// Choice dims the caption icon or its override while idle.
+func (w *Text) Choice(box image.Rectangle, icon *icons.Icon, ink [4]uint8, align, state int) {
+	w.Present(box, ink, align)
 
-	w.state = state
+	if icon == nil {
+		icon = &w.Icon
+	}
+
+	w.choiceIcon, w.iconAlpha = icon, choiceAlpha(*icon, state)
 }
 
 // DrawIcon paints a leading icon and the caption in its measured weight.
@@ -460,7 +461,7 @@ func (w *Text) DrawIcon(rd *rasm.Renderer, r image.Rectangle, ink [4]uint8, enab
 		alpha = 0.5
 	}
 
-	w.textIconAlpha(rd, r, ink, alpha)
+	w.textIconAlpha(rd, r, w.Icon, ink, alpha)
 }
 
 func (w *Text) inset(rd *rasm.Renderer) float32 {
@@ -472,6 +473,11 @@ func (w *Text) inset(rd *rasm.Renderer) float32 {
 }
 
 func (w *Text) drawPadded(rd *rasm.Renderer, r image.Rectangle, ink [4]uint8, pad int) float32 {
+	if w.caption && (w.Wrap || w.ParagraphStyle != nil || strings.Contains(w.String, "\n")) {
+		rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
+		defer rd.ClipPop()
+	}
+
 	width, _ := w.layout(rd, r, float32(r.Min.X+pad), float32(r.Dx()-2*pad), ink, true)
 
 	return width
@@ -493,7 +499,7 @@ func (w *Text) layout(
 	line := w.firstLine(rd, r)
 	h := rd.LineHeight()
 
-	for p := range strings.SplitSeq(w.Text, "\n") {
+	for p := range strings.SplitSeq(w.String, "\n") {
 		paragraph := w.paragraph(rd, p, direction)
 		color, gap := ink, float32(0)
 
@@ -554,12 +560,17 @@ func (w *Text) paragraph(rd *rasm.Renderer, p string, direction int) *text.Run {
 
 func (w *Text) firstLine(rd *rasm.Renderer, r image.Rectangle) rasm.Rect {
 	h := rd.LineHeight()
+
 	if w.Wrap || w.ParagraphStyle != nil {
+		if w.caption {
+			return rasm.R(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), h)
+		}
+
 		return rasm.R(w.LayoutRect.Xmin, w.LayoutRect.Ymin, w.LayoutRect.W(), h)
 	}
 
 	y := r.Min.Y
-	if lines := 1 + strings.Count(w.Text, "\n"); lines > 1 {
+	if lines := 1 + strings.Count(w.String, "\n"); lines > 1 {
 		y = int(float32(y) + (float32(r.Dy())-float32(lines)*h)*0.5)
 	} else {
 		h = float32(r.Dy())
@@ -662,22 +673,32 @@ func LabelX(rd *rasm.Renderer, r image.Rectangle) int {
 }
 
 func (w *Text) drawCaption(rd *rasm.Renderer) {
+	ink := w.ink
+	if w.Color != nil {
+		ink = w.Color.Bytes()
+		if p := w.Parent(); p != nil && !p.Enabled() {
+			ink[3] /= 2
+		}
+	} else if w.Muted {
+		ink[3] = uint8(float32(ink[3]) * 0.75)
+	}
+
 	switch {
 	case w.paint != nil && w.paint.run != nil:
 		rd.R.DrawTextRun(w.x, w.baseline, w.paint.run, w.paint.ink)
 	case w.positioned && w.mono:
 		rd.R.SetFont("monospace", int(rd.TextMode()))
-		rd.R.DrawText(w.x, w.baseline, w.Text, rd.FontSize(), colors.RGBA(w.ink))
+		rd.R.DrawText(w.x, w.baseline, w.String, rd.FontSize(), colors.RGBA(ink))
 	case w.positioned:
-		rasm.DrawTextAt(rd, w.x, w.baseline, w.Text, w.ink, w.Bold)
+		rasm.DrawTextAt(rd, w.x, w.baseline, w.String, ink, w.Bold)
 	case w.box.Empty() || w.Parent() == nil:
 		return
 	case w.pad >= 0:
-		w.drawPadded(rd, w.box, w.ink, w.pad)
-	case w.state >= 0:
-		w.textIconAlpha(rd, w.box, w.ink, choiceAlpha(w.Icon, w.state))
+		w.drawPadded(rd, w.box, ink, w.pad)
+	case w.choiceIcon != nil:
+		w.textIconAlpha(rd, w.box, *w.choiceIcon, ink, w.iconAlpha)
 	default:
-		w.DrawIcon(rd, w.box, w.ink, w.Parent().Enabled() && !w.DimIcon)
+		w.DrawIcon(rd, w.box, ink, w.Parent().Enabled() && !w.DimIcon)
 	}
 }
 
@@ -712,11 +733,11 @@ func choiceAlpha(icon icons.Icon, state int) float32 {
 	return alpha
 }
 
-func (w *Text) textIconAlpha(rd *rasm.Renderer, r image.Rectangle, color [4]uint8, alpha float32) {
-	if !w.Icon.IsZero() {
-		w.paintIcon(rd, r, IconCX(rd, r, w.Text), color, alpha)
+func (w *Text) textIconAlpha(rd *rasm.Renderer, r image.Rectangle, icon icons.Icon, color [4]uint8, alpha float32) {
+	if !icon.IsZero() {
+		paintIcon(rd, icon, r, IconCX(rd, r, w.String), color, alpha)
 
-		if w.Text == "" {
+		if w.String == "" {
 			return
 		}
 
@@ -726,14 +747,14 @@ func (w *Text) textIconAlpha(rd *rasm.Renderer, r image.Rectangle, color [4]uint
 	w.drawPadded(rd, r, color, rd.Pad())
 }
 
-func (w *Text) paintIcon(rd *rasm.Renderer, r image.Rectangle, x float32, color [4]uint8, alpha float32) {
+func paintIcon(rd *rasm.Renderer, icon icons.Icon, r image.Rectangle, x float32, color [4]uint8, alpha float32) {
 	var tint *[4]uint8
 
-	if w.Icon.Tint() == nil {
+	if icon.Tint() == nil {
 		tint = &[4]uint8{color[0], color[1], color[2], 255}
 	}
 
-	rd.Icon(w.Icon, x, float32(r.Min.Y)+float32(r.Dy())*0.5, tint, alpha, 0)
+	rd.Icon(icon, x, float32(r.Min.Y)+float32(r.Dy())*0.5, tint, alpha, 0)
 }
 
 func (w *Text) underlineText(rd *rasm.Renderer, x, base float32, s string, color [4]uint8, start int, line *text.Run) {

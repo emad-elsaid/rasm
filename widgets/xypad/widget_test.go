@@ -7,6 +7,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -83,7 +84,7 @@ func TestXYPad_Drag(t *testing.T) {
 		require.Equal(t, [2]float64{0, 1}, changes[len(changes)-1])
 	})
 	t.Run("caption is outside the plot", func(t *testing.T) {
-		w := rasm.Init(&XYPad{Label: "Position", XValue: .5, YValue: .5})
+		w := rasm.Init(&XYPad{Label: text.Text{String: "Position"}, XValue: .5, YValue: .5})
 		s := coretest.New(w, 200, 220)
 
 		defer s.Close()
@@ -99,7 +100,7 @@ func TestXYPad_Drag(t *testing.T) {
 		var changes [][2]float64
 
 		w := rasm.Init(&XYPad{
-			Label:      "Offset",
+			Label:      text.Text{String: "Offset"},
 			Horizontal: Axis{Min: -2, Max: 2, Step: 1},
 			Vertical:   Axis{Max: 10, Step: 2},
 			OnChange:   func(x, y float64) { changes = append(changes, [2]float64{x, y}) },

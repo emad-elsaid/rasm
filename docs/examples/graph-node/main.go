@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/graphnode"
 	"github.com/emad-elsaid/rasm/widgets/nodeeditor"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -21,13 +22,13 @@ func main() {
 	// #region graph-node
 	value := 0.5
 	node := rasm.Init(&graphnode.GraphNode{
-		Label:    "Value",
+		Label:    text.Text{String: "Value"},
 		Outputs:  []graphnode.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{0, 0},
 		Kind:     "input",
 	})
 	math := rasm.Init(&graphnode.GraphNode{
-		Label:    "Math",
+		Label:    text.Text{String: "Math"},
 		Inputs:   []graphnode.Socket{{Name: "A", Type: "float", Value: &value}},
 		Outputs:  []graphnode.Socket{{Name: "Value", Type: "float"}},
 		Location: [2]float64{180, 0},
@@ -43,7 +44,7 @@ func alternate() {
 	// #region graph-node-alternate
 	amount := 0.25
 	node := rasm.Init(&graphnode.GraphNode{
-		Label: "Tint",
+		Label: text.Text{String: "Tint"},
 		Inputs: []graphnode.Socket{
 			{Name: "Amount", Type: "float", Value: &amount},
 		},

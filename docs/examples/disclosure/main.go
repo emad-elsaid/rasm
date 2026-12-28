@@ -14,12 +14,12 @@ import (
 
 func main() {
 	// #region disclosure
-	details := rasm.Init(&disclosure.Disclosure{
-		Title:     "Build details",
+	details := &disclosure.Disclosure{
+		Title:     text.Text{String: "Build details"},
 		Collapsed: true,
 		OnToggle:  func(open bool) { fmt.Println("Open:", open) },
-		Content:   []rasm.Widget{rasm.Init(&text.Text{Text: "All checks passed"})},
-	})
+		Content:   []rasm.Widget{&text.Text{String: "All checks passed"}},
+	}
 	// #endregion disclosure
 	example.Show("disclosure", 480, 300, details)
 }

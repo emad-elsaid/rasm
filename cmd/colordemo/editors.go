@@ -14,6 +14,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/host"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -77,12 +78,12 @@ func editors(timeout time.Duration, dump string) {
 func addEditors(
 	root *column.Column,
 ) (*ramp.Ramp, *curve.Curve, *normal.Normal, *histogram.Histogram) {
-	root.Add(rasm.Init(&text.Text{Text: "Color editors: ramp, curve, normal ball, histogram"}))
+	root.Add(rasm.Init(&text.Text{String: "Color editors: ramp, curve, normal ball, histogram"}))
 
 	line := rasm.Init(&row.Row{})
 	rampWidget := rasm.Init(&ramp.Ramp{})
 
-	ramp.Set(rampWidget, []float32{0, 0.4, 1}, [][4]float32{
+	ramp.Set(rampWidget, []float32{0, 0.4, 1}, []colors.Color{
 		{0, 0, 0, 1}, {0.9, 0.35, 0.1, 1}, {1, 1, 1, 1},
 	}, 3)
 	rampWidget.SetInterpolation(1) // ease

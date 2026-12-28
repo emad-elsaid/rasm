@@ -20,14 +20,13 @@ import (
 // XYPad maps increasing X rightward and increasing Y upward.
 type XYPad struct {
 	OnChange func(x, y float64)
-	Label    string
 	rasm.Base
-	caption, valueCaption text.Text
-	Horizontal, Vertical  Axis
-	XValue, YValue        float64
-	initialX, initialY    float64
-	startX, startY        float64
-	yActive, dragging     bool
+	Label, valueCaption  text.Text
+	Horizontal, Vertical Axis
+	XValue, YValue       float64
+	initialX, initialY   float64
+	startX, startY       float64
+	yActive, dragging    bool
 }
 
 // Init binds the xypad at its final address.
@@ -37,7 +36,7 @@ func (w *XYPad) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.Decorate()
+	w.Label.Decorate()
 	w.valueCaption.Decorate()
 
 	w.Horizontal = w.Horizontal.normalized()
@@ -65,7 +64,7 @@ func (*XYPad) ChildCount() int {
 func (w *XYPad) Child(i int) rasm.Widget {
 	switch i {
 	case 0:
-		return &w.caption
+		return &w.Label
 	case 1:
 		return &w.valueCaption
 	}
@@ -263,7 +262,7 @@ func (*XYPad) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange fits the captions to the control.
 func (w *XYPad) Arrange(rd *rasm.Renderer) {
-	w.caption.Fit(rd)
+	w.Label.Fit(rd)
 	w.valueCaption.Fit(rd)
 }
 
@@ -297,19 +296,12 @@ func (w *XYPad) Draw(rd *rasm.Renderer) {
 	w.valueCaption.Plain(caption, value, c.Text, rasm.AlignRight, rd.Pad())
 
 	caption.Max.X -= int(text.PlainWidth(rd, value)) + 2*rd.Pad()
-	w.caption.Plain(caption, w.Label, c.Text, rasm.AlignLeft, rd.Pad())
+	w.Label.PresentPadded(caption, c.Text, rasm.AlignLeft, rd.Pad())
 }
 
 // LabelValue returns the control's label.
 func (w *XYPad) LabelValue() string {
-	return w.Label
-}
-
-// SetLabel sets the control's label.
-func (w *XYPad) SetLabel(s string) {
-	w.Label = s
-	w.Relayout()
-	w.Invalidate()
+	return w.Label.String
 }
 
 func (w *XYPad) plot(rd *rasm.Renderer) image.Rectangle {

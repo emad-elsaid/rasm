@@ -27,7 +27,7 @@ import (
 // TextSpan styles a byte range of text.
 type TextSpan struct {
 	Start, End int
-	Fg, Bg     [4]float32
+	Fg, Bg     colors.Color
 	HasFg      bool
 	HasBg      bool
 }
@@ -948,7 +948,7 @@ func taDrawClipped(
 	x, base float32,
 	def [4]uint8,
 ) {
-	var pending *[4]float32
+	var pending *colors.Color
 
 	left, right := 0, 0
 	flush := func() {
@@ -992,7 +992,7 @@ func taDrawClipped(
 	flush()
 }
 
-func taSameInk(a, b *[4]float32) bool {
+func taSameInk(a, b *colors.Color) bool {
 	return a == b || a != nil && b != nil && *a == *b
 }
 
@@ -1016,8 +1016,8 @@ func taBlank(rd *rasm.Renderer, s string) bool {
 	return true
 }
 
-func taForeground(spans []TextSpan, pos, end int) (int, *[4]float32) {
-	var ink *[4]float32
+func taForeground(spans []TextSpan, pos, end int) (int, *colors.Color) {
+	var ink *colors.Color
 
 	for i := range spans {
 		span := &spans[i]
@@ -1065,7 +1065,7 @@ func taBackgrounds(
 	}
 }
 
-func taPaintLine(rd *rasm.Renderer, x, base float32, s string, ink *[4]float32, def [4]uint8, layout *text.Run) {
+func taPaintLine(rd *rasm.Renderer, x, base float32, s string, ink *colors.Color, def [4]uint8, layout *text.Run) {
 	switch {
 	case layout.Contextual():
 		c := colors.RGBA(def)

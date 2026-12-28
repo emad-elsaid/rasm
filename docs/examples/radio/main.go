@@ -4,15 +4,14 @@
 package main
 
 import (
-	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/radio"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
 	// #region radio
-	option := rasm.Init(&radio.Radio{})
-	option.SetLabel("Use system settings")
+	option := &radio.Radio{Label: text.Text{String: "Use system settings"}}
 	// #endregion radio
 	example.Show("radio", 480, 300, option)
 }

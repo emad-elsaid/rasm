@@ -25,14 +25,13 @@ type GraphNode struct {
 	OnChange        func(*GraphNode, string, any)
 	rasm.Base
 	rasm.ChangeHook
-	Label     string
-	Color     [4]float32
-	Unclamped bool
-	Collapsed bool
+	Label, SocketLabel text.Text
+	Color              colors.Color
+	Unclamped          bool
+	Collapsed          bool
 
 	Items    []string
 	State    State
-	Caption  text.Text
 	controls rasm.ChildList
 }
 
@@ -43,7 +42,8 @@ func (n *GraphNode) Init() {
 	}
 
 	rasm.InitBase(n, &n.controls)
-	n.Caption.Decorate()
+	n.Label.Decorate()
+	n.SocketLabel.Decorate()
 	n.SetColor(graphNodeColor(n))
 	n.SetPos(n.Location[0], n.Location[1])
 
@@ -105,15 +105,18 @@ func (n *GraphNode) Add(body rasm.Widget) bool {
 	return n.controls.ChildCount() == 0 && n.controls.Add(body)
 }
 
-// ChildCount includes the caption and optional controls.
+// ChildCount includes the title, recycled socket label and optional controls.
 func (n *GraphNode) ChildCount() int {
-	return n.controls.ChildCount() + 1
+	return n.controls.ChildCount() + 2
 }
 
-// Child returns the optional body followed by the caption.
+// Child returns the optional body followed by the captions.
 func (n *GraphNode) Child(i int) rasm.Widget {
-	if i == n.controls.ChildCount() {
-		return &n.Caption
+	switch i - n.controls.ChildCount() {
+	case 0:
+		return &n.Label
+	case 1:
+		return &n.SocketLabel
 	}
 
 	return n.controls.Child(i)
@@ -131,7 +134,8 @@ func (n *GraphNode) Body() *rasm.Base {
 // Arrange places the body after the output sockets and before the inputs.
 func (n *GraphNode) Arrange(rd *rasm.Renderer) {
 	editor := rasm.As[view](n.ParentWidget())
-	n.Caption.Fit(rd)
+	n.Label.Fit(rd)
+	n.SocketLabel.Fit(rd)
 
 	body := n.Body()
 
@@ -519,7 +523,7 @@ func (n *GraphNode) ColorValue() colors.Color {
 }
 
 // SetColor updates the node color without notifying listeners.
-func (n *GraphNode) SetColor(c [4]float32) {
+func (n *GraphNode) SetColor(c colors.Color) {
 	if !n.Unclamped {
 		c = colors.Clamp(c)
 	}
@@ -589,15 +593,7 @@ func (n *GraphNode) SetActive(on bool) {
 
 // LabelValue returns the control's label.
 func (n *GraphNode) LabelValue() string {
-	return n.Label
-}
-
-// SetLabel sets the control's label.
-func (n *GraphNode) SetLabel(s string) {
-	n.Label = s
-
-	n.Relayout()
-	n.Invalidate()
+	return n.Label.String
 }
 
 func (n *GraphNode) geometryChanged() {
@@ -682,14 +678,14 @@ type NodeValue struct {
 	Value any
 }
 
-func graphNodeColor(o *GraphNode) [4]float32 {
-	if o.Color != [4]float32{} {
+func graphNodeColor(o *GraphNode) colors.Color {
+	if o.Color != (colors.Color{}) {
 		return o.Color
 	}
 
 	c, ok := colors.ParseHex(nodeClassColor(o.Kind), 1)
 	if !ok {
-		return [4]float32{0.31, 0.31, 0.31, 1}
+		return colors.Color{0.31, 0.31, 0.31, 1}
 	}
 
 	return c

@@ -22,19 +22,18 @@ const halfSweep = 3 * math.Pi / 4
 // Dial maps a clockwise 270-degree sweep to a numeric range.
 type Dial struct {
 	OnChange func(float64)
-	Label    string
 	rasm.Base
 	rasm.ChangeHook
-	caption, valueCaption text.Text
-	Value, Defval         float64
-	Vmin, Vmax            float64
-	HasMin, HasMax        bool
-	Step                  float64
-	Suffix                string
-	Integer               bool
-	NoUndo                bool
-	start, angle          float64
-	dragging, snap        bool
+	Label, valueCaption text.Text
+	Value, Defval       float64
+	Vmin, Vmax          float64
+	HasMin, HasMax      bool
+	Step                float64
+	Suffix              string
+	Integer             bool
+	NoUndo              bool
+	start, angle        float64
+	dragging, snap      bool
 }
 
 // Init binds the dial at its final address.
@@ -44,7 +43,7 @@ func (w *Dial) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.Decorate()
+	w.Label.Decorate()
 	w.valueCaption.Decorate()
 
 	if span := w.Vmax - w.Vmin; !(span > 0 && span <= math.MaxFloat64) {
@@ -80,7 +79,7 @@ func (*Dial) ChildCount() int {
 func (w *Dial) Child(i int) rasm.Widget {
 	switch i {
 	case 0:
-		return &w.caption
+		return &w.Label
 	case 1:
 		return &w.valueCaption
 	}
@@ -289,7 +288,7 @@ func (*Dial) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange fits the captions to the control.
 func (w *Dial) Arrange(rd *rasm.Renderer) {
-	w.caption.Fit(rd)
+	w.Label.Fit(rd)
 	w.valueCaption.Fit(rd)
 }
 
@@ -330,19 +329,12 @@ func (w *Dial) Draw(rd *rasm.Renderer) {
 	w.valueCaption.Plain(box, w.Display(), c.Text, rasm.AlignCenter, rd.Pad())
 
 	box.Min.Y, box.Max.Y = box.Max.Y, w.Y+w.H
-	w.caption.Plain(box, w.Label, c.Text, rasm.AlignCenter, rd.Pad())
+	w.Label.PresentPadded(box, c.Text, rasm.AlignCenter, rd.Pad())
 }
 
 // LabelValue returns the control's label.
 func (w *Dial) LabelValue() string {
-	return w.Label
-}
-
-// SetLabel sets the control's label.
-func (w *Dial) SetLabel(s string) {
-	w.Label = s
-	w.Relayout()
-	w.Invalidate()
+	return w.Label.String
 }
 
 func (w *Dial) geometry(rd *rasm.Renderer) (x, y, r float64) {

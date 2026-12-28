@@ -9,8 +9,8 @@ Import `widgets/button`, `widgets/column`, `widgets/flex`, and `widgets/text`.
 ```go
 root := rasm.Init(&column.Column{Padding: 12})
 
-label := rasm.Init(&text.Text{Text: "Draft"})
-button := rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}})
+label := rasm.Init(&text.Text{String: "Draft"})
+button := rasm.Init(&button.Button{String: "Save"})
 
 root.Add(label)
 root.Add(button)
@@ -302,7 +302,7 @@ w := rasm.WidgetState(&th.Regular, 0)
 
 rect := rasm.Pixels(20, 20, 120, 28)
 button.DrawBackground(rd, &w, rect, 0, rasm.CnrAll)
-caption := rasm.Init(&text.Text{Text: "Button", Align: rasm.AlignCenter})
+caption := rasm.Init(&text.Text{String: "Button", Align: rasm.AlignCenter})
 rasm.Arrange(caption, 20, 20, 120, 28, rd)
 rasm.DrawTree(caption, rd)
 ```

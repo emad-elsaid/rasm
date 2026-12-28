@@ -20,7 +20,7 @@ func main() {
 
 	// #region row
 	root := rasm.Init(
-		&row.Row{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Name"}), rasm.Init(&text.Text{Text: "Value"})}},
+		&row.Row{Content: []rasm.Widget{rasm.Init(&text.Text{String: "Name"}), rasm.Init(&text.Text{String: "Value"})}},
 	)
 	// #endregion row
 	example.Show("row", 420, 120, root)
@@ -33,8 +33,8 @@ func alternate() {
 		Spacing: 16,
 		Padding: 8,
 		Content: []rasm.Widget{
-			rasm.Init(&text.Text{Text: "Name"}),
-			rasm.Init(&text.Text{Text: "Value fills the remaining width"}),
+			rasm.Init(&text.Text{String: "Name"}),
+			rasm.Init(&text.Text{String: "Value fills the remaining width"}),
 		},
 	})
 	// #endregion row-alternate

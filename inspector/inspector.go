@@ -98,8 +98,8 @@ func Attach(ctx *rasm.Context) *Inspector {
 
 	i.trace = rasm.Trace{Phase: i.phase, Region: i.region, Draw: i.draw, Event: i.event, Overlay: i.drawOverlay}
 	i.picker = rasm.Init(&toggle.Toggle{
-		Label:    "Pick widget",
-		Icon:     icons.Eyedropper(),
+		Label: text.Text{String: "Pick widget", Icon: icons.Eyedropper()},
+
 		Tooltip:  tooltip.Text("Select a widget in the application (Ctrl+Shift+C)"),
 		OnChange: i.pick,
 	})
@@ -107,10 +107,9 @@ func Attach(ctx *rasm.Context) *Inspector {
 	i.status = rasm.Init(&text.Text{Muted: true, Icon: icons.Time()})
 	i.selection = rasm.Init(&text.Text{Bold: true})
 	i.tag = rasm.Init(&text.Text{
-		Align:        rasm.AlignCenter,
-		Bold:         true,
-		HasColorText: true,
-		ColorText:    (colors.Color{228.0 / 255, 243.0 / 255, 1, 1}).Bytes(),
+		Align: rasm.AlignCenter,
+		Bold:  true,
+		Color: &colors.Color{228.0 / 255, 243.0 / 255, 1, 1},
 	})
 	i.tabs = rasm.Init(&tabs.Tabs{
 		Tabs: []tabs.Tab{
@@ -325,7 +324,7 @@ func (i *Inspector) accessibilityPage() rasm.Widget {
 	a := &i.accessibility
 
 	a.summary = rasm.Init(&text.Text{Bold: true})
-	a.detail = rasm.Init(&text.Text{Text: "Select a row to inspect its accessible state"})
+	a.detail = rasm.Init(&text.Text{String: "Select a row to inspect its accessible state"})
 	a.rows = rasm.Init(&list.List{Value: -1, Rows: 5, OnChange: i.describeAccessible})
 	a.rows.NoRename = true
 	a.rows.NoUndo = true
@@ -350,7 +349,7 @@ func (i *Inspector) accessibilityPage() rasm.Widget {
 				Content: []rasm.Widget{
 					filter,
 					rasm.Init(&checkbox.Checkbox{
-						Label: "Missing names",
+						Label: text.Text{String: "Missing names"},
 						OnChange: func(on bool) {
 							a.issues = on
 
@@ -536,7 +535,7 @@ func (i *Inspector) command(line string) {
 		i.search.SetTextValue(arg)
 		i.filter(arg)
 	case "frame":
-		i.write(i.status.Text)
+		i.write(i.status.String)
 	case "repaint":
 		i.repaint()
 	case "focus":
@@ -600,7 +599,7 @@ func (i *Inspector) elementsPage() rasm.Widget {
 		Content: []rasm.Widget{
 			rasm.Init(&row.Row{
 				Content: []rasm.Widget{
-					rasm.Init(&text.Text{Text: "Widget tree", Bold: true, Icon: icons.Outliner()}),
+					rasm.Init(&text.Text{String: "Widget tree", Bold: true, Icon: icons.Outliner()}),
 					i.count,
 				},
 			}),
@@ -630,7 +629,7 @@ func (i *Inspector) elementsPage() rasm.Widget {
 
 func (i *Inspector) itemFields() {
 	i.shrink = rasm.Init(&checkbox.Checkbox{
-		Label: "Shrink",
+		Label: text.Text{String: "Shrink"},
 		OnChange: func(on bool) {
 			n := i.current()
 			if p := parentLayout(n); p != nil {
@@ -674,7 +673,7 @@ func (i *Inspector) properties() rasm.Widget {
 	i.description = rasm.Init(&text.Text{Muted: true})
 
 	i.enabled = rasm.Init(&checkbox.Checkbox{
-		Label: "Enabled",
+		Label: text.Text{String: "Enabled"},
 		OnChange: func(on bool) {
 			if n := i.current(); n != nil {
 				change(i, n, &i.enabled.Base, n.Enabled(), on, n.SetEnabled)
@@ -711,8 +710,8 @@ func (i *Inspector) properties() rasm.Widget {
 
 func (i *Inspector) header() rasm.Widget {
 	status := rasm.Init(&badge.Badge{
-		Text: "Attached", BG: colors.Color{0.08, 0.38, 0.3, 1}, HasBG: true,
-		TextColor: colors.Color{1, 1, 1, 1}, HasTextColor: true,
+		String: "Attached", Color: &colors.Color{1, 1, 1, 1},
+		BG: &colors.Color{0.08, 0.38, 0.3, 1},
 	})
 	controls := rasm.Init(&row.Row{
 		Items:   []flex.Item{{}, flex.Portion(1), {}, {}},
@@ -728,15 +727,15 @@ func (i *Inspector) emptyPane() *column.Column {
 		Padding: 8,
 		Spacing: 10,
 		Content: []rasm.Widget{
-			rasm.Init(&text.Text{Text: "No widget selected", Bold: true}),
-			rasm.Init(&text.Text{Text: "Select a tree row or pick a widget in the app.", Muted: true}),
+			rasm.Init(&text.Text{String: "No widget selected", Bold: true}),
+			rasm.Init(&text.Text{String: "Select a tree row or pick a widget in the app.", Muted: true}),
 			rasm.Init(&button.Button{
-				Caption: text.Text{Text: "Pick widget    Ctrl+Shift+C"},
-				Icon:    icons.Eyedropper(),
+				String: "Pick widget    Ctrl+Shift+C", Icon: icons.Eyedropper(),
+
 				OnClick: func() { i.pick(true) },
 			}),
 			rasm.Init(&panel.Panel{
-				Title: "Shortcuts",
+				Title: text.Text{String: "Shortcuts"},
 				Content: []rasm.Widget{
 					shortcut("Find widgets", "Ctrl+F"),
 					shortcut("Cancel picker", "Esc"),
@@ -751,7 +750,7 @@ func (i *Inspector) propertyPane() rasm.Widget {
 	i.empty = i.emptyPane()
 	i.stackFields = rasm.Init(&row.Row{Content: []rasm.Widget{i.padding, i.spacing}})
 	i.undoButton = rasm.Init(
-		&button.Button{Caption: text.Text{Text: "Undo edit"}, Icon: icons.LoopBack(), OnClick: i.undoEdit},
+		&button.Button{String: "Undo edit", Icon: icons.LoopBack(), OnClick: i.undoEdit},
 	)
 	i.detailsPane = rasm.Init(&column.Column{
 		Spacing: 8,
@@ -772,11 +771,12 @@ func (i *Inspector) propertyPane() rasm.Widget {
 					i.trail, i.description,
 				},
 			}),
-			rasm.Init(&panel.Panel{Title: "Layout", Content: []rasm.Widget{i.geometry, i.natural, i.clip}}),
-			rasm.Init(&panel.Panel{Title: "State", Content: []rasm.Widget{i.value, i.state}}),
+			rasm.Init(
+				&panel.Panel{Title: text.Text{String: "Layout"}, Content: []rasm.Widget{i.geometry, i.natural, i.clip}},
+			),
+			rasm.Init(&panel.Panel{Title: text.Text{String: "State"}, Content: []rasm.Widget{i.value, i.state}}),
 			rasm.Init(&panel.Panel{
-				Title: "Live properties",
-				Icon:  icons.Preferences(),
+				Title: text.Text{String: "Live properties", Icon: icons.Preferences()},
 				Content: []rasm.Widget{
 					rasm.Init(&row.Row{Content: []rasm.Widget{i.enabled, i.shrink}}),
 					rasm.Init(&row.Row{Content: []rasm.Widget{i.grow, i.height}}),
@@ -800,7 +800,7 @@ func (i *Inspector) propertyPane() rasm.Widget {
 			rasm.Init(&row.Row{
 				Items: []flex.Item{flex.Portion(1), {}},
 				Content: []rasm.Widget{
-					rasm.Init(&text.Text{Text: "Properties", Bold: true, Icon: icons.Properties()}),
+					rasm.Init(&text.Text{String: "Properties", Bold: true, Icon: icons.Properties()}),
 					i.inspectFocusButton(),
 				},
 			}),
@@ -811,7 +811,7 @@ func (i *Inspector) propertyPane() rasm.Widget {
 
 func (i *Inspector) inspectFocusButton() rasm.Widget {
 	return rasm.Init(&button.Button{
-		Caption: text.Text{Text: "Inspect focus"},
+		String:  "Inspect focus",
 		Flat:    true,
 		OnClick: func() { i.reveal(i.ctx.Focus) },
 	})
@@ -825,7 +825,7 @@ func (i *Inspector) field(title string, integer bool, apply func(*rasm.Base, flo
 	}
 
 	return rasm.Init(&number.Number{
-		Label:   title,
+		Label:   text.Text{String: title},
 		Integer: integer,
 		Units:   units,
 		Vmin:    0.0,
@@ -1256,13 +1256,13 @@ func (i *Inspector) details() string {
 	return strings.Join(
 		[]string{
 			i.pathText(),
-			i.info.Text,
-			i.description.Text,
-			i.geometry.Text,
-			i.natural.Text,
-			i.state.Text,
-			i.value.Text,
-			i.clip.Text,
+			i.info.String,
+			i.description.String,
+			i.geometry.String,
+			i.natural.String,
+			i.state.String,
+			i.value.String,
+			i.clip.String,
 		},
 		"\n",
 	)
@@ -1366,7 +1366,9 @@ func (i *Inspector) eventsPage() rasm.Widget {
 			rasm.Init(&row.Row{
 				Items: []flex.Item{{}, {}, flex.Portion(1), {}, {}},
 				Content: []rasm.Widget{
-					rasm.Init(&toggle.Toggle{Label: "Pause", OnChange: func(on bool) { e.paused = on }}),
+					rasm.Init(
+						&toggle.Toggle{Label: text.Text{String: "Pause"}, OnChange: func(on bool) { e.paused = on }},
+					),
 					action("Clear", func() {
 						e.records = nil
 
@@ -1374,7 +1376,7 @@ func (i *Inspector) eventsPage() rasm.Widget {
 					}),
 					filter,
 					rasm.Init(&checkbox.Checkbox{
-						Label: "Selection only",
+						Label: text.Text{String: "Selection only"},
 						OnChange: func(on bool) {
 							e.selectedOnly = on
 
@@ -1447,7 +1449,11 @@ func (i *Inspector) memoryPage() rasm.Widget {
 				Padding: 8,
 				Content: []rasm.Widget{
 					rasm.Init(
-						&text.Text{Text: "Go process    ·    sampled once per second", Bold: true, Icon: icons.Time()},
+						&text.Text{
+							String: "Go process    ·    sampled once per second",
+							Bold:   true,
+							Icon:   icons.Time(),
+						},
 					),
 					m.heap,
 				},
@@ -1455,7 +1461,7 @@ func (i *Inspector) memoryPage() rasm.Widget {
 			rasm.Init(&box.Box{
 				Padding: 8,
 				Content: []rasm.Widget{
-					rasm.Init(&text.Text{Text: "Image cache", Bold: true, Icon: icons.ImageData()}),
+					rasm.Init(&text.Text{String: "Image cache", Bold: true, Icon: icons.ImageData()}),
 					m.cache,
 					m.decode,
 				},
@@ -1463,7 +1469,7 @@ func (i *Inspector) memoryPage() rasm.Widget {
 			rasm.Init(&row.Row{
 				Items: []flex.Item{flex.Portion(1), {}},
 				Content: []rasm.Widget{
-					rasm.Init(&text.Text{Text: "Widget counts by type", Bold: true}),
+					rasm.Init(&text.Text{String: "Widget counts by type", Bold: true}),
 					action("Set baseline", func() {
 						m.baseline = i.counts()
 						i.sampleMemory()
@@ -1581,7 +1587,7 @@ func (i *Inspector) networkPage() rasm.Widget {
 		},
 	})
 	failures := rasm.Init(&checkbox.Checkbox{
-		Label: "Errors only",
+		Label: text.Text{String: "Errors only"},
 		OnChange: func(on bool) {
 			n.errorsOnly = on
 
@@ -1848,11 +1854,11 @@ func (i *Inspector) renderingPage() rasm.Widget {
 		Padding: 10,
 		Spacing: 10,
 		Content: []rasm.Widget{
-			rasm.Init(&text.Text{Text: "Application overlays", Bold: true}),
+			rasm.Init(&text.Text{String: "Application overlays", Bold: true}),
 			rasm.Init(&row.Row{
 				Content: []rasm.Widget{
 					rasm.Init(&checkbox.Checkbox{
-						Label: "Highlight selection",
+						Label: text.Text{String: "Highlight selection"},
 						Value: 1,
 						OnChange: func(on bool) {
 							i.hideSelection = !on
@@ -1860,14 +1866,14 @@ func (i *Inspector) renderingPage() rasm.Widget {
 						},
 					}),
 					rasm.Init(&checkbox.Checkbox{
-						Label: "Widget boundaries",
+						Label: text.Text{String: "Widget boundaries"},
 						OnChange: func(on bool) {
 							i.outlines = on
 							i.repaint()
 						},
 					}),
 					rasm.Init(&checkbox.Checkbox{
-						Label: "Flash paint borders",
+						Label: text.Text{String: "Flash paint borders"},
 						OnChange: func(on bool) {
 							i.damage = on
 							i.flashUntil = time.Time{}
@@ -1878,8 +1884,8 @@ func (i *Inspector) renderingPage() rasm.Widget {
 				},
 			}),
 			rasm.Init(&text.Text{
-				Text:  "Blue: selected bounds     Green inset: content inside padding     Purple: widget edges",
-				Muted: true,
+				String: "Blue: selected bounds     Green inset: content inside padding     Purple: widget edges",
+				Muted:  true,
 			}),
 			i.paintInfo,
 			i.regions,
@@ -1940,7 +1946,12 @@ func (i *Inspector) performancePage() rasm.Widget {
 			rasm.Init(&row.Row{
 				Items: []flex.Item{{}, {}, {}, flex.Portion(1)},
 				Content: []rasm.Widget{
-					rasm.Init(&toggle.Toggle{Label: "Pause recording", OnChange: func(on bool) { p.paused = on }}),
+					rasm.Init(
+						&toggle.Toggle{
+							Label:    text.Text{String: "Pause recording"},
+							OnChange: func(on bool) { p.paused = on },
+						},
+					),
 					action("Clear", func() {
 						p.recording = nil
 
@@ -1959,7 +1970,7 @@ func (i *Inspector) performancePage() rasm.Widget {
 					legend("Paint", colors.Color{0.67, 0.45, 1, 1}),
 					legend("Submit", colors.Color{1, 0.66, 0.25, 1}),
 					legend("Other", colors.Color{0.58, 0.65, 0.7, 1}),
-					rasm.Init(&text.Text{Text: "60 Hz budget  ·  16.67 ms", Muted: true, Align: rasm.AlignRight}),
+					rasm.Init(&text.Text{String: "60 Hz budget  ·  16.67 ms", Muted: true, Align: rasm.AlignRight}),
 				},
 			}),
 			i.frameFilters(),
@@ -1979,7 +1990,7 @@ func (i *Inspector) frameFilters() rasm.Widget {
 		OnChange: func(string) { i.updatePerformance() },
 	})
 	p.minimum = rasm.Init(&number.Number{
-		Label:     "Minimum",
+		Label:     text.Text{String: "Minimum"},
 		Vmin:      0.0,
 		HasMin:    true,
 		Precision: 3,
@@ -1987,7 +1998,7 @@ func (i *Inspector) frameFilters() rasm.Widget {
 	})
 
 	slow := rasm.Init(&checkbox.Checkbox{
-		Label: "Over budget only",
+		Label: text.Text{String: "Over budget only"},
 		OnChange: func(on bool) {
 			p.slowOnly = on
 
@@ -2133,7 +2144,7 @@ func name(n *rasm.Base) string {
 }
 
 func setLabel(l *text.Text, s string) {
-	if l.Text != s {
+	if l.String != s {
 		l.SetText(s)
 	}
 }
@@ -2152,5 +2163,5 @@ func action(title string, fn func()) *button.Button {
 		icon = icons.Play()
 	}
 
-	return rasm.Init(&button.Button{Caption: text.Text{Text: title}, Icon: icon, OnClick: fn})
+	return rasm.Init(&button.Button{String: title, Icon: icon, OnClick: fn})
 }

@@ -43,7 +43,7 @@ func nodeAdd(t *testing.T, editor *NodeEditor, label string, x, y float32, items
 	node := rasm.Init(&graphnode.GraphNode{})
 	require.NotNil(t, node)
 
-	node.Label = label
+	node.Label.String = label
 
 	node.Items = append([]string(nil), items...)
 	node.SetPos(float64(x), float64(y))
@@ -107,14 +107,14 @@ func TestNodeEditor_Node(t *testing.T) {
 		root := rasm.Init(&column.Column{})
 		ctx := coretest.Bind(root)
 		a := rasm.Init(&graphnode.GraphNode{
-			Label:    "Value",
+			Label:    text.Text{String: "Value"},
 			Outputs:  []graphnode.Socket{{Name: "Value", Type: "float"}},
 			Location: [2]float64{-200, 0},
 			Kind:     "input",
 		})
 		v := 0.5
 		b := rasm.Init(&graphnode.GraphNode{
-			Label:   "Math",
+			Label:   text.Text{String: "Math"},
 			Inputs:  []graphnode.Socket{{Name: "Value", Type: "float", Value: &v}},
 			Outputs: []graphnode.Socket{{Name: "Value", Type: "float"}},
 			Kind:    "converter",
@@ -179,8 +179,8 @@ func TestNodeEditor_Node(t *testing.T) {
 			"i|B|int|3",
 		})
 		require.Equal(t, 2, editor.ChildCount())
-		require.False(t, editor.Add(rasm.Init(&text.Text{Text: "not a graph node"})))
-		require.Equal(t, "Value", a.Label)
+		require.False(t, editor.Add(rasm.Init(&text.Text{String: "not a graph node"})))
+		require.Equal(t, "Value", a.Label.String)
 
 		require.Equal(t, 1, a.SocketCount(false))
 		require.Equal(t, 0, a.SocketCount(true))
@@ -254,6 +254,8 @@ func TestNodeEditor_DrawTree(t *testing.T) {
 		r := gpu.NewRaster(700, 500)
 		_, drawErr := ctx.Render(r, 700, 500, true)
 		require.NoError(t, drawErr)
+		require.Equal(t, "A", a.LabelValue())
+		require.Equal(t, "B", b.LabelValue())
 
 		theme := ctx.ThemeSnapshot()
 		// node body: a blank spot below A's socket row.
@@ -845,19 +847,19 @@ func TestNodeLinks(t *testing.T) {
 	root := rasm.Init(&column.Column{})
 	ctx := coretest.Bind(root)
 
-	a := rasm.Init(&graphnode.GraphNode{Label: "N"})
-	b := rasm.Init(&graphnode.GraphNode{Label: "N"})
+	a := rasm.Init(&graphnode.GraphNode{Label: text.Text{String: "N"}})
+	b := rasm.Init(&graphnode.GraphNode{Label: text.Text{String: "N"}})
 	editor := rasm.Init(
 		&NodeEditor{Links: []NodeLink{{From: a, Out: 0, To: b, In: 0}}, Nodes: []*graphnode.GraphNode{a, b}},
 	)
 	root.Add(editor)
 
-	c := rasm.Init(&graphnode.GraphNode{Label: "N"})
+	c := rasm.Init(&graphnode.GraphNode{Label: text.Text{String: "N"}})
 	Insert(editor, 1, c)
 	require.Equal(t, []*graphnode.GraphNode{a, c, b}, Nodes(editor))
 	require.Len(t, NodeLinks(editor), 1, "the link survives the insert")
 
-	d := rasm.Init(&graphnode.GraphNode{Label: "N"})
+	d := rasm.Init(&graphnode.GraphNode{Label: text.Text{String: "N"}})
 
 	require.True(t, Replace(editor, c, d))
 	require.Equal(t, []*graphnode.GraphNode{a, d, b}, Nodes(editor))
@@ -886,7 +888,7 @@ func managedNode(t *testing.T) *graphnode.GraphNode {
 	}{}
 	rasm.InitBase(owner, &owner.nodes)
 
-	node := &graphnode.GraphNode{Label: "Managed"}
+	node := &graphnode.GraphNode{Label: text.Text{String: "Managed"}}
 	require.True(t, owner.nodes.Add(node))
 
 	return node
@@ -906,7 +908,7 @@ func TestReplace(t *testing.T) {
 	t.Run("a managed replacement leaves the original and links intact", func(t *testing.T) {
 		node := managedNode(t)
 		source := node.Parent()
-		a, b := &graphnode.GraphNode{Label: "A"}, &graphnode.GraphNode{Label: "B"}
+		a, b := &graphnode.GraphNode{Label: text.Text{String: "A"}}, &graphnode.GraphNode{Label: text.Text{String: "B"}}
 		editor := &NodeEditor{Nodes: []*graphnode.GraphNode{a, b}, Links: []NodeLink{{From: a, To: b}}}
 		s := coretest.New(editor, 480, 320)
 
@@ -923,8 +925,8 @@ func TestReplace(t *testing.T) {
 	})
 
 	t.Run("replacing an unrelated node does not notify link removal", func(t *testing.T) {
-		a, b := &graphnode.GraphNode{Label: "A"}, &graphnode.GraphNode{Label: "B"}
-		old := &graphnode.GraphNode{Label: "Old"}
+		a, b := &graphnode.GraphNode{Label: text.Text{String: "A"}}, &graphnode.GraphNode{Label: text.Text{String: "B"}}
+		old := &graphnode.GraphNode{Label: text.Text{String: "Old"}}
 		changes := 0
 		editor := &NodeEditor{
 			Nodes:   []*graphnode.GraphNode{a, old, b},
@@ -936,15 +938,15 @@ func TestReplace(t *testing.T) {
 		defer s.Close()
 
 		s.Frame()
-		require.True(t, Replace(editor, old, &graphnode.GraphNode{Label: "New"}))
+		require.True(t, Replace(editor, old, &graphnode.GraphNode{Label: text.Text{String: "New"}}))
 		require.Zero(t, changes)
 		require.Same(t, b, NodeLinks(editor)[0].To)
 	})
 
 	t.Run("NodeEditorReplaceWithNewBeforeOld", func(t *testing.T) {
-		a := rasm.Init(&graphnode.GraphNode{Label: "A"})
-		b := rasm.Init(&graphnode.GraphNode{Label: "B"})
-		c := rasm.Init(&graphnode.GraphNode{Label: "C"})
+		a := rasm.Init(&graphnode.GraphNode{Label: text.Text{String: "A"}})
+		b := rasm.Init(&graphnode.GraphNode{Label: text.Text{String: "B"}})
+		c := rasm.Init(&graphnode.GraphNode{Label: text.Text{String: "C"}})
 		editor := rasm.Init(&NodeEditor{Nodes: []*graphnode.GraphNode{a}})
 		AddNode(editor, b)
 		AddNode(editor, c) // [a b c]
@@ -954,10 +956,10 @@ func TestReplace(t *testing.T) {
 	})
 
 	t.Run("NodeEditorReplaceNewBeforeOld", func(t *testing.T) {
-		a := rasm.Init(&graphnode.GraphNode{Label: "A"})
-		b := rasm.Init(&graphnode.GraphNode{Label: "B"})
-		c := rasm.Init(&graphnode.GraphNode{Label: "C"})
-		d := rasm.Init(&graphnode.GraphNode{Label: "D"})
+		a := rasm.Init(&graphnode.GraphNode{Label: text.Text{String: "A"}})
+		b := rasm.Init(&graphnode.GraphNode{Label: text.Text{String: "B"}})
+		c := rasm.Init(&graphnode.GraphNode{Label: text.Text{String: "C"}})
+		d := rasm.Init(&graphnode.GraphNode{Label: text.Text{String: "D"}})
 		editor := rasm.Init(&NodeEditor{Nodes: []*graphnode.GraphNode{a, b, c, d}})
 		require.True(t, Replace(editor, b, a))
 		require.Equal(t, []*graphnode.GraphNode{a, c, d}, Nodes(editor),
@@ -969,12 +971,12 @@ func TestClear(t *testing.T) {
 	out := Output[int]("N")
 	out.Set(1)
 
-	src := rasm.Init(&graphnode.GraphNode{Label: "Source", Outputs: []graphnode.Socket{out.Socket}})
+	src := rasm.Init(&graphnode.GraphNode{Label: text.Text{String: "Source"}, Outputs: []graphnode.Socket{out.Socket}})
 
 	var editor *NodeEditor
 
 	dest := rasm.Init(&graphnode.GraphNode{
-		Label:    "Sink",
+		Label:    text.Text{String: "Sink"},
 		Location: [2]float64{250, 0},
 		Inputs: []graphnode.Socket{Input("N", func(v int) {
 			if v == 0 {
@@ -1239,14 +1241,18 @@ func TestOutput(t *testing.T) {
 		var values []int
 
 		input := Input("N", func(v int) { values = append(values, v) }, -1)
-		source := rasm.Init(&graphnode.GraphNode{Label: "Source", Outputs: []graphnode.Socket{a.Socket, b.Socket}})
-		dest := rasm.Init(&graphnode.GraphNode{Label: "Destination", Inputs: []graphnode.Socket{input}})
+		source := rasm.Init(
+			&graphnode.GraphNode{Label: text.Text{String: "Source"}, Outputs: []graphnode.Socket{a.Socket, b.Socket}},
+		)
+		dest := rasm.Init(
+			&graphnode.GraphNode{Label: text.Text{String: "Destination"}, Inputs: []graphnode.Socket{input}},
+		)
 		link := NodeLink{From: source, To: dest}
 		editor := rasm.Init(&NodeEditor{Links: []NodeLink{link}, Nodes: []*graphnode.GraphNode{source, dest}})
 
 		require.Equal(t, []int{2}, values)
 		a.Set(3)
-		Insert(editor, 0, rasm.Init(&graphnode.GraphNode{Label: "Other"}))
+		Insert(editor, 0, rasm.Init(&graphnode.GraphNode{Label: text.Text{String: "Other"}}))
 
 		link.Out = 1
 		SetNodeEditorLinks(editor, []NodeLink{link})
@@ -1265,9 +1271,11 @@ func TestOutput(t *testing.T) {
 
 		var values []float64
 
-		source := rasm.Init(&graphnode.GraphNode{Label: "Noise", Outputs: []graphnode.Socket{out.Socket}})
+		source := rasm.Init(
+			&graphnode.GraphNode{Label: text.Text{String: "Noise"}, Outputs: []graphnode.Socket{out.Socket}},
+		)
 		dest := rasm.Init(&graphnode.GraphNode{
-			Label:    "Preview",
+			Label:    text.Text{String: "Preview"},
 			Inputs:   []graphnode.Socket{Input("Factor", func(v float64) { values = append(values, v) })},
 			Location: [2]float64{250, 0},
 		})
@@ -1299,9 +1307,13 @@ func TestOutput(t *testing.T) {
 		a.Set(1)
 		b.Set(2)
 
-		src := rasm.Init(&graphnode.GraphNode{Label: "Source", Outputs: []graphnode.Socket{a.Socket}})
+		src := rasm.Init(
+			&graphnode.GraphNode{Label: text.Text{String: "Source"}, Outputs: []graphnode.Socket{a.Socket}},
+		)
 
-		other := rasm.Init(&graphnode.GraphNode{Label: "Other", Outputs: []graphnode.Socket{b.Socket}})
+		other := rasm.Init(
+			&graphnode.GraphNode{Label: text.Text{String: "Other"}, Outputs: []graphnode.Socket{b.Socket}},
+		)
 
 		var (
 			editor *NodeEditor
@@ -1310,7 +1322,7 @@ func TestOutput(t *testing.T) {
 		)
 
 		dest = rasm.Init(&graphnode.GraphNode{
-			Label: "Sink",
+			Label: text.Text{String: "Sink"},
 			Inputs: []graphnode.Socket{Input("N", func(v int) {
 				values = append(values, v)
 				if v == 0 {
@@ -1365,9 +1377,11 @@ func TestSocketType(t *testing.T) {
 
 		var got gain
 
-		src := rasm.Init(&graphnode.GraphNode{Label: "Source", Outputs: []graphnode.Socket{out.Socket}})
+		src := rasm.Init(
+			&graphnode.GraphNode{Label: text.Text{String: "Source"}, Outputs: []graphnode.Socket{out.Socket}},
+		)
 		dst := rasm.Init(&graphnode.GraphNode{
-			Label: "Sink",
+			Label: text.Text{String: "Sink"},
 			Inputs: []graphnode.Socket{
 				Input("Gain", func(v gain) { got = v }),
 				Input("Float", func(float64) { t.Fatal("different Go types must not link") }),
@@ -1394,9 +1408,11 @@ func TestSocketType(t *testing.T) {
 			got = append(got, v...)
 		}
 	}
-	source := rasm.Init(&graphnode.GraphNode{Label: "Source", Outputs: []graphnode.Socket{out.Socket}})
+	source := rasm.Init(
+		&graphnode.GraphNode{Label: text.Text{String: "Source"}, Outputs: []graphnode.Socket{out.Socket}},
+	)
 	dest := rasm.Init(&graphnode.GraphNode{
-		Label: "Sink",
+		Label: text.Text{String: "Sink"},
 		Inputs: []graphnode.Socket{
 			Input("A", collect), Input("B", collect), Input("Wrong", func(string) { t.Fatal("unexpected input") }),
 		},
@@ -1416,7 +1432,9 @@ func TestSocketType(t *testing.T) {
 func TestInput(t *testing.T) {
 	t.Run("SocketRewireInCallback", func(t *testing.T) {
 		out := Output[int]("N")
-		src := rasm.Init(&graphnode.GraphNode{Label: "Source", Outputs: []graphnode.Socket{out.Socket}})
+		src := rasm.Init(
+			&graphnode.GraphNode{Label: text.Text{String: "Source"}, Outputs: []graphnode.Socket{out.Socket}},
+		)
 
 		var (
 			received []int
@@ -1424,7 +1442,7 @@ func TestInput(t *testing.T) {
 		)
 
 		dest := rasm.Init(&graphnode.GraphNode{
-			Label: "Sink",
+			Label: text.Text{String: "Sink"},
 			Inputs: []graphnode.Socket{
 				Input("A", func(v int) {
 					if v == 1 {
@@ -1449,7 +1467,9 @@ func TestInput(t *testing.T) {
 		out := Output[int]("N")
 		out.Set(1)
 
-		src := rasm.Init(&graphnode.GraphNode{Label: "Source", Outputs: []graphnode.Socket{out.Socket}})
+		src := rasm.Init(
+			&graphnode.GraphNode{Label: text.Text{String: "Source"}, Outputs: []graphnode.Socket{out.Socket}},
+		)
 
 		var received []int
 
@@ -1460,7 +1480,10 @@ func TestInput(t *testing.T) {
 			}
 		}
 		dest := rasm.Init(
-			&graphnode.GraphNode{Label: "Sink", Inputs: []graphnode.Socket{Input("A", receive), Input("B", receive)}},
+			&graphnode.GraphNode{
+				Label:  text.Text{String: "Sink"},
+				Inputs: []graphnode.Socket{Input("A", receive), Input("B", receive)},
+			},
 		)
 		editor := rasm.Init(&NodeEditor{
 			Links: []NodeLink{{To: dest}, {To: dest, In: 1}},

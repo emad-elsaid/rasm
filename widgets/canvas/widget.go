@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/frame"
@@ -35,7 +36,7 @@ type Item struct {
 	ID                  int
 	Type                int
 	Coords              []float32
-	Fill, Outline       [4]float32
+	Fill, Outline       colors.Color
 	Width, Radius, Size float32
 	Start, Extent       float32
 	Text                string
@@ -74,8 +75,7 @@ type Canvas struct {
 	rasm.Base
 	rasm.Container
 	layout          frame.Layout
-	BG              [4]float32
-	HasBG           bool
+	BG              colors.Color
 	Scroll, ScrollX int
 	data            canvasData
 }
@@ -105,9 +105,8 @@ func (n *Canvas) Child(i int) rasm.Widget {
 }
 
 // SetBG sets the canvas fill, clearing it for zero alpha.
-func (n *Canvas) SetBG(c [4]float32) {
+func (n *Canvas) SetBG(c colors.Color) {
 	n.BG = c
-	n.HasBG = c[3] > 0
 	n.Invalidate()
 }
 
@@ -581,7 +580,7 @@ func (n *Canvas) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 10 * rd.LayoutUnit(), 5 * rd.LayoutUnit()
 }
 
-func drawPolyline(r *gpu.Raster, pts []float32, npts int, ox, oy float32, c [4]float32,
+func drawPolyline(r *gpu.Raster, pts []float32, npts int, ox, oy float32, c colors.Color,
 	width float32, closed bool,
 ) {
 	for k := 0; k+1 < npts; k++ {
@@ -665,7 +664,7 @@ func canvasItemDraw(rd *rasm.Renderer, caption *text.Text, ci *cItem, ox, oy flo
 	}
 }
 
-func (it *Item) canvasColor() [4]float32 {
+func (it *Item) canvasColor() colors.Color {
 	if it.Fill[3] > 0 {
 		return it.Fill
 	}
@@ -829,7 +828,7 @@ func outsideCanvasClip(rd *rasm.Renderer, ci *cItem, ox, oy float32, clip image.
 
 // Draw paints the canvas background and display list.
 func (n *Canvas) Draw(rd *rasm.Renderer) {
-	if n.HasBG {
+	if n.BG[3] > 0 {
 		rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), n.BG)
 	}
 

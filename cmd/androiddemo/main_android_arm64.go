@@ -49,9 +49,9 @@ func main() {
 func counter(log func(string, ...any)) (value *text.Text, add, reset *button.Button) {
 	total := 0
 
-	value = rasm.Init(&text.Text{Text: "Taps: 0", Align: rasm.AlignCenter})
+	value = rasm.Init(&text.Text{String: "Taps: 0", Align: rasm.AlignCenter})
 	add = rasm.Init(&button.Button{
-		Caption: text.Text{Text: "Tap me"},
+		String: "Tap me",
 		OnClick: func() {
 			total++
 			value.SetText(fmt.Sprintf("Taps: %d", total))
@@ -61,7 +61,7 @@ func counter(log func(string, ...any)) (value *text.Text, add, reset *button.But
 	add.SetActiveDefault(true)
 
 	reset = rasm.Init(&button.Button{
-		Caption: text.Text{Text: "Reset"},
+		String: "Reset",
 		OnClick: func() {
 			total = 0
 
@@ -74,10 +74,10 @@ func counter(log func(string, ...any)) (value *text.Text, add, reset *button.But
 }
 
 func run(activity *android.Activity, log func(string, ...any)) {
-	title := rasm.Init(&text.Text{Text: "Rasm   /   Android", Bold: true, Align: rasm.AlignCenter})
+	title := rasm.Init(&text.Text{String: "Rasm   /   Android", Bold: true, Align: rasm.AlignCenter})
 	value, add, reset := counter(log)
 	level := rasm.Init(&slider.Slider{
-		Label: "Level",
+		Label: text.Text{String: "Level"},
 		Value: 0.4,
 		OnChange: func(v float64) {
 			log("level %.3f", v)

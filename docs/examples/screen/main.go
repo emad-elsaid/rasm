@@ -22,11 +22,11 @@ func main() {
 	// #region screen
 	left := rasm.Init(&area.Area{
 		EditorName: "Viewport",
-		Body:       rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "3D view"})}}),
+		Body:       rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{String: "3D view"})}}),
 	})
 	right := rasm.Init(&area.Area{
 		EditorName: "Outliner",
-		Body:       rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Scene tree"})}}),
+		Body:       rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{String: "Scene tree"})}}),
 	})
 	workspace := rasm.Init(&screen.Screen{Axis: screen.AxisV, Factor: 0.65, Areas: []*area.Area{left, right}})
 	// #endregion screen
@@ -37,11 +37,11 @@ func alternate() {
 	// #region screen-alternate
 	left := rasm.Init(&area.Area{
 		EditorName: "Viewport",
-		Body:       rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "3D view"})}}),
+		Body:       rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{String: "3D view"})}}),
 	})
 	right := rasm.Init(&area.Area{
 		EditorName: "Outliner",
-		Body:       rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Scene tree"})}}),
+		Body:       rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{String: "Scene tree"})}}),
 	})
 	workspace := rasm.Init(&screen.Screen{Axis: screen.AxisH, Factor: 0.35, Areas: []*area.Area{left, right}})
 	// #endregion screen-alternate

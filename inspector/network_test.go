@@ -123,7 +123,7 @@ func TestWindow_Transport(t *testing.T) {
 		tools.view.updateNetwork()
 		p.Motion(chart.X+chart.W/2, chart.Y+5, input.Shift)
 		p.Release(chart.X+chart.W/2, chart.Y+5, input.Shift)
-		require.Contains(t, tools.view.network.info.Text, "Overlapping requests: 2")
+		require.Contains(t, tools.view.network.info.String, "Overlapping requests: 2")
 		require.Equal(t, 1, chart.Selected())
 	})
 	t.Run("clear includes queued requests", func(t *testing.T) {
@@ -139,7 +139,7 @@ func TestWindow_Transport(t *testing.T) {
 		p.Release(btn.X+5, btn.Y+5, 0)
 
 		require.Empty(t, tools.view.network.records)
-		require.NotContains(t, tools.view.network.info.Text, "Selection:")
+		require.NotContains(t, tools.view.network.info.String, "Selection:")
 
 		start, end := tools.view.network.chart.Range()
 		require.InDelta(t, start, end, 0)

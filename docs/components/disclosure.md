@@ -14,10 +14,10 @@ to read the opposite state and `SetCollapsed(false)` to expand the group.
 
 ```go
 details := rasm.Init(&disclosure.Disclosure{
-	Title:     "Details",
+	Title:     text.Text{String: "Details"},
 	Collapsed: true,
 	OnToggle:  func(open bool) { fmt.Println(open) },
-	Content:   []rasm.Widget{rasm.Init(&text.Text{Text: "Build output"})},
+	Content:   []rasm.Widget{rasm.Init(&text.Text{String: "Build output"})},
 })
 ```
 

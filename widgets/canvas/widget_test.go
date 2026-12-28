@@ -6,11 +6,28 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
+
+func TestCanvas_SetBG(t *testing.T) {
+	c := &Canvas{BG: colors.Color{1, 0, 0, 1}}
+	root := rasm.Init(&frame.Frame{BG: colors.Color{0, 1, 0, 1}, Content: []rasm.Widget{c}})
+	root.SetChildLayout(c, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
+
+	s := coretest.New(root, 16, 16)
+	defer s.Close()
+
+	require.Equal(t, uint32(0xff0000), s.Frame().Pixels()[0])
+	c.SetBG(c.BG.WithAlpha(0))
+	require.Equal(t, uint32(0x00ff00), s.Frame().Pixels()[0])
+	root.SetBG(colors.Color{0, 0, 1, 1})
+	require.Equal(t, uint32(0x0000ff), s.Frame().Pixels()[0])
+}
 
 func TestCanvas_SetScrollX(t *testing.T) {
 	c := rasm.Init(&Canvas{})
@@ -22,7 +39,7 @@ func TestCanvas_SetScrollX(t *testing.T) {
 
 func TestCanvas_SetChildLayout(t *testing.T) {
 	c := rasm.Init(&Canvas{})
-	child := rasm.Init(&text.Text{Text: "Note"})
+	child := rasm.Init(&text.Text{String: "Note"})
 	c.Add(child)
 
 	item := frame.Item{Manager: frame.GeomPlace, X: 5, Y: 7, Width: 60, Height: 20}
@@ -42,7 +59,7 @@ func TestCitemBBoxEx(t *testing.T) {
 
 	citemAssign(&ci, &Item{
 		ID: 1, Type: ItemLine, Coords: []float32{10, 10, 50, 10},
-		Width: 2, Fill: [4]float32{0, 0, 0, 1},
+		Width: 2, Fill: colors.Color{0, 0, 0, 1},
 	})
 
 	tight, ok := citemBBoxEx(rd, &ci, true)
@@ -120,8 +137,7 @@ func TestCitemSame(t *testing.T) {
 }
 
 func TestCanvas_PutItem(t *testing.T) {
-	c := rasm.Init(&Canvas{})
-	c.SetBG([4]float32{0, 0, 0, 1})
+	c := rasm.Init(&Canvas{BG: colors.Color{0, 0, 0, 1}})
 	c.SetEvents(true)
 	c.SetHitItems(true)
 
@@ -217,7 +233,7 @@ func TestCanvas_Hit(t *testing.T) {
 	c.SetHitItems(true)
 	c.SetItem(&Item{
 		ID: 1, Type: ItemRect, Coords: []float32{10, 10, 40, 40},
-		Fill: [4]float32{1, 0, 0, 1},
+		Fill: colors.Color{1, 0, 0, 1},
 	})
 	require.Same(t, c.BaseWidget(), c.Hit(20, 20))
 	require.Nil(t, c.Hit(60, 60))
@@ -225,7 +241,7 @@ func TestCanvas_Hit(t *testing.T) {
 	// Hidden items and items excluded from hit testing let the pointer through.
 	c.SetItem(&Item{
 		ID: 1, Type: ItemRect, Coords: []float32{10, 10, 40, 40},
-		Fill: [4]float32{1, 0, 0, 1}, NoHit: 1,
+		Fill: colors.Color{1, 0, 0, 1}, NoHit: 1,
 	})
 	require.Nil(t, c.Hit(20, 20))
 

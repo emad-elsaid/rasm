@@ -4,9 +4,9 @@
 package main
 
 import (
-	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 func main() {
@@ -17,15 +17,15 @@ func main() {
 	}
 
 	// #region number-field
-	node := rasm.Init(&number.Number{Label: "Scale", Value: 1.25})
+	node := &number.Number{Label: text.Text{String: "Scale"}, Value: 1.25}
 	// #endregion number-field
 	example.Show("number-field", 440, 100, node)
 }
 
 func alternate() {
 	// #region number-field-alternate
-	node := rasm.Init(&number.Number{
-		Label:     "Length",
+	node := &number.Number{
+		Label:     text.Text{String: "Length"},
 		Value:     1.25,
 		Vmin:      0.0,
 		HasMin:    true,
@@ -35,7 +35,7 @@ func alternate() {
 		Precision: 2,
 		Suffix:    " m",
 		Units:     map[string]float64{"cm": 0.01, "mm": 0.001},
-	})
+	}
 	// #endregion number-field-alternate
 	example.Show("number-field", 440, 100, node)
 }
