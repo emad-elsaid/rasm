@@ -610,9 +610,21 @@ func (n *Base) RequestFrame(delay time.Duration) {
 		return
 	}
 
-	c.wakeAt = earlierDeadline(c.wakeAt, ctx.Now().Add(delay))
+	if c.remaining > 0 {
+		c.remaining = min(c.remaining, delay)
 
-	if ctx != nil {
+		return
+	}
+
+	due := ctx.Now().Add(delay)
+	if !c.wakeAt.IsZero() && !due.Before(c.wakeAt) {
+		return
+	}
+
+	c.wakeAt = due
+	c.virtual = ctx != nil && ctx.virtualTime()
+
+	if ctx != nil && ctx.trackFrame(n) {
 		ctx.armTimer()
 	}
 }

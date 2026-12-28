@@ -62,7 +62,87 @@ func (h *virtualTimerHost) UIClock() time.Time {
 	return h.now
 }
 
+type borrowedPanel struct{ Base }
+
+func (*borrowedPanel) BorrowedBody(anchor *Base) *Base {
+	return anchor.ChildBase(0)
+}
+
+func newBorrowedPanel() *Base {
+	panel := InitBase(new(borrowedPanel))
+
+	panel.Meta.Caps |= CapBorrowedBody
+
+	return panel
+}
+
 func TestContext_SetHost(t *testing.T) {
+	t.Run("input-only modal child returns to ordinary tree", func(t *testing.T) {
+		root := newTestStack()
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		first := &virtualTimerHost{now: time.Unix(0, 0)}
+		ctx.SetHost(first)
+
+		child := InitBase(new(wakeProbe))
+		ctx.BeginModal(newTestStack(child))
+		child.RequestFrame(time.Hour)
+		require.Empty(t, ctx.frameNodes())
+
+		first.now = first.now.Add(time.Minute)
+
+		second := &virtualTimerHost{now: time.Unix(7200, 0)}
+		ctx.SetHost(second)
+		require.Empty(t, second.timers)
+		require.True(t, root.Add(child))
+		require.Len(t, second.timers, 1)
+		require.Equal(t, 59*time.Minute, second.timers[0].delay)
+	})
+
+	t.Run("freed popup without an owning root", func(t *testing.T) {
+		ctx := NewContext(nil)
+		defer ctx.Free()
+
+		popup := InitBase(new(timerWidget))
+		popup.RequestFrame(time.Hour)
+		ctx.Popups.Open(popup, nil, nil)
+		popup.Free()
+
+		host := &timerHost{}
+		ctx.SetHost(host)
+		require.Empty(t, host.timers)
+		require.Nil(t, ctx.firstWake)
+	})
+
+	t.Run("borrowed popover body keeps its lead", func(t *testing.T) {
+		child, sibling := InitBase(new(timerWidget)), InitBase(new(timerWidget))
+		body := newTestStack(child).BaseWidget()
+		owner := newTestStack(body).BaseWidget()
+		ctx := NewContext(newTestStack(owner, sibling))
+
+		defer ctx.Free()
+
+		ctx.SetHost(&virtualTimerHost{now: time.Unix(0, 0)})
+		child.RequestFrame(time.Hour)
+		sibling.RequestFrame(2 * time.Hour)
+
+		popup := newBorrowedPanel()
+		ctx.Popups.Open(popup, owner, nil)
+		require.Equal(t, []*Base{child, sibling}, ctx.frameNodes())
+
+		host := &virtualTimerHost{now: time.Unix(7200, 0)}
+		ctx.SetHost(host)
+		require.Len(t, host.timers, 1)
+		require.Equal(t, time.Hour, host.timers[0].delay)
+
+		host.now = host.now.Add(time.Hour)
+		host.timers[0].fire()
+		require.Len(t, host.timers, 2)
+		require.Equal(t, time.Hour, host.timers[1].delay)
+	})
+
 	t.Run("superseded and queued wakes", func(t *testing.T) {
 		n := InitBase(&timerWidget{})
 		ctx := NewContext(n.Widget())
@@ -473,6 +553,54 @@ func TestContext_Emit(t *testing.T) {
 }
 
 func TestContext_Free(t *testing.T) {
+	for _, name := range []string{"root", "header", "modal", "borrowed modal"} {
+		t.Run("reuse virtual "+name, func(t *testing.T) {
+			child := InitBase(new(timerWidget))
+			tree := newTestStack(child)
+
+			var src *Context
+
+			switch name {
+			case "header":
+				src = NewContext(nil)
+				src.SetHeader(tree)
+			case "modal", "borrowed modal":
+				src = NewContext(newTestStack())
+				src.BeginModal(tree)
+			default:
+				src = NewContext(tree)
+			}
+
+			clock := &virtualTimerHost{now: time.Unix(0, 0)}
+			src.SetHost(clock)
+
+			if name == "borrowed modal" {
+				src.Popups.Open(newBorrowedPanel(), src.Modal, nil)
+				require.True(t, child.Borrowed())
+			}
+
+			child.RequestFrame(time.Hour)
+
+			clock.now = clock.now.Add(time.Minute)
+
+			src.Free()
+
+			dst := NewContext(nil)
+			defer dst.Free()
+
+			host := &virtualTimerHost{now: time.Unix(7200, 0)}
+			dst.SetHost(host)
+
+			if name == "modal" || name == "borrowed modal" {
+				tree = newTestStack(child)
+			}
+
+			dst.SetHeader(tree)
+			require.Len(t, host.timers, 1)
+			require.Equal(t, 59*time.Minute, host.timers[0].delay)
+		})
+	}
+
 	t.Run("ContextFreeForgetsImageWaiters", func(t *testing.T) {
 		ctx := NewContext(newTestStack())
 		cache := NewImageCache()
@@ -1088,4 +1216,254 @@ func TestContext_Now(t *testing.T) {
 	now := ctx.Now()
 	require.False(t, now.Before(before))
 	require.False(t, now.After(time.Now()))
+}
+
+type wakeProbe struct {
+	Base
+	Container
+	frames int
+}
+
+func (n *wakeProbe) Frame() {
+	n.frames++
+}
+
+func TestContext_RefreshFrameWake(t *testing.T) {
+	t.Run("input-only modal child moves between clocks", func(t *testing.T) {
+		src := NewContext(newTestStack())
+		defer src.Free()
+
+		dst := NewContext(newTestStack())
+		defer dst.Free()
+
+		first := &virtualTimerHost{now: time.Unix(0, 0)}
+		second := &virtualTimerHost{now: time.Unix(7200, 0)}
+
+		src.SetHost(first)
+		dst.SetHost(second)
+
+		child := InitBase(new(wakeProbe))
+		src.BeginModal(newTestStack(child))
+		child.RequestFrame(time.Hour)
+		require.Empty(t, src.frameNodes())
+		require.Empty(t, first.timers)
+
+		require.True(t, As[*stackFixture](dst.Root).Add(child))
+		require.Len(t, second.timers, 1)
+		require.Equal(t, time.Hour, second.timers[0].delay)
+	})
+
+	for _, when := range []string{"before", "after", "borrowed on"} {
+		t.Run("modal popup requested "+when+" opening", func(t *testing.T) {
+			ctx := NewContext(newTestStack())
+			defer ctx.Free()
+
+			host := &virtualTimerHost{now: time.Unix(0, 0)}
+			ctx.SetHost(host)
+
+			probe := new(wakeProbe)
+			child := InitBase(probe)
+
+			var popup *Base
+
+			if when == "borrowed on" {
+				ctx.BeginModal(newTestStack(child))
+
+				popup = newBorrowedPanel()
+			} else {
+				ctx.BeginModal(newTestStack())
+
+				popup = newTestStack(child).BaseWidget()
+			}
+
+			if when == "before" {
+				child.RequestFrame(time.Minute)
+			}
+
+			ctx.Popups.Open(popup, ctx.Modal, nil)
+
+			if when != "before" {
+				child.RequestFrame(time.Minute)
+			}
+
+			child.W, child.H = 10, 10
+
+			ctx.updateFrames()
+			require.Equal(t, 1, probe.frames)
+			require.Len(t, host.timers, 1)
+			require.InDelta(t, time.Minute, host.timers[0].delay, float64(time.Second))
+
+			host.now = host.now.Add(time.Minute)
+			host.timers[0].fire()
+			ctx.updateFrames()
+			require.Equal(t, 2, probe.frames)
+
+			child.RequestFrame(time.Hour)
+
+			if child.Borrowed() {
+				ctx.Popups.CloseAll()
+				require.Zero(t, ctx.nextFrameWake())
+			}
+
+			ctx.EndModal()
+			require.Zero(t, ctx.Popups.Len())
+			require.Zero(t, ctx.nextFrameWake())
+		})
+	}
+
+	for _, delay := range []time.Duration{0, -time.Second} {
+		t.Run("immediate while paused "+delay.String(), func(t *testing.T) {
+			probe := new(wakeProbe)
+			child := InitBase(probe)
+			ctx := NewContext(newTestStack(child))
+
+			defer ctx.Free()
+
+			ctx.SetHost(&virtualTimerHost{now: time.Unix(0, 0)})
+
+			child.W, child.H = 10, 10
+
+			ctx.updateFrames()
+			require.Equal(t, 1, probe.frames)
+
+			child.RequestFrame(time.Hour)
+			As[*stackFixture](ctx.Root).Remove(child)
+			child.RequestFrame(delay)
+			require.True(t, As[*stackFixture](ctx.Root).Add(child))
+			ctx.updateFrames()
+			require.Equal(t, 2, probe.frames)
+			require.Equal(t, time.Hour, ctx.nextFrameWake().Sub(ctx.Now()))
+		})
+	}
+
+	t.Run("moving a borrowed body preserves its wake", func(t *testing.T) {
+		child := InitBase(new(wakeProbe))
+		body := newTestStack(child).BaseWidget()
+		other := newTestStack()
+		ctx := NewContext(newTestStack(body, other))
+
+		defer ctx.Free()
+
+		ctx.SetHost(&virtualTimerHost{now: time.Unix(0, 0)})
+		child.RequestFrame(time.Hour)
+
+		ctx.Popups.Open(newBorrowedPanel(), ctx.Root, nil)
+		require.True(t, body.Borrowed())
+		require.True(t, other.Add(body))
+		require.False(t, body.Borrowed())
+		require.Equal(t, ctx.Now().Add(time.Hour), ctx.nextFrameWake())
+		ctx.refreshFrameWake()
+		require.Equal(t, ctx.Now().Add(time.Hour), ctx.nextFrameWake())
+
+		dst := NewContext(newTestStack())
+		defer dst.Free()
+
+		host := &virtualTimerHost{now: time.Unix(7200, 0)}
+		dst.SetHost(host)
+		require.True(t, As[*stackFixture](dst.Root).Add(body))
+		require.Zero(t, ctx.nextFrameWake())
+		require.Len(t, host.timers, 1)
+		require.Equal(t, time.Hour, host.timers[0].delay)
+
+		dst.refreshFrameWake()
+		require.Equal(t, host.now.Add(time.Hour), dst.nextFrameWake())
+
+		host.now = host.now.Add(time.Hour)
+		host.timers[0].fire()
+		require.True(t, child.frame.wantFrame)
+		require.Zero(t, dst.nextFrameWake())
+	})
+
+	t.Run("move between virtual clocks", func(t *testing.T) {
+		child := InitBase(new(wakeProbe))
+		parent := newTestStack(child)
+		src := NewContext(newTestStack(parent))
+
+		defer src.Free()
+
+		dst := NewContext(newTestStack())
+		defer dst.Free()
+
+		first := &virtualTimerHost{now: time.Unix(0, 0)}
+		second := &virtualTimerHost{now: time.Unix(7200, 0)}
+
+		src.SetHost(first)
+		dst.SetHost(second)
+
+		child.RequestFrame(time.Hour)
+
+		first.now = first.now.Add(time.Minute)
+		require.True(t, As[*stackFixture](dst.Root).Add(parent))
+		require.Equal(t, 1, first.timers[0].stops)
+		require.Len(t, second.timers, 1)
+		require.Equal(t, 59*time.Minute, second.timers[0].delay)
+
+		As[*stackFixture](dst.Root).Remove(parent)
+		child.RequestFrame(time.Minute)
+		require.True(t, As[*stackFixture](src.Root).Add(parent))
+		require.Len(t, first.timers, 2)
+		require.Equal(t, time.Minute, first.timers[1].delay)
+	})
+
+	t.Run("same-context move redirected during Detached", func(t *testing.T) {
+		other := NewContext(newTestStack())
+		defer other.Free()
+
+		parent := &detachFixture{
+			detach: func(*Base) {},
+			detached: func(child *Base) {
+				require.True(t, As[*stackFixture](other.Root).Add(child))
+			},
+		}
+		InitBase(parent, parent.Component())
+
+		child, sibling := InitBase(new(wakeProbe)), InitBase(new(wakeProbe))
+		parent.Add(child)
+
+		ctx := NewContext(newTestStack(parent, sibling))
+		defer ctx.Free()
+
+		child.RequestFrame(time.Hour)
+		sibling.RequestFrame(2 * time.Hour)
+		require.False(t, As[*stackFixture](ctx.Root).Add(child))
+		require.Equal(t, child.frame.wakeAt, other.nextFrameWake())
+
+		child.Free()
+		require.Equal(t, sibling.frame.wakeAt, ctx.nextFrameWake())
+		require.Zero(t, other.nextFrameWake())
+	})
+
+	for _, name := range []string{"container", "frame listener", "declared children"} {
+		t.Run(name, func(t *testing.T) {
+			child, sibling := InitBase(new(wakeProbe)), InitBase(new(wakeProbe))
+
+			var parent *Base
+
+			switch name {
+			case "container":
+				parent = newTestStack(child).BaseWidget()
+			case "frame listener":
+				p := new(wakeProbe)
+
+				parent = InitBase(p, p.Component())
+				p.Add(child)
+			case "declared children":
+				parent = InitBase(&declaredChildrenFixture{first: child.Widget(), second: newTestStack()})
+			}
+
+			child.RequestFrame(time.Hour)
+
+			ctx := NewContext(newTestStack(parent, sibling))
+			defer ctx.Free()
+
+			ctx.Playback = nil
+
+			parent.RequestFrame(3 * time.Hour)
+			sibling.RequestFrame(2 * time.Hour)
+			require.Equal(t, child.frame.wakeAt, ctx.nextFrameWake())
+
+			As[*stackFixture](ctx.Root).Remove(parent)
+			require.Equal(t, sibling.frame.wakeAt, ctx.nextFrameWake())
+		})
+	}
 }

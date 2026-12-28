@@ -505,7 +505,96 @@ func TestContext_ForgetInput(t *testing.T) {
 	})
 }
 
+func TestContext_NextFrameWake(t *testing.T) {
+	ctx, first, r := frameRig(t)
+	other, _, _ := frameRig(t)
+	moving, last := newFrameProbe(), newFrameProbe()
+	rasm.As[*column.Column](ctx.Root).Add(moving)
+	rasm.As[*column.Column](ctx.Root).Add(last)
+
+	var source, target []time.Duration
+
+	record := func(delays *[]time.Duration) rasm.HostFuncs {
+		return rasm.HostFuncs{
+			CanSchedule_: true,
+			AfterFunc: func(delay time.Duration, _ func()) rasm.Timer {
+				*delays = append(*delays, delay)
+
+				return nil
+			},
+		}
+	}
+	ctx.SetHost(record(&source))
+	other.SetHost(record(&target))
+	moving.RequestFrame(4 * time.Hour)
+	last.RequestFrame(5 * time.Hour)
+
+	var order []string
+
+	first.onFrame = func() {
+		order = append(order, "first")
+
+		require.True(t, rasm.As[*column.Column](other.Root).Add(moving))
+		last.RequestFrame(2 * time.Hour)
+	}
+	last.onFrame = func() { order = append(order, "last") }
+
+	_, err := ctx.Render(r, 300, 200, true)
+	require.NoError(t, err)
+	require.Equal(t, []string{"first", "last"}, order)
+	require.Zero(t, moving.frames)
+	require.Len(t, target, 1)
+	require.InDelta(t, 4*time.Hour, target[0], float64(time.Second))
+	require.NotEmpty(t, source)
+	require.InDelta(t, 2*time.Hour, source[len(source)-1], float64(time.Second))
+}
+
 func TestContext_FrameNodes(t *testing.T) {
+	t.Run("earlier callback moves listener into input-only modal", func(t *testing.T) {
+		ctx, first, r := frameRig(t)
+		later := newFrameProbe()
+		root := rasm.As[*column.Column](ctx.Root)
+		require.True(t, root.Add(later))
+
+		tool := column.New(column.Opt{})
+		ctx.BeginModal(tool)
+
+		first.onFrame = func() { require.True(t, tool.Add(later)) }
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+		require.Same(t, tool.BaseWidget(), later.Parent())
+		require.Zero(t, later.frames)
+	})
+
+	t.Run("input-only modal deadlines", func(t *testing.T) {
+		ctx, owner, r := frameRig(t)
+		tool := newFrameProbe()
+		timers := 0
+
+		ctx.SetHost(rasm.HostFuncs{
+			CanSchedule_: true,
+			AfterFunc: func(time.Duration, func()) rasm.Timer {
+				timers++
+
+				return nil
+			},
+		})
+		tool.RequestFrame(time.Hour)
+		ctx.BeginModal(tool)
+		tool.RequestFrame(time.Minute)
+		require.Zero(t, timers)
+
+		owner.RequestFrame(2 * time.Hour)
+		require.Equal(t, 1, timers)
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+		require.Zero(t, tool.frames)
+		require.Equal(t, 1, owner.frames)
+		ctx.EndModal()
+	})
+
 	t.Run("touch overlay opened during frame", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
 		layer := newFrameProbe()
