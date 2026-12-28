@@ -973,6 +973,26 @@ func TestTabs_Init(t *testing.T) {
 	})
 }
 
+func TestStrip_AddControl(t *testing.T) {
+	n := &Tabs{Tabs: []Tab{{Title: "A"}}}
+	s := coretest.New(n, 360, 180)
+
+	defer s.Close()
+
+	control := labelNode("control")
+	n.AddControl(control)
+	s.Frame()
+
+	panel := &popoverpanel.PopoverPanel{Owner: &n.Base, Body: control}
+	s.Ctx.Popups.Open(panel, n, nil)
+	require.True(t, control.Borrowed())
+
+	n.AddControl(control)
+	s.Frame()
+	require.Same(t, panel, control.ParentWidget())
+	require.Equal(t, 1, n.PageCount())
+}
+
 func TestStrip_PageCount(t *testing.T) {
 	t.Run("caption and control", func(t *testing.T) {
 		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}, {Title: "B"}}})

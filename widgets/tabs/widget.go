@@ -553,6 +553,10 @@ func (n *Strip) Detached(child *rasm.Base) {
 
 // AddControl attaches a strip control outside the page list.
 func (n *Strip) AddControl(control *rasm.Base) {
+	if n.controls[control] {
+		return
+	}
+
 	if n.controls == nil {
 		n.controls = make(map[*rasm.Base]bool)
 	}
