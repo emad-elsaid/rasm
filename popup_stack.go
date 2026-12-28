@@ -324,8 +324,10 @@ func (s *PopupStack) capturesKeys(popups []*Base) bool {
 			return true
 		}
 
+		modal := s.ctx.Modal
 		p := PopupPlaceOf(popup)
-		if s.At(i) != popup || s.ctx == nil || s.ctx.closed || s.ctx.Modal != nil {
+
+		if s.At(i) != popup || s.ctx == nil || s.ctx.closed || s.ctx.Modal != modal {
 			return false
 		}
 

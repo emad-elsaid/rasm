@@ -1098,6 +1098,42 @@ func TestContext_PreservesFocus(t *testing.T) {
 }
 
 func TestContext_CanFocus(t *testing.T) {
+	for _, phase := range []string{"before placement", "during placement"} {
+		t.Run("capturing popup with modal opened "+phase, func(t *testing.T) {
+			editor := rasm.Init(&textfield.TextField{})
+			s := coretest.New(editor, 400, 300)
+
+			defer s.Close()
+
+			s.Ctx.FocusNode(editor)
+			s.Key("x", "x", 0)
+
+			popup := &popupProbe{}
+			rasm.InitBase(popup)
+			s.Ctx.Popups.Open(popup, editor, nil)
+
+			tool := newDot()
+			if phase == "before placement" {
+				s.Ctx.BeginModal(tool)
+			}
+
+			popup.placement = func() *rasm.PopupPlacement {
+				if phase == "during placement" {
+					s.Ctx.BeginModal(tool)
+				}
+
+				return &rasm.PopupPlacement{CaptureKeys: true}
+			}
+
+			taken := s.Ctx.TakeFocus(popup)
+			require.Same(t, &tool.Base, s.Ctx.Modal)
+			require.Empty(t, editor.Text)
+			require.False(t, taken)
+			require.Same(t, &editor.Base, s.Focus())
+			require.Equal(t, "x", editor.Edit.Text)
+		})
+	}
+
 	t.Run("placement redirects focus after commit", func(t *testing.T) {
 		editor := rasm.Init(&textfield.TextField{})
 		redirect := rasm.Init(&textfield.TextField{Text: "keep"})
