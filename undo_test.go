@@ -24,12 +24,77 @@ type childCaptureFixture struct {
 	capture func()
 }
 
-func (w *childCaptureFixture) ChildUndo(*Base) func() {
+func (w *childCaptureFixture) ChildUndo(child *Base) func() {
+	field, ok := child.Widget().(*propFixture)
+	if !ok {
+		return nil
+	}
+
+	value := field.Value
+
 	if w.capture != nil {
 		w.capture()
 	}
 
-	return func() {}
+	return func() { field.Value = value }
+}
+
+func TestHistory_CaptureChildren(t *testing.T) {
+	for _, action := range []string{"remove", "append", "coalesce"} {
+		t.Run(action+" during capture", func(t *testing.T) {
+			owner := &childCaptureFixture{}
+			InitBase(owner, owner.Component())
+
+			field, other := newPropFixture(), newPropFixture()
+			owner.Add(field)
+
+			root := newTestStack(owner, other)
+			ctx := NewContext(root)
+
+			defer ctx.Free()
+
+			inputBegin(ctx)
+
+			if action == "remove" {
+				other.SetValue(3)
+			}
+
+			field.SetValue(1)
+
+			owner.capture = func() {
+				owner.capture = nil
+
+				ctx.inputEntry(func() int {
+					switch action {
+					case "remove":
+						root.Remove(other)
+					case "append":
+						other.SetValue(3)
+					case "coalesce":
+						field.SetValue(2)
+					}
+
+					return 1
+				})
+			}
+
+			inputEnd(ctx)
+
+			want := 1.0
+			if action == "coalesce" {
+				want = 2
+			}
+
+			require.InDelta(t, want, field.Value, 0)
+
+			field.Value = 9
+
+			require.True(t, ctx.History.Undo())
+			require.InDelta(t, 0, field.Value, 0)
+			require.True(t, ctx.History.Redo())
+			require.InDelta(t, want, field.Value, 0)
+		})
+	}
 }
 
 func TestHistory_Undo(t *testing.T) {

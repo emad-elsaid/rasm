@@ -104,10 +104,6 @@ func (h *History) forget(subtree *Base) {
 		w++
 	}
 
-	if w != len(h.entries) {
-		h.revision++
-	}
-
 	h.entries = h.entries[:w]
 	h.pos = min(newPos, w)
 }
@@ -144,8 +140,6 @@ func (h *History) endInput() {
 
 // Keep redirects open through nested input until the same model is edited again.
 func (h *History) captureChildren(owner, child *Base) bool {
-	pos, revision := h.pos, h.revision
-
 	for i := h.pos - 1; i >= 0 && h.entries[i].interaction >= h.captureFrom; i-- {
 		entry := &h.entries[i]
 		if !entry.pending || entry.restore[0] == nil || child != nil && entry.node != child {
@@ -156,16 +150,25 @@ func (h *History) captureChildren(owner, child *Base) bool {
 			continue
 		}
 
+		h.revision++
+
+		entry.revision = h.revision
 		entry.pending = false
 
 		u := *entry
 		undoCapture(&u, 1)
 
-		if h.pos != pos || h.revision != revision {
+		// Removal can shift the entry left; a newer capture supersedes this one.
+		i = min(i, h.pos-1)
+		for i >= 0 && h.entries[i].revision != u.revision {
+			i--
+		}
+
+		if i < 0 {
 			return false
 		}
 
-		*entry = u
+		h.entries[i] = u
 	}
 
 	if owner == nil {

@@ -23,6 +23,7 @@ type undoEntry struct {
 	c           [2]colors.Color
 	numbers     *[2][]float64
 	interaction uint
+	revision    uint
 	pending     bool
 }
 
@@ -156,7 +157,6 @@ func recordEdit(u undoEntry) {
 
 	ctx.History.entries = ctx.History.entries[:ctx.History.pos]
 	ctx.History.entries = append(ctx.History.entries, u)
-	ctx.History.revision++
 
 	ctx.History.pos = len(ctx.History.entries)
 }
@@ -184,6 +184,7 @@ func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
 				return entry.pending && kind == UndoText && (entry.kind == UndoText || entry.kind == UndoTextReplace)
 			}
 
+			entry.revision = 0
 			entry.pending = true
 
 			return true
