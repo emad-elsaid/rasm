@@ -177,7 +177,7 @@ func (w *Gridview) TileItems() []GridItem {
 			out[i].Icon = marks[i]
 		}
 
-		if i < len(w.colors) && w.colors[i][3] > 0 {
+		if i < len(w.colors) && w.colors[i] != [4]float32{} {
 			out[i].Color = new(colors.Color(w.colors[i]))
 		}
 	}

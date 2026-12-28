@@ -45,6 +45,43 @@ func (w *childCaptureFixture) ChildUndo(child *Base) func() {
 }
 
 func TestRecordEdit(t *testing.T) {
+	t.Run("sibling snapshot edits incoming child", func(t *testing.T) {
+		owner := &childCaptureFixture{}
+		InitBase(owner, owner.Component())
+
+		first, incoming := newPropFixture(), newPropFixture()
+		owner.Add(first)
+		owner.Add(incoming)
+
+		ctx := NewContext(owner)
+		defer ctx.Free()
+
+		inputBegin(ctx)
+		first.SetValue(1)
+
+		owner.capture = func() {
+			owner.capture = func() {
+				owner.capture = nil
+
+				inputBegin(ctx)
+				incoming.SetValue(2)
+				inputEnd(ctx)
+			}
+		}
+
+		incoming.SetValue(3)
+		inputEnd(ctx)
+
+		require.True(t, ctx.History.Undo())
+		require.InDelta(t, 2, incoming.Value, 0)
+		require.True(t, ctx.History.Undo())
+		require.InDelta(t, 0, incoming.Value, 0)
+		require.True(t, ctx.History.Redo())
+		require.InDelta(t, 2, incoming.Value, 0)
+		require.True(t, ctx.History.Redo())
+		require.InDelta(t, 3, incoming.Value, 0)
+	})
+
 	for _, action := range []string{"detach", "reparent"} {
 		t.Run(action+" during initial fallback snapshot", func(t *testing.T) {
 			owner := &childCaptureFixture{fallback: true}
@@ -180,6 +217,31 @@ func TestRecordEdit(t *testing.T) {
 }
 
 func TestHistory_CaptureChildren(t *testing.T) {
+	t.Run("fallback redo survives silent change", func(t *testing.T) {
+		owner := &childCaptureFixture{}
+		InitBase(owner, owner.Component())
+
+		field := newPropFixture()
+		owner.Add(field)
+
+		ctx := NewContext(owner)
+		defer ctx.Free()
+
+		inputBegin(ctx)
+		field.SetValue(1)
+
+		owner.fallback = true
+
+		inputEnd(ctx)
+
+		field.Value = 9
+
+		require.True(t, ctx.History.Undo())
+		require.InDelta(t, 0, field.Value, 0)
+		require.True(t, ctx.History.Redo())
+		require.InDelta(t, 1, field.Value, 0)
+	})
+
 	t.Run("newest child removes itself before an independent snapshot", func(t *testing.T) {
 		older, newer := &childCaptureFixture{}, &childCaptureFixture{}
 		InitBase(older, older.Component())

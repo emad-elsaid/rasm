@@ -38,7 +38,7 @@ func (h *History) Undo() bool {
 		u := &h.entries[h.pos-1]
 		h.pos--
 
-		if u.restore[1] == nil {
+		if !u.hasRedo {
 			undoCapture(u, 1)
 		}
 
@@ -161,7 +161,8 @@ func (h *History) captureChildren(owner, child *Base) bool {
 		entry.pending = false
 
 		u := *entry
-		undoCapture(&u, 1)
+
+		u.hasRedo = undoCapture(&u, 1)
 
 		// Removal can shift the entry left; a newer capture supersedes this one.
 		j := min(i, h.pos-1)
@@ -185,6 +186,16 @@ func (h *History) captureChildren(owner, child *Base) bool {
 	}
 
 	return complete
+}
+
+func (h *History) editedSince(n *Base, interaction uint) bool {
+	for i := h.pos - 1; i >= 0 && h.entries[i].interaction > interaction; i-- {
+		if h.entries[i].node == n {
+			return true
+		}
+	}
+
+	return false
 }
 
 func (h *History) finishInteraction() {

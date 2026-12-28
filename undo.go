@@ -25,6 +25,7 @@ type undoEntry struct {
 	interaction uint
 	revision    uint
 	pending     bool
+	hasRedo     bool
 }
 
 // A parent can snapshot a child's model value for one interaction.
@@ -127,36 +128,8 @@ func recordEdit(u undoEntry) {
 		ctx.History.beginInteraction()
 	}
 
-	if alreadyRecorded(ctx, n, kind) {
+	if alreadyRecorded(ctx, n, kind) || !captureEdit(ctx, &u) {
 		return
-	}
-
-	interaction := ctx.History.interaction
-	owner := n.logicalParent()
-	stillOwned := func() bool {
-		return !ctx.closed && n.Ctx() == ctx && n.logicalParent() == owner
-	}
-
-	// Finish the same child's previous snapshot before its next capture consumes a redirect.
-	if _, ok := owner.Widget().(childHistory); ok && (!ctx.History.captureChildren(owner, n) || !stillOwned()) {
-		return
-	}
-
-	if u.numbers == nil && (!undoCapture(&u, 0) || !stillOwned()) {
-		return
-	}
-
-	if u.restore[0] != nil {
-		ctx.History.captureChildren(owner, nil)
-
-		if !stillOwned() {
-			return
-		}
-	}
-
-	// Resume after any nested interaction started by a snapshot callback.
-	if ctx.History.interaction != interaction {
-		ctx.History.beginInteraction()
 	}
 
 	u.interaction = ctx.History.interaction
@@ -169,6 +142,47 @@ func recordEdit(u undoEntry) {
 	ctx.History.entries = append(ctx.History.entries, u)
 
 	ctx.History.pos = len(ctx.History.entries)
+}
+
+func captureEdit(ctx *Context, u *undoEntry) bool {
+	n := u.node
+	interaction := ctx.History.interaction
+	owner := n.logicalParent()
+	stillOwned := func() bool {
+		return !ctx.closed && n.Ctx() == ctx && n.logicalParent() == owner
+	}
+
+	captureBaseline := func() bool {
+		// Finish the same child's previous snapshot before its next capture consumes a redirect.
+		if _, ok := owner.Widget().(childHistory); ok && (!ctx.History.captureChildren(owner, n) || !stillOwned()) {
+			return false
+		}
+
+		return u.numbers != nil || undoCapture(u, 0) && stillOwned()
+	}
+
+	if !captureBaseline() {
+		return false
+	}
+
+	if u.restore[0] != nil {
+		ctx.History.captureChildren(owner, nil)
+
+		if !stillOwned() {
+			return false
+		}
+	}
+
+	// Resume after any nested interaction started by a snapshot callback.
+	if ctx.History.interaction != interaction {
+		if ctx.History.editedSince(n, interaction) && !captureBaseline() {
+			return false
+		}
+
+		ctx.History.beginInteraction()
+	}
+
+	return true
 }
 
 func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
