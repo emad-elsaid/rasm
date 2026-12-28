@@ -31,7 +31,9 @@ type IDSelector struct {
 	unlink    button.Button
 	layout    flex.Layout
 	initial   string
-	selection *byte // Stable across renames, distinct for each new selection.
+	committed string // Name before either child runs BeforeChange.
+	unlisted  string // Browser value when its index has no matching item.
+	selection *byte  // Stable across renames, distinct for each new selection.
 	suspended [5]bool
 }
 
@@ -160,7 +162,13 @@ func (w *IDSelector) defaults() {
 }
 
 func (w *IDSelector) syncBrowse() {
-	w.Browse.SetValueInitial(w.choiceIndex(w.Name.Text))
+	w.committed = w.Name.Text
+	w.setBrowseName(w.committed)
+}
+
+func (w *IDSelector) setBrowseName(name string) {
+	w.unlisted = name
+	w.Browse.SetValueInitial(w.choiceIndex(name))
 }
 
 func (w *IDSelector) choiceIndex(name string) float64 {
@@ -172,51 +180,32 @@ func (w *IDSelector) choiceIndex(name string) float64 {
 	return float64(len(w.Browse.Items) + scalar.Btoi(name != w.initial))
 }
 
-// Only a pick or reset supplies a name by index; history restores other names.
-func (w *IDSelector) choiceName(index float64) (string, bool) {
+func (w *IDSelector) choiceName(index float64) string {
 	if i := int(index); i >= 0 && i < len(w.Browse.Items) {
-		return w.Browse.Items[i], true
+		return w.Browse.Items[i]
 	}
 
-	return w.initial, index == w.Browse.Defval
-}
-
-func (w *IDSelector) choiceForItems(items []string) string {
-	name := w.Name.Text
-	picked, known := w.choiceName(w.Browse.Value)
-
-	if !known || picked == name {
-		return name
+	if index == w.Browse.Defval {
+		return w.initial
 	}
 
-	// Remap a pending pick in BeforeChange only if neither label was added or removed.
-	for _, label := range []string{picked, name} {
-		if slices.Contains(w.Browse.Items, label) != slices.Contains(items, label) {
-			return name
-		}
-	}
-
-	return picked
+	return w.unlisted
 }
 
 func (w *IDSelector) restoreChildUndo(child *rasm.Base, name string, selection *byte) {
-	index := w.choiceIndex(name)
 	selecting := selection != w.selection
 
 	switch child {
 	case &w.Name.Base:
 		if selecting {
-			w.Browse.SetValueInitial(index)
+			w.setBrowseName(name)
 		}
 
 		w.Name.SetValueString(name)
 	case &w.Browse.Base:
-		if _, known := w.choiceName(index); known {
-			w.Browse.SetValue(index)
-		} else if name != w.Name.Text {
-			w.Browse.SetValueInitial(index)
+		if name != w.Name.Text {
+			w.setBrowseName(name)
 			rasm.Changed(&w.Browse)
-			SetIDSelectorValue(w, name)
 		}
 	}
 
@@ -230,11 +219,11 @@ func (w *IDSelector) bindChanges() {
 
 	w.Browse.On = func(e rasm.Event) {
 		change, changed := e.(rasm.ChangeEvent)
-		name, known := w.choiceName(change.A)
+		name := w.choiceName(change.A)
 
 		browse(e)
 
-		if changed && known {
+		if changed {
 			SetIDSelectorValue(w, name)
 		}
 	}
@@ -282,9 +271,13 @@ func SetIDSelectorItems(n *IDSelector, items []string) {
 		n.Browse.ItemIcons = marks[:len(items)]
 	}
 
-	selected := n.choiceForItems(items)
+	selected := n.choiceName(n.Browse.Value)
+	if n.Name.Text != n.committed && slices.Contains(n.Browse.Items, n.Name.Text) {
+		selected = n.Name.Text
+	}
+
 	n.Browse.SetItems(items)
-	n.Browse.SetValueInitial(n.choiceIndex(selected))
+	n.setBrowseName(selected)
 	n.Browse.SetDefault(n.choiceIndex(n.initial))
 }
 
@@ -388,8 +381,8 @@ func idSelectorRenamed(n *IDSelector, previous string) {
 		SetIDSelectorItems(n, items)
 	} else {
 		n.selection = nil
-		n.syncBrowse()
 	}
 
+	n.syncBrowse()
 	rasm.ChangeEvent{N: &n.Base}.Deliver()
 }

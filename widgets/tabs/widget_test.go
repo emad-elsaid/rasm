@@ -903,6 +903,29 @@ func (p *movingParent) Detached(*rasm.Base) {
 }
 
 func TestTabs_Init(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		current, want int
+	}{
+		{"initial index after removal", 1, 1},
+		{"negative initial index", -1, 0},
+		{"initial index past remaining pages", 3, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a, d := &column.Column{}, &column.Column{}
+			n := &Tabs{Tabs: []Tab{{Page: a}, {}, {}, {Page: d}}, Current: tc.current}
+			source := &movingParent{move: func() {
+				n.Remove(a)
+				n.SetItems([]string{"B", "C", "D"})
+			}}
+			rasm.InitBase(source, source.Component())
+			require.True(t, source.Add(d))
+			n.Init()
+			require.Equal(t, []string{"B", "C", "D"}, n.Titles())
+			require.Equal(t, tc.want, n.Current)
+		})
+	}
+
 	t.Run("a page inserted during attachment does not take a declared title", func(t *testing.T) {
 		page, extra := &column.Column{}, &column.Column{}
 		n := &Tabs{Tabs: []Tab{{Title: "One", Page: page}, {Title: "Two"}}}

@@ -41,7 +41,7 @@ func (n *Tabs) Init() {
 	n.caption.Decorate()
 	n.InitFor(&n.Base, func(i int) { tabsReveal(rasm.RendererOf(n), n, i) }, nil)
 
-	pages := n.Tabs
+	pages, current := n.Tabs, n.Current
 
 	n.Tabs = nil
 	if n.Items == nil {
@@ -69,7 +69,7 @@ func (n *Tabs) Init() {
 		}
 	}
 
-	n.Configure(func(page *rasm.Base) string { return byPage[page] })
+	n.Configure(current, func(page *rasm.Base) string { return byPage[page] })
 }
 
 // ChildCount includes the caption after the movable children.
@@ -769,14 +769,18 @@ func DrawChevron(rd *rasm.Renderer, x, y, w, h int, dir byte, hot bool) {
 	)
 }
 
-// Configure applies page defaults unless the owner already supplied titles.
-func (n *Strip) Configure(title func(*rasm.Base) string) {
+// Configure applies the initial selection and default titles to the attached pages.
+func (n *Strip) Configure(current int, title func(*rasm.Base) string) {
 	pages := n.pageOrder()
 	if !n.titlesSet {
 		n.Items = n.Items[:len(pages)]
 		for i, page := range pages {
 			n.Items[i] = title(page)
 		}
+	}
+
+	if current != 0 {
+		n.Current = current
 	}
 
 	if n.Current < 0 || n.Current >= len(pages) {

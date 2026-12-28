@@ -804,6 +804,40 @@ func TestIDSelector_Arrange(t *testing.T) {
 }
 
 func TestSetIDSelectorItems(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		items []string
+		undo  bool
+	}{
+		{"Remove previous", []string{"A", "C"}, false},
+		{"Remove pick", []string{"B", "C"}, false},
+		{"Remove both", []string{"X"}, false},
+		{"Remove previous on undo", []string{"B", "C"}, true},
+	} {
+		t.Run("BeforeChange "+tc.name, func(t *testing.T) {
+			w, s := selectorSession("B")
+
+			defer s.Close()
+
+			refresh := func() { SetIDSelectorItems(w, tc.items) }
+			if !tc.undo {
+				w.Browse.BeforeChange = refresh
+			}
+
+			s.Frame()
+			pickChoice(s, w, "Home")
+			require.Equal(t, "A", Value(w))
+
+			w.Browse.BeforeChange = refresh
+
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, "B", Value(w))
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, "A", Value(w))
+			require.Equal(t, tc.items, Items(w))
+		})
+	}
+
 	t.Run("Pick after removal", func(t *testing.T) {
 		w, s := selectorSession("B")
 

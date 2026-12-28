@@ -466,34 +466,43 @@ func TestSupport_AccessibleDescription(t *testing.T) {
 }
 
 func TestSupport_SetTooltip(t *testing.T) {
-	t.Run("cleanup can clear and reopen a dismissing hint", func(t *testing.T) {
-		old := &text.Text{Text: "Original"}
-		owner := &button.Button{Tooltip: old}
-		s := coretest.New(owner, 360, 140)
+	for _, action := range []string{"dismiss", "free"} {
+		t.Run("cleanup attempts to reopen a hint during "+action, func(t *testing.T) {
+			old := &text.Text{Text: "Original"}
+			owner := &button.Button{Tooltip: old}
+			s := coretest.New(owner, 360, 140)
 
-		defer s.Close()
+			defer s.Close()
 
-		s.Motion(20, 10, 0)
-		tooltip.Show(s.Ctx)
-		s.Frame()
-
-		latest := tooltip.Text("Latest")
-		opts := anim.DefaultMotionVars()
-
-		opts.Cleanup = func() {
-			owner.SetTooltip(nil)
-			owner.SetTooltip(latest)
+			s.Motion(20, 10, 0)
 			tooltip.Show(s.Ctx)
-		}
-		anim.Setter(old.SetHeight).To(3).Options(opts).Play(old.AnimationPlayer()).Release()
+			s.Frame()
 
-		require.NotPanics(t, func() { s.Ctx.DismissHover() })
-		require.Same(t, latest, s.Ctx.HoverLayer().Child(0))
-		owner.SetTooltip(nil)
-		require.Nil(t, s.Ctx.HoverLayer())
-		require.Nil(t, old.Parent())
-		require.Nil(t, latest.BaseWidget().Parent())
-	})
+			latest := tooltip.Text("Latest")
+			opts := anim.DefaultMotionVars()
+
+			opts.Cleanup = func() {
+				owner.SetTooltip(nil)
+				owner.SetTooltip(latest)
+				tooltip.Show(s.Ctx)
+			}
+			anim.Setter(old.SetHeight).To(3).Options(opts).Play(old.AnimationPlayer()).Release()
+
+			if action == "free" {
+				s.Close()
+				require.Same(t, latest, owner.Tooltip)
+			} else {
+				s.Ctx.DismissHover()
+				require.Same(t, latest, s.Ctx.HoverLayer().Child(0))
+				owner.SetTooltip(nil)
+			}
+
+			require.Nil(t, s.Ctx.HoverLayer())
+			require.Nil(t, old.Parent())
+			require.Nil(t, latest.BaseWidget().Parent())
+			require.False(t, latest.BaseWidget().Retained)
+		})
+	}
 
 	t.Run("a literal hint can be borrowed again", func(t *testing.T) {
 		hint := &text.Text{Text: "Save file"}
