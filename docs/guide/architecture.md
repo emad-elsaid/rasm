@@ -280,6 +280,8 @@ names a leaf widget type.
 
 Embed `rasm.Base` to implement `rasm.Widget`. It provides `BaseWidget() *rasm.Base`
 and the internal method that `rasm.BaseOf` uses to handle typed nil pointers.
+For [widget literals](/guide/plugins#initialize-widget-literals), implement `Init()` on the concrete pointer.
+The promoted `Base.Init()` panics if no constructor has bound the owner.
 The tree holds pointers to that embedded state. Each base stores its owner:
 its `Widget` field points back to the concrete instance for behavior dispatch.
 `WidgetInfo()` supplies optional metadata defaults.
@@ -299,8 +301,8 @@ popup. Methods define how each instance responds.
 ### Typed constructors
 
 Widget constructors such as `button.New("", button.Opt{})` return concrete pointers.
-`rasm.InitBase(w, components...)` initializes the embedded base and binds
-the supplied components to their owner. Embed `rasm.Binding` in a reusable component to access the owner through `OwnerBase()`.
+`rasm.InitBase(w, components...)` binds the concrete owner and attaches the supplied components only on the first call.
+Embed `rasm.Binding` in a reusable component to access the owner through `OwnerBase()`.
 APIs such as `Add`,
 `NewContext` and `SetHeader` accept constructed widgets without initializing
 them. Use `w.BaseWidget()` when an API requires `*rasm.Base`.

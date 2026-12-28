@@ -31,11 +31,16 @@ func New(o Opt, children ...rasm.Widget) *Reorderable {
 	w := &Reorderable{onMove: o.OnMove}
 
 	layout := flex.Opt{Opt: o.Opt, Join: o.Align, Gap: o.Spacing, Direction: flex.Column}
-	w.Init(w, layout, children)
+	w.Layout.InitFor(w, layout, children)
 
 	w.Padding = o.Padding
 
 	return w
+}
+
+// Init binds the column to the reorderable stack.
+func (w *Reorderable) Init() {
+	w.InitFor(w)
 }
 
 // WidgetInfo enables pointer capture for grip drags.

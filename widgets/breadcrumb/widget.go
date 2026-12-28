@@ -22,7 +22,7 @@ type Breadcrumb struct {
 // New takes path labels in root-to-current order.
 func New(path []string, o Opt) *Breadcrumb {
 	w := &Breadcrumb{onNavigate: o.OnNavigate}
-	w.layout.Init(w, flex.Opt{Opt: o.Opt, Gap: new(0), DefaultItem: flex.Item{Shrink: 1}}, nil)
+	w.layout.InitFor(w, flex.Opt{Opt: o.Opt, Gap: new(0), DefaultItem: flex.Item{Shrink: 1}}, nil)
 	w.SetPath(path)
 
 	return w

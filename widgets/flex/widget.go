@@ -46,17 +46,17 @@ type flow struct {
 // New builds a flexible container. Children keep their natural main size by default.
 func New(o Opt, children ...rasm.Widget) *Flex {
 	f := &Flex{}
-	f.Init(f, o, children)
+	f.InitFor(f, o, children)
 
 	return f
 }
 
-// Init binds the layout to its owner and adds the supplied children.
-func (f *Layout) Init(owner rasm.Widget, o Opt, children []rasm.Widget) {
+// InitFor binds the layout and components to their owner and adds the supplied children.
+func (f *Layout) InitFor(owner rasm.Widget, o Opt, children []rasm.Widget, parts ...rasm.Component) {
 	f.configure(o)
 
 	f.defaults = cloneItem(o.DefaultItem)
-	f.Gutters.Init(owner, o.Opt, o.Join, o.Gap, 0, children)
+	f.Gutters.InitFor(owner, o.Opt, children, parts...)
 
 	for i, item := range o.Items {
 		if i < len(children) {
@@ -79,11 +79,12 @@ func (f *flow) configure(o Opt) {
 	f.mask = rasm.CnrAll
 
 	f.Align = o.Join
-	f.Spacing = -1
 	f.spacingUnits = o.GapUnits
 
 	if o.Gap != nil {
 		f.Spacing = *o.Gap
+	} else {
+		f.Spacing = -1
 	}
 }
 
@@ -841,24 +842,14 @@ type Gutters struct {
 	spacingUnits, paddingUnits float32
 }
 
-// Init applies common container spacing and attaches children.
-func (s *Gutters) Init(owner rasm.Widget, o rasm.Opt, join bool, gap *int, padding int, children []rasm.Widget) {
-	n := rasm.InitBase(owner)
-
-	s.owner = n
-	s.Align = join
-	s.Spacing = -1
-
-	if gap != nil {
-		s.Spacing = *gap
-	}
-
-	s.Padding = padding
-
-	o.Apply(n)
+// InitFor binds the gutters and components before attaching children.
+func (s *Gutters) InitFor(owner rasm.Widget, o rasm.Opt, children []rasm.Widget, parts ...rasm.Component) {
+	s.owner = rasm.BaseOf(owner)
+	rasm.InitBase(owner, parts...)
+	o.Apply(s.owner)
 
 	for _, child := range children {
-		n.Add(child)
+		s.owner.Add(child)
 	}
 }
 

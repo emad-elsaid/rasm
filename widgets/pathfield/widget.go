@@ -33,7 +33,7 @@ func New(label, value string, o Opt) *PathField {
 	root := &PathField{field: field, directory: o.Directory, onBrowse: o.OnBrowse}
 
 	options := flex.Opt{Opt: o.Opt, Join: true, Items: []flex.Item{flex.Portion(1)}}
-	root.layout.Init(root, options, []rasm.Widget{field, browse})
+	root.layout.InitFor(root, options, []rasm.Widget{field, browse})
 
 	rasm.On(browse, rasm.Handlers{Click: func() { Browse(root) }})
 

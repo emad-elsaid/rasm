@@ -58,7 +58,7 @@ type PropertyInspector struct {
 // New binds fields in order; empty value slices produce disabled editors.
 func New(fields []Field, o Opt) *PropertyInspector {
 	w := &PropertyInspector{rows: make([]fieldRow, len(fields)), drag: -1, target: -1, onChange: o.OnChange}
-	w.layout.Init(w, flex.Opt{Direction: flex.Column}, nil)
+	w.layout.InitFor(w, flex.Opt{Direction: flex.Column}, nil)
 	o.Apply(w)
 
 	for i := range fields {

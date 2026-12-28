@@ -35,7 +35,7 @@ func New(pages []Tab, o Opt) *Tabs {
 	w := &Tabs{}
 
 	rasm.InitBase(w)
-	w.Init(&w.Base, func(i int) { tabsReveal(rasm.RendererOf(w), w, i) }, nil)
+	w.InitFor(&w.Base, func(i int) { tabsReveal(rasm.RendererOf(w), w, i) }, nil)
 	o.Apply(w)
 
 	byPage := make(map[*rasm.Base]string, len(pages))
@@ -434,8 +434,8 @@ type Strip struct {
 	shown, goal, paging int
 }
 
-// Init binds the strip to its owner, reveal operation and optional control reorder operation.
-func (n *Strip) Init(owner *rasm.Base, reveal func(int), reorder func([]int)) {
+// InitFor binds the strip to its owner, reveal operation and optional control reorder operation.
+func (n *Strip) InitFor(owner *rasm.Base, reveal func(int), reorder func([]int)) {
 	n.owner = owner
 	n.reveal = reveal
 	n.reorder = reorder

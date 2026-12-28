@@ -347,10 +347,10 @@ func TestBase_BaseWidget(t *testing.T) {
 		"checkbox": {"SetIcon", "SetMin", "SetText"},
 		"textarea": {"SetMask", "SetPlaceholder", "SetLive", "SetIcon"},
 		"hotkey":   {"SetMask", "SetPlaceholder", "SetLive"},
-		"list":     {"Init", "SetPrecision", "SetStep", "SetMin", "SetScrollX"},
-		"tree":     {"Init", "List", "Items", "SetItems", "ItemText", "NoUndo", "Marks"},
+		"list":     {"ConfigureModel", "SetPrecision", "SetStep", "SetMin", "SetScrollX"},
+		"tree":     {"ConfigureModel", "List", "Items", "SetItems", "ItemText", "NoUndo", "Marks"},
 		"table": {
-			"Init", "List", "Items", "SetItems", "ItemText", "NoUndo", "Marks",
+			"ConfigureModel", "List", "Items", "SetItems", "ItemText", "NoUndo", "Marks",
 			"SetMark", "SetSelMode", "SetIcons", "BeginRename", "ActiveEdit",
 		},
 		"dropdown": {"SetInteger", "SetSuffix", "SetMax"},
@@ -410,11 +410,15 @@ func TestBase_BaseWidget(t *testing.T) {
 		for _, w := range widgetSamples(t) {
 			name := widgetName(w)
 			require.False(t, samples[name], "duplicate sample for %s", name)
-			require.Equal(t, name, strings.ReplaceAll(rasm.BaseOf(w).Type(), "_", ""), "widget identity: %T", w)
+
+			base := w.BaseWidget()
+			w.Init()
+			require.Same(t, w, base.Widget)
+			require.Equal(t, name, strings.ReplaceAll(base.Type(), "_", ""), "widget identity: %T", w)
 
 			samples[name] = true
 
-			rasm.BaseOf(w).Free()
+			base.Free()
 		}
 
 		for _, dir := range dirs {

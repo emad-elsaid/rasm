@@ -89,13 +89,13 @@ var (
 func New(value string, o Opt) *Textarea {
 	n := &Textarea{}
 	rasm.InitBase(n)
-	n.Init(value, o)
+	n.Configure(value, o)
 
 	return n
 }
 
-// Init initializes a zero-value embedded textarea after rasm.InitBase binds its owner.
-func (w *Textarea) Init(value string, o Opt) {
+// Configure sets up a zero-value embedded textarea after rasm.InitBase binds its owner.
+func (w *Textarea) Configure(value string, o Opt) {
 	w.Rows = 8
 	w.onSubmit, w.submitMods = o.OnSubmit, o.SubmitMods
 	w.onPasteImage, w.onDropFiles = o.OnPasteImage, o.OnDropFiles
