@@ -942,6 +942,35 @@ func TestSidetabs_Arrange(t *testing.T) {
 		})
 	}
 
+	t.Run("direct EndEdit saves the draft before hover destruction restarts editing", func(t *testing.T) {
+		field := &touchField{}
+		field.InitFor(field)
+		field.Configure("", "A", rasm.Opt{}, nil)
+
+		_, owner := grabStrip(true, field, nil)
+		s := coretest.New(owner, 320, 160)
+
+		defer s.Close()
+
+		field.layer.close = func() {
+			field.Activate()
+			s.Key("y", "y", 0)
+		}
+
+		s.Frame()
+		s.Ctx.FocusNode(field)
+		s.Key("x", "x", 0)
+		require.True(t, field.showOverlay(s, true))
+		s.Ctx.IME.Event(rasm.ImeCompositionStart, nil)
+		s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Composite: "文"})
+		s.Ctx.EndEdit(true)
+
+		require.Equal(t, "x文", field.Text)
+		require.Same(t, &field.Base, s.Focus())
+		require.NotNil(t, field.Edit)
+		require.Equal(t, "y", field.Edit.Text)
+	})
+
 	for _, name := range []string{"tabs", "sidetabs"} {
 		t.Run(name+" live IME result switches pages with pending composition", func(t *testing.T) {
 			var (

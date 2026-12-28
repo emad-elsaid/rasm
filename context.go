@@ -565,7 +565,9 @@ func (ctx *Context) Emit(widget Widget, kind int, ref any, a, b float64) {
 func (ctx *Context) EndEdit(confirm bool) {
 	f := ctx.Focus
 	if confirm {
-		ctx.IME.Commit()
+		hover := ctx.IME.commitPending()
+
+		defer ctx.dismissOriginalHover(hover)
 
 		if ctx.Focus != f {
 			return
