@@ -529,6 +529,16 @@ func (p *movingParent) Detached(*rasm.Base) {
 }
 
 func TestSidetabs_Init(t *testing.T) {
+	t.Run("initial index after removal", func(t *testing.T) {
+		a, b, c := &column.Column{}, &column.Column{}, &column.Column{}
+		n := &Sidetabs{Tabs: []SideTab{{Page: a}, {Page: b}, {Page: c}}, Current: 1}
+		source := &movingParent{move: func() { n.Remove(a) }}
+		rasm.InitBase(source, source.Component())
+		require.True(t, source.Add(b))
+		n.Init()
+		require.Same(t, c, n.Page())
+	})
+
 	t.Run("a title change during page attachment takes precedence", func(t *testing.T) {
 		page := &column.Column{}
 		n := &Sidetabs{Tabs: []SideTab{{Title: "One", Page: page}, {Title: "Two"}}}

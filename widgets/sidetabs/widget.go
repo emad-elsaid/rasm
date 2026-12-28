@@ -49,7 +49,7 @@ func (n *Sidetabs) Init() {
 	rasm.InitBase(n, n.Component())
 	n.InitFor(&n.Base, func(i int) { sideReveal(n, i) }, n.reorder)
 
-	pages := n.Tabs
+	pages, current := n.Tabs, n.Current
 
 	n.Tabs = nil
 
@@ -87,7 +87,7 @@ func (n *Sidetabs) Init() {
 		}
 	}
 
-	n.Configure(func(page *rasm.Base) string { return byPage[page].Title })
+	n.Configure(current, func(page *rasm.Base) string { return byPage[page].Title })
 
 	n.pending = nil
 	n.buttonItems = make([]flex.Item, len(attached))
