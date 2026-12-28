@@ -246,21 +246,20 @@ func (s *PopupStack) captures(target *Base) bool {
 	// Explicitly nested popups can share an anchor instead of a widget lineage.
 	for i, popup := range slices.Backward(s.items) {
 		if target.IsWithin(popup) {
-			return s.capturesKeys(i) || s.contextMenu != nil && s.Index(s.contextMenu) <= i
+			return s.capturesKeys(slices.Clone(s.items[:i+1])) || s.contextMenu != nil && s.Index(s.contextMenu) <= i
 		}
 	}
 
 	return false
 }
 
-func (s *PopupStack) capturesKeys(through int) bool {
+func (s *PopupStack) capturesKeys(popups []*Base) bool {
 	if s.touchOwned() {
 		return true
 	}
 
-	for i := 0; i <= through; i++ {
-		popup := s.At(i)
-		if popup == nil {
+	for i, popup := range popups {
+		if s.At(i) != popup {
 			return false
 		}
 
@@ -284,7 +283,9 @@ func (s *PopupStack) captureKey(e *input.Event, imeCommit bool) (result int, cap
 		return 0, false, false
 	}
 
-	capture := s.capturesKeys(s.Len() - 1)
+	// Replacements opened by Placement or Key must wait for the next key.
+	original := slices.Clone(s.items)
+	capture := s.capturesKeys(original)
 	changed := s.At(s.Len()-1) != top
 
 	if !capture {
@@ -308,9 +309,9 @@ func (s *PopupStack) captureKey(e *input.Event, imeCommit bool) (result int, cap
 
 	next := s.At(s.Len() - 1)
 
-	captured = result != 0 || s.Index(top) >= 0 || s.captures(next)
+	captured = result != 0 || s.Index(top) >= 0 || s.capturesKeys(original) || s.contextMenu != nil
 
-	return result, captured, s.At(s.Len()-1) != next
+	return result, captured, s.At(s.Len()-1) != next || next != nil && !slices.Contains(original, next)
 }
 
 func (s *PopupStack) key(e *input.Event) int {

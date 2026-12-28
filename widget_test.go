@@ -1006,6 +1006,65 @@ func TestContext_TakeFocus(t *testing.T) {
 }
 
 func TestPopupStack_CaptureKey(t *testing.T) {
+	t.Run("replacement capture starts on the next key", func(t *testing.T) {
+		editor := textfield.New("", "", textfield.Opt{})
+		s := coretest.New(editor, 400, 300)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(editor)
+
+		parent := &popupProbe{}
+		rasm.InitBase(parent)
+
+		replacement := &popupProbe{placement: func() *rasm.PopupPlacement {
+			return &rasm.PopupPlacement{CaptureKeys: true}
+		}}
+		rasm.InitBase(replacement)
+		s.Ctx.Popups.Open(parent, editor, nil)
+		s.Ctx.Popups.Open(newDot(), parent, parent)
+
+		parent.placement = func() *rasm.PopupPlacement {
+			parent.placement = nil
+			s.Ctx.Popups.Open(replacement, parent, parent)
+
+			return nil
+		}
+
+		s.Key("x", "x", 0)
+		s.Key("y", "y", 0)
+		require.Equal(t, "x", editor.Edit.Text)
+		require.Equal(t, 1, replacement.keys)
+	})
+
+	t.Run("declining handler replaces itself", func(t *testing.T) {
+		s := coretest.New(newDot(), 400, 300)
+		defer s.Close()
+
+		parent, replacement := &popupProbe{}, &popupProbe{}
+		rasm.InitBase(parent)
+		rasm.InitBase(replacement)
+
+		parent.placement = func() *rasm.PopupPlacement {
+			return &rasm.PopupPlacement{CaptureKeys: true}
+		}
+
+		child := viewport.New(viewport.Opt{OnKey: func(*input.Event) int {
+			s.Ctx.Popups.CloseAll()
+			s.Ctx.Popups.Open(replacement, s.Ctx.Root, nil)
+
+			return 0
+		}})
+
+		s.Ctx.Popups.Open(parent, s.Ctx.Root, nil)
+		s.Ctx.Popups.Open(child, parent, parent)
+		s.Key("", "Down", 0)
+		require.Same(t, &replacement.Base, s.Ctx.Popups.At(0))
+		require.Zero(t, replacement.keys)
+		s.Key("", "Up", 0)
+		require.Equal(t, 1, replacement.keys)
+	})
+
 	t.Run("dismissal restores hovered root", func(t *testing.T) {
 		root := &popupProbe{}
 		rasm.InitBase(root)
