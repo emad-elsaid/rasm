@@ -227,8 +227,8 @@ func (s *scene) checkPixels(win rasm.HostWindow, divider int) bool {
 	check("divider", divider, H/2, theme.EditorBorder, 2)
 	check("sidebar tabs", s.sidebar.X+s.sidebar.W-2, s.sidebar.Y+4, theme.TabsBg, 2)
 
-	if s.sidebar.Kids[0].W > 0 {
-		p := rectOf(s.sidebar.Kids[0])
+	if s.sidebar.ChildBase(0).W > 0 {
+		p := rectOf(s.sidebar.ChildBase(0))
 		check("panel header", p.Min.X+p.Dx()/2, p.Min.Y+4, theme.PanelHeader, 3)
 	}
 

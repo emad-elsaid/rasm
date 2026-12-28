@@ -13,10 +13,9 @@
 // when offered, else BGRA8) so that copy is a byte copy. Without a display the
 // backend stays headless. Android posts the readback through its Activity looper.
 //
-// Geometry comes from the shared internal frame Builder, the same one the native GL
-// backend consumes: interleaved pixels and premultiplied RGBA. Draws are
-// batched by (texture, scissor): a descriptor or scissor is set only when it
-// changes, and contiguous ranges merge into one vkCmdDraw. Config.VertexBytes
+// The shared frame Builder interleaves triangle lists and rounded box instances.
+// Adjacent boxes with the same scissor share one vkCmdDraw across style changes.
+// Each instance expands to a four-vertex triangle strip. Config.VertexBytes
 // optionally presizes the mapped vertex buffer. Text uses the same
 // software glyph atlas as the GL backend: text.Resources.PrepareText lays out the run,
 // its coverage mask is uploaded as a premultiplied texture and drawn as a

@@ -22,6 +22,7 @@ import (
 // TextField edits a single line with optional masking and live updates.
 type TextField struct {
 	rasm.Base
+	children rasm.Container
 	tooltip.Support
 	rasm.ChangeHook
 	caption     static.Text
@@ -36,7 +37,7 @@ type TextField struct {
 // New creates a single-line text field.
 func New(label, value string, o Opt) *TextField {
 	w := &TextField{}
-	rasm.InitBase(w)
+	w.InitFor(w)
 	w.SetTooltip(o.Tooltip)
 	w.Configure(label, value, o.Opt, o.OnChange)
 
@@ -55,13 +56,18 @@ func New(label, value string, o Opt) *TextField {
 	return w
 }
 
+// InitFor binds the field and its private caption to the concrete owner.
+func (w *TextField) InitFor(owner rasm.Widget) {
+	rasm.InitBase(owner, w.children.Component())
+}
+
 // Configure sets the initial label, value and change callback on the owning widget.
 func (w *TextField) Configure(label, value string, o rasm.Opt, onChange func(string)) {
-	if w.caption.Parent == nil {
-		w.caption.InitCaption(&w.Base)
+	if w.caption.Parent() == nil {
+		w.caption.InitCaption(&w.children)
 	}
 
-	o.Apply(w.Widget)
+	o.Apply(w.Widget())
 
 	if label != "" {
 		w.SetLabel(label)
@@ -70,7 +76,7 @@ func (w *TextField) Configure(label, value string, o rasm.Opt, onChange func(str
 	w.SetTextValue(value)
 
 	if onChange != nil {
-		rasm.On(w.Widget, rasm.Handlers{Change: func(rasm.Widget) { onChange(w.Text) }})
+		rasm.On(w.Widget(), rasm.Handlers{Change: func(rasm.Widget) { onChange(w.Text) }})
 	}
 }
 
@@ -171,7 +177,7 @@ func BeginEdit(w rasm.Widget, value string, selectAll bool) *text.Editor {
 	}
 
 	edit := text.NewEditor(value, selectAll)
-	if style, ok := n.Widget.(interface{ InputStyle() (string, rune) }); ok {
+	if style, ok := n.Widget().(interface{ InputStyle() (string, rune) }); ok {
 		_, edit.Mask = style.InputStyle()
 	}
 

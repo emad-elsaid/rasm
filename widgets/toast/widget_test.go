@@ -63,7 +63,7 @@ func TestNew(t *testing.T) {
 		s.Frame()
 		require.True(t, w.Visible())
 
-		closeButton := w.Kids[0].Kids[1]
+		closeButton := w.ChildBase(0).ChildBase(1)
 		s.Click(closeButton.X+5, closeButton.Y+5, 0)
 		s.Frame()
 		require.False(t, w.Visible())

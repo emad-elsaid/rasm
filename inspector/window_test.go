@@ -187,8 +187,8 @@ func TestWindow_Show(t *testing.T) {
 
 		child.next()
 		require.Len(t, tools.view.nodes, 5)
-		require.Same(t, b.Kids[0], tools.view.Selected)
-		require.Same(t, &b.Base, tools.view.Selected.Parent)
+		require.Same(t, b.ChildBase(0), tools.view.Selected)
+		require.Same(t, &b.Base, tools.view.Selected.Parent())
 		require.Positive(t, tools.view.Last.Draws)
 
 		regions, renderErr := tools.panel.Render(child.raster, 1040, 720, false)

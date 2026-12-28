@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/widgets/column"
 )
 
 type frameClock struct{ rasm.NoHost }
@@ -19,7 +20,7 @@ func (frameClock) UIClock() time.Time {
 func BenchmarkBase_RequestFrame(b *testing.B) {
 	for _, count := range []int{1, 16, 256, 1024} {
 		b.Run(strconv.Itoa(count), func(b *testing.B) {
-			root := rasm.InitBase(new(rasm.Base))
+			root := column.New(column.Opt{})
 			for range count {
 				root.Add(newFrameProbe())
 			}
@@ -35,7 +36,7 @@ func BenchmarkBase_RequestFrame(b *testing.B) {
 
 			for b.Loop() {
 				delay--
-				for _, child := range root.Kids {
+				for _, child := range root.ChildBases() {
 					child.RequestFrame(delay)
 					child.RequestFrame(time.Hour)
 				}

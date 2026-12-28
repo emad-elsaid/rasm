@@ -20,6 +20,7 @@ import (
 // Checkbox shows a boolean value beside an optional label.
 type Checkbox struct {
 	rasm.Base
+	children rasm.Container
 	tooltip.Support
 	caption text.Text
 	Boolean
@@ -28,9 +29,9 @@ type Checkbox struct {
 // New creates an option box.
 func New(label string, value bool, o Opt) *Checkbox {
 	n := &Checkbox{}
-	rasm.InitBase(n, &n.Boolean)
+	rasm.InitBase(n, &n.Boolean, n.children.Component())
 
-	n.caption.InitCaption(&n.Base)
+	n.caption.InitCaption(&n.children)
 	n.SetTooltip(o.Tooltip)
 	n.Configure(value, o)
 
@@ -339,7 +340,7 @@ func (b *Boolean) TrackPress(x, y int) bool {
 	b.lastX, b.lastY = x, y
 
 	return Sweep(b.OwnerBase(), x0, y0, x, y, func(n *rasm.Base) bool {
-		target, ok := n.Widget.(interface{ setBoolean(value float64) bool })
+		target, ok := n.Widget().(interface{ setBoolean(value float64) bool })
 
 		return ok && target.setBoolean(b.dragValue)
 	})

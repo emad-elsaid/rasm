@@ -24,11 +24,15 @@ func Pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
+type fieldParent interface {
+	rasm.Widget
+	Add(child rasm.Widget) bool
+}
+
 // LayoutField lays out a field inside its parent.
-func LayoutField[W rasm.Widget](t *testing.T, parent rasm.Widget, n W) (*rasm.Context, *rasm.Base, W) {
+func LayoutField[W rasm.Widget, P fieldParent](t *testing.T, root P, n W) (*rasm.Context, P, W) {
 	t.Helper()
 
-	root := parent.BaseWidget()
 	ctx := rasm.NewContext(root)
 
 	root.Add(n)
@@ -54,7 +58,7 @@ func CountAbove(r *gpu.Raster, x0, y0, x1, y1, threshold int) int {
 }
 
 // Draw paints a laid-out tree onto a fresh frame.
-func Draw(rd *rasm.Renderer, root *rasm.Base) *gpu.Raster {
+func Draw(rd *rasm.Renderer, root rasm.Widget) *gpu.Raster {
 	r := Frame(rd, 240, 120)
 
 	rasm.DrawTree(root, rd)
@@ -63,10 +67,9 @@ func Draw(rd *rasm.Renderer, root *rasm.Base) *gpu.Raster {
 }
 
 // MenuRig creates a context sized for popup placement tests.
-func MenuRig(t *testing.T, parent rasm.Widget) (*rasm.Context, *rasm.Base) {
+func MenuRig[W rasm.Widget](t *testing.T, root W) (*rasm.Context, W) {
 	t.Helper()
 
-	root := parent.BaseWidget()
 	ctx := rasm.NewContext(root)
 
 	ctx.Configure(400, 300)
@@ -75,10 +78,9 @@ func MenuRig(t *testing.T, parent rasm.Widget) (*rasm.Context, *rasm.Base) {
 }
 
 // PickerRig creates a context sized for choice controls.
-func PickerRig(t *testing.T, parent rasm.Widget) (*rasm.Context, *rasm.Base) {
+func PickerRig[W rasm.Widget](t *testing.T, root W) (*rasm.Context, W) {
 	t.Helper()
 
-	root := parent.BaseWidget()
 	ctx := rasm.NewContext(root)
 
 	ctx.Configure(320, 200)
@@ -86,17 +88,51 @@ func PickerRig(t *testing.T, parent rasm.Widget) (*rasm.Context, *rasm.Base) {
 	return ctx, root
 }
 
-// A11yByName finds an accessible node by its label.
+// A11yRig installs accessibility on a 400×300 context for the caller to free.
+func A11yRig[W rasm.Widget](t *testing.T, parent W) (*rasm.Context, W) {
+	t.Helper()
+
+	ctx, root := MenuRig(t, parent)
+	a11y.Install(ctx)
+
+	return ctx, root
+}
+
+// A11yIndexOfName returns the first matching node index or -1.
+func A11yIndexOfName(nodes []a11y.Node, name string) int {
+	for i := range nodes {
+		if nodes[i].Name == name {
+			return i
+		}
+	}
+
+	return -1
+}
+
+// A11yByName returns the first node with the given label or fails the test.
 func A11yByName(t *testing.T, nodes []a11y.Node, name string) a11y.Node {
 	t.Helper()
 
+	if i := A11yIndexOfName(nodes, name); i >= 0 {
+		return nodes[i]
+	}
+
+	t.Fatalf("no accessibility node named %q", name)
+
+	return a11y.Node{}
+}
+
+// A11yByRole returns the first node with the given role or fails the test.
+func A11yByRole(t *testing.T, nodes []a11y.Node, role uint16) a11y.Node {
+	t.Helper()
+
 	for _, n := range nodes {
-		if n.Name == name {
+		if n.Role == role {
 			return n
 		}
 	}
 
-	t.Fatalf("no accessibility node named %q", name)
+	t.Fatalf("no accessibility node with role %d", role)
 
 	return a11y.Node{}
 }

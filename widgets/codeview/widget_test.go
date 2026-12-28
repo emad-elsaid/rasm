@@ -85,7 +85,7 @@ func TestCodeview_Wheel(t *testing.T) {
 	require.Zero(t, w.Scroll)
 	require.Zero(t, w.ScrollX)
 
-	copyButton := w.Kids[0]
+	copyButton := w.ChildBase(0)
 	s.Click(copyButton.X+copyButton.W/2, copyButton.Y+copyButton.H/2, 0)
 	require.Equal(t, "\tnew\r\n", s.Clipboard())
 }

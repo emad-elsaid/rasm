@@ -769,7 +769,7 @@ func TestTree_Guides(t *testing.T) {
 
 func TestTree_ToggleColumns(t *testing.T) {
 	tr := New(nil, Opt{})
-	require.Same(t, tr, tr.Widget)
+	require.Same(t, tr, tr.Widget())
 
 	tr.SetIcons([]icons.Icon{icons.Add(), icons.Add(), icons.Remove(), icons.Remove(), icons.Dot()})
 	require.Equal(t, 2, tr.toggleColumns())
@@ -1025,47 +1025,10 @@ func TestSelectTreeItem(t *testing.T) {
 	require.Nil(t, Selected(tree))
 }
 
-func a11yRig() (*rasm.Context, *column.Column) {
-	root := column.New(column.Opt{})
-	ctx := rasm.NewContext(root)
-	a11y.Install(ctx)
-
-	ctx.WinW, ctx.WinH = 400, 300
-	ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
-
-	return ctx, root
-}
-
-func a11yByName(t *testing.T, nodes []a11y.Node, name string) a11y.Node {
-	t.Helper()
-
-	for _, n := range nodes {
-		if n.Name == name {
-			return n
-		}
-	}
-
-	t.Fatalf("no accessibility node named %q", name)
-
-	return a11y.Node{}
-}
-
-func a11yByRole(t *testing.T, nodes []a11y.Node, role uint16) a11y.Node {
-	t.Helper()
-
-	for _, n := range nodes {
-		if n.Role == role {
-			return n
-		}
-	}
-
-	t.Fatalf("no accessibility node with role %d", role)
-
-	return a11y.Node{}
-}
-
 func TestItem(t *testing.T) {
-	ctx, root := a11yRig()
+	ctx, root := coretest.A11yRig(t, column.New(column.Opt{}))
+	defer ctx.Free()
+
 	tree := New(nil, Opt{})
 
 	tree.X, tree.Y, tree.W = 20, 140, 150
@@ -1082,11 +1045,11 @@ func TestItem(t *testing.T) {
 	root.Add(tree)
 
 	nodes, _ := a11y.Tree(ctx, "")
-	treeNode := a11yByRole(t, nodes, uint16(a11y.RoleTree))
+	treeNode := coretest.A11yByRole(t, nodes, uint16(a11y.RoleTree))
 	require.False(t, a11y.Action(ctx, &a11y.Request{ID: treeNode.ID, Action: a11y.SetValue, Num: 1}))
 	require.Nil(t, Selected(tree))
 
-	camItem := a11yByName(t, nodes, "Camera")
+	camItem := coretest.A11yByName(t, nodes, "Camera")
 	require.Equal(t, uint16(a11y.RoleTreeItem), camItem.Role)
 	require.True(t, a11y.Action(ctx, &a11y.Request{ID: camItem.ID, Action: a11y.Click}))
 	require.Equal(t, cam, Selected(tree))
@@ -1096,7 +1059,9 @@ func TestItem(t *testing.T) {
 }
 
 func TestTree_A11yItem(t *testing.T) {
-	ctx, root := a11yRig()
+	ctx, root := coretest.A11yRig(t, column.New(column.Opt{}))
+	defer ctx.Free()
+
 	parent := Item("parent", NodeOpts{}, Item("child", NodeOpts{}))
 	tr := New([]*Node{parent}, Opt{})
 
@@ -1104,8 +1069,8 @@ func TestTree_A11yItem(t *testing.T) {
 	root.Add(tr)
 
 	nodes, _ := a11y.Tree(ctx, "")
-	branch := a11yByName(t, nodes, "parent")
-	leaf := a11yByName(t, nodes, "child")
+	branch := coretest.A11yByName(t, nodes, "parent")
+	leaf := coretest.A11yByName(t, nodes, "child")
 	require.Equal(t, uint16(1), branch.Level)
 	require.Equal(t, uint16(2), leaf.Level)
 	require.Equal(t, uint32(a11y.Expandable|a11y.Expanded), branch.Flags&(a11y.Expandable|a11y.Expanded))
@@ -1115,7 +1080,9 @@ func TestTree_A11yItem(t *testing.T) {
 
 func TestTree_A11yDo(t *testing.T) {
 	t.Run("reject expand after scrolling past the branch", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := coretest.A11yRig(t, column.New(column.Opt{}))
+		defer ctx.Free()
+
 		alpha := Item("Alpha", NodeOpts{Expanded: new(false)}, Item("a", NodeOpts{}))
 		beta := Item("Beta", NodeOpts{Expanded: new(false)}, Item("b", NodeOpts{}))
 		tr := New([]*Node{alpha, beta}, Opt{
@@ -1128,7 +1095,7 @@ func TestTree_A11yDo(t *testing.T) {
 		root.Add(tr)
 
 		nodes, _ := a11y.Tree(ctx, "")
-		id := a11yByName(t, nodes, "Alpha").ID
+		id := coretest.A11yByName(t, nodes, "Alpha").ID
 
 		tr.SetScroll(1)
 		require.Equal(t, 1, tr.Scroll)
@@ -1137,7 +1104,9 @@ func TestTree_A11yDo(t *testing.T) {
 	})
 
 	t.Run("collapse follows a reordered branch", func(t *testing.T) {
-		ctx, root := a11yRig()
+		ctx, root := coretest.A11yRig(t, column.New(column.Opt{}))
+		defer ctx.Free()
+
 		alpha := Item("Alpha", NodeOpts{}, Item("a", NodeOpts{}))
 		beta := Item("Beta", NodeOpts{}, Item("b", NodeOpts{}))
 		tr := New([]*Node{alpha, beta}, Opt{})
@@ -1146,7 +1115,7 @@ func TestTree_A11yDo(t *testing.T) {
 		root.Add(tr)
 
 		nodes, _ := a11y.Tree(ctx, "")
-		id := a11yByName(t, nodes, "Alpha").ID
+		id := coretest.A11yByName(t, nodes, "Alpha").ID
 
 		SetRoots(tr, []*Node{beta, alpha})
 		require.True(t, a11y.Action(ctx, &a11y.Request{ID: id, Action: a11y.Collapse}))
@@ -1154,7 +1123,9 @@ func TestTree_A11yDo(t *testing.T) {
 		require.True(t, beta.IsExpanded())
 	})
 
-	ctx, root := a11yRig()
+	ctx, root := coretest.A11yRig(t, column.New(column.Opt{}))
+	defer ctx.Free()
+
 	child := Item("child", NodeOpts{Expanded: new(false)}, Item("leaf", NodeOpts{}))
 	parent := Item("parent", NodeOpts{}, child)
 
@@ -1174,15 +1145,15 @@ func TestTree_A11yDo(t *testing.T) {
 	tr.SetScroll(1)
 
 	nodes, _ := a11y.Tree(ctx, "")
-	branch := a11yByName(t, nodes, "child")
+	branch := coretest.A11yByName(t, nodes, "child")
 	require.Equal(t, uint16(2), branch.Level)
 	require.Equal(t, uint32(a11y.Expandable), branch.Flags&(a11y.Expandable|a11y.Expanded))
 	require.True(t, a11y.Action(ctx, &a11y.Request{ID: branch.ID, Action: a11y.Expand}))
 
 	nodes, _ = a11y.Tree(ctx, "")
-	require.Equal(t, uint16(3), a11yByName(t, nodes, "leaf").Level)
+	require.Equal(t, uint16(3), coretest.A11yByName(t, nodes, "leaf").Level)
 
-	branch = a11yByName(t, nodes, "child")
+	branch = coretest.A11yByName(t, nodes, "child")
 	require.True(t, a11y.Action(ctx, &a11y.Request{ID: branch.ID, Action: a11y.Collapse}))
 	require.False(t, child.IsExpanded())
 	require.Nil(t, Selected(tr))

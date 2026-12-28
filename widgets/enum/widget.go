@@ -18,8 +18,8 @@ import (
 
 // Enum lays out mutually exclusive choices as adjoining segments.
 type Enum struct {
-	labels []*text.Text
 	rasm.Base
+	labels rasm.ChildList
 	tooltip.Support
 	menu.Choice
 	Hot      int
@@ -29,7 +29,7 @@ type Enum struct {
 // New creates joined radio buttons.
 func New(label string, items []string, value string, opt Opt) *Enum {
 	n := &Enum{Hot: -1}
-	rasm.InitBase(n, &n.Choice)
+	rasm.InitBase(n, &n.Choice, &n.labels)
 	n.SetTooltip(opt.Tooltip)
 	n.Configure(label, items, value, menu.ChoiceOpts{Opt: opt.Opt, Icons: opt.Icons, OnChange: opt.OnChange})
 
@@ -133,13 +133,13 @@ func (n *Enum) Leave() int {
 
 // Arrange assigns a caption to the title and each segment.
 func (n *Enum) Arrange(rd *rasm.Renderer) {
-	n.labels = text.Recycle(rd, &n.Base, n.labels, len(n.Items)+1)
+	text.Recycle(rd, &n.labels, len(n.Items)+1)
 }
 
 // Draw highlights the selected segment and any other hovered segment.
 func (n *Enum) Draw(rd *rasm.Renderer) {
 	labels := n.Items
-	n.labels[0].Clear()
+	rasm.As[*text.Text](n.labels.Child(0)).Clear()
 
 	if n.Label != "" {
 		pickerEnumDrawLabel(rd, n)
@@ -195,7 +195,7 @@ func (n *Enum) Draw(rd *rasm.Renderer) {
 			align = rasm.AlignLeft
 		}
 
-		n.labels[i+1].Choice(s, label, n.ItemIcon(i), w.Text, align, st)
+		rasm.As[*text.Text](n.labels.Child(i+1)).Choice(s, label, n.ItemIcon(i), w.Text, align, st)
 	}
 }
 
@@ -213,7 +213,7 @@ func pickerEnumDrawLabel(rd *rasm.Renderer, n *Enum) {
 		c[3] /= 2
 	}
 
-	n.labels[0].Plain(lr, n.Label, c, rasm.AlignLeft, rd.Pad())
+	rasm.As[*text.Text](n.labels.Child(0)).Plain(lr, n.Label, c, rasm.AlignLeft, rd.Pad())
 }
 
 // A11yItem exposes a segment as a radio button with its screen bounds.

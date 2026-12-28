@@ -628,7 +628,7 @@ func (w *Window) editor() *text.Editor {
 		return nil
 	}
 
-	if e, ok := w.ctx.Focus.Widget.(interface{ ActiveEdit() *text.Editor }); ok {
+	if e, ok := w.ctx.Focus.Widget().(interface{ ActiveEdit() *text.Editor }); ok {
 		return e.ActiveEdit()
 	}
 

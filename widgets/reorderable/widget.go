@@ -4,8 +4,6 @@
 package reorderable
 
 import (
-	"slices"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/icons"
@@ -31,11 +29,16 @@ func New(o Opt, children ...rasm.Widget) *Reorderable {
 	w := &Reorderable{onMove: o.OnMove}
 
 	layout := flex.Opt{Opt: o.Opt, Join: o.Align, Gap: o.Spacing, Direction: flex.Column}
-	w.Init(w, layout, children)
+	w.Layout.InitFor(w, layout, children)
 
 	w.Padding = o.Padding
 
 	return w
+}
+
+// Init binds the column to the reorderable stack.
+func (w *Reorderable) Init() {
+	w.InitFor(w)
 }
 
 // WidgetInfo enables pointer capture for grip drags.
@@ -69,7 +72,7 @@ func (w *Reorderable) DrawTree(rd *rasm.Renderer) {
 
 	var front *rasm.Base
 
-	for _, c := range w.Kids {
+	for _, c := range w.ChildBases() {
 		if !c.Visible() {
 			continue
 		}
@@ -90,11 +93,11 @@ func (w *Reorderable) DrawTree(rd *rasm.Renderer) {
 
 // Move shifts one child to its final index, ignoring unchanged or invalid positions.
 func (w *Reorderable) Move(from, to int) {
-	if from == to || min(from, to) < 0 || max(from, to) >= len(w.Kids) {
+	if from == to || min(from, to) < 0 || max(from, to) >= w.ChildCount() {
 		return
 	}
 
-	w.Base.Move(w.Kids[from], to)
+	w.Column.Move(w.Child(from), to)
 	w.Invalidate()
 
 	if w.onMove != nil {
@@ -137,7 +140,7 @@ func (w *Reorderable) Release(e *input.Event) int {
 		return 0
 	}
 
-	from, to := slices.Index(w.Kids, w.source), slices.Index(w.Kids, w.childAt(e))
+	from, to := w.ChildIndex(w.source), w.ChildIndex(w.childAt(e))
 	w.Cancel()
 	w.Move(from, to)
 
@@ -192,7 +195,7 @@ func (w *Reorderable) childAt(e *input.Event) *rasm.Base {
 		return nil
 	}
 
-	for _, c := range w.Kids {
+	for _, c := range w.ChildBases() {
 		if c.Visible() && e.Y >= c.Y && e.Y < c.Y+c.H {
 			return c
 		}

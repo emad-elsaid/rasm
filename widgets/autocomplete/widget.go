@@ -26,7 +26,7 @@ type Autocomplete struct {
 func New(value string, o Opt) *Autocomplete {
 	w := &Autocomplete{suggest: o.Suggest, onPick: o.OnPick}
 	rasm.InitBase(w)
-	w.Init(value, textarea.Opt{
+	w.Configure(value, textarea.Opt{
 		Opt: o.Opt, Tooltip: o.Tooltip, Rows: o.Rows, OnChange: o.OnChange, OnSubmit: o.OnSubmit,
 		SubmitMods: o.SubmitMods, OnPasteImage: o.OnPasteImage, OnDropFiles: o.OnDropFiles,
 	})

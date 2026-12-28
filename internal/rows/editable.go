@@ -35,11 +35,11 @@ type editableModel interface {
 }
 
 // BindEditable connects the owner's viewport to its editable rows.
-func BindEditable(w *Editable, base *rasm.Base, m editableModel) {
-	w.Viewport = For(base, m)
+func BindEditable(w *Editable, owner rasm.Widget, m editableModel) {
 	w.editable = w
 	w.RenameRow = -1
 	w.actions = m
+	Bind(&w.Viewport, owner, m)
 }
 
 // Marked reports whether the row has a selection mark.

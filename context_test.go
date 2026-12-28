@@ -62,6 +62,20 @@ func (h *virtualTimerHost) UIClock() time.Time {
 	return h.now
 }
 
+type borrowedPanel struct{ Base }
+
+func (*borrowedPanel) BorrowedBody(anchor *Base) *Base {
+	return anchor.ChildBase(0)
+}
+
+func newBorrowedPanel() *Base {
+	panel := InitBase(new(borrowedPanel))
+
+	panel.Meta.Caps |= CapBorrowedBody
+
+	return panel
+}
+
 func TestContext_SetHost(t *testing.T) {
 	t.Run("freed popup without an owning root", func(t *testing.T) {
 		ctx := NewContext(nil)
@@ -90,12 +104,7 @@ func TestContext_SetHost(t *testing.T) {
 		child.RequestFrame(time.Hour)
 		sibling.RequestFrame(2 * time.Hour)
 
-		popup := newTestStack().BaseWidget()
-
-		popup.Meta.Caps |= CapBorrowedBody
-
-		popup.Kids = []*Base{body}
-		body.Parent = popup
+		popup := newBorrowedPanel()
 		ctx.Popups.Open(popup, owner, nil)
 		require.Equal(t, []*Base{child, sibling}, ctx.frameNodes())
 
@@ -112,7 +121,7 @@ func TestContext_SetHost(t *testing.T) {
 
 	t.Run("superseded and queued wakes", func(t *testing.T) {
 		n := InitBase(&timerWidget{})
-		ctx := NewContext(n.Widget)
+		ctx := NewContext(n.Widget())
 
 		defer ctx.Free()
 
@@ -141,7 +150,7 @@ func TestContext_SetHost(t *testing.T) {
 
 	t.Run("headless and virtual clocks", func(t *testing.T) {
 		n := InitBase(&timerWidget{})
-		ctx := NewContext(n.Widget)
+		ctx := NewContext(n.Widget())
 
 		defer ctx.Free()
 
@@ -235,7 +244,7 @@ func TestBase_Stale(t *testing.T) {
 	}
 
 	node.Invalidate()
-	invalidateReach(node.Widget)
+	invalidateReach(node.widget)
 }
 
 func TestNewContext(t *testing.T) {
@@ -262,7 +271,7 @@ func TestContextInput_Forget(t *testing.T) {
 	field := newPropFixture()
 	node := field.BaseWidget()
 
-	node.Parent = parent
+	node.parent = parent
 	field.Edit = &text.Editor{}
 	ctx.Hover, ctx.Grab, ctx.Focus, ctx.Modal = node, node, node, node
 	ctx.lastClickNode = node
@@ -282,7 +291,7 @@ func TestContextAnimation_Forget(t *testing.T) {
 	var ctx Context
 
 	parent := &Base{}
-	removed := &Base{Parent: parent}
+	removed := &Base{parent: parent}
 	kept := &Base{}
 
 	ctx.transitions = []*Base{removed, kept}
@@ -328,7 +337,7 @@ func TestHit(t *testing.T) {
 
 	interactive := &hotWidget{Meta: Metadata{Name: "hot", Flags: ClsInteractive}}
 
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 
 	root.X, root.Y, root.W, root.H = 0, 0, 100, 100
 
@@ -359,7 +368,7 @@ func TestScrollTake(t *testing.T) {
 
 func TestContext_Forget(t *testing.T) {
 	t.Run("FlagForgetOnHide", func(t *testing.T) {
-		root := newTestStack().BaseWidget()
+		root := newTestStack()
 		ctx := NewContext(root)
 		child := newTestStack().BaseWidget()
 		root.Add(child)
@@ -373,7 +382,7 @@ func TestContext_Forget(t *testing.T) {
 	})
 
 	t.Run("ContextForgetAndFreeClearAnim", func(t *testing.T) {
-		root := newTestStack().BaseWidget()
+		root := newTestStack()
 		ctx := NewContext(root)
 		a, b, c := newTestStack().BaseWidget(), newTestStack().BaseWidget(), newTestStack().BaseWidget()
 		root.Add(a)
@@ -399,7 +408,7 @@ func TestContext_Forget(t *testing.T) {
 	})
 
 	t.Run("ForgetClosesOwnedPopups", func(t *testing.T) {
-		root := newTestStack().BaseWidget()
+		root := newTestStack()
 		ctx := NewContext(root)
 		owner := newTestStack().BaseWidget()
 		root.Add(owner)
@@ -417,18 +426,18 @@ func TestContext_Forget(t *testing.T) {
 }
 
 func TestNodeInPopup(t *testing.T) {
-	type popupWidget struct{ Base }
-
-	menu := InitBase(&popupWidget{Meta: Metadata{Name: "test_popup", Flags: ClsPopup}})
 	item := newTestStack().BaseWidget()
-	menu.Add(item)
-	require.True(t, nodeInPopup(item)) // an item inside the popup
-	require.True(t, nodeInPopup(menu)) // the popup itself
+	menu := newTestStack(item)
+
+	menu.Meta.Flags = ClsPopup
+
+	require.True(t, nodeInPopup(item))       // an item inside the popup
+	require.True(t, nodeInPopup(&menu.Base)) // the popup itself
 	require.False(t, nodeInPopup(newTestStack().BaseWidget()))
 }
 
 func TestContext_HitAt(t *testing.T) {
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	ctx := NewContext(root)
 
 	ctx.WinW, ctx.WinH = 200, 100
@@ -660,7 +669,7 @@ func TestDamageMargin(t *testing.T) {
 }
 
 func TestContext_EndEdit(t *testing.T) {
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	ctx := NewContext(root)
 	n := newPropFixture()
 	root.Add(n)
@@ -760,7 +769,7 @@ func TestContext_RegionScrollUpdateAlpha(t *testing.T) {
 }
 
 func TestContext_AnimBegin(t *testing.T) {
-	root := newTestStack().BaseWidget()
+	root := newTestStack()
 	ctx := NewContext(root)
 	n := newPropFixture()
 	root.Add(n)
@@ -1171,6 +1180,7 @@ func TestContext_Now(t *testing.T) {
 
 type wakeProbe struct {
 	Base
+	Container
 	frames int
 }
 
@@ -1179,6 +1189,88 @@ func (n *wakeProbe) Frame() {
 }
 
 func TestContext_RefreshFrameWake(t *testing.T) {
+	t.Run("input-only modal child moves between clocks", func(t *testing.T) {
+		src := NewContext(newTestStack())
+		defer src.Free()
+
+		dst := NewContext(newTestStack())
+		defer dst.Free()
+
+		first := &virtualTimerHost{now: time.Unix(0, 0)}
+		second := &virtualTimerHost{now: time.Unix(7200, 0)}
+
+		src.SetHost(first)
+		dst.SetHost(second)
+
+		child := InitBase(new(wakeProbe))
+		src.BeginModal(newTestStack(child))
+		child.RequestFrame(time.Hour)
+		require.Empty(t, src.frameNodes())
+		require.Empty(t, first.timers)
+
+		require.True(t, As[*stackFixture](dst.Root).Add(child))
+		require.Len(t, second.timers, 1)
+		require.Equal(t, time.Hour, second.timers[0].delay)
+	})
+
+	for _, when := range []string{"before", "after", "borrowed on"} {
+		t.Run("modal popup requested "+when+" opening", func(t *testing.T) {
+			ctx := NewContext(newTestStack())
+			defer ctx.Free()
+
+			host := &virtualTimerHost{now: time.Unix(0, 0)}
+			ctx.SetHost(host)
+
+			probe := new(wakeProbe)
+			child := InitBase(probe)
+
+			var popup *Base
+
+			if when == "borrowed on" {
+				ctx.BeginModal(newTestStack(child))
+
+				popup = newBorrowedPanel()
+			} else {
+				ctx.BeginModal(newTestStack())
+
+				popup = newTestStack(child).BaseWidget()
+			}
+
+			if when == "before" {
+				child.RequestFrame(time.Minute)
+			}
+
+			ctx.Popups.Open(popup, ctx.Modal, nil)
+
+			if when != "before" {
+				child.RequestFrame(time.Minute)
+			}
+
+			child.W, child.H = 10, 10
+
+			ctx.updateFrames()
+			require.Equal(t, 1, probe.frames)
+			require.Len(t, host.timers, 1)
+			require.InDelta(t, time.Minute, host.timers[0].delay, float64(time.Second))
+
+			host.now = host.now.Add(time.Minute)
+			host.timers[0].fire()
+			ctx.updateFrames()
+			require.Equal(t, 2, probe.frames)
+
+			child.RequestFrame(time.Hour)
+
+			if child.Borrowed() {
+				ctx.Popups.CloseAll()
+				require.Zero(t, ctx.nextFrameWake())
+			}
+
+			ctx.EndModal()
+			require.Zero(t, ctx.Popups.Len())
+			require.Zero(t, ctx.nextFrameWake())
+		})
+	}
+
 	for _, delay := range []time.Duration{0, -time.Second} {
 		t.Run("immediate while paused "+delay.String(), func(t *testing.T) {
 			probe := new(wakeProbe)
@@ -1195,16 +1287,16 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 			require.Equal(t, 1, probe.frames)
 
 			child.RequestFrame(time.Hour)
-			ctx.Root.Remove(child)
+			As[*stackFixture](ctx.Root).Remove(child)
 			child.RequestFrame(delay)
-			require.True(t, ctx.Root.Add(child))
+			require.True(t, As[*stackFixture](ctx.Root).Add(child))
 			ctx.updateFrames()
 			require.Equal(t, 2, probe.frames)
 			require.Equal(t, time.Hour, ctx.nextFrameWake().Sub(ctx.Now()))
 		})
 	}
 
-	t.Run("moving a borrower keeps the owner's wake", func(t *testing.T) {
+	t.Run("moving a borrowed body preserves its wake", func(t *testing.T) {
 		child := InitBase(new(wakeProbe))
 		body := newTestStack(child).BaseWidget()
 		other := newTestStack()
@@ -1215,15 +1307,10 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 		ctx.SetHost(&virtualTimerHost{now: time.Unix(0, 0)})
 		child.RequestFrame(time.Hour)
 
-		panel := newTestStack().BaseWidget()
-
-		panel.Meta.Caps |= CapBorrowedBody
-
-		panel.Kids = []*Base{body}
-		body.Parent = panel
-		require.True(t, ctx.Root.Add(panel))
-
-		require.True(t, other.Add(panel))
+		ctx.Popups.Open(newBorrowedPanel(), ctx.Root, nil)
+		require.True(t, body.Borrowed())
+		require.True(t, other.Add(body))
+		require.False(t, body.Borrowed())
 		require.Equal(t, ctx.Now().Add(time.Hour), ctx.nextFrameWake())
 		ctx.refreshFrameWake()
 		require.Equal(t, ctx.Now().Add(time.Hour), ctx.nextFrameWake())
@@ -1233,7 +1320,7 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 
 		host := &virtualTimerHost{now: time.Unix(7200, 0)}
 		dst.SetHost(host)
-		require.True(t, dst.Root.Add(panel))
+		require.True(t, As[*stackFixture](dst.Root).Add(body))
 		require.Zero(t, ctx.nextFrameWake())
 		require.Len(t, host.timers, 1)
 		require.Equal(t, time.Hour, host.timers[0].delay)
@@ -1266,14 +1353,14 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 		child.RequestFrame(time.Hour)
 
 		first.now = first.now.Add(time.Minute)
-		require.True(t, dst.Root.Add(parent))
+		require.True(t, As[*stackFixture](dst.Root).Add(parent))
 		require.Equal(t, 1, first.timers[0].stops)
 		require.Len(t, second.timers, 1)
 		require.Equal(t, 59*time.Minute, second.timers[0].delay)
 
-		dst.Root.Remove(parent)
+		As[*stackFixture](dst.Root).Remove(parent)
 		child.RequestFrame(time.Minute)
-		require.True(t, src.Root.Add(parent))
+		require.True(t, As[*stackFixture](src.Root).Add(parent))
 		require.Len(t, first.timers, 2)
 		require.Equal(t, time.Minute, first.timers[1].delay)
 	})
@@ -1285,10 +1372,10 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 		parent := &detachFixture{
 			detach: func(*Base) {},
 			detached: func(child *Base) {
-				require.True(t, other.Root.Add(child))
+				require.True(t, As[*stackFixture](other.Root).Add(child))
 			},
 		}
-		InitBase(parent)
+		InitBase(parent, parent.Component())
 
 		child, sibling := InitBase(new(wakeProbe)), InitBase(new(wakeProbe))
 		parent.Add(child)
@@ -1298,7 +1385,7 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 
 		child.RequestFrame(time.Hour)
 		sibling.RequestFrame(2 * time.Hour)
-		require.False(t, ctx.Root.Add(child))
+		require.False(t, As[*stackFixture](ctx.Root).Add(child))
 		require.Equal(t, child.frame.wakeAt, other.nextFrameWake())
 
 		child.Free()
@@ -1306,17 +1393,24 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 		require.Zero(t, other.nextFrameWake())
 	})
 
-	for _, tc := range []struct {
-		name   string
-		parent Widget
-	}{
-		{"container", new(Base)},
-		{"frame listener", new(wakeProbe)},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			parent := InitBase(tc.parent)
+	for _, name := range []string{"container", "frame listener", "declared children"} {
+		t.Run(name, func(t *testing.T) {
 			child, sibling := InitBase(new(wakeProbe)), InitBase(new(wakeProbe))
-			parent.Add(child)
+
+			var parent *Base
+
+			switch name {
+			case "container":
+				parent = newTestStack(child).BaseWidget()
+			case "frame listener":
+				p := new(wakeProbe)
+
+				parent = InitBase(p, p.Component())
+				p.Add(child)
+			case "declared children":
+				parent = InitBase(&declaredChildrenFixture{first: child.Widget(), second: newTestStack()})
+			}
+
 			child.RequestFrame(time.Hour)
 
 			ctx := NewContext(newTestStack(parent, sibling))
@@ -1328,7 +1422,7 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 			sibling.RequestFrame(2 * time.Hour)
 			require.Equal(t, child.frame.wakeAt, ctx.nextFrameWake())
 
-			ctx.Root.Remove(parent)
+			As[*stackFixture](ctx.Root).Remove(parent)
 			require.Equal(t, sibling.frame.wakeAt, ctx.nextFrameWake())
 		})
 	}
