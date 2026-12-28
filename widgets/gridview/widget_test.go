@@ -268,12 +268,18 @@ func TestGridview_Tiles(t *testing.T) {
 
 	grid := New([]GridItem{{Label: "x"}}, 0, Opt{})
 	root.Add(grid)
-	grid.SetTiles([]GridItem{{Label: "p"}, {Label: "q"}})
+	grid.SetTiles([]GridItem{
+		{Label: "p", Icon: icons.NodeMaterial(), Color: &colors.Color{1, 0, 0, 0}},
+		{Label: "q", Color: &colors.Color{0, 0, 0, 0.5}},
+	})
 
 	got := grid.Tiles()
 	require.Len(t, got, 2)
 	require.Equal(t, "p", got[0].Label)
+	require.Equal(t, icons.NodeMaterial(), got[0].Icon)
+	require.Nil(t, got[0].Color)
 	require.Equal(t, "q", got[1].Label)
+	require.Equal(t, &colors.Color{0, 0, 0, 0.5}, got[1].Color)
 
 	_ = ctx
 }
