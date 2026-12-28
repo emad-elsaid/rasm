@@ -812,6 +812,46 @@ func (b *touchButton) Touch(_ *input.Event, _, phase int) int {
 	return 1
 }
 
+func TestContext_PreservesFocus(t *testing.T) {
+	for _, action := range []string{"press", "context menu"} {
+		t.Run(action+" dismisses popup during placement", func(t *testing.T) {
+			editor := textfield.New("", "", textfield.Opt{})
+			s := coretest.New(editor, 400, 300)
+
+			defer s.Close()
+
+			s.Ctx.FocusNode(editor)
+			s.Key("x", "x", 0)
+
+			popup := &popupProbe{}
+			rasm.InitBase(popup)
+
+			popup.Meta.Flags |= rasm.ClsInteractive
+			s.Ctx.Popups.Open(popup, editor, nil)
+			s.Frame()
+			require.Same(t, &popup.Base, s.Ctx.HitAt(20, 20))
+
+			popup.placement = func() *rasm.PopupPlacement {
+				s.Ctx.Popups.CloseAll()
+
+				return &rasm.PopupPlacement{CaptureKeys: true}
+			}
+
+			click := s.Press
+			if action == "context menu" {
+				click = s.Ctx.ContextMenu
+			}
+
+			require.Equal(t, 1, click(20, 20, 0))
+			require.Zero(t, s.Ctx.Popups.Len())
+			require.Nil(t, s.Ctx.Grab)
+			require.Empty(t, editor.Text)
+			require.Same(t, &editor.Base, s.Focus())
+			require.Equal(t, "x", editor.Edit.Text)
+		})
+	}
+}
+
 func TestContext_TakeFocus(t *testing.T) {
 	t.Run("placement opens first capturing child", func(t *testing.T) {
 		editor := textfield.New("", "", textfield.Opt{})

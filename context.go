@@ -2855,12 +2855,8 @@ func (ctx *Context) inPress(x, y, button, mods int) int {
 	}
 
 	target := ctx.pressTarget(x, y, button)
-	if ctx.Focus != nil && target != ctx.Focus && !ctx.PreservesFocus(target) {
-		ctx.EndEdit(true)
-
-		if ctx.Focus != nil || target != ctx.pressTarget(x, y, button) {
-			return 1
-		}
+	if !ctx.preparePressFocus(target, x, y, button) {
+		return 1
 	}
 
 	ctx.setHover(target)
@@ -2883,6 +2879,25 @@ func (ctx *Context) inPress(x, y, button, mods int) int {
 	ctx.updateCursor()
 
 	return 1
+}
+
+func (ctx *Context) preparePressFocus(target *Base, x, y, button int) bool {
+	if ctx.Focus == nil || target == ctx.Focus {
+		return true
+	}
+
+	preserve := ctx.PreservesFocus(target)
+	if target != ctx.pressTarget(x, y, button) {
+		return false
+	}
+
+	if preserve {
+		return true
+	}
+
+	ctx.EndEdit(true)
+
+	return ctx.Focus == nil && target == ctx.pressTarget(x, y, button)
 }
 
 func (ctx *Context) beginPress(x, y, button int) {
@@ -3135,7 +3150,7 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 	}
 
 	under := ctx.HitAt(x, y)
-	if ctx.PreservesFocus(under) {
+	if ctx.PreservesFocus(under) || under != ctx.HitAt(x, y) {
 		return 1
 	}
 
