@@ -390,10 +390,10 @@ func (ctx *Context) Free() {
 	}
 
 	ctx.Root, ctx.viewport.header = nil, nil
+	ctx.History.entries, ctx.History.pos = nil, 0
 	ctx.IME.last = imeCtxState{}
 	ctx.Clipboard.text = nil
-	ctx.clips = nil
-	ctx.Popups.items = nil
+	ctx.clips, ctx.Popups.items = nil, nil
 	ctx.clear()
 	ctx.local.Close()
 

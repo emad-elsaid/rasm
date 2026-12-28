@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
@@ -166,6 +167,61 @@ func TestIDSelector_RestoreChildUndo(t *testing.T) {
 		})
 	}
 
+	t.Run("live synchronous rewrite", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		var changes []string
+
+		w.Name.Live = true
+		w.OnChange = func(name string) {
+			changes = append(changes, name)
+			if len(changes) == 1 {
+				w.Name.SetValueString("X")
+			}
+		}
+
+		s.Click(w.Name.X+5, w.Name.Y+5, 0)
+		s.Key("", "End", 0)
+		s.Key("x", "x", 0)
+		require.Equal(t, []string{"Ax", "X"}, changes)
+
+		depth, _ := s.Ctx.History.Depth()
+		require.Equal(t, 1, depth)
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"Ax", "X", "A"}, changes)
+		require.Equal(t, []string{"A", "B"}, w.Names())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"X", "B"}, w.Names())
+		require.Equal(t, []string{"Ax", "X", "A", "X"}, changes)
+	})
+
+	t.Run("nested key edits the same selector separately", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		w.OnChange = func(name string) {
+			if name == "B" {
+				w.OnChange = nil
+				pasteName(s, w, "X")
+			}
+		}
+
+		s.Wheel(w.Browse.X+5, w.Browse.Y+5, -1, input.Ctrl)
+		require.Equal(t, []string{"A", "X"}, w.Names())
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "B", w.Value())
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "A", w.Value())
+
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "B", w.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"A", "X"}, w.Names())
+	})
+
 	t.Run("Borrowed dropdown keeps selector history", func(t *testing.T) {
 		w, s := selectorSession("A")
 
@@ -270,6 +326,52 @@ func TestIDSelector_RestoreChildUndo(t *testing.T) {
 }
 
 func TestIDSelector_ChildUndo(t *testing.T) {
+	for _, action := range []string{"click", "edit"} {
+		t.Run("nested "+action+" before redirect", func(t *testing.T) {
+			w := &IDSelector{
+				Browse: dropdown.Dropdown{Items: []string{"A", "B", "C"}},
+				Name:   textfield.TextField{Text: "A"},
+			}
+			btn := &button.Button{Label: "Apply"}
+			other := &textfield.TextField{}
+			s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{w, btn, other}}), 320, 120)
+
+			defer s.Close()
+
+			clicked := false
+
+			btn.OnClick = func() {
+				clicked = true
+
+				if action == "edit" {
+					other.FromText("edited")
+				}
+			}
+			w.OnChange = func(name string) {
+				if name == "B" && !clicked {
+					s.Click(btn.X+5, btn.Y+5, 0)
+					w.SetValueSilent("C")
+				}
+			}
+
+			s.Wheel(w.Browse.X+5, w.Browse.Y+5, -1, input.Ctrl)
+			require.True(t, clicked)
+			require.Equal(t, "C", w.Value())
+
+			if action == "edit" {
+				require.Equal(t, "edited", other.Text)
+				require.True(t, s.Ctx.History.Undo())
+				require.Empty(t, other.Text)
+				require.Equal(t, "C", w.Value())
+			}
+
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, "A", w.Value())
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, "C", w.Value())
+		})
+	}
+
 	t.Run("alternating wheel steps keep one entry per selector", func(t *testing.T) {
 		var changes []string
 

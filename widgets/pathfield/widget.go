@@ -97,7 +97,8 @@ func (w *PathField) Value() string {
 
 // SetValue sets the path and reports it.
 func (w *PathField) SetValue(path string) {
-	if w != nil {
+	if w != nil && w.Editor.Text != path {
+		rasm.RecordUndo(&w.Editor, rasm.UndoTextReplace)
 		w.Editor.SetValueString(path)
 	}
 }

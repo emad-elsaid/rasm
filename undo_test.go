@@ -19,7 +19,46 @@ func inputEnd(ctx *Context) {
 	ctx.viewsCheck()
 }
 
+type childCaptureFixture struct {
+	stackFixture
+	capture func()
+}
+
+func (w *childCaptureFixture) ChildUndo(*Base) func() {
+	if w.capture != nil {
+		w.capture()
+	}
+
+	return func() {}
+}
+
 func TestHistory_Undo(t *testing.T) {
+	for _, action := range []string{"close", "remove"} {
+		t.Run(action+" during pending child snapshot", func(t *testing.T) {
+			root := &childCaptureFixture{}
+			InitBase(root, root.Component())
+
+			field := newPropFixture()
+			root.Add(field)
+
+			ctx := NewContext(root)
+			defer ctx.Free()
+
+			inputBegin(ctx)
+			field.SetValue(1)
+			field.SetValueString("edited")
+
+			root.capture = ctx.Free
+			if action == "remove" {
+				root.capture = func() { root.Remove(field) }
+			}
+
+			require.False(t, ctx.History.Undo())
+			inputEnd(ctx)
+			require.False(t, ctx.History.Redo())
+		})
+	}
+
 	t.Run("Remove group during undo", func(t *testing.T) {
 		root := newTestStack()
 		group := newTestStack()

@@ -8,6 +8,7 @@ type History struct {
 	applying    bool
 	pendingKey  bool
 	interaction uint
+	captureFrom uint
 	entries     []undoEntry
 	pos         int
 	Limit       int // Entry budget; always keep the newest interaction whole. Nonpositive keeps all.
@@ -19,10 +20,14 @@ func (h *History) Undo() bool {
 		return false
 	}
 
-	h.finishInteraction()
-
 	h.applying = true
 	defer func() { h.applying = false }()
+
+	if !h.captureChildren(nil) {
+		return false
+	}
+
+	h.finishInteraction()
 
 	group := h.entries[h.pos-1].interaction
 	for h.pos > 0 && h.entries[h.pos-1].interaction == group {
@@ -127,8 +132,38 @@ func (h *History) beginInteraction() {
 func (h *History) endInput() {
 	h.inInput--
 	if h.inInput == 0 {
+		h.captureChildren(nil)
 		h.finishInteraction()
 	}
+}
+
+// Keep redirects open through nested input until the same model is edited again.
+func (h *History) captureChildren(owner *Base) bool {
+	pos := h.pos
+
+	for i := h.pos - 1; i >= 0 && h.entries[i].interaction >= h.captureFrom; i-- {
+		entry := &h.entries[i]
+		if !entry.pending || entry.restore[0] == nil || owner != nil && entry.node.logicalParent() != owner {
+			continue
+		}
+
+		entry.pending = false
+
+		u := *entry
+		undoCapture(&u, 1)
+
+		if h.pos != pos {
+			return false
+		}
+
+		*entry = u
+	}
+
+	if owner == nil {
+		h.captureFrom = h.interaction
+	}
+
+	return true
 }
 
 func (h *History) finishInteraction() {
@@ -145,12 +180,9 @@ func (h *History) finishInteraction() {
 
 	for i := h.pos - 1; i >= 0 && h.entries[i].interaction == h.interaction; i-- {
 		entry := &h.entries[i]
-		if entry.pending && entry.restore[0] != nil {
-			// Capture redirects before a later silent selection can change the value.
-			undoCapture(entry, 1)
+		if entry.restore[0] == nil {
+			entry.pending = false
 		}
-
-		entry.pending = false
 	}
 
 	if merge && h.pos > 1 {

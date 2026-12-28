@@ -130,6 +130,10 @@ func recordEdit(u undoEntry) {
 		return
 	}
 
+	if owner := n.logicalParent(); owner != nil && ctx.History.inInput > 1 && !ctx.History.captureChildren(owner) {
+		return
+	}
+
 	u.interaction = ctx.History.interaction
 	if u.numbers == nil && !undoCapture(&u, 0) {
 		return
@@ -158,8 +162,12 @@ func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
 		}
 
 		if entry.restore[0] != nil {
-			if kind != UndoNumber || entry.kind != kind || ctx.History.pos != len(ctx.History.entries) {
+			if ctx.History.pos != len(ctx.History.entries) {
 				return false
+			}
+
+			if kind != UndoNumber || entry.kind != kind {
+				return entry.pending && kind == UndoText && (entry.kind == UndoText || entry.kind == UndoTextReplace)
 			}
 
 			entry.pending = true

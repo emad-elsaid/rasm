@@ -151,6 +151,28 @@ func TestPathField_Child(t *testing.T) {
 }
 
 func TestPathField_Value(t *testing.T) {
+	t.Run("undo live normalization", func(t *testing.T) {
+		field := rasm.Init(&PathField{Editor: textfield.TextField{Live: true}})
+		s := coretest.New(field, 320, 40)
+
+		defer s.Close()
+
+		field.Editor.OnChange = func(path string) {
+			if path == "ab" {
+				field.SetValue("AB")
+			}
+		}
+
+		s.Click(field.Editor.X+5, field.Editor.Y+5, 0)
+		s.Key("a", "a", 0)
+		s.Key("b", "b", 0)
+		require.Equal(t, "AB", field.Editor.Edit.Text)
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "a", field.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "AB", field.Editor.Edit.Text)
+	})
+
 	t.Run("undo normalized commit", func(t *testing.T) {
 		var (
 			changes []string
