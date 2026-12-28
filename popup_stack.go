@@ -242,15 +242,24 @@ func (s *PopupStack) touchOwned() bool {
 	return len(s.items) > 0 && s.ctx.touch.layer != nil && s.items[0].IsWithin(s.ctx.touch.layer)
 }
 
-func (s *PopupStack) captures(target *Base) bool {
-	// Explicitly nested popups can share an anchor instead of a widget lineage.
+func (s *PopupStack) containingIndex(target *Base) int {
 	for i, popup := range slices.Backward(s.items) {
 		if target.IsWithin(popup) {
-			return s.capturesKeys(slices.Clone(s.items[:i+1])) || s.contextMenu != nil && s.Index(s.contextMenu) <= i
+			return i
 		}
 	}
 
-	return false
+	return -1
+}
+
+func (s *PopupStack) captures(target *Base) bool {
+	// Explicitly nested popups can share an anchor instead of a widget lineage.
+	i := s.containingIndex(target)
+	if i < 0 {
+		return false
+	}
+
+	return s.capturesKeys(slices.Clone(s.items[:i+1])) || s.contextMenu != nil && s.Index(s.contextMenu) <= i
 }
 
 func (s *PopupStack) capturesKeys(popups []*Base) bool {

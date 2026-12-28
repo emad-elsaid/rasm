@@ -1005,6 +1005,53 @@ func TestContext_TakeFocus(t *testing.T) {
 	}
 }
 
+func TestContext_InKey(t *testing.T) {
+	for _, key := range []string{"Ctrl+S", "x"} {
+		t.Run("focused parent survives child replacement "+key, func(t *testing.T) {
+			s := coretest.New(newDot(), 400, 300)
+			defer s.Close()
+
+			editor := textfield.New("", "", textfield.Opt{})
+			parent := column.New(column.Opt{}, editor)
+			child := &popupProbe{}
+			rasm.InitBase(child)
+			s.Ctx.Popups.Open(parent, s.Ctx.Root, nil)
+			s.Ctx.FocusNode(editor)
+			s.Ctx.Popups.Open(child, parent, parent)
+
+			replacement := newDot()
+
+			child.placement = func() *rasm.PopupPlacement {
+				s.Ctx.Popups.Open(replacement, parent, parent)
+
+				return nil
+			}
+
+			if key == "Ctrl+S" {
+				editor.SetEvents(true)
+
+				taken := false
+
+				s.Ctx.Tap = func(e rasm.Event) {
+					if ev, ok := e.(rasm.KeyEvent); ok && ev.N == &editor.Base {
+						taken = true
+
+						s.Ctx.KeyTaken()
+					}
+				}
+				s.Key("", "s", input.Ctrl)
+				require.True(t, taken)
+			} else {
+				s.Key("x", "x", 0)
+				require.Equal(t, "x", editor.Edit.Text)
+			}
+
+			require.Same(t, &editor.Base, s.Ctx.Focus)
+			require.Same(t, &replacement.Base, s.Ctx.Popups.At(1))
+		})
+	}
+}
+
 func TestPopupStack_CaptureKey(t *testing.T) {
 	for _, tc := range []struct {
 		phase, key, chars string
