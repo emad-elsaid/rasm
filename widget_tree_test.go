@@ -351,7 +351,7 @@ func TestBase_Redraw(t *testing.T) {
 			label := "A"
 			list := virtuallist.New(1, func(int) rasm.Widget {
 				return text.New(strings.Repeat(label+"\n", 14)+label, text.Opt{})
-			}, virtuallist.Opt{Height: 60})
+			}, virtuallist.Opt{})
 
 			clip := image.Rect(0, 0, 200, 60)
 			if tc.clip != 0 {
@@ -360,7 +360,8 @@ func TestBase_Redraw(t *testing.T) {
 			}
 
 			next := text.New("Unrelated", text.Opt{})
-			ctx, draw := redrawFrames(t, column.New(column.Opt{Spacing: new(30)}, list, next))
+			layout := column.Opt{Spacing: new(30), Items: []flex.Item{{Basis: new(float32(60))}}}
+			ctx, draw := redrawFrames(t, column.New(layout, list, next))
 			draw()
 			require.Equal(t, 90, next.Y)
 			require.Greater(t, list.ChildBase(0).H, next.Y)
@@ -390,7 +391,7 @@ func TestBase_Redraw(t *testing.T) {
 			built++
 
 			return rasm.InitBase(&redrawProbe{}).Widget()
-		}, virtuallist.Opt{Height: 80})
+		}, virtuallist.Opt{})
 		s := coretest.New(list, 160, 80)
 
 		defer s.Close()

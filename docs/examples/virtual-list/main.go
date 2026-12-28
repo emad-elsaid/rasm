@@ -16,7 +16,7 @@ func main() {
 	// #region virtual-list
 	history := virtuallist.New(10000, func(i int) rasm.Widget {
 		return text.New(fmt.Sprintf("Record %d", i+1), text.Opt{})
-	}, virtuallist.Opt{Height: 160, Estimate: 24, FollowEnd: true})
+	}, virtuallist.Opt{Estimate: 24, FollowEnd: true})
 	// #endregion virtual-list
 	example.Show("virtual-list", 480, 300, history)
 }

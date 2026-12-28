@@ -91,7 +91,7 @@ func TestMarkdown_Arrange(t *testing.T) {
 			built++
 
 			return New("ب**ب**ب مرحبا بالعالم 123 hello مرحبا بالعالم", Opt{})
-		}, virtuallist.Opt{Height: 180})
+		}, virtuallist.Opt{})
 		session := coretest.New(list, 520, 180)
 
 		defer session.Close()

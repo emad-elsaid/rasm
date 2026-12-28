@@ -20,7 +20,7 @@ import (
 func TestPointerProxy_Dispatch(t *testing.T) {
 	v := virtuallist.New(50, func(int) rasm.Widget {
 		return text.New("row", text.Opt{})
-	}, virtuallist.Opt{Height: 100})
+	}, virtuallist.Opt{})
 	s := coretest.New(v, 200, 100)
 
 	defer s.Close()

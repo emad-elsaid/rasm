@@ -1866,6 +1866,10 @@ func (ctx *Context) mountNodes(n *Base, pending []*anim.Player) []*anim.Player {
 		ctx.hasViewListeners = true
 	}
 
+	if n.configured {
+		ctx.configurePending = true
+	}
+
 	n.arrange = true
 	n.visuals = nil
 
