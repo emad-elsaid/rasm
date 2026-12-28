@@ -1414,21 +1414,27 @@ func (d *demo) listSection() rasm.Widget {
 func (d *demo) treeSection() rasm.Widget {
 	treeWidget := rasm.Init(&tree.Tree{
 		Roots: []*tree.Node{
-			tree.Item("Scene", tree.NodeOpts{Icon: icons.SceneData(), Data: "scene"},
-				tree.Item("Cube", tree.NodeOpts{Icon: icons.MeshCube()}),
-				tree.Item("Camera", tree.NodeOpts{Icon: icons.CameraData()}),
-				tree.Item("Collection", tree.NodeOpts{Icon: icons.OutlinerCollection()},
-					tree.Item("Light", tree.NodeOpts{Icon: icons.Light()}),
-				),
-			),
+			{
+				Label: "Scene", Icon: icons.SceneData(), Data: "scene",
+				Children: []*tree.Node{
+					{Label: "Cube", Icon: icons.MeshCube()},
+					{Label: "Camera", Icon: icons.CameraData()},
+					{
+						Label: "Collection", Icon: icons.OutlinerCollection(),
+						Children: []*tree.Node{
+							{Label: "Light", Icon: icons.Light()},
+						},
+					},
+				},
+			},
 		},
 		Rows:    6,
 		Columns: []string{"hide", "render"},
 		OnChange: func(it *tree.Node) {
-			d.flashf("tree selected %q", it.Label())
+			d.flashf("tree selected %q", it.Label)
 		},
 		OnToggle: func(it *tree.Node, column string, value bool) {
-			d.flashf("tree %q %s=%v", it.Label(), column, value)
+			d.flashf("tree %q %s=%v", it.Label, column, value)
 		},
 	})
 	treePanel := section("Tree", "The outliner: expand, select, rename and toggle columns.",
@@ -1867,15 +1873,16 @@ func (d *demo) pieMenu() rasm.Widget {
 }
 
 func (d *demo) codeMenu() rasm.Widget {
-	return section("Menus from code", "Use menu.Show to open a menu at a point without an owner.",
+	return section("Menus from code", "Use Menu.OpenAt to open a menu at a point without an owner.",
 		fixedRow(rasm.Init(&button.Button{
 			Caption: text.Text{Text: "Open at 760, 480"},
 			OnClick: func() {
-				menu.Show(d.app.Ctx, nil, []menu.Item{
+				popup := menu.Menu{Title: "From code", Items: []menu.Item{
 					{Text: "Alpha", OnClick: func() { d.flashf("code menu → Alpha") }},
 					{Text: "Beta", Checked: new(true), OnClick: func() { d.flashf("code menu → Beta") }},
 					{Text: "Disabled", Disabled: true},
-				}, menu.Opts{Title: "From code", At: &[2]int{760, 480}})
+				}}
+				popup.OpenAt(d.app.Ctx, nil, 760, 480)
 				d.flashf("code menu opened")
 			},
 		})),
@@ -1952,13 +1959,15 @@ func (d *demo) contextMenu() rasm.Widget {
 			return
 		}
 
-		at := &[2]int{ctxBox.X + x, ctxBox.Y + y}
-		menu.Show(d.app.Ctx, ctxBox, []menu.Item{
+		x, y = ctxBox.X+x, ctxBox.Y+y
+
+		popup := menu.Menu{Title: "Context", Items: []menu.Item{
 			{Text: "Cut", Shortcut: "Ctrl X", OnClick: func() { d.flashf("context → Cut") }},
 			{Text: "Copy", Shortcut: "Ctrl C", OnClick: func() { d.flashf("context → Copy") }},
 			{Text: "Paste", Shortcut: "Ctrl V", OnClick: func() { d.flashf("context → Paste") }},
-		}, menu.Opts{Title: "Context", At: at})
-		d.flashf("context menu at %d,%d", at[0], at[1])
+		}}
+		popup.OpenAt(d.app.Ctx, ctxBox, x, y)
+		d.flashf("context menu at %d,%d", x, y)
 	}})
 
 	context := section("Context menus", "Right-click in the box; the popup is placed at the pointer.", ctxBox)

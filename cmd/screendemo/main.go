@@ -89,7 +89,7 @@ func buildScene() *scene {
 
 	// a hidden footer: its edge tab shows at the bottom of the left area
 	s.footer = rasm.Init(&text.Text{Text: "Status: ready"})
-	if !s.left.AddRegion(s.footer, area.RegionOpts{Region: area.RegionFooter, Side: "bottom", Hidden: true}) {
+	if !s.left.AddRegion(&area.Region{Content: s.footer, Type: area.RgnFooter, Hidden: true}) {
 		log.Fatal("cannot add the footer")
 	}
 

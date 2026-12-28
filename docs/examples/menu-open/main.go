@@ -23,22 +23,21 @@ func main() {
 		menu.Separator(),
 		{Text: "Quit", Icon: icons.X(), OnClick: func() {}},
 	}
-	file := rasm.Init(&menubutton.Menubutton{Text: "File", Items: items})
-	bar := rasm.Init(
-		&menubar.Menubar{Right: []rasm.Widget{rasm.Init(&text.Text{Text: "ready"})}, Content: []rasm.Widget{file}},
-	)
+	file := &menubutton.Menubutton{Text: "File", Items: items}
+	bar := &menubar.Menubar{Right: []rasm.Widget{&text.Text{Text: "ready"}}, Content: []rasm.Widget{file}}
 
 	a := app.New()
 	window := a.NewWindowWith(
 		"Menu",
 		[2]int{620, 260},
 		app.Opts{},
-		rasm.Init(&column.Column{Padding: 16, Content: []rasm.Widget{bar}}),
+		&column.Column{Padding: 16, Content: []rasm.Widget{bar}},
 	)
-	menu.Show(window.Ctx, nil, items, menu.Opts{
+	popup := menu.Menu{
 		Title: "File",
-		At:    &[2]int{16, 42},
-	})
+		Items: items,
+	}
+	popup.OpenAt(window.Ctx, nil, 16, 42)
 	// #endregion menu-open
 	example.Run(window)
 }

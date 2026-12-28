@@ -12,16 +12,16 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return rasm.Init(&Tree{Roots: []*Node{Item("Scene", NodeOpts{})}})
+		return rasm.Init(&Tree{Roots: []*Node{{Label: "Scene"}}})
 	})
 }
 
 func BenchmarkTreeFlatten(b *testing.B) {
 	for _, count := range []int{256, 1024, 4096} {
 		b.Run(strconv.Itoa(count), func(b *testing.B) {
-			root := Item("root", NodeOpts{})
+			root := &Node{Label: "root"}
 			for range count - 1 {
-				root.Add(Item("child", NodeOpts{}))
+				root.Add(&Node{Label: "child"})
 			}
 
 			view := rasm.Init(&Tree{Roots: []*Node{root}})
@@ -48,11 +48,11 @@ func BenchmarkNode_Add(b *testing.B) {
 		b.Run(strconv.Itoa(count), func(b *testing.B) {
 			children := make([]*Node, count)
 			for i := range children {
-				children[i] = Item("child", NodeOpts{})
+				children[i] = &Node{Label: "child"}
 			}
 
-			root := Item("root", NodeOpts{})
-			view := rasm.Init(&Tree{Roots: []*Node{root, Item("target", NodeOpts{})}})
+			root := &Node{Label: "root"}
+			view := rasm.Init(&Tree{Roots: []*Node{root, {Label: "target"}}})
 			model{view}.RenameBegin(1)
 
 			for b.Loop() {
@@ -70,8 +70,8 @@ func BenchmarkSetRoots(b *testing.B) {
 			children := make([]*Node, count)
 
 			for i := range parents {
-				parents[i] = Item("parent", NodeOpts{})
-				children[i] = Item("child", NodeOpts{})
+				parents[i] = &Node{Label: "parent"}
+				children[i] = &Node{Label: "child"}
 			}
 
 			view := rasm.Init(&Tree{Roots: parents})

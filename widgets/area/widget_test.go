@@ -38,21 +38,20 @@ func TestArea_Editor(t *testing.T) {
 	body := areaBody("body")
 	sideContent := rasm.Init(&sidebar.Sidebar{Content: []rasm.Widget{rasm.Init(&panel.Panel{Title: "Tools"})}})
 	resized := [2]int{}
-	a := rasm.Init(&Area{EditorName: "3D Viewport", Body: body, Header: []rasm.Widget{header}})
-	require.True(t, a.AddRegion(rasm.Init(&text.Text{Text: "footer"}), RegionOpts{
-		Region: RegionFooter,
-		Hidden: true,
-	}))
-	require.True(t, a.AddRegion(sideContent, RegionOpts{
-		Region:    RegionSidebar,
-		Side:      "right",
-		Size:      new(220),
-		Overlap:   new(false),
+	side := &Region{
+		Content:   sideContent,
+		Size:      220,
+		NoOverlap: true,
 		Hotkey:    "n",
-		Resizable: new(false),
-		MaxSize:   new(320),
+		Fixed:     true,
+		MaxSize:   320,
 		OnResize:  func(size int, hidden bool) { resized = [2]int{size, scalar.Btoi(hidden)} },
-	}))
+	}
+	a := rasm.Init(&Area{
+		EditorName: "3D Viewport", Body: body, Header: []rasm.Widget{header},
+		Regions: []*Region{{Content: &text.Text{Text: "footer"}, Type: RgnFooter, Hidden: true}, side},
+	})
+	require.Same(t, side, rgnOf(&sideContent.Base))
 	require.Equal(t, "area", a.Type())
 	require.Equal(t, "3D Viewport", a.Editor())
 
@@ -96,7 +95,7 @@ func TestArea_Editor(t *testing.T) {
 func TestRegionSetHotkey(t *testing.T) {
 	a := rasm.Init(&Area{EditorName: "editor", Body: areaBody("body")})
 	side := rasm.Init(&sidebar.Sidebar{})
-	require.True(t, a.AddRegion(side, RegionOpts{Region: RegionSidebar, Hotkey: "Ctrl+n"}))
+	require.True(t, a.AddRegion(&Region{Content: side, Type: RgnUI, Hotkey: "Ctrl+n"}))
 
 	s := coretest.New(a, 600, 400)
 
@@ -116,7 +115,7 @@ func TestRegionSetHotkey(t *testing.T) {
 func TestArea_MaxRegionSize(t *testing.T) {
 	a := rasm.Init(&Area{EditorName: "editor"})
 	ch := rasm.Init(&text.Text{}).BaseWidget()
-	require.True(t, a.AddRegion(ch, RegionOpts{Region: "channels"}))
+	require.True(t, a.AddRegion(&Region{Content: ch, Type: RgnChannels}))
 	rasm.Arrange(a, 0, 0, 600, 400, rasm.NewRenderer())
 	require.Equal(t, 599, a.maxRegionSize(ch, aeRightToTopLeft))
 }
@@ -125,7 +124,7 @@ func TestArea_Detached(t *testing.T) {
 	t.Run("remove during resize", func(t *testing.T) {
 		a := rasm.Init(&Area{EditorName: "Editor", Body: areaBody("body")})
 		side := rasm.Init(&sidebar.Sidebar{Content: []rasm.Widget{rasm.Init(&panel.Panel{Title: "Tools"})}})
-		require.True(t, a.AddRegion(side, RegionOpts{Region: RegionSidebar, Size: new(220), Resizable: new(true)}))
+		require.True(t, a.AddRegion(&Region{Content: side, Type: RgnUI, Size: 220}))
 
 		s := coretest.New(a, 800, 600)
 		defer s.Close()
@@ -142,7 +141,7 @@ func TestArea_Detached(t *testing.T) {
 
 	child := areaBody("view")
 	src, dst := rasm.Init(&Area{EditorName: "one"}), rasm.Init(&Area{EditorName: "two"})
-	require.True(t, src.AddRegion(child, RegionOpts{Region: RegionFooter, Hidden: true}))
+	require.True(t, src.AddRegion(&Region{Content: child, Type: RgnFooter, Hidden: true}))
 	src.MoveChildrenTo(dst)
 	require.True(t, RegionHidden(child))
 	require.Nil(t, src.Region(RgnFooter))
@@ -151,12 +150,277 @@ func TestArea_Detached(t *testing.T) {
 	require.Nil(t, dst.Region(RgnFooter))
 }
 
+type movingParent struct {
+	rasm.Base
+	rasm.Container
+	move func()
+}
+
+func (p *movingParent) Detached(*rasm.Base) {
+	p.move()
+}
+
+type initializingChild struct {
+	rasm.Base
+	duringInit func()
+}
+
+func (c *initializingChild) Init() {
+	rasm.InitBase(c)
+	c.duringInit()
+}
+
 func TestArea_AddRegion(t *testing.T) {
+	t.Run("child initialization commits the region elsewhere", func(t *testing.T) {
+		a, dst := rasm.Init(&Area{}), rasm.Init(&Area{})
+		next := &text.Text{}
+		r := &Region{Type: RgnTools}
+		child := &initializingChild{duringInit: func() {
+			r.Content = next
+			require.True(t, dst.AddRegion(r))
+		}}
+
+		r.Content = child
+		require.False(t, a.AddRegion(r))
+		require.Nil(t, child.Parent())
+		require.Zero(t, a.ChildCount())
+		require.Same(t, next, r.Content)
+		require.Same(t, r, rgnOf(&next.Base))
+	})
+
+	t.Run("child initialization changes the requested type", func(t *testing.T) {
+		a := rasm.Init(&Area{})
+		r := &Region{Type: RgnTools}
+
+		r.Content = &initializingChild{duringInit: func() { r.Type = RgnNum }}
+		require.False(t, a.AddRegion(r))
+		require.Zero(t, a.ChildCount())
+	})
+
+	t.Run("child initialization transfers the original content", func(t *testing.T) {
+		a, dst := rasm.Init(&Area{}), rasm.Init(&Area{})
+		r := &Region{Type: RgnTools}
+
+		r.Content = &initializingChild{duringInit: func() { require.True(t, dst.AddRegion(r)) }}
+		require.False(t, a.AddRegion(r))
+		require.Same(t, r.Content, dst.RegionByName(RegionToolbar))
+		require.Zero(t, a.ChildCount())
+	})
+
+	t.Run("detach callback commits the same region", func(t *testing.T) {
+		a := rasm.Init(&Area{})
+		child := &text.Text{}
+		r := &Region{Content: child, Type: RgnTools}
+		source := &movingParent{move: func() { require.True(t, a.AddRegion(r)) }}
+		rasm.InitBase(source, source.Component())
+		require.True(t, source.Add(child))
+		require.False(t, a.AddRegion(r))
+		require.Same(t, r, rgnOf(&child.Base))
+		require.Same(t, child, a.RegionByName(RegionToolbar))
+	})
+
+	t.Run("live region cannot be shared by two children", func(t *testing.T) {
+		first, second := &text.Text{}, &text.Text{}
+		r := &Region{Content: first, Type: RgnFooter}
+		a := rasm.Init(&Area{Regions: []*Region{r}})
+		dst := rasm.Init(&Area{})
+
+		r.Content = second
+		require.False(t, dst.AddRegion(r))
+		require.Same(t, first, r.Content)
+		require.Same(t, first, a.RegionByName(RegionFooter))
+		require.Zero(t, dst.ChildCount())
+		require.Nil(t, second.Parent())
+	})
+
+	t.Run("rejected type change keeps the committed slot", func(t *testing.T) {
+		child := &text.Text{}
+		r := &Region{Content: child, Type: RgnFooter}
+		a := rasm.Init(&Area{Body: &text.Text{}, Regions: []*Region{r}})
+
+		r.Type = RgnWindow
+		require.False(t, a.AddRegion(r))
+		require.Same(t, child, a.RegionByName(RegionFooter))
+		require.Equal(t, RgnFooter, r.Type)
+		require.True(t, RegionSetName(child, RegionToolbar))
+		require.Same(t, child, a.RegionByName(RegionToolbar))
+	})
+
+	t.Run("readding a focused region preserves normal visibility", func(t *testing.T) {
+		r := &Region{Content: &sidebar.Sidebar{}}
+		a := rasm.Init(&Area{Regions: []*Region{r}})
+		a.ApplyMode(ScreenFull)
+		require.True(t, a.AddRegion(r))
+		require.True(t, r.Hidden)
+		a.ApplyMode(ScreenNormal)
+		require.False(t, r.Hidden)
+	})
+
+	t.Run("focus visibility follows the destination", func(t *testing.T) {
+		r := &Region{Content: &sidebar.Sidebar{}}
+		a := rasm.Init(&Area{Regions: []*Region{r}})
+		dst := rasm.Init(&Area{})
+		dst.ApplyMode(ScreenFull)
+		a.MoveChildrenTo(dst)
+		require.True(t, r.Hidden)
+		require.True(t, a.AddRegion(r))
+		require.False(t, r.Hidden)
+	})
+
+	t.Run("late resize callback", func(t *testing.T) {
+		r := &Region{Content: &sidebar.Sidebar{}, Hotkey: "n"}
+		a := rasm.Init(&Area{Regions: []*Region{r}})
+		s := coretest.New(a, 600, 400)
+
+		defer s.Close()
+
+		s.Frame()
+
+		var calls []bool
+
+		r.OnResize = func(_ int, hidden bool) { calls = append(calls, hidden) }
+
+		s.Key("n", "n", 0)
+		require.Equal(t, []bool{true}, calls)
+
+		r.OnResize = nil
+
+		s.Key("n", "n", 0)
+		require.Len(t, calls, 1)
+	})
+
+	for _, when := range []string{"before attachment", "after attachment"} {
+		t.Run("explicit resize "+when+" survives transfer", func(t *testing.T) {
+			src, dst := rasm.Init(&Area{}), rasm.Init(&Area{})
+			child := &sidebar.Sidebar{}
+			r := &Region{Content: child, Hotkey: "n"}
+
+			var calls []string
+
+			child.On = func(e rasm.Event) {
+				if _, ok := e.(rasm.ResizeEvent); ok {
+					calls = append(calls, "raw")
+				}
+			}
+
+			handlers := rasm.Handlers{Resize: func(rasm.Widget, int, bool) { calls = append(calls, "typed") }}
+
+			if when == "before attachment" {
+				rasm.On(child, handlers)
+			}
+
+			require.True(t, src.AddRegion(r))
+
+			if when == "after attachment" {
+				rasm.On(child, handlers)
+			}
+
+			r.OnResize = func(int, bool) { calls = append(calls, "region") }
+			require.True(t, dst.AddRegion(r))
+
+			s := coretest.New(dst, 600, 400)
+
+			defer s.Close()
+
+			s.Frame()
+			s.Key("n", "n", 0)
+			require.Equal(t, []string{"typed", "raw"}, calls)
+			dst.Remove(child)
+			s.Ctx.Deliver(child, rasm.NewEvent(&child.Base, rasm.EvResize, nil, 240, 0))
+			require.Equal(t, []string{"typed", "raw", "typed", "raw"}, calls)
+		})
+	}
+
+	t.Run("late callback receives explicit resize once after transfer", func(t *testing.T) {
+		child := &text.Text{}
+		r := &Region{Content: child}
+		src := rasm.Init(&Area{Regions: []*Region{r}})
+		dst := rasm.Init(&Area{})
+		s := coretest.New(dst, 600, 400)
+
+		defer s.Close()
+
+		src.MoveChildrenTo(dst)
+
+		var sizes []int
+
+		r.OnResize = func(size int, _ bool) { sizes = append(sizes, size) }
+
+		s.Ctx.Deliver(child, rasm.NewEvent(&child.Base, rasm.EvResize, nil, 240, 0))
+		require.Equal(t, []int{240}, sizes)
+		require.True(t, src.AddRegion(r))
+		require.True(t, dst.AddRegion(r))
+		s.Ctx.Deliver(child, rasm.NewEvent(&child.Base, rasm.EvResize, nil, 250, 0))
+		require.Equal(t, []int{240, 250}, sizes)
+	})
+
+	t.Run("detach callback redirects the same content", func(t *testing.T) {
+		a := rasm.Init(&Area{})
+		child := &text.Text{}
+		replacement := &Region{Content: child, Type: RgnTools}
+		source := &movingParent{move: func() {
+			require.False(t, a.AddRegion(&Region{Content: &text.Text{}, Type: RgnFooter}))
+			require.True(t, a.AddRegion(replacement))
+		}}
+		rasm.InitBase(source, source.Component())
+		require.True(t, source.Add(child))
+		require.False(t, a.AddRegion(&Region{Content: child, Type: RgnFooter}))
+		require.Same(t, replacement, rgnOf(&child.Base))
+		require.Nil(t, a.Region(RgnFooter))
+	})
+
+	t.Run("late region keeps saved state across focus and transfer", func(t *testing.T) {
+		a := rasm.Init(&Area{})
+		a.RestoreRegion("sidebar", "left", 230, 0)
+		a.ApplyMode(ScreenFull)
+
+		child := &sidebar.Sidebar{}
+		side := &Region{Content: child}
+		require.True(t, a.AddRegion(side))
+		require.True(t, side.Hidden)
+
+		rasm.Arrange(a, 0, 0, 600, 400, rasm.NewRenderer())
+		require.True(t, side.Hidden)
+		require.Equal(t, RgnAlignLeft, side.Alignment)
+		require.Equal(t, 230, side.Size)
+		a.ApplyMode(ScreenNormal)
+		require.False(t, side.Hidden)
+
+		dst := rasm.Init(&Area{})
+		a.MoveChildrenTo(dst)
+		require.Same(t, side, rgnOf(&child.Base))
+		require.True(t, RegionSetSize(child, 190))
+		require.Equal(t, 190, side.Size)
+	})
+
+	t.Run("invalid regions leave existing ownership intact", func(t *testing.T) {
+		child := &text.Text{}
+		source := rasm.Init(&column.Column{Content: []rasm.Widget{child}})
+		a := rasm.Init(&Area{Regions: []*Region{nil, {}, {Content: child, Type: RgnNum}}})
+		require.Zero(t, a.ChildCount())
+		require.Same(t, source, child.ParentWidget())
+		require.False(t, a.AddRegion(&Region{Content: child, Type: -1}))
+
+		side := &Region{
+			Content:   child,
+			Type:      RgnUI,
+			Alignment: RgnAlignTop,
+			Size:      -1,
+			MaxSize:   10001,
+			Hotkey:    "ctrol+n",
+		}
+		require.True(t, a.AddRegion(side))
+		require.Equal(t, RgnAlignRight, side.Alignment)
+		require.Zero(t, side.Size)
+		require.Zero(t, side.MaxSize)
+		require.Empty(t, side.Hotkey)
+	})
+
 	t.Run("a borrowed view still occupies its assigned region", func(t *testing.T) {
 		body := &sidebar.Sidebar{}
 		a := rasm.Init(&Area{EditorName: "editor", Body: body})
 		footer := areaBody("footer")
-		require.True(t, a.AddRegion(footer, RegionOpts{Region: RegionFooter}))
+		require.True(t, a.AddRegion(&Region{Content: footer, Type: RgnFooter}))
 
 		next := areaBody("next")
 		source := rasm.Init(&column.Column{Content: []rasm.Widget{next}})
@@ -168,7 +432,7 @@ func TestArea_AddRegion(t *testing.T) {
 		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &a.Base, Body: &body.Base}, a, nil)
 		require.True(t, body.Borrowed())
 		require.False(t, a.Add(next))
-		require.False(t, a.AddRegion(next, RegionOpts{Region: RegionWindow}))
+		require.False(t, a.AddRegion(&Region{Content: next, Type: RgnWindow}))
 		require.False(t, RegionSetName(footer, RegionWindow))
 		require.Same(t, source, next.ParentWidget())
 
@@ -187,10 +451,25 @@ func TestArea_AddRegion(t *testing.T) {
 
 	a := rasm.Init(&Area{EditorName: "editor", Body: areaBody("main")})
 	footer := areaBody("footer")
-	require.True(t, a.AddRegion(footer, RegionOpts{Region: RegionFooter}))
-	require.False(t, a.AddRegion(footer, RegionOpts{Region: RegionWindow}))
+	require.True(t, a.AddRegion(&Region{Content: footer, Type: RgnFooter}))
+	require.False(t, a.AddRegion(&Region{Content: footer, Type: RgnWindow}))
 	require.False(t, RegionSetName(footer, RegionWindow))
 	require.Same(t, footer, a.Region(RgnFooter))
+}
+
+func TestArea_Measure(t *testing.T) {
+	rd := rasm.NewRenderer()
+	child := &sidebar.Sidebar{}
+	a := rasm.Init(&Area{Regions: []*Region{{Content: child}}})
+	before, _ := a.Measure(rd)
+	rasm.Arrange(a, 0, 0, 600, 400, rd)
+
+	after, _ := a.Measure(rd)
+	require.InDelta(t, before, after, 0.001)
+	require.True(t, RegionSetOverlap(child, false))
+
+	reserved, _ := a.Measure(rd)
+	require.Greater(t, reserved, after)
 }
 
 func TestArea_ActionZoneAt(t *testing.T) {

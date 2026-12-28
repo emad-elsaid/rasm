@@ -9,14 +9,14 @@ Double-click or press `F2` to rename it. Click or drag in a toggle column.
 | --- | --- | --- |
 | `Roots` | `[]*tree.Node` | Root rows and their descendants. |
 | `Rows` | `int` | Visible rows. Defaults to 8. |
-| `Columns` | `int` | Column count. Zero selects two columns. |
+| `Columns` | `[]string` | Toggle column names. |
 | `OnChange` | `func(*tree.Node)` | Called after selection changes. |
 | `OnToggle` | `func(*tree.Node, string, bool)` | Toggle callback. |
 | `OnRename` | `func(item *tree.Node, name string)` | Rename callback. |
 | `Disabled`, `Hidden` | `bool` | turn off input or hide the widget. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
 
-`tree.Tree` constructs the widget.
+Declare each row as a [`tree.Node`](./tree-item) and nest its children in `Children`.
 Unknown names use checkmark/X icons. When a row expands or collapses,
 `OnToggle` receives an empty column name instead of a toggle column name.
 

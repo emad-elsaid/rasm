@@ -1080,10 +1080,10 @@ func TestAction(t *testing.T) {
 
 		var calls []string
 
-		menu.OpenMenu(s.Ctx, w, &menu.Menu{Items: []rasm.MenuItem{
-			{Text: "Alpha", Enabled: 1, Fn: func(any) { calls = append(calls, "Alpha") }},
-			{Text: "Beta", Enabled: 1, Fn: func(any) { calls = append(calls, "Beta") }},
-		}}, 20, 20)
+		(&menu.Menu{Items: []menu.Item{
+			{Text: "Alpha", OnClick: func() { calls = append(calls, "Alpha") }},
+			{Text: "Beta", OnClick: func() { calls = append(calls, "Beta") }},
+		}}).OpenAt(s.Ctx, w, 20, 20)
 		s.Frame()
 
 		first := clickItem(t, s, "Alpha")
@@ -1145,7 +1145,8 @@ func TestAction(t *testing.T) {
 				s := actionSession(t, rasm.Init(&column.Column{Content: []rasm.Widget{owner}}), 320, 180)
 				called := false
 
-				menu.Show(s.Ctx, owner, []menu.Item{{Text: "Inspect", OnClick: func() { called = true }}}, menu.Opts{})
+				popup := menu.Menu{Items: []menu.Item{{Text: "Inspect", OnClick: func() { called = true }}}}
+				popup.Open(s.Ctx, owner)
 				s.Frame()
 
 				inspect := clickItem(t, s, "Inspect")
@@ -1199,11 +1200,11 @@ func TestAction(t *testing.T) {
 		require.False(t, a11y.Action(s.Ctx, second))
 	})
 	t.Run("tree collapse and transfer", func(t *testing.T) {
-		child := tree.Item("Child", tree.NodeOpts{})
-		parent := tree.Item("Parent", tree.NodeOpts{}, child)
+		child := &tree.Node{Label: "Child"}
+		parent := &tree.Node{Label: "Parent", Children: []*tree.Node{child}}
 		parent.SetExpanded(true)
 
-		w := rasm.Init(&tree.Tree{Roots: []*tree.Node{parent, tree.Item("Next", tree.NodeOpts{})}})
+		w := rasm.Init(&tree.Tree{Roots: []*tree.Node{parent, {Label: "Next"}}})
 		s := actionSession(t, w, 320, 180)
 		old := clickItem(t, s, "Child")
 

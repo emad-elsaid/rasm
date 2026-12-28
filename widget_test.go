@@ -2414,7 +2414,7 @@ func TestPopupStack_CaptureKey(t *testing.T) {
 				s.Ctx.Popups.Open(outer, editor, nil)
 			}
 
-			inner := rasm.Init(&menu.Menu{Items: []rasm.MenuItem{{Text: "Exit", Enabled: 1}}})
+			inner := rasm.Init(&menu.Menu{Items: []menu.Item{{Text: "Exit"}}})
 			s.Ctx.Popups.Open(inner, editor, s.Ctx.Popups.At(0))
 			require.Equal(t, 2, s.Ctx.Popups.Len())
 			s.Key("x", "x", 0)
@@ -2444,7 +2444,7 @@ func TestPopupStack_CaptureKey(t *testing.T) {
 		require.True(t, s.Ctx.ShowTouchOverlay())
 
 		outer := rasm.Init(&menu.Menu{})
-		inner := rasm.Init(&menu.Menu{Items: []rasm.MenuItem{{Text: "Exit", Enabled: 1}}})
+		inner := rasm.Init(&menu.Menu{Items: []menu.Item{{Text: "Exit"}}})
 
 		s.Ctx.Popups.Open(outer, owner.overlay, nil)
 		s.Ctx.Popups.Open(inner, owner, outer)

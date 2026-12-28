@@ -1004,7 +1004,7 @@ func (i *Inspector) syncItem(n *rasm.Base) {
 	prev.label, prev.name = label, name(n)
 	i.snapshots[n] = prev
 
-	if title := caption(n); title != item.Label() {
+	if title := caption(n); title != item.Label {
 		item.SetLabel(title)
 		i.tree.Invalidate()
 
@@ -1048,8 +1048,7 @@ func (i *Inspector) buildTreeRows(
 			collapsed = !old[n].IsExpanded()
 		}
 
-		open := i.query != "" || !collapsed
-		item := tree.Item(caption(n), tree.NodeOpts{Expanded: &open, Data: n, Icon: nodeIcon(n)})
+		item := &tree.Node{Label: caption(n), Collapsed: i.query == "" && collapsed, Data: n, Icon: nodeIcon(n)}
 
 		i.items[n] = item
 
@@ -1063,7 +1062,7 @@ func (i *Inspector) buildTreeRows(
 
 		for _, child := range n.ChildBases() {
 			if k := build(child); k != nil {
-				item.Add(k)
+				item.Children = append(item.Children, k)
 			}
 		}
 

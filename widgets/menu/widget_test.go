@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -36,11 +37,11 @@ func TestMenu_Measure(t *testing.T) {
 	rd.ViewScale = 1.25
 
 	menu := rasm.Init(&Menu{
-		Items: []rasm.MenuItem{
-			{Text: "Alpha", Icon: icons.Checkmark(), Checked: -1, Shortcut: "Ctrl+A", Enabled: 1},
+		Items: []Item{
+			{Text: "Alpha", Icon: icons.Checkmark(), Shortcut: "Ctrl+A"},
 			{Text: "-"},
-			{Text: "Beta", Checked: 1, Enabled: 1},
-			{Text: "Gamma", Enabled: 0},
+			{Text: "Beta", Checked: new(true)},
+			{Text: "Gamma", Disabled: true},
 		},
 		Title:   "Title",
 		Current: "Beta",
@@ -68,7 +69,45 @@ func TestMenu_Measure(t *testing.T) {
 	require.Equal(t, "Gamma", RowText(menu, 3))
 }
 
-func TestOpenMenu(t *testing.T) {
+func TestMenu_OpenAt(t *testing.T) {
+	t.Run("origin and live submenu picks", func(t *testing.T) {
+		for _, search := range []bool{false, true} {
+			ctx, root := coretest.MenuRig(t, &column.Column{})
+			t.Cleanup(ctx.Free)
+
+			m := Menu{
+				Items:  []Item{{Text: "File", Sub: []Item{{Text: "Open", Description: "Read file"}}}},
+				OnPick: func(string) { t.Fatal("stale callback") },
+			}
+			m.OpenAt(nil, root, 10, 10)
+			m.OpenAt(ctx, root, 0, 0)
+			require.Zero(t, m.X)
+			require.Zero(t, m.Y)
+			require.Same(t, &root.Base, ctx.Popups.Owner(0))
+
+			if search {
+				ctx.Key("open", "", 0)
+				require.Equal(t, "File ▸ Open", m.RowText(0))
+			} else {
+				ctx.Key("", "Down", 0)
+				ctx.Key("", "Right", 0)
+				require.Equal(t, 2, ctx.Popups.Len())
+				ctx.Key("", "Down", 0)
+			}
+
+			var picked string
+
+			m.OnPick = func(label string) {
+				require.Zero(t, ctx.Popups.Len())
+
+				picked = label
+			}
+
+			ctx.Key("", "Return", 0)
+			require.Equal(t, "Open", picked)
+		}
+	})
+
 	t.Run("custom context menu captures typing over a selection", func(t *testing.T) {
 		field := rasm.Init(&textfield.TextField{Text: "one two", Live: true})
 		s := coretest.New(rasm.Init(&column.Column{Padding: 70, Content: []rasm.Widget{field}}), 400, 360)
@@ -79,7 +118,7 @@ func TestOpenMenu(t *testing.T) {
 
 		ctx := s.Ctx
 		rasm.BindEvent(ctx, rasm.BuiltinKind(rasm.EvContextClick), func(rasm.Event) {
-			OpenMenu(ctx, field, &Menu{Items: selectionmenu.Items(&field.Base, x, y)}, x, y)
+			(&Menu{Items: FromSpec(selectionmenu.Items(&field.Base, x, y))}).OpenAt(ctx, field, x, y)
 		})
 
 		ctx.FocusNode(field)
@@ -102,7 +141,7 @@ func TestOpenMenu(t *testing.T) {
 		var now time.Time
 
 		ctx.SetAnimationClock(func() time.Time { return now })
-		OpenMenu(ctx, root, &Menu{Items: []rasm.MenuItem{{Text: "One", Enabled: 1}}}, 40, 40)
+		(&Menu{Items: []Item{{Text: "One"}}}).OpenAt(ctx, root, 40, 40)
 
 		m := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 		r := gpu.NewRaster(400, 300)
@@ -130,14 +169,14 @@ func TestOpenMenu(t *testing.T) {
 
 		var picked []string
 
-		items := []rasm.MenuItem{
-			{Text: "-", Enabled: 1},
-			{Text: "Alpha", Enabled: 1, Fn: func(any) { picked = append(picked, "Alpha") }},
-			{Text: "Beta", Enabled: 0, Fn: func(any) { picked = append(picked, "Beta") }},
-			{Text: "Gamma", Enabled: 1, Fn: func(any) { picked = append(picked, "Gamma") }},
-			{Text: "Delta", Enabled: 1, Fn: func(any) { picked = append(picked, "Delta") }},
+		items := []Item{
+			{Text: "-"},
+			{Text: "Alpha", OnClick: func() { picked = append(picked, "Alpha") }},
+			{Text: "Beta", Disabled: true, OnClick: func() { picked = append(picked, "Beta") }},
+			{Text: "Gamma", OnClick: func() { picked = append(picked, "Gamma") }},
+			{Text: "Delta", OnClick: func() { picked = append(picked, "Delta") }},
 		}
-		OpenMenu(ctx, root, &Menu{Items: items}, 20, 20)
+		(&Menu{Items: items}).OpenAt(ctx, root, 20, 20)
 
 		menu := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 		ctx.Layout()
@@ -160,7 +199,7 @@ func TestOpenMenu(t *testing.T) {
 		require.Zero(t, ctx.Popups.Len())
 
 		// Escape closes the menu (the input handler's popup walk).
-		OpenMenu(ctx, root, &Menu{Items: items}, 20, 20)
+		(&Menu{Items: items}).OpenAt(ctx, root, 20, 20)
 
 		menu = rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 		ctx.Layout()
@@ -175,12 +214,12 @@ func TestOpenMenu(t *testing.T) {
 
 		var picked []string
 
-		items := []rasm.MenuItem{
+		items := []Item{
 			{Text: "-"},
-			{Text: "Alpha", Enabled: 1},
-			{Text: "Beta", Enabled: 1, Fn: func(any) { picked = append(picked, "Beta") }},
+			{Text: "Alpha"},
+			{Text: "Beta", OnClick: func() { picked = append(picked, "Beta") }},
 		}
-		OpenMenu(ctx, root, &Menu{Items: items}, 30, 30)
+		(&Menu{Items: items}).OpenAt(ctx, root, 30, 30)
 
 		menu := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 		ctx.Layout()
@@ -208,7 +247,7 @@ func TestOpenMenu(t *testing.T) {
 				gotNode, gotRef = c.N, c.Fn
 			}
 		}
-		OpenMenu(ctx, root, &Menu{Items: []rasm.MenuItem{{Text: "Call", Enabled: 1, Ref: ref}}}, 20, 20)
+		(&Menu{Items: []Item{{Text: "Call", Ref: ref}}}).OpenAt(ctx, root, 20, 20)
 
 		menu := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 		ctx.Layout()
@@ -226,10 +265,10 @@ func TestOpenMenu(t *testing.T) {
 		var now time.Time
 
 		ctx.SetAnimationClock(func() time.Time { return now })
-		OpenMenu(ctx, root, &Menu{Items: []rasm.MenuItem{
-			{Text: "One", Enabled: 1},
-			{Text: "Two", Enabled: 1},
-		}}, 40, 40)
+		(&Menu{Items: []Item{
+			{Text: "One"},
+			{Text: "Two"},
+		}}).OpenAt(ctx, root, 40, 40)
 
 		menu := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 		ctx.Layout()
@@ -266,17 +305,17 @@ func TestOpenMenu(t *testing.T) {
 
 		var picked []string
 
-		pick := func(s string) func(any) { return func(any) { picked = append(picked, s) } }
+		pick := func(s string) func() { return func() { picked = append(picked, s) } }
 
-		items := []rasm.MenuItem{
-			{Text: "Off", Enabled: 0, Sub: []rasm.MenuItem{
-				{Text: "Gear", Enabled: 1, Fn: pick("Gear")},
-				{Text: "Inner", Enabled: 1, Sub: []rasm.MenuItem{{Text: "Gadget", Enabled: 1, Fn: pick("Gadget")}}},
+		items := []Item{
+			{Text: "Off", Disabled: true, Sub: []Item{
+				{Text: "Gear", OnClick: pick("Gear")},
+				{Text: "Inner", Sub: []Item{{Text: "Gadget", OnClick: pick("Gadget")}}},
 			}},
-			{Text: "On", Enabled: 1, Sub: []rasm.MenuItem{{Text: "Gizmo", Enabled: 1, Fn: pick("Gizmo")}}},
+			{Text: "On", Sub: []Item{{Text: "Gizmo", OnClick: pick("Gizmo")}}},
 		}
 		for _, q := range []string{"gear", "gadget"} {
-			OpenMenu(ctx, root, &Menu{Items: items}, 20, 20)
+			(&Menu{Items: items}).OpenAt(ctx, root, 20, 20)
 
 			menu := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 			ctx.Layout()
@@ -292,7 +331,7 @@ func TestOpenMenu(t *testing.T) {
 			ctx.Popups.CloseAll()
 		}
 
-		OpenMenu(ctx, root, &Menu{Items: items}, 20, 20)
+		(&Menu{Items: items}).OpenAt(ctx, root, 20, 20)
 
 		menu := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 		ctx.Layout()
@@ -308,16 +347,100 @@ func TestOpenMenu(t *testing.T) {
 	})
 }
 
+type pickOwner struct {
+	rasm.Base
+	picked any
+}
+
+func (w *pickOwner) PopupPick(data any) {
+	w.picked = data
+}
+
+func TestMenuPick(t *testing.T) {
+	for _, mode := range []string{"submenu", "search"} {
+		for _, edit := range []string{
+			"callback", "payload", "reference", "disable leaf", "disable parent", "remove leaf", "remove parent",
+			"delete first leaf", "rename parent",
+		} {
+			t.Run(mode+"/"+edit, func(t *testing.T) {
+				owner := &pickOwner{}
+				rasm.InitBase(owner)
+
+				s := menuSession(t, owner)
+
+				s.Ctx.On = func(e rasm.Event) {
+					if call, ok := e.(rasm.CallEvent); ok {
+						owner.picked = call.Fn
+					}
+				}
+
+				m := Menu{
+					Items: []Item{
+						{Text: "File", Sub: []Item{
+							{Text: "Open", OnClick: func() { t.Fatal("stale callback") }},
+							{Text: "Delete", OnClick: func() { t.Fatal("wrong action") }},
+						}},
+					},
+				}
+				m.Open(s.Ctx, owner)
+
+				if mode == "search" {
+					s.Key("open", "", 0)
+				} else {
+					s.Key("", "Down", 0)
+					s.Key("", "Right", 0)
+					s.Key("", "Down", 0)
+				}
+
+				depth := s.Ctx.Popups.Len()
+				leaf := &m.Items[0].Sub[0]
+
+				switch edit {
+				case "callback":
+					leaf.OnClick = func() { owner.picked = edit }
+				case "payload":
+					leaf.OnClick, leaf.Data = nil, edit
+				case "reference":
+					leaf.OnClick, leaf.Ref = nil, edit
+				case "disable leaf":
+					leaf.Disabled = true
+				case "disable parent":
+					m.Items[0].Disabled = true
+				case "remove leaf":
+					m.Items[0].Sub = nil
+				case "remove parent":
+					m.Items = nil
+				case "delete first leaf":
+					m.Items[0].Sub = slices.Delete(m.Items[0].Sub, 0, 1)
+				case "rename parent":
+					m.Items[0].Text = "Edit"
+				}
+
+				s.Key("", "Return", 0)
+
+				switch edit {
+				case "callback", "payload", "reference":
+					require.Equal(t, edit, owner.picked)
+					require.Zero(t, s.Ctx.Popups.Len())
+				default:
+					require.Nil(t, owner.picked)
+					require.Equal(t, depth, s.Ctx.Popups.Len())
+				}
+			})
+		}
+	}
+}
+
 func TestMenuChildRow(t *testing.T) {
 	ctx, root := coretest.MenuRig(t, rasm.Init(&column.Column{}))
 
 	var picked string
 
-	items := []rasm.MenuItem{{
-		Text: "Sub", Enabled: 1,
-		Sub: []rasm.MenuItem{{Text: "Child", Enabled: 1, Fn: func(any) { picked = "child" }}},
+	items := []Item{{
+		Text: "Sub",
+		Sub:  []Item{{Text: "Child", OnClick: func() { picked = "child" }}},
 	}}
-	OpenMenu(ctx, root, &Menu{Items: items}, 20, 20)
+	(&Menu{Items: items}).OpenAt(ctx, root, 20, 20)
 
 	menu := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 	ctx.Layout()
@@ -347,14 +470,14 @@ func TestRowCount(t *testing.T) {
 
 	var picked string
 
-	items := []rasm.MenuItem{
-		{Text: "Cube", Enabled: 1, Fn: func(any) { picked = "Cube" }},
-		{Text: "Sphere", Enabled: 1, Fn: func(any) { picked = "Sphere" }},
-		{Text: "Tools", Enabled: 1, Sub: []rasm.MenuItem{
-			{Text: "Cylinder", Enabled: 1, Fn: func(any) { picked = "Cylinder" }},
+	items := []Item{
+		{Text: "Cube", OnClick: func() { picked = "Cube" }},
+		{Text: "Sphere", OnClick: func() { picked = "Sphere" }},
+		{Text: "Tools", Sub: []Item{
+			{Text: "Cylinder", OnClick: func() { picked = "Cylinder" }},
 		}},
 	}
-	OpenMenu(ctx, root, &Menu{Items: items}, 20, 20)
+	(&Menu{Items: items}).OpenAt(ctx, root, 20, 20)
 
 	menu := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 	ctx.Layout()
@@ -368,7 +491,7 @@ func TestRowCount(t *testing.T) {
 	ctx.Key("", "Return", 0)
 	require.Equal(t, "Sphere", picked)
 	// submenu leaves are searchable by their full path
-	OpenMenu(ctx, root, &Menu{Items: items}, 20, 20)
+	(&Menu{Items: items}).OpenAt(ctx, root, 20, 20)
 
 	menu = rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 	ctx.Layout()
@@ -383,7 +506,7 @@ func TestRowCount(t *testing.T) {
 	require.Equal(t, "Cylinder", picked)
 
 	// Escape clears the query before closing
-	OpenMenu(ctx, root, &Menu{Items: items}, 20, 20)
+	(&Menu{Items: items}).OpenAt(ctx, root, 20, 20)
 
 	menu = rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 	ctx.Layout()
@@ -404,17 +527,17 @@ func TestMenu_Wheel(t *testing.T) {
 	ctx, root := coretest.MenuRig(t, rasm.Init(&column.Column{}))
 	defer ctx.Free()
 
-	items := make([]rasm.MenuItem, 40)
+	items := make([]Item, 40)
 	for i := range items {
-		items[i] = rasm.MenuItem{Text: "Action", Enabled: 1}
+		items[i] = Item{Text: "Action"}
 	}
 
 	items[1].Text = "-"
 
 	picked := false
 
-	items[39] = rasm.MenuItem{Text: "Last", Enabled: 1, Fn: func(any) { picked = true }}
-	OpenMenu(ctx, root, &Menu{Items: items, Title: "Title"}, 395, 295)
+	items[39] = Item{Text: "Last", OnClick: func() { picked = true }}
+	(&Menu{Items: items, Title: "Title"}).OpenAt(ctx, root, 395, 295)
 
 	m := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 	ctx.Layout()
@@ -452,7 +575,7 @@ func TestMenu_Placement(t *testing.T) {
 
 		s.Ctx.FocusNode(field)
 
-		popup := rasm.Init(&Menu{Items: []rasm.MenuItem{{Text: "Open"}}})
+		popup := rasm.Init(&Menu{Items: []Item{{Text: "Open"}}})
 
 		popup.Placement().CaptureKeys = true
 		s.Ctx.Popups.Open(popup, root, nil)
@@ -468,14 +591,8 @@ func TestMenu_Placement(t *testing.T) {
 		defer ctx.Free()
 
 		parent := strings.Repeat("é", 300)
-		leaf := rasm.MenuItem{Text: "Target", Shortcut: "Ctrl+T", Enabled: 1}
-		OpenMenu(
-			ctx,
-			root,
-			&Menu{Items: []rasm.MenuItem{{Text: parent, Enabled: 1, Sub: []rasm.MenuItem{leaf}}}},
-			10,
-			10,
-		)
+		leaf := Item{Text: "Target", Shortcut: "Ctrl+T"}
+		(&Menu{Items: []Item{{Text: parent, Sub: []Item{leaf}}}}).OpenAt(ctx, root, 10, 10)
 
 		m := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 		ctx.Key("target", "t", 0)
@@ -488,13 +605,13 @@ func TestMenu_Placement(t *testing.T) {
 
 	ctx, root := coretest.MenuRig(t, rasm.Init(&column.Column{}))
 
-	items := make([]rasm.MenuItem, 0, 6)
+	items := make([]Item, 0, 6)
 
 	for range 6 {
-		items = append(items, rasm.MenuItem{Text: "Item", Enabled: 1})
+		items = append(items, Item{Text: "Item"})
 	}
 
-	OpenMenu(ctx, root, &Menu{Items: items}, 395, 295)
+	(&Menu{Items: items}).OpenAt(ctx, root, 395, 295)
 
 	menu := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 	ctx.Layout()
@@ -513,7 +630,7 @@ func TestMenu_Placement(t *testing.T) {
 
 	root.Add(owner)
 	ctx.Layout()
-	OpenMenu(ctx, owner, &Menu{Items: items}, 0, 0)
+	(&Menu{Items: items}).Open(ctx, owner)
 
 	menu2 := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 	ctx.Layout()
@@ -545,13 +662,13 @@ func TestMenuFitPath(t *testing.T) {
 
 func TestMenuIndex(t *testing.T) {
 	long := strings.Repeat("x", 400)
-	out := menuIndex([]rasm.MenuItem{{Text: long, Sub: []rasm.MenuItem{{Text: long}}}}, nil)
+	out := menuIndex([]Item{{Text: long, Sub: []Item{{Text: long}}}}, nil)
 	require.Len(t, out, 1)
 	require.Equal(t, long+" ▸ "+long, out[0].leaf.item().Text)
 
 	label := strings.Repeat("y", 510) + "é"
 
-	out = menuIndex([]rasm.MenuItem{{Text: label}}, out)
+	out = menuIndex([]Item{{Text: label}}, out)
 	require.Len(t, out, 1)
 	require.Equal(t, label, out[0].leaf.item().Text)
 }
@@ -559,7 +676,7 @@ func TestMenuIndex(t *testing.T) {
 func TestMenuSearchKey(t *testing.T) {
 	ctx, root := coretest.MenuRig(t, rasm.Init(&column.Column{}))
 	label := strings.Repeat("a", 126) + "é"
-	OpenMenu(ctx, root, &Menu{Items: []rasm.MenuItem{{Text: label, Enabled: 1}}}, 20, 20)
+	(&Menu{Items: []Item{{Text: label}}}).OpenAt(ctx, root, 20, 20)
 
 	m := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 	ctx.Layout()
@@ -575,13 +692,13 @@ func TestMenuItems(t *testing.T) {
 	defer ctx.Free()
 
 	picked := 0
-	items := []rasm.MenuItem{
-		{Text: "Alpha", Shortcut: "Ctrl+A", Checked: -1, Enabled: 1, Fn: func(any) { picked = 1 }},
+	items := []Item{
+		{Text: "Alpha", Shortcut: "Ctrl+A", OnClick: func() { picked = 1 }},
 		{Text: "-"},
-		{Text: "Beta", Checked: 1, Enabled: 1},
-		{Text: "Gamma", Enabled: 0},
+		{Text: "Beta", Checked: new(true)},
+		{Text: "Gamma", Disabled: true},
 	}
-	OpenMenu(ctx, root, &Menu{Items: items}, 20, 20)
+	(&Menu{Items: items}).OpenAt(ctx, root, 20, 20)
 
 	menu := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 	w, h := rasm.Natural(menu, rd)
@@ -618,7 +735,7 @@ func TestMenuItems(t *testing.T) {
 }
 
 func TestRowText(t *testing.T) {
-	items := []rasm.MenuItem{{Text: "A", Fn: func(any) {}, Sub: []rasm.MenuItem{{Text: "B"}}}}
+	items := []Item{{Text: "A", OnClick: func() {}, Sub: []Item{{Text: "B"}}}}
 	menu := rasm.Init(&Menu{Items: items}).BaseWidget()
 	require.Equal(t, 1, RowCount(menu))
 	require.Equal(t, "A", RowText(menu, 0))
@@ -694,7 +811,7 @@ func TestOpenContextMenu(t *testing.T) {
 
 		ctx := s.Ctx
 		rasm.BindEvent(ctx, rasm.BuiltinKind(rasm.EvContextClick), func(rasm.Event) {
-			ctx.Popups.Open(rasm.Init(&Menu{Items: selectionmenu.Items(&field.Base, 85, 80)}), field, nil)
+			ctx.Popups.Open(rasm.Init(&Menu{Items: FromSpec(selectionmenu.Items(&field.Base, 85, 80))}), field, nil)
 		})
 
 		ctx.FocusNode(field)
@@ -1035,23 +1152,6 @@ func clickAction(t *testing.T, s *coretest.Session, action string) {
 	t.Fatalf("missing action %q", action)
 }
 
-func TestMenuSpecPick(t *testing.T) {
-	root := rasm.Init(&column.Column{})
-	ctx := rasm.NewContext(root)
-	Bind(ctx)
-	ctx.Configure(200, 200)
-
-	// menuSpecPick assigns Fn only to plain items without their own callback
-	spec := menuSpecPick([]Item{
-		{Text: "Pick me"},
-		{Text: "Quit", OnClick: func() {}},
-		Separator(),
-	}, func(text string) { require.Equal(t, "Pick me", text) })
-	require.NotNil(t, spec[0].Fn)
-	require.NotNil(t, spec[1].Fn)
-	require.Nil(t, spec[2].Fn)
-}
-
 func TestOpenPalette(t *testing.T) {
 	t.Run("Enter breaks length ties by menu order unless history wins", func(t *testing.T) {
 		const labels = "ABCDEFGHIJKL"
@@ -1205,7 +1305,7 @@ func TestOpenPalette(t *testing.T) {
 	}
 }
 
-func TestShow(t *testing.T) {
+func TestMenu_Open(t *testing.T) {
 	t.Run("root editor is the default context menu anchor", func(t *testing.T) {
 		field := rasm.Init(&textfield.TextField{Text: "draft", Live: true})
 		s := coretest.New(field, 400, 360)
@@ -1213,7 +1313,7 @@ func TestShow(t *testing.T) {
 		defer s.Close()
 
 		rasm.BindEvent(s.Ctx, rasm.BuiltinKind(rasm.EvContextClick), func(rasm.Event) {
-			Show(s.Ctx, nil, []Item{{Text: "Exit"}}, Opts{})
+			(&Menu{Items: []Item{{Text: "Exit"}}}).Open(s.Ctx, nil)
 		})
 		s.Ctx.FocusNode(field)
 		s.Ctx.ContextMenu(10, 10, 0)
@@ -1233,7 +1333,7 @@ func TestShow(t *testing.T) {
 		s.Key("", "End", 0)
 		ctx.IME.Event(rasm.ImeCompositionStart, nil)
 		ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Composite: "界"})
-		Show(ctx, field, []Item{{Text: "Open"}}, Opts{})
+		(&Menu{Items: []Item{{Text: "Open"}}}).Open(ctx, field)
 		ctx.EndEdit(true)
 		require.Equal(t, "one two界", field.Text)
 	})
@@ -1245,15 +1345,13 @@ func TestShow(t *testing.T) {
 
 	var picked string
 
-	Show(ctx, root, []Item{
+	menu := &Menu{Items: []Item{
 		{Text: "New"},
 		Separator(),
 		{Text: "Quit", OnClick: func() { picked = "quit" }},
-	}, Opts{At: &[2]int{10, 10}, OnPick: func(text string) { picked = text }})
-
-	menu := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
-
-	require.NotNil(t, menu)
+	}, OnPick: func(text string) { picked = text }}
+	menu.Open(ctx, root)
+	require.Same(t, &menu.Base, ctx.Popups.At(0))
 	require.Equal(t, 1, ctx.Popups.Len())
 	require.Equal(t, "menu", menu.Type())
 	require.Equal(t, "New", RowText(menu, 0))
@@ -1275,9 +1373,9 @@ func TestRecentSearches_Add(t *testing.T) {
 
 	var h RecentSearches
 
-	OpenMenu(ctx, root, &Menu{Items: []rasm.MenuItem{
-		{Text: "cube a", Enabled: 1}, {Text: "cube b", Enabled: 1}, {Text: "cube c", Enabled: 1},
-	}, History: &h}, 20, 20)
+	(&Menu{Items: []Item{
+		{Text: "cube a"}, {Text: "cube b"}, {Text: "cube c"},
+	}, History: &h}).OpenAt(ctx, root, 20, 20)
 
 	m := rasm.As[*Menu](ctx.Popups.At(0))
 	ctx.Layout()
@@ -1511,8 +1609,8 @@ func TestGetFuzzyMatchErrors(t *testing.T) {
 func TestMenuFilter(t *testing.T) {
 	t.Run("clearing search releases sources and reuses words", func(t *testing.T) {
 		ctx, root := coretest.MenuRig(t, &column.Column{})
-		m := &Menu{Items: []rasm.MenuItem{{Text: "Cube", Enabled: 1}}}
-		OpenMenu(ctx, root, m, 20, 20)
+		m := &Menu{Items: []Item{{Text: "Cube"}}}
+		m.OpenAt(ctx, root, 20, 20)
 		ctx.Key("c", "", 0)
 		require.Same(t, &m.Items[0], m.index[0].leaf.source)
 
@@ -1520,7 +1618,7 @@ func TestMenuFilter(t *testing.T) {
 
 		ctx.Key("", "Escape", 0)
 
-		m.Items = rasm.MenuSpecCopy(m.Items)
+		m.Items = CloneItems(m.Items)
 		require.Nil(t, m.index[0].leaf.source)
 		ctx.Key("c", "", 0)
 		require.Same(t, &words[0], &m.index[0].words[0])
@@ -1530,10 +1628,10 @@ func TestMenuFilter(t *testing.T) {
 	for _, edit := range []string{"rename", "disable parent", "replace items"} {
 		t.Run(edit+" between keystrokes", func(t *testing.T) {
 			ctx, root := coretest.MenuRig(t, &column.Column{})
-			m := &Menu{Items: []rasm.MenuItem{{
-				Text: "Add", Enabled: 1, Sub: []rasm.MenuItem{{Text: "Cube", Enabled: 1}},
+			m := &Menu{Items: []Item{{
+				Text: "Add", Sub: []Item{{Text: "Cube"}},
 			}}}
-			OpenMenu(ctx, root, m, 20, 20)
+			m.OpenAt(ctx, root, 20, 20)
 			ctx.Key("c", "", 0)
 			require.Equal(t, "Add ▸ Cube", m.RowText(0))
 
@@ -1545,13 +1643,13 @@ func TestMenuFilter(t *testing.T) {
 				ctx.Key("ylinder", "", 0)
 				require.Equal(t, "Create ▸ Cylinder", m.RowText(0))
 			case "disable parent":
-				m.Items[0].Enabled = 0
+				m.Items[0].Disabled = true
 
 				ctx.Key("u", "", 0)
 				ctx.Key("", "Return", 0)
 				require.Equal(t, 1, ctx.Popups.Len())
 			case "replace items":
-				m.Items = rasm.MenuSpecCopy(m.Items)
+				m.Items = CloneItems(m.Items)
 
 				ctx.Key("u", "", 0)
 
@@ -1577,13 +1675,13 @@ func TestMenuFilter(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, root := coretest.MenuRig(t, rasm.Init(&column.Column{}))
-			items := make([]rasm.MenuItem, 0, len(tc.labels))
+			items := make([]Item, 0, len(tc.labels))
 
 			for _, label := range tc.labels {
-				items = append(items, rasm.MenuItem{Text: label, Enabled: 1})
+				items = append(items, Item{Text: label})
 			}
 
-			OpenMenu(ctx, root, &Menu{Items: items}, 20, 20)
+			(&Menu{Items: items}).OpenAt(ctx, root, 20, 20)
 			ctx.Layout()
 			ctx.Key(tc.query, "", 0)
 
@@ -1603,10 +1701,10 @@ func TestMenuFilter(t *testing.T) {
 		var history RecentSearches
 
 		history.Add("Long Parent ▸ Cube")
-		OpenMenu(ctx, root, &Menu{Items: []rasm.MenuItem{
-			{Text: "Long Parent", Enabled: 1, Sub: []rasm.MenuItem{{Text: "Cube", Enabled: 1}}},
-			{Text: "A", Enabled: 1, Sub: []rasm.MenuItem{{Text: "Cube", Enabled: 1}}},
-		}, History: &history}, 20, 20)
+		(&Menu{Items: []Item{
+			{Text: "Long Parent", Sub: []Item{{Text: "Cube"}}},
+			{Text: "A", Sub: []Item{{Text: "Cube"}}},
+		}, History: &history}).OpenAt(ctx, root, 20, 20)
 		ctx.Layout()
 		ctx.Key("c", "", 0)
 		ctx.Layout()
@@ -1626,17 +1724,17 @@ func TestMenuFilter(t *testing.T) {
 	})
 	t.Run("leaf before parent", func(t *testing.T) {
 		ctx, root := coretest.MenuRig(t, rasm.Init(&column.Column{}))
-		OpenMenu(ctx, root, &Menu{Items: []rasm.MenuItem{
-			{Text: "Cube", Enabled: 1, Sub: []rasm.MenuItem{{Text: "A", Enabled: 1}}},
-			{Text: "Mesh", Enabled: 1, Sub: []rasm.MenuItem{{Text: "Cube", Enabled: 1}}},
-		}}, 20, 20)
+		(&Menu{Items: []Item{
+			{Text: "Cube", Sub: []Item{{Text: "A"}}},
+			{Text: "Mesh", Sub: []Item{{Text: "Cube"}}},
+		}}).OpenAt(ctx, root, 20, 20)
 		ctx.Layout()
 		ctx.Key("cube", "", 0)
 		require.Equal(t, "Mesh ▸ Cube", RowText(ctx.Popups.At(0), 0))
 		require.Equal(t, "Cube ▸ A", RowText(ctx.Popups.At(0), 1))
 	})
 	t.Run("LongInitials", func(t *testing.T) {
-		m := rasm.Init(&Menu{Items: []rasm.MenuItem{{Text: strings.Repeat("a ", 32768)}}})
+		m := rasm.Init(&Menu{Items: []Item{{Text: strings.Repeat("a ", 32768)}}})
 
 		m.query = strings.Repeat("a", 16384)
 		menuFilter(m)
@@ -1644,7 +1742,7 @@ func TestMenuFilter(t *testing.T) {
 	})
 	t.Run("LongQuerySuffix", func(t *testing.T) {
 		prefix := strings.Repeat("a", 256)
-		m := rasm.Init(&Menu{Items: []rasm.MenuItem{{Text: prefix}, {Text: prefix + " unique"}}})
+		m := rasm.Init(&Menu{Items: []Item{{Text: prefix}, {Text: prefix + " unique"}}})
 
 		m.query = prefix + " unique"
 		menuFilter(m)

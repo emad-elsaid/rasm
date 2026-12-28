@@ -11,19 +11,19 @@ import (
 )
 
 func BenchmarkWidget(b *testing.B) {
-	actions := []rasm.MenuItem{{Text: "Open", Enabled: 1}, {Text: "Save", Enabled: 1}}
+	actions := []Item{{Text: "Open"}, {Text: "Save"}}
 
 	coretest.MeasureWidget(b, func() rasm.Widget {
 		return rasm.Init(&Menu{Items: actions})
 	})
 
 	b.Run("Filter", func(b *testing.B) {
-		items := make([]rasm.MenuItem, 256)
+		items := make([]Item, 256)
 		for i := range items {
-			items[i] = rasm.MenuItem{Text: "Cube " + strconv.Itoa(i), Enabled: 1}
+			items[i] = Item{Text: "Cube " + strconv.Itoa(i)}
 		}
 
-		m := rasm.Init(&Menu{Items: []rasm.MenuItem{{Text: "Add", Enabled: 1, Sub: items}}})
+		m := rasm.Init(&Menu{Items: []Item{{Text: "Add", Sub: items}}})
 		for b.Loop() {
 			m.index = nil
 

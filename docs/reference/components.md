@@ -78,7 +78,7 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 | [Reorderable](/components/reorderable) | `reorderable.Reorderable` | Drag rows of controls into a new order |
 | [Property Inspector](/components/propertyinspector) | `propertyinspector.PropertyInspector` | Edit mixed numeric values, keyframes, and links |
 | [Tree View](/components/tree-view) | `tree.Tree` | Outliner tree |
-| [Tree Item](/components/tree-item) | `tree.Item(label, options, children...)` | Tree row |
+| [Tree Item](/components/tree-item) | `tree.Node` | Tree row |
 | [Grid View](/components/grid-view) | `gridview.Gridview` | Preview tiles |
 | [File List](/components/file-list) | `filelist.Filelist` | Sortable directory rows with inline renaming |
 | [File System Menu](/components/file-system-menu) | `fsmenu.Fsmenu` | File browser places and bookmarks |
@@ -134,7 +134,7 @@ variable-height history, a prompt, and a [command palette](/guide/menus#command-
 |---|---|---|
 | [Menu Bar](/components/menu-bar) | `menubar.Menubar` | Header menu bar |
 | [Menu Button](/components/menu-button) | `menubutton.Menubutton` | Pulldown menu button |
-| [Menu Show](/components/menu-show) | `menu.Show(ctx, owner, items, options)` | Open a menu from code |
+| [Popup menu](/components/menu-show) | `menu.Menu` | Open a menu from code |
 | [Pie Menu Show](/components/pie-menu-show) | `pie.Show(ctx, items, title, x, y)` | Open a pie menu |
 | [Popover](/components/popover) | `popover.Popover` | Button with a floating body |
 | [Popover Panel](/components/popover-panel) | `popoverpanel.PopoverPanel` | Temporary popup container |
@@ -149,7 +149,7 @@ variable-height history, a prompt, and a [command palette](/guide/menus#command-
 | [Screen Modal](/components/screen-modal) | `screenmodal.ScreenModal` | Interactive split or join preview |
 | [Area](/components/area) | `area.Area` | One editor area |
 | [Area Header](/components/area-header) | `areaheader.Areaheader` | Editor toolbar |
-| [Region](/components/region) | `view.AddRegion(node, options)` | Named area region |
+| [Region](/components/region) | `view.AddRegion(region)` | Named area region |
 | [Two Area Screen](/components/two-area-screen) | `screen.Screen` | Common two-pane screen |
 
 ## Media
