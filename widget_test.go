@@ -645,7 +645,26 @@ func TestContext_StartHover(t *testing.T) {
 	require.Nil(t, s.Ctx.HoverLayer())
 }
 
+type closingInit struct {
+	rasm.Base
+	ctx *rasm.Context
+}
+
+func (w *closingInit) Init() {
+	rasm.InitBase(w)
+	w.ctx.Free()
+}
+
 func TestContext_BeginModal(t *testing.T) {
+	t.Run("close during tool init", func(t *testing.T) {
+		ctx := rasm.NewContext(newDot())
+		tool := &closingInit{ctx: ctx}
+		ctx.BeginModal(tool)
+		require.Nil(t, ctx.Root)
+		require.Nil(t, ctx.Modal)
+		require.Nil(t, tool.Parent())
+	})
+
 	tool := &inlineButton{}
 	empty := rasm.NewContext(nil)
 	empty.BeginModal(tool)
@@ -669,6 +688,15 @@ func TestContext_BeginModal(t *testing.T) {
 }
 
 func TestContext_SetHeader(t *testing.T) {
+	t.Run("close during header init", func(t *testing.T) {
+		ctx := rasm.NewContext(newDot())
+		header := &closingInit{ctx: ctx}
+		ctx.SetHeader(header)
+		require.Nil(t, ctx.Root)
+		require.Nil(t, ctx.Header())
+		require.Nil(t, header.Ctx())
+	})
+
 	t.Run("a freed replacement preserves the captured header", func(t *testing.T) {
 		s := coretest.New(newDot(), 300, 200)
 		defer s.Close()
@@ -1400,6 +1428,25 @@ func (w *touchEditor) TouchOverlay() rasm.Widget {
 }
 
 func TestContext_InKey(t *testing.T) {
+	t.Run("placement closes context before modal routing", func(t *testing.T) {
+		s := coretest.New(newDot(), 300, 100)
+		defer s.Close()
+
+		popup := &popupProbe{}
+		rasm.InitBase(popup)
+		s.Ctx.Popups.Open(popup, s.Ctx.Root, nil)
+
+		popup.placement = func() *rasm.PopupPlacement {
+			s.Close()
+
+			return &rasm.PopupPlacement{CaptureKeys: true}
+		}
+
+		s.Key("", "Escape", 0)
+		require.Nil(t, s.Ctx.Root)
+		require.Zero(t, popup.keys)
+	})
+
 	t.Run("Escape cancels a drag when placement moves focus", func(t *testing.T) {
 		num := rasm.Init(&number.Number{Value: 10})
 		editor := rasm.Init(&textfield.TextField{Text: "keep"})
@@ -1607,7 +1654,7 @@ func TestContext_InKey(t *testing.T) {
 }
 
 func TestContext_ModalKey(t *testing.T) {
-	for _, action := range []string{"declines", "handles"} {
+	for _, action := range []string{"declines", "handles", "closes context on recheck"} {
 		t.Run("child "+action+" Escape before modal", func(t *testing.T) {
 			s := coretest.New(newDot(), 400, 300)
 			defer s.Close()
@@ -1631,6 +1678,12 @@ func TestContext_ModalKey(t *testing.T) {
 				}
 
 				parent.placement = func() *rasm.PopupPlacement {
+					if action == "closes context on recheck" {
+						s.Close()
+
+						return capture
+					}
+
 					s.Ctx.BeginModal(tool)
 
 					return capture
@@ -1641,6 +1694,14 @@ func TestContext_ModalKey(t *testing.T) {
 			s.Ctx.Popups.Open(child, parent, parent)
 
 			handled := s.Key("", "Escape", 0)
+
+			if action == "closes context on recheck" {
+				require.Nil(t, s.Ctx.Root)
+				require.Zero(t, tool.inits)
+
+				return
+			}
+
 			require.Equal(t, 1, s.Ctx.Popups.Len())
 			require.Same(t, &parent.Base, s.Ctx.Popups.At(0))
 			require.Equal(t, 1, tool.inits)

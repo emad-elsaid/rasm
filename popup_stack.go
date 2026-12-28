@@ -65,8 +65,12 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 
 	ctx.dropHover(true)
 
-	if ctx.WinW > 0 {
+	if !ctx.closed && ctx.WinW > 0 {
 		PopupPlace(popup, ctx.WinW, ctx.WinH)
+	}
+
+	if ctx.closed {
+		return
 	}
 
 	popup.Invalidate()
@@ -78,55 +82,12 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 
 // CloseAfter closes everything above widget, or all popups if widget is absent.
 func (s *PopupStack) CloseAfter(widget Widget) {
-	ctx := s.ctx
-	if ctx == nil {
-		return
-	}
-
-	after := BaseOf(widget)
-	keep := 0
-
-	if after != nil {
-		keep = s.Index(after) + 1
-	}
-
-	for len(s.items) > keep {
-		p := s.items[len(s.items)-1]
-
-		s.items = slices.Delete(s.items, len(s.items)-1, len(s.items))
-		if p == s.contextMenu {
-			s.contextMenu = nil
-		}
-
-		p.Invalidate()
-		ctx.forget(p)
-
-		owner := p.parent
-		if owner != nil {
-			owner.Invalidate()
-		}
-
-		if body := p.borrowedBody(); body != nil {
-			p.list = nil
-			if body.parent == p {
-				body.parent = owner
-				body.Relayout()
-			}
-
-			p.ResetMeasurement()
-		}
-
-		p.parent = nil
-		ctx.stopTreeMotions(p)
-		p.Free()
-	}
-
-	ctx.Request()
+	s.closeTo(s.Index(widget)+1, nil)
 }
 
 // CloseAll closes the entire stack, topmost first.
 func (s *PopupStack) CloseAll() {
-	s.CloseAfter(nil)
+	s.closeTo(0, nil)
 }
 
 // Index returns the widget's stack index or -1 if absent.
@@ -196,7 +157,13 @@ func (s *PopupStack) validateOpen(popup, owner *Base) (*Base, bool) {
 		return nil, false
 	}
 
+	ctx := s.ctx
 	body := provider.BorrowedBody(owner)
+
+	if ctx.closed || owner.Ctx() != ctx {
+		return nil, false
+	}
+
 	if body == nil || body.parent != owner || body.Detaching() || body.freed {
 		return nil, false
 	}
@@ -226,16 +193,81 @@ func returnBody(child *Base) bool {
 	return child.parent == owner
 }
 
-func (s *PopupStack) forget(subtree *Base) {
-	for i, popup := range s.items {
-		if parent := popup.parent; parent != nil && parent.IsWithin(subtree) {
-			var after *Base
+func (s *PopupStack) closeTo(keep int, suppressed *Base) {
+	ctx := s.ctx
+	if ctx == nil {
+		return
+	}
 
-			if i > 0 {
-				after = s.items[i-1]
+	var closing []*Base
+
+	if suppressed != nil {
+		closing = slices.Clone(s.items[keep:])
+		keep = 0 // Nested dismissal can shift replacements below the original boundary.
+	}
+
+	for len(s.items) > keep && (suppressed == nil || suppressed.layoutHidden) {
+		i := len(s.items) - 1
+
+		if suppressed != nil {
+			i = s.suppressedIndex(suppressed, closing)
+			if i < 0 {
+				break
+			}
+		}
+
+		p := s.items[i]
+
+		s.items = slices.Delete(s.items, i, i+1)
+		if p == s.contextMenu {
+			s.contextMenu = nil
+		}
+
+		p.Invalidate()
+		ctx.forget(p)
+
+		owner := p.parent
+		if owner != nil {
+			owner.Invalidate()
+		}
+
+		if body := p.borrowedBody(); body != nil {
+			p.list = nil
+			if body.parent == p {
+				body.parent = owner
+				body.Relayout()
 			}
 
-			s.CloseAfter(after)
+			p.ResetMeasurement()
+		}
+
+		p.parent = nil
+		ctx.stopTreeMotions(p)
+		p.Free()
+	}
+
+	ctx.Request()
+}
+
+// Original nested popups close together; replacements follow their own anchors.
+func (s *PopupStack) suppressedIndex(subtree *Base, closing []*Base) int {
+	for i, popup := range slices.Backward(s.items) {
+		if popup.parent.IsWithin(subtree) || slices.Contains(closing, popup) {
+			return i
+		}
+	}
+
+	return -1
+}
+
+func (s *PopupStack) forget(subtree *Base) {
+	s.forgetOwned(subtree, nil)
+}
+
+func (s *PopupStack) forgetOwned(subtree, suppressed *Base) {
+	for i, popup := range s.items {
+		if parent := popup.parent; parent != nil && parent.IsWithin(subtree) {
+			s.closeTo(i, suppressed)
 
 			break
 		}
@@ -317,6 +349,10 @@ func (s *PopupStack) captureKey(e *input.Event, imeCommit bool) (result int, cap
 	menu := s.contextMenu
 
 	capture := s.capturesKeys(original)
+	if s.ctx == nil || s.ctx.closed {
+		return 0, true, false
+	}
+
 	if s.ctx.Modal != nil {
 		return s.ctx.modalKey(e.Keysym), true, false
 	}
@@ -346,6 +382,10 @@ func (s *PopupStack) captureKey(e *input.Event, imeCommit bool) (result int, cap
 	next := s.At(s.Len() - 1)
 
 	captured = result != 0 || s.Index(top) >= 0 || s.capturesKeys(original) || menu != nil && menu == s.contextMenu
+
+	if s.ctx == nil || s.ctx.closed {
+		return result, true, false
+	}
 
 	if result == 0 && s.ctx.Modal != nil {
 		return s.ctx.modalKey(e.Keysym), true, false

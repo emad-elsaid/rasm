@@ -43,7 +43,7 @@ func Emit(w Widget, kind int, ref any, a, b float64) {
 	}
 }
 
-// Changed invalidates the widget, runs its change hook and emits the new value.
+// Changed invalidates the widget, runs its change hook and emits the value if still mounted in the same context.
 func Changed(w Widget) {
 	n := BaseOf(w)
 	if n == nil {
@@ -63,17 +63,27 @@ func Changed(w Widget) {
 }
 
 func dispatchChange(n *Base) {
+	ctx := n.Ctx()
+
 	if hook, ok := n.widget.(interface{ beforeChange() }); ok {
 		hook.beforeChange()
+	}
+
+	if ctx == nil || ctx.closed || n.Ctx() != ctx {
+		return
 	}
 
 	var value float64
 
 	if s, ok := n.widget.(interface{ ScalarValue() float64 }); ok {
 		value = s.ScalarValue()
+
+		if n.Ctx() != ctx {
+			return
+		}
 	}
 
-	Emit(n, EvChange, nil, value, 0)
+	ctx.Emit(n, EvChange, nil, value, 0)
 }
 
 // NodeRect returns the widget bounds or an empty rectangle for nil.

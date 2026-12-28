@@ -22,7 +22,41 @@ func popoverPad() int {
 	return 2 * scalar.IRound(0.2*float32(rasm.Unit()))
 }
 
+type replacedPopup struct {
+	rasm.Base
+	destroy func()
+}
+
+func (p *replacedPopup) Destroy() {
+	p.destroy()
+}
+
 func TestPopover_Press(t *testing.T) {
+	for _, action := range []string{"close", "detach"} {
+		t.Run(action+" while replacing popup", func(t *testing.T) {
+			field := &text.Text{Text: "Value"}
+			owner := &Popover{Text: "Open", Content: []rasm.Widget{field}}
+			root := &column.Column{Content: []rasm.Widget{owner}}
+			ctx := rasm.NewContext(root)
+
+			defer ctx.Free()
+
+			old := &replacedPopup{destroy: func() {
+				if action == "close" {
+					ctx.Free()
+					t.Cleanup(rasm.NewContext(root).Free)
+				} else {
+					root.Remove(owner)
+				}
+			}}
+			ctx.Popups.Open(rasm.InitBase(old), root, nil)
+			owner.Press(&input.Event{})
+			require.Zero(t, ctx.Popups.Len())
+			require.Same(t, &owner.Base, Body(owner).Parent())
+			require.Same(t, &Body(owner).Base, field.Parent())
+		})
+	}
+
 	t.Run("editing in a popover keeps the panel open", func(t *testing.T) {
 		field := rasm.Init(&textfield.TextField{Text: "draft"})
 		panel := rasm.Init(&Popover{Text: "Edit", Content: []rasm.Widget{field}})

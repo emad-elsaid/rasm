@@ -15,6 +15,10 @@ func NaturalW(widget Widget, rd *Renderer) float32 {
 
 // Natural caches the measured size for the current layout epoch and view scale.
 func Natural(widget Widget, rd *Renderer) (w, h float32) {
+	if rd.Ctx != nil && rd.Ctx.closed {
+		return 0, 0
+	}
+
 	n := BaseOf(widget)
 	scale := rd.ViewScale
 	epoch := rd.LayoutEpoch()
@@ -37,6 +41,10 @@ func Natural(widget Widget, rd *Renderer) (w, h float32) {
 
 		w, h = c.Measure(rd)
 		rd.TextScale = ts
+
+		if rd.Ctx != nil && rd.Ctx.closed {
+			return 0, 0
+		}
 
 		if n.FontScale > 1 { // taller text needs a taller widget
 			h *= n.FontScale
@@ -63,6 +71,10 @@ func Natural(widget Widget, rd *Renderer) (w, h float32) {
 
 // Arrange places the widget and delegates child placement to its layout.
 func Arrange(widget Widget, x, y, w, h float32, rd *Renderer) {
+	if rd.Ctx != nil && rd.Ctx.closed {
+		return
+	}
+
 	n := BaseOf(widget)
 	ctx := n.Ctx()
 	all := ctx != nil && ctx.arrangeAll
