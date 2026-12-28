@@ -36,10 +36,6 @@ func (l *Lamp) Init() {
 		l.Height = 1
 	}
 
-	if l.Glow == 0 {
-		l.Glow = 1
-	}
-
 	if l.Hue == 0 {
 		l.Hue = 44
 	}

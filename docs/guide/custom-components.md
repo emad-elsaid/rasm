@@ -175,7 +175,7 @@ keeps its own settings:
 | `On` | `false` | The example sets it to `true` before mounting. |
 | `Size` | `1` | Scales all drawing distances, without changing the layout. |
 | `Height` | `1` | Lengthens the neck and filament while keeping the glass round. |
-| `Glow` | `1` | Changes the opacity of the circles behind the bulb. |
+| `Glow` | `0` | Zero hides the halo. The example sets `Glow` to `1`. |
 | `Hue` | `44` | Picks the light color in degrees. Try 120 for green or 220 for blue. |
 
 `Lamp.Init` calls `rasm.InitBase(w)` so the

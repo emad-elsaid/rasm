@@ -9,6 +9,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestLamp_Init(t *testing.T) {
+	light := rasm.Init(&Lamp{On: true, Glow: 0})
+	require.Zero(t, light.Glow)
+}
+
 func TestLamp_Press(t *testing.T) {
 	a, b := rasm.Init(&Lamp{}), rasm.Init(&Lamp{})
 	a.Press(nil)

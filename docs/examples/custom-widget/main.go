@@ -22,9 +22,7 @@ func main() {
 	}
 
 	// #region custom-widget
-	light := rasm.Init(&lamp.Lamp{})
-
-	light.On = true
+	light := rasm.Init(&lamp.Lamp{On: true, Glow: 1})
 
 	root := rasm.Init(&split.Split{Left: light, Right: lampInspector(light), InitialRatio: .64})
 
@@ -69,10 +67,9 @@ func alternate() {
 	// #region custom-widget-alternate
 	root := rasm.Init(&row.Row{})
 
-	first := rasm.Init(&lamp.Lamp{})
-	second := rasm.Init(&lamp.Lamp{})
+	first := rasm.Init(&lamp.Lamp{On: true, Glow: 1})
+	second := rasm.Init(&lamp.Lamp{Glow: 1})
 
-	first.On = true
 	root.Add(first)
 	root.Add(second)
 	// #endregion custom-widget-alternate
