@@ -35,6 +35,7 @@ type IDSelector struct {
 	unlisted  string // Browser value when its index has no matching item.
 	items     map[string]*selectorItem
 	editing   *nameEdit
+	replaying *selectorItem
 	suspended [5]bool
 }
 
@@ -181,9 +182,9 @@ func (w *IDSelector) ChildRedo(child *rasm.Base) func() {
 	name := item.name
 	selection := item
 
-	if w.editTarget() == item.name {
+	if w.Name.Changing() && w.editTarget() == item.name && !slices.Contains(w.Browse.Items, w.Name.Text) {
 		name = w.Name.Text
-	} else {
+	} else if w.Name.Text != item.name {
 		selection = w.item(w.Name.Text)
 	}
 
@@ -201,7 +202,7 @@ func (w *IDSelector) ChildRedo(child *rasm.Base) func() {
 		if item == selection {
 			w.restoreChildUndo(child, name, item)
 		} else {
-			notify := w.renameItem(item.name, name) && w.Name.Text == selection.name
+			notify := w.renameItem(item, name) && w.Name.Text == selection.name
 			w.restoreChildUndo(child, selection.name, selection)
 
 			if notify {
@@ -432,10 +433,10 @@ func (w *IDSelector) item(name string) *selectorItem {
 	return item
 }
 
-// The child dispatches its new text before the selector renames the item.
+// The browser still owns the selection while the child dispatches a draft.
 func (w *IDSelector) editTarget() string {
-	if w.Name.Changing() && w.committed != w.Name.Text && !slices.Contains(w.Browse.Items, w.Name.Text) {
-		return w.committed
+	if w.Name.Changing() {
+		return w.choiceName(w.Browse.Value)
 	}
 
 	return w.Name.Text
@@ -447,13 +448,18 @@ func (w *IDSelector) restoreChildUndo(child *rasm.Base, name string, item *selec
 	switch child {
 	case &w.Name.Base:
 		if name == w.Name.Text && name != item.name {
-			idSelectorRenamed(w, item.name)
+			idSelectorRenamed(w, item)
 
 			return
 		}
 
 		w.setBrowseName(item.name)
+
+		w.replaying = item
+
 		w.Name.SetValueString(name)
+
+		w.replaying = nil
 	case &w.Browse.Base:
 		if name != w.Name.Text {
 			w.setBrowseName(name)
@@ -479,50 +485,58 @@ func (w *IDSelector) bindChanges() {
 	rename := w.Name.On
 
 	w.Name.On = func(e rasm.Event) {
-		_, changed := e.(rasm.ChangeEvent)
+		if _, changed := e.(rasm.ChangeEvent); !changed {
+			rename(e)
 
-		var previous string
+			return
+		}
 
-		if changed && !slices.Contains(w.Browse.Items, w.Name.Text) {
-			previous = w.Browse.ItemText(int(w.Browse.Value))
+		previous := w.replaying
+
+		w.replaying = nil
+
+		if previous == nil && !slices.Contains(w.Browse.Items, w.Name.Text) {
+			previous = w.item(w.Browse.ItemText(int(w.Browse.Value)))
 		}
 
 		rename(e)
-
-		if changed {
-			idSelectorRenamed(w, previous)
-		}
+		idSelectorRenamed(w, previous)
 	}
 }
 
-func (w *IDSelector) renameItem(previous, name string) bool {
-	oldIndex := slices.Index(w.Browse.Items, previous)
-
-	if previous != "" && oldIndex >= 0 && name != "" && !slices.Contains(w.Browse.Items, name) {
-		items := w.Names()
-
-		items[oldIndex] = name
-		if item := w.items[previous]; item != nil {
-			delete(w.items, previous)
-
-			w.items[name] = item
-			item.name = name
-
-			if item.redo != nil {
-				*item.redo = name
-			}
-		}
-
-		w.replaceNames(items)
-
-		return true
+func (w *IDSelector) renameItem(item *selectorItem, name string) bool {
+	if item == nil || w.items[item.name] != item {
+		return false
 	}
 
-	return false
+	if item.name == "" || name == "" || slices.Contains(w.Browse.Items, name) {
+		return false
+	}
+
+	oldIndex := slices.Index(w.Browse.Items, item.name)
+	if oldIndex < 0 {
+		return false
+	}
+
+	items := w.Names()
+
+	items[oldIndex] = name
+	delete(w.items, item.name)
+
+	w.items[name] = item
+	item.name = name
+
+	if item.redo != nil {
+		*item.redo = name
+	}
+
+	w.replaceNames(items)
+
+	return true
 }
 
 // idSelectorRenamed renames the selected item in place when the name is unused.
-func idSelectorRenamed(n *IDSelector, previous string) {
+func idSelectorRenamed(n *IDSelector, previous *selectorItem) {
 	n.renameItem(previous, n.Name.Text)
 	n.syncBrowse()
 	rasm.ChangeEvent{N: &n.Base}.Deliver()

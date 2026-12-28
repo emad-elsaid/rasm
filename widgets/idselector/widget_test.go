@@ -171,6 +171,76 @@ func TestIDSelector_CoalesceChildText(t *testing.T) {
 	}
 }
 
+func TestIDSelector_ReplaceNames(t *testing.T) {
+	for _, handler := range []string{"BeforeChange", "OnChange"} {
+		t.Run("replacement during undo "+handler, func(t *testing.T) {
+			w, s := selectorSession("A")
+
+			defer s.Close()
+
+			pasteName(s, w, "X")
+
+			replace := func() {
+				w.SetNames([]string{"B"})
+				w.SetNames([]string{"X", "B"})
+			}
+
+			if handler == "BeforeChange" {
+				w.Name.BeforeChange = replace
+			} else {
+				w.Name.OnChange = func(string) { replace() }
+			}
+
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, "A", w.Value())
+			require.Equal(t, []string{"X", "B"}, w.Names())
+		})
+	}
+
+	for _, tc := range []struct {
+		step, replacement, selected, choice string
+	}{
+		{"undo", "X", "X", "X"},
+		{"redo", "A", "X", ""},
+		{"redirected redo", "A", "B", "B"},
+	} {
+		t.Run(tc.step+" skips same-name replacement", func(t *testing.T) {
+			w, s := selectorSession("A")
+
+			defer s.Close()
+
+			if tc.selected == "B" {
+				w.OnChange = func(string) {
+					w.OnChange = nil
+					w.SetValueSilent("B")
+				}
+			}
+
+			pasteName(s, w, "X")
+
+			if tc.step != "undo" {
+				require.True(t, s.Ctx.History.Undo())
+			}
+
+			items := []string{tc.replacement, "B"}
+
+			w.SetNames([]string{"B"})
+			w.SetNames(items)
+
+			if tc.step == "undo" {
+				require.True(t, s.Ctx.History.Undo())
+				require.Equal(t, "A", w.Value())
+				require.Equal(t, items, w.Names())
+			}
+
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, tc.selected, w.Value())
+			require.Equal(t, items, w.Names())
+			require.Equal(t, tc.choice, w.Browse.ItemText(int(w.Browse.Value)))
+		})
+	}
+}
+
 func TestIDSelector_RestoreChildUndo(t *testing.T) {
 	for _, tc := range []struct {
 		paste, target string
@@ -570,27 +640,29 @@ func TestIDSelector_ChildRedo(t *testing.T) {
 		require.Equal(t, []string{"Z", "B"}, w.Names())
 	})
 
-	t.Run("child callback rewrites pending rename", func(t *testing.T) {
-		w, s := selectorSession("A")
+	for _, draft := range []string{"x", "B"} {
+		t.Run("child callback rewrites draft "+draft, func(t *testing.T) {
+			w, s := selectorSession("A")
 
-		defer s.Close()
+			defer s.Close()
 
-		w.Name.OnChange = func(string) {
-			w.Name.OnChange = nil
-			w.Name.SetValueString("X")
-		}
+			w.Name.OnChange = func(string) {
+				w.Name.OnChange = nil
+				w.Name.SetValueString("X")
+			}
 
-		pasteName(s, w, "x")
-		require.Equal(t, []string{"X", "B"}, w.Names())
-		require.True(t, s.Ctx.History.Undo())
-		require.Equal(t, []string{"A", "B"}, w.Names())
-		require.Equal(t, "A", w.Value())
-		require.True(t, s.Ctx.History.Redo())
-		require.Equal(t, []string{"X", "B"}, w.Names())
+			pasteName(s, w, draft)
+			require.Equal(t, []string{"X", "B"}, w.Names())
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, []string{"A", "B"}, w.Names())
+			require.Equal(t, "A", w.Value())
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, []string{"X", "B"}, w.Names())
 
-		depth, _ := s.Ctx.History.Depth()
-		require.Equal(t, 1, depth)
-	})
+			depth, _ := s.Ctx.History.Depth()
+			require.Equal(t, 1, depth)
+		})
+	}
 
 	t.Run("dropdown follows programmatic rename", func(t *testing.T) {
 		w, s := selectorSession("A")
