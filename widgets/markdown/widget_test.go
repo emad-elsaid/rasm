@@ -289,7 +289,6 @@ func TestMarkdown_Arrange(t *testing.T) {
 
 				return rasm.Init(&Markdown{Source: "ب**ب**ب مرحبا بالعالم 123 hello مرحبا بالعالم"})
 			},
-			Height: 180,
 		})
 		session := coretest.New(list, 520, 180)
 

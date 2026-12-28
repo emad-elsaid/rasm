@@ -19,7 +19,6 @@ func main() {
 		Build: func(i int) rasm.Widget {
 			return rasm.Init(&text.Text{Text: fmt.Sprintf("Record %d", i+1)})
 		},
-		Height:    160,
 		Estimate:  24,
 		FollowEnd: true,
 	})

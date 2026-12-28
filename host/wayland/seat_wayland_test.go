@@ -23,7 +23,6 @@ func TestPointerProxy_Dispatch(t *testing.T) {
 		Build: func(int) rasm.Widget {
 			return rasm.Init(&text.Text{Text: "row"})
 		},
-		Height: 100,
 	})
 	s := coretest.New(v, 200, 100)
 

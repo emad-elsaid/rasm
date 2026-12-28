@@ -42,7 +42,6 @@ func activityPage() rasm.Widget {
 		Build: func(i int) rasm.Widget {
 			return rasm.Init(&text.Text{Text: fmt.Sprintf("Build %05d · %s", i+1, tasks[i%len(tasks)][0])})
 		},
-		Height:    180,
 		FollowEnd: true,
 	})
 

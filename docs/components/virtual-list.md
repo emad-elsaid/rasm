@@ -8,10 +8,12 @@ Return a fresh, detached widget each time `Build` runs.
 ::: example virtual-list
 :::
 
-`Height` and `Estimate` set the preferred viewport height and estimated row
-height in pixels. By default, the viewport spans eight layout units and each
-row starts with an estimate of one unit. Set `Rows` to change the viewport
-height in units. A positive `Height` overrides `Rows`.
+The list fills the space its parent assigns. In a column, give the list
+`flex.Portion(1)` to use the remaining height. A standalone list fills
+the window. For layouts that ask for a preferred size, the list suggests
+12 by 8 layout units.
+
+`Estimate` sets the estimated row height in pixels. The default is one layout unit.
 
 Keep the model outside the list. Supply `Build` before the list needs its
 first row. The builder runs on the UI goroutine and receives a zero-based
@@ -20,7 +22,7 @@ its `Init()` once before measuring it.
 
 ```go
 list := &virtuallist.VirtualList{
-    Count: len(messages), Height: 480, Estimate: 72, FollowEnd: true,
+    Count: len(messages), Estimate: 72, FollowEnd: true,
     Build: func(i int) rasm.Widget { return messageRow(messages[i]) },
 }
 list.Init()

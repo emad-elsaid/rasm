@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/disclosure"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
@@ -82,7 +83,6 @@ func trackedList(follow bool) *VirtualList {
 		Build: func(i int) rasm.Widget {
 			return &trackedRow{index: i, measures: new(int)}
 		},
-		Height:    100,
 		Estimate:  25,
 		FollowEnd: follow,
 	})
@@ -118,7 +118,7 @@ func TestVirtualList_Init(t *testing.T) {
 
 	t.Run("literal rows are ready before measurement", func(t *testing.T) {
 		measured := 0
-		v := VirtualList{Count: 20, Height: 100, FollowEnd: true, Build: func(i int) rasm.Widget {
+		v := VirtualList{Count: 20, FollowEnd: true, Build: func(i int) rasm.Widget {
 			row := &trackedRow{index: i, measures: &measured}
 			if i%2 == 0 {
 				row.Init()
@@ -149,6 +149,21 @@ func TestVirtualList_Init(t *testing.T) {
 }
 
 func TestVirtualList_Arrange(t *testing.T) {
+	t.Run("fills the space assigned by a column", func(t *testing.T) {
+		v := trackedList(false)
+		parent := &column.Column{Items: []flex.Item{flex.Portion(1)}, Content: []rasm.Widget{v}}
+		s := coretest.New(parent, 240, 200)
+
+		defer s.Close()
+
+		require.Equal(t, parent.LayoutRect, v.LayoutRect)
+		require.Equal(t, 8, v.ChildCount())
+		s.Resize(320, 250)
+		s.Frame()
+		require.Equal(t, parent.LayoutRect, v.LayoutRect)
+		require.Equal(t, 10, v.ChildCount())
+	})
+
 	t.Run("a literal row binds before measurement", func(t *testing.T) {
 		row := &text.Text{Text: "first"}
 		v := rasm.Init(&VirtualList{Count: 1, Build: func(int) rasm.Widget { return row }})
@@ -178,7 +193,6 @@ func TestVirtualList_Arrange(t *testing.T) {
 						&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: content, Wrap: true})}},
 					)
 				},
-				Height: 100,
 			})
 
 			rd := rasm.NewRenderer()
@@ -235,7 +249,6 @@ func TestVirtualList_Arrange(t *testing.T) {
 
 					return row
 				},
-				Height:   100,
 				Estimate: tc.estimate,
 			})
 			s := coretest.New(v, 200, 100)
@@ -253,7 +266,7 @@ func TestVirtualList_Arrange(t *testing.T) {
 
 	t.Run("shrinking the viewport during an upward scroll", func(t *testing.T) {
 		v := rasm.Init(
-			&VirtualList{Count: 100, Build: rows(func(int) int { return 20 }, new(int)), Height: 40, Estimate: 20},
+			&VirtualList{Count: 100, Build: rows(func(int) int { return 20 }, new(int)), Estimate: 20},
 		)
 		s := coretest.New(v, 200, 100)
 
@@ -321,7 +334,6 @@ func TestVirtualList_Arrange(t *testing.T) {
 			Build: func(int) rasm.Widget {
 				return rasm.Init(&textfield.TextField{Text: "old"})
 			},
-			Height: 100,
 		})
 		s := coretest.New(v, 200, 100)
 
@@ -384,7 +396,6 @@ func TestVirtualList_Arrange(t *testing.T) {
 					Content:   []rasm.Widget{rasm.Init(&text.Text{Text: "Details"})},
 				})
 			},
-			Height: 100,
 		})
 		s := coretest.New(v, 200, 100)
 
@@ -408,7 +419,6 @@ func TestVirtualList_Arrange(t *testing.T) {
 			Build: rows(func(int) int {
 				return 0
 			}, new(int)),
-			Height: 100,
 		})
 		s := coretest.New(v, 200, 100)
 
@@ -446,11 +456,11 @@ func TestVirtualList_Arrange(t *testing.T) {
 
 					return 20 + i%2*10
 				}, &measured),
-				Height:   100,
 				Estimate: tc.estimate,
 			})
-			_, h := v.Measure(rasm.NewRenderer())
-			require.InDelta(t, 100, h, 0)
+			rd := rasm.NewRenderer()
+			_, h := v.Measure(rd)
+			require.InDelta(t, 8*rd.LayoutUnit(), h, 0)
 			require.Zero(t, built)
 			require.Zero(t, v.ChildCount())
 
@@ -515,7 +525,7 @@ func TestVirtualList_Destroy(t *testing.T) {
 			var freed []int
 
 			built := 0
-			v := &VirtualList{Count: 2, Height: 100, Estimate: 100}
+			v := &VirtualList{Count: 2, Estimate: 100}
 
 			v.Build = func(int) rasm.Widget {
 				built++
@@ -828,7 +838,6 @@ func TestVirtualList_Prepend(t *testing.T) {
 			Build: func(i int) rasm.Widget {
 				return rasm.Init(&button.Button{Caption: text.Text{Text: "row"}, OnClick: func() { clicked = i }})
 			},
-			Height: 100,
 		})
 		s := coretest.New(v, 200, 100)
 
@@ -851,7 +860,6 @@ func TestVirtualList_Prepend(t *testing.T) {
 		v := rasm.Init(&VirtualList{
 			Count:    100,
 			Build:    rows(func(int) int { return height }, new(int)),
-			Height:   100,
 			Estimate: 20,
 		})
 		s := coretest.New(v, 200, 100)
@@ -886,7 +894,6 @@ func TestVirtualList_Prepend(t *testing.T) {
 		v := rasm.Init(&VirtualList{
 			Count:     20,
 			Build:     rows(func(int) int { return 30 }, new(int)),
-			Height:    100,
 			FollowEnd: true,
 		})
 		s := coretest.New(v, 200, 100)
@@ -905,7 +912,6 @@ func TestVirtualList_Prepend(t *testing.T) {
 		Build: rows(func(int) int {
 			return 50
 		}, new(int)),
-		Height:   100,
 		Estimate: 20,
 	})
 	s := coretest.New(v, 200, 100)
@@ -931,7 +937,7 @@ func TestVirtualList_Refresh(t *testing.T) {
 	t.Run("a cleanup callback can request another refresh", func(t *testing.T) {
 		var freed []int
 
-		v := &VirtualList{Count: 20, Height: 100}
+		v := &VirtualList{Count: 20}
 
 		v.Build = func(i int) rasm.Widget {
 			return &trackedRow{measures: new(int), destroy: func() {
@@ -971,7 +977,6 @@ func TestVirtualList_Refresh(t *testing.T) {
 
 				return row
 			},
-			Height: 100,
 		})
 		s := coretest.New(v, 200, 100)
 
@@ -1002,7 +1007,6 @@ func TestVirtualList_Refresh(t *testing.T) {
 			Build: rows(func(int) int {
 				return 150
 			}, new(int)),
-			Height:    100,
 			Estimate:  25,
 			FollowEnd: true,
 		})
@@ -1030,7 +1034,6 @@ func TestVirtualList_Refresh(t *testing.T) {
 
 			return 25
 		}, new(int)),
-		Height:    100,
 		Estimate:  25,
 		FollowEnd: true,
 	})
@@ -1078,7 +1081,6 @@ func TestVirtualList_SetCount(t *testing.T) {
 			Build: rows(func(int) int {
 				return height
 			}, new(int)),
-			Height: 100,
 		})
 		s := coretest.New(v, 200, 100)
 
@@ -1110,7 +1112,6 @@ func TestVirtualList_SetCount(t *testing.T) {
 			Build: rows(func(int) int {
 				return 150
 			}, new(int)),
-			Height:    100,
 			Estimate:  25,
 			FollowEnd: true,
 		})

@@ -352,8 +352,7 @@ func TestBase_Redraw(t *testing.T) {
 		t.Run("replacing overflow with "+tc.name, func(t *testing.T) {
 			label := "A"
 			list := rasm.Init(&virtuallist.VirtualList{
-				Count:  1,
-				Height: 60,
+				Count: 1,
 				Build: func(int) rasm.Widget {
 					return &text.Text{Text: strings.Repeat(label+"\n", 14) + label}
 				},
@@ -366,7 +365,9 @@ func TestBase_Redraw(t *testing.T) {
 			}
 
 			next := &text.Text{Text: "Unrelated"}
-			ctx, draw := redrawFrames(t, &column.Column{Spacing: 30, Content: []rasm.Widget{list, next}})
+			ctx, draw := redrawFrames(t, &column.Column{
+				Spacing: 30, Items: []flex.Item{{Basis: 60}}, Content: []rasm.Widget{list, next},
+			})
 			draw()
 			require.Equal(t, 90, next.Y)
 			require.Greater(t, list.ChildBase(0).H, next.Y)
@@ -399,7 +400,6 @@ func TestBase_Redraw(t *testing.T) {
 
 				return rasm.InitBase(&redrawProbe{}).Widget()
 			},
-			Height: 80,
 		})
 		s := coretest.New(list, 160, 80)
 
