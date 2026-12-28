@@ -18,19 +18,21 @@ type key struct {
 
 type entry struct {
 	key
-	ib      *imbuf.ImBuf
-	used    uint64
-	bytes   int64
-	prev    *entry
-	next    *entry
-	req     *Request
-	cleared bool
+	ib            *imbuf.ImBuf
+	used          uint64
+	bytes         int64
+	prev          *entry
+	next          *entry
+	pending       int
+	requested     uint64
+	width, height int
+	refresh       uint64
 }
 
 type residentHeader struct {
 	info    imbuf.ImageInfo
 	refs    int
-	cleared bool
+	refresh uint64
 }
 
 // Store keeps recently used images for at least two frames.
@@ -41,6 +43,7 @@ type Store struct {
 	lruTail    *entry
 	budget     int64
 	gen        uint64
+	refresh    uint64
 	stats      Stats
 	done       []*Request
 	configured bool
@@ -75,7 +78,7 @@ func (c *Store) ChargedBytes() int64 {
 // CurrentInfo excludes pre-clear sizing metadata kept to match retained fits.
 func (c *Store) CurrentInfo(src string) imbuf.ImageInfo {
 	header := c.headers[src]
-	if header.cleared {
+	if header.refresh != c.refresh {
 		return imbuf.ImageInfo{}
 	}
 
@@ -92,7 +95,7 @@ func (c *Store) Whole(src string, info imbuf.ImageInfo, want imbuf.ImageFit) (im
 		return imbuf.WholeFit(info, want)
 	}
 
-	if header := c.headers[src]; header.cleared && header.info.Width > 0 {
+	if header := c.headers[src]; header.refresh != c.refresh && header.info.Width > 0 {
 		fit, ok := imbuf.WholeFit(header.info, want)
 		if ok && c.entries[keyOf(src, fit)] != nil {
 			return fit, true
@@ -127,29 +130,38 @@ func (c *Store) Lookup(src string, target imbuf.ImageFit, info imbuf.ImageInfo) 
 	}
 
 	cacheKey := keyOf(src, target)
-	if e, ok := c.entries[cacheKey]; ok {
+	header := c.headers[src]
+	e := c.entries[cacheKey]
+
+	if e != nil {
 		c.touch(e)
 
-		return e.ib, nil
+		resized := info.Width > 0 && (info.Width != e.width || info.Height != e.height)
+		if !resized || e.requested == c.refresh || target.Fit >= imbuf.FitWhole {
+			return e.ib, nil
+		}
+	} else {
+		e = &entry{key: cacheKey, used: c.gen}
+
+		c.entries[cacheKey] = e
+		c.front(e)
+
+		header.refs++
 	}
-
-	e := &entry{key: cacheKey, used: c.gen}
-
-	c.entries[cacheKey] = e
-	c.front(e)
-
-	header := c.headers[src]
-	header.refs++
 
 	if info.Width > 0 {
 		header.info = info
+		header.refresh = c.refresh
 	}
 
 	c.headers[src] = header
 
-	req := &Request{entry: e, target: target}
+	req := &Request{entry: e, target: target, refresh: c.refresh}
 
-	e.req = req
+	e.requested = c.refresh
+	e.width, e.height = info.Width, info.Height
+	e.pending++
+
 	c.stats.Pending++
 
 	return nil, req
@@ -158,7 +170,7 @@ func (c *Store) Lookup(src string, target imbuf.ImageFit, info imbuf.ImageInfo) 
 // Complete queues the result unless Reset discarded the request during decoding.
 func (c *Store) Complete(req *Request) bool {
 	e := req.entry
-	if c.entries[e.key] != e || e.req != req {
+	if c.entries[e.key] != e {
 		return false
 	}
 
@@ -178,12 +190,13 @@ func (c *Store) Poll() int {
 	for _, req := range done {
 		e := req.entry
 
-		e.req = nil
+		e.pending--
+
 		c.stats.Pending--
 
 		if req.ib == nil {
 			c.stats.Failed++
-			if e.ib == nil {
+			if e.ib == nil && e.pending == 0 {
 				c.free(e)
 			}
 
@@ -191,39 +204,7 @@ func (c *Store) Poll() int {
 		}
 
 		c.stats.Decoded++
-
-		if e.target.Fit >= imbuf.FitWhole && req.target.Fit < imbuf.FitWhole {
-			e = c.rekey(e, req.target)
-		}
-
-		c.touch(e)
-
-		if e.ib == nil || (e.cleared && !req.cleared) {
-			c.stats.Bytes -= e.bytes
-
-			e.ib = req.ib
-			e.cleared = req.cleared
-			e.bytes = int64(req.ib.Size)
-
-			c.stats.Bytes += e.bytes
-		}
-
-		header := c.headers[e.source]
-		if req.cleared && header.info.Width > 0 {
-			continue
-		}
-
-		if req.info.Width > 0 && req.info.Height > 0 {
-			header.info = req.info
-		} else if header.cleared || header.info.Width == 0 || header.info.Height == 0 {
-			header.info = imbuf.ImageInfo{
-				Format: req.ib.FType, Width: req.ib.SrcX, Height: req.ib.SrcY,
-				Frames: req.ib.Frames, Flags: req.ib.SrcFlags,
-			}
-		}
-
-		header.cleared = req.cleared
-		c.headers[e.source] = header
+		c.publish(req)
 	}
 
 	return len(done)
@@ -241,7 +222,7 @@ func (c *Store) FrameBegin(visible func(string, *imbuf.ImBuf) bool) {
 			break // LRU order: everything before it is newer
 		}
 
-		if e.req == nil && !visible(e.source, e.ib) {
+		if e.pending == 0 && !visible(e.source, e.ib) {
 			c.free(e)
 
 			c.stats.Evicted++
@@ -253,20 +234,16 @@ func (c *Store) FrameBegin(visible func(string, *imbuf.ImBuf) bool) {
 
 // Clear drops settled entries, keeping in-flight requests.
 func (c *Store) Clear() {
+	c.refresh++
+
 	for e := c.lruTail; e != nil; {
 		prev := e.prev
-		if e.req == nil {
+		if e.pending == 0 {
 			c.free(e)
 		} else {
 			c.stats.Bytes -= e.bytes
 
 			e.ib, e.bytes = nil, 0
-			e.req.cleared = true
-
-			header := c.headers[e.source]
-
-			header.cleared = true
-			c.headers[e.source] = header
 		}
 
 		e = prev
@@ -276,6 +253,45 @@ func (c *Store) Clear() {
 // Reset discards all entries, requests and statistics, preserving the budget.
 func (c *Store) Reset() {
 	*c = Store{budget: c.budget, configured: c.configured}
+}
+
+func (c *Store) publish(req *Request) {
+	e := req.entry
+	if e.target.Fit >= imbuf.FitWhole && req.target.Fit < imbuf.FitWhole {
+		e = c.rekey(e, req.target)
+	}
+
+	c.touch(e)
+
+	if e.ib != nil && e.refresh >= req.refresh {
+		return
+	}
+
+	c.stats.Bytes -= e.bytes
+
+	e.ib, e.refresh, e.bytes = req.ib, req.refresh, int64(req.ib.Size)
+	if e.pending == 0 {
+		e.width, e.height = req.ib.SrcX, req.ib.SrcY
+	}
+
+	c.stats.Bytes += e.bytes
+
+	header := c.headers[e.source]
+	if req.refresh < header.refresh {
+		return
+	}
+
+	if req.info.Width > 0 && req.info.Height > 0 {
+		header.info = req.info
+	} else if header.refresh < req.refresh || header.info.Width == 0 || header.info.Height == 0 {
+		header.info = imbuf.ImageInfo{
+			Format: req.ib.FType, Width: req.ib.SrcX, Height: req.ib.SrcY,
+			Frames: req.ib.Frames, Flags: req.ib.SrcFlags,
+		}
+	}
+
+	header.refresh = req.refresh
+	c.headers[e.source] = header
 }
 
 func (c *Store) limit() int64 {

@@ -15,7 +15,7 @@ type Request struct {
 	ib       *imbuf.ImBuf
 	info     imbuf.ImageInfo
 	duration time.Duration
-	cleared  bool
+	refresh  uint64
 }
 
 // Decode reads the source outside the lock and prepares the result for Complete.
@@ -24,14 +24,17 @@ func (req *Request) Decode(
 ) {
 	start := time.Now()
 
-	switch {
-	case data != nil:
-		req.ib, req.target, req.info = decodeBytes(set, data, req.target)
-	case decode != nil:
+	if data == nil && decode != nil {
 		req.ib, req.target = decode(req.entry.source, req.target)
-	default:
-		if encoded, err := imbuf.ReadFileLimit(nil, req.entry.source, 0); err == nil {
-			req.ib, req.target, req.info = decodeBytes(set, encoded, req.target)
+	} else {
+		var err error
+
+		if data == nil {
+			data, err = imbuf.ReadFileLimit(nil, req.entry.source, 0)
+		}
+
+		if err == nil {
+			req.ib, req.target, req.info, _ = set.DecodeFitInfo(data, req.target)
 		}
 	}
 

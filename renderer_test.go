@@ -24,6 +24,26 @@ func TestNewRenderer(t *testing.T) {
 }
 
 func TestRenderer_DrawNodeImageFit(t *testing.T) {
+	t.Run("clear after publication requests repaint", func(t *testing.T) {
+		n := newTestImageWidget()
+		ctx := NewContext(n)
+
+		defer ctx.Free()
+
+		cache := NewImageCache()
+		ctx.SetImageCache(cache)
+		n.SetImageSourceFS(nil, writeCachePNG(t, 4, 4), FitContain)
+		cache.SetNotify(func() {
+			require.Equal(t, 1, cache.Poll())
+			cache.Clear()
+		})
+
+		rd := testFrame(gpu.NewRaster(4, 4))
+		rd.DrawNodeImageFit(n.BaseWidget(), FitContain, 0, [4]float32{0, 0, 4, 4}, 1)
+		require.Equal(t, []image.Rectangle{Pixels(0, 0, 4, 4)}, ctx.pending)
+		require.Zero(t, cache.Stats().Sources)
+	})
+
 	t.Run("exit during zoom probe cancels draw", func(t *testing.T) {
 		n := newTestImageWidget()
 		ctx := NewContext(n)

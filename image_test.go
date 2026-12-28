@@ -20,6 +20,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
 	gifcodec "github.com/emad-elsaid/rasm/gpu/imbuf/gif"
+	"github.com/emad-elsaid/rasm/gpu/imbuf/svg"
 	"github.com/stretchr/testify/require"
 )
 
@@ -379,6 +380,93 @@ func imageNoteWaiter(ctx *Context, source string, rect image.Rectangle, key gpu.
 }
 
 func TestImageCache_Clear(t *testing.T) {
+	t.Run("refresh before lookup rejects old bytes", func(t *testing.T) {
+		cache := NewImageCache()
+		data, err := os.ReadFile(writeCachePNG(t, 8, 8))
+		require.NoError(t, err)
+
+		file := newImageFile(fstest.MapFS{"picture": {Data: data}}, "picture")
+		epoch := cache.currentEpoch()
+		key, data := file.resolve(epoch)
+
+		cache.Clear()
+
+		_, ok := cache.loadWhole(key, data, imgFit(), epoch)
+		require.False(t, ok)
+		require.Zero(t, cache.Stats().Pending)
+	})
+
+	t.Run("zoom sizing restarts after refresh", func(t *testing.T) {
+		files := fstest.MapFS{"picture": {Data: []byte(`<svg width="4" height="4"></svg>`)}}
+		d := svg.Decoder()
+
+		var cache *ImageCache
+
+		change := sync.OnceFunc(func() {
+			files["picture"] = &fstest.MapFile{Data: []byte(`<svg width="1024" height="1"></svg>`)}
+
+			cache.Clear()
+		})
+
+		d.Animated = func([]byte) bool {
+			change()
+
+			return false
+		}
+		cache = NewImageCache(d)
+
+		ref := imageRef{kind: imageRefSource, source: newImageFile(files, "picture")}
+		target := imbuf.ImageFit{Fit: FitCover, BoxW: 4, BoxH: 4}
+		frame, _, _ := ref.drawFrame(&Context{images: cache}, target, true, true)
+		require.NotNil(t, frame)
+		require.Equal(t, 1024, frame.SrcX)
+		require.Equal(t, 2048, frame.X)
+	})
+
+	for _, mode := range []string{"known fit", "two clears", "failed replacement"} {
+		t.Run(mode, func(t *testing.T) {
+			cache := NewImageCache()
+			path := writeCachePNG(t, 8, 8)
+
+			if mode != "two clears" {
+				_, ok := cache.Info(path)
+				require.True(t, ok)
+			}
+
+			cache.Prefetch(path, imgFit())
+			cache.Clear()
+			require.NoError(t, os.Rename(writeCachePNG(t, 16, 16), path))
+
+			info, ok := cache.Info(path)
+			require.True(t, ok)
+			require.Equal(t, 16, info.Width)
+
+			want := 16
+
+			if mode == "failed replacement" {
+				require.NoError(t, os.Remove(path))
+
+				want = 8
+			}
+
+			cache.Prefetch(path, imgFit())
+			cache.Prefetch(path, imgFit())
+
+			if mode == "two clears" {
+				cache.Clear()
+			}
+
+			require.Equal(t, 2, cache.Poll())
+
+			frame, _ := cache.Scaled(path, imgFit())
+			require.NotNil(t, frame)
+			require.Equal(t, want, frame.SrcX)
+			require.Equal(t, 1, cache.Stats().Entries)
+			require.Equal(t, int64(frame.Size), cache.Stats().Bytes)
+			require.Zero(t, cache.Stats().Pending)
+		})
+	}
+
 	t.Run("replacement wins the same resolved fit", func(t *testing.T) {
 		cache := NewImageCache()
 		path := writeCachePNG(t, 8, 8)
@@ -950,6 +1038,28 @@ func (open imageOpen) Open(name string) (fs.File, error) {
 }
 
 func TestImageData_ImageSize(t *testing.T) {
+	t.Run("retry truncated filesystem snapshot", func(t *testing.T) {
+		data, err := os.ReadFile(writeCachePNG(t, 9, 5))
+		require.NoError(t, err)
+
+		files := fstest.MapFS{"picture": {Data: data[:8]}}
+		n := newTestImageWidget()
+		ctx := NewContext(n)
+
+		defer ctx.Free()
+
+		n.SetImageSourceFS(files, "picture", FitContain)
+
+		_, _, ok := n.ImageSize()
+		require.False(t, ok)
+
+		files["picture"] = &fstest.MapFile{Data: data}
+
+		w, _, ok := n.ImageSize()
+		require.True(t, ok)
+		require.Equal(t, 9, w)
+	})
+
 	old, err := os.ReadFile(writeGIF(t))
 	require.NoError(t, err)
 
@@ -1193,6 +1303,36 @@ func TestImageCache_Scaled(t *testing.T) {
 }
 
 func TestImageCache_Poll(t *testing.T) {
+	t.Run("explicit GIF frame probes once", func(t *testing.T) {
+		d := gifcodec.Decoder()
+		probe := d.Probe
+		calls := 0
+
+		d.Probe = func(data []byte) (imbuf.ImageInfo, bool) {
+			calls++
+
+			return probe(data)
+		}
+
+		cache := NewImageCache(d)
+		path := writeGIF(t)
+		fit := imgFit()
+
+		fit.Frame = 2
+		cache.Get(path, fit)
+		require.Equal(t, 1, cache.Poll())
+
+		info, ok := cache.Info(path)
+		require.True(t, ok)
+		require.Equal(t, 2, info.Frames)
+		require.Equal(t, 1, calls)
+
+		frame := cache.Get(path, fit)
+		require.NotNil(t, frame)
+		require.Equal(t, 1, frame.Frames)
+		require.Equal(t, uint32(0xff0000ff), frame.Rect[0])
+	})
+
 	t.Run("resolved request keeps the first published pixels", func(t *testing.T) {
 		cache := NewImageCache()
 		path := writeCachePNG(t, 8, 8)

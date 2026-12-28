@@ -194,7 +194,7 @@ func (c *ImageCache) resetSources() {
 func (c *ImageCache) loadWhole(src string, data []byte, want imbuf.ImageFit, epoch imageEpoch) (*imbuf.ImBuf, bool) {
 	c.mu.Lock()
 
-	if epoch.lifetime != nil && epoch.lifetime != c.epoch.lifetime {
+	if epoch.lifetime != nil && epoch != c.epoch {
 		c.mu.Unlock()
 
 		return nil, false
