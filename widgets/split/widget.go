@@ -345,8 +345,13 @@ func (w *Split) updateDivider() {
 		return
 	}
 
-	if w.grip != nil {
-		w.dynamic.Remove(w.grip)
+	if grip := w.grip; grip != nil {
+		// Returning a borrowed divider clears its grab before Detach.
+		grip.Cancel()
+
+		if !w.Resizable && w.grip == grip {
+			w.dynamic.Remove(grip)
+		}
 
 		return
 	}
