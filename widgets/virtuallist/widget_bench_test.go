@@ -46,10 +46,11 @@ func BenchmarkVirtualList_Arrange(b *testing.B) {
 				for b.Loop() {
 					if step > 0 {
 						v.ScrollToItem(first)
-						rasm.Arrange(v, 0, 0, 200, 100, rd)
 
 						first = step - first
 					}
+
+					rasm.Arrange(v, 0, 0, 200, 100, rd)
 
 					for i := range v.ChildCount() {
 						if v.Child(i) != nil {
