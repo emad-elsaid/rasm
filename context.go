@@ -1833,10 +1833,11 @@ func (ctx *Context) mountNodes(n *Base, pending []*anim.Player) []*anim.Player {
 		if c.remaining > 0 {
 			c.wakeAt = ctx.Now().Add(c.remaining)
 			c.remaining = 0
-		} else if !c.wakeAt.IsZero() && ctx.virtualTime() {
+		} else if !c.wakeAt.IsZero() && !c.virtual && ctx.virtualTime() {
 			c.wakeAt = ctx.Now().Add(max(time.Until(c.wakeAt), 0))
 		}
 
+		c.virtual = ctx.virtualTime()
 		ctx.trackFrame(n)
 	}
 
@@ -1852,17 +1853,10 @@ func (ctx *Context) mountNodes(n *Base, pending []*anim.Player) []*anim.Player {
 		n.detached = nil
 	}
 
-	if n.Has(CapBorrowedBody) {
-		// Moving a borrower can evict its body's wake from the old minimum.
-		for _, child := range n.Kids {
-			walkFrames(child, func(listener *Base) { ctx.trackFrame(listener) })
-		}
-
-		return pending
-	}
-
 	for _, child := range n.Kids {
-		pending = ctx.mountNodes(child, pending)
+		if child.Parent == n {
+			pending = ctx.mountNodes(child, pending)
+		}
 	}
 
 	return pending
@@ -2044,7 +2038,7 @@ func (ctx *Context) pauseVirtualFrames(n *Base) {
 
 	now := ctx.Now()
 
-	walkFrames(n, func(listener *Base) {
+	walkFrames(n, nil, func(listener *Base) {
 		c := listener.frame
 		if c.wakeAt.IsZero() {
 			return
@@ -2056,7 +2050,7 @@ func (ctx *Context) pauseVirtualFrames(n *Base) {
 	})
 }
 
-func walkFrames(n *Base, visit func(*Base)) {
+func walkFrames(n *Base, popups *PopupStack, visit func(*Base)) {
 	if n == nil {
 		return
 	}
@@ -2065,12 +2059,15 @@ func walkFrames(n *Base, visit func(*Base)) {
 		visit(n)
 	}
 
-	if n.Has(CapBorrowedBody) {
+	// Only the frame snapshot visits an open popup's borrowed body through its owner.
+	if popups != nil && n.Has(CapBorrowedBody) && popups.Index(n) >= 0 {
 		return
 	}
 
 	for _, child := range n.Kids {
-		walkFrames(child, visit)
+		if child.Parent == n || popups != nil && child.Parent.Has(CapBorrowedBody) && popups.Index(child.Parent) >= 0 {
+			walkFrames(child, popups, visit)
+		}
 	}
 }
 
@@ -2102,6 +2099,7 @@ func (ctx *Context) rebaseDeadlines(from, to time.Time) {
 	for _, n := range ctx.frameNodes() {
 		if due := n.frame.wakeAt; !due.IsZero() && n.Ctx() == ctx {
 			n.frame.wakeAt = to.Add(max(due.Sub(from), 0))
+			n.frame.virtual = ctx.virtualTime()
 		}
 	}
 }
@@ -2192,13 +2190,13 @@ func (ctx *Context) frameNodes() []*Base {
 	var nodes []*Base
 
 	collect := func(n *Base) { nodes = append(nodes, n) }
-	walkFrames(ctx.Root, collect)
-	walkFrames(ctx.Header(), collect)
-	walkFrames(ctx.touch.layer, collect)
-	walkFrames(ctx.HoverLayer(), collect)
+	walkFrames(ctx.Root, &ctx.Popups, collect)
+	walkFrames(ctx.Header(), &ctx.Popups, collect)
+	walkFrames(ctx.touch.layer, &ctx.Popups, collect)
+	walkFrames(ctx.HoverLayer(), &ctx.Popups, collect)
 
 	for _, popup := range ctx.Popups.items {
-		walkFrames(popup, collect)
+		walkFrames(popup, &ctx.Popups, collect)
 	}
 
 	ctx.hasFrameListeners = len(nodes) > 0

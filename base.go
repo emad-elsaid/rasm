@@ -664,6 +664,7 @@ func (n *Base) RequestFrame(delay time.Duration) {
 	}
 
 	c.wakeAt = due
+	c.virtual = ctx != nil && ctx.virtualTime()
 
 	if ctx != nil && ctx.trackFrame(n) {
 		ctx.armTimer()

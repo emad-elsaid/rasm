@@ -82,6 +82,7 @@ func TestContext_SetHost(t *testing.T) {
 		popup.Kids = []*Base{body}
 		body.Parent = popup
 		ctx.Popups.Open(popup, owner, nil)
+		require.Equal(t, []*Base{child, sibling}, ctx.frameNodes())
 
 		host := &virtualTimerHost{now: time.Unix(7200, 0)}
 		ctx.SetHost(host)
@@ -1211,6 +1212,24 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 		require.Equal(t, ctx.Now().Add(time.Hour), ctx.nextFrameWake())
 		ctx.refreshFrameWake()
 		require.Equal(t, ctx.Now().Add(time.Hour), ctx.nextFrameWake())
+
+		dst := NewContext(newTestStack())
+		defer dst.Free()
+
+		host := &virtualTimerHost{now: time.Unix(7200, 0)}
+		dst.SetHost(host)
+		require.True(t, dst.Root.Add(panel))
+		require.Zero(t, ctx.nextFrameWake())
+		require.Len(t, host.timers, 1)
+		require.Equal(t, time.Hour, host.timers[0].delay)
+
+		dst.refreshFrameWake()
+		require.Equal(t, host.now.Add(time.Hour), dst.nextFrameWake())
+
+		host.now = host.now.Add(time.Hour)
+		host.timers[0].fire()
+		require.True(t, child.frame.wantFrame)
+		require.Zero(t, dst.nextFrameWake())
 	})
 
 	t.Run("move between virtual clocks", func(t *testing.T) {

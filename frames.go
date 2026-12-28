@@ -13,6 +13,7 @@ type Framer interface {
 
 type frameState struct {
 	wantFrame    bool
+	virtual      bool
 	wakeAt       time.Time
 	remaining    time.Duration
 	lastW, lastH int
