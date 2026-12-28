@@ -65,8 +65,12 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 
 	ctx.dropHover(true)
 
-	if ctx.WinW > 0 {
+	if !ctx.closed && ctx.WinW > 0 {
 		PopupPlace(popup, ctx.WinW, ctx.WinH)
+	}
+
+	if ctx.closed {
+		return
 	}
 
 	popup.Invalidate()
@@ -144,7 +148,13 @@ func (s *PopupStack) validateOpen(popup, owner *Base) (*Base, bool) {
 		return nil, false
 	}
 
+	ctx := s.ctx
 	body := provider.BorrowedBody(owner)
+
+	if ctx.closed || owner.Ctx() != ctx {
+		return nil, false
+	}
+
 	if body == nil || body.parent != owner || body.Detaching() || body.freed {
 		return nil, false
 	}

@@ -62,9 +62,16 @@ func (h *virtualTimerHost) UIClock() time.Time {
 	return h.now
 }
 
-type borrowedPanel struct{ Base }
+type borrowedPanel struct {
+	Base
+	onBorrow func()
+}
 
-func (*borrowedPanel) BorrowedBody(anchor *Base) *Base {
+func (p *borrowedPanel) BorrowedBody(anchor *Base) *Base {
+	if p.onBorrow != nil {
+		p.onBorrow()
+	}
+
 	return anchor.ChildBase(0)
 }
 
@@ -501,6 +508,56 @@ func TestContext_HitAt(t *testing.T) {
 	require.Equal(t, b, ctx.HitAt(20, 15))
 }
 
+type forwardingProbe struct {
+	Base
+	forward func() *Base
+}
+
+func (n *forwardingProbe) ForwardEvent(EventKind) *Base {
+	return n.forward()
+}
+
+func TestContext_Deliver(t *testing.T) {
+	for _, closer := range []string{"forwarder", "target", "click action"} {
+		t.Run("remount from "+closer, func(t *testing.T) {
+			var click ClickAction
+
+			target := InitBase(&Base{}, &click)
+			probe := &forwardingProbe{}
+			source := InitBase(probe)
+			root := newTestStack(source, target)
+			ctx := NewContext(root)
+			t.Cleanup(ctx.Free)
+
+			remount := func() {
+				ctx.Free()
+				t.Cleanup(NewContext(root).Free)
+			}
+
+			if closer == "click action" {
+				click = remount
+			}
+
+			probe.forward = func() *Base {
+				if closer == "forwarder" {
+					remount()
+				}
+
+				return target
+			}
+			target.On = func(Event) {
+				require.Equal(t, "target", closer)
+				require.Same(t, ctx, target.Ctx())
+				remount()
+			}
+			source.On = func(Event) { t.Fatal("stale event reached source") }
+
+			ctx.Deliver(source, ClickEvent{N: source})
+			require.NotSame(t, ctx, source.Ctx())
+		})
+	}
+}
+
 func TestContext_Emit(t *testing.T) {
 	t.Run("NodeOnReceivesTypedChange", func(t *testing.T) {
 		ctx, n := eventRig()
@@ -579,7 +636,110 @@ func TestContext_Emit(t *testing.T) {
 	})
 }
 
-func TestContext_Free(t *testing.T) {
+func TestContext_Bind(t *testing.T) {
+	for _, action := range []string{"bind", "unbind"} {
+		t.Run(action+" racing close", func(t *testing.T) {
+			ctx := NewContext(nil)
+			unbind := ctx.Bind("ctrl+k", new(int))
+			done := make(chan struct{})
+
+			go func() {
+				defer close(done)
+
+				if action == "bind" {
+					unbind = ctx.Bind("ctrl+s", new(int))
+				} else {
+					unbind()
+				}
+			}()
+
+			ctx.Free()
+			<-done
+			require.Nil(t, ctx.keys)
+			unbind()
+		})
+	}
+}
+
+func TestContext_OnFree(t *testing.T) {
+	ctx := NewContext(nil)
+	done := make(chan struct{})
+
+	var calls []string
+
+	ctx.OnFree(func() {
+		calls = append(calls, "first")
+
+		ctx.OnFree(func() { t.Fatal("registered during cleanup") })
+	})
+
+	go func() {
+		defer close(done)
+
+		ctx.OnFree(func() { calls = append(calls, "second") })
+	}()
+
+	ctx.Free()
+	<-done
+	ctx.Free()
+	require.Nil(t, ctx.cleanup)
+	require.Contains(t, [][]string{{"first"}, {"first", "second"}}, calls)
+}
+
+type redrawProbe struct {
+	stackFixture
+	invalidate func()
+}
+
+func (w *redrawProbe) InvalidateContent() {
+	w.invalidate()
+}
+
+type closingViewport struct{ stackFixture }
+
+func (*closingViewport) DrawTree(*Renderer) {}
+
+func (w *closingViewport) ViewportDamage() image.Rectangle {
+	w.Ctx().Free()
+
+	return NodeRect(w)
+}
+
+func TestBase_RedrawTree(t *testing.T) {
+	for _, scope := range []string{"widget", "window"} {
+		t.Run(scope+" redraw remounts tree", func(t *testing.T) {
+			root := &redrawProbe{}
+			InitBase(root, root.Component())
+
+			visits := 0
+
+			require.True(t, root.Add(InitBase(&redrawProbe{invalidate: func() { visits++ }})))
+
+			ctx := NewContext(root)
+
+			root.invalidate = func() {
+				ctx.Free()
+
+				next := NewContext(root)
+				t.Cleanup(next.Free)
+
+				next.LayoutDirty = false
+			}
+
+			if scope == "widget" {
+				root.Redraw()
+			} else {
+				ctx.Redraw()
+			}
+
+			require.True(t, ctx.closed)
+			require.False(t, root.Ctx().LayoutDirty)
+			require.Zero(t, visits)
+		})
+	}
+}
+
+func TestContext_PauseVirtualFrames(t *testing.T) {
 	for _, name := range []string{"root", "header", "modal", "borrowed modal"} {
 		t.Run("reuse virtual "+name, func(t *testing.T) {
 			child := InitBase(new(timerWidget))
@@ -592,6 +752,7 @@ func TestContext_Free(t *testing.T) {
 				src = NewContext(nil)
 				src.SetHeader(tree)
 			case "modal", "borrowed modal":
+				child.Retained = true
 				src = NewContext(newTestStack())
 				src.BeginModal(tree)
 			default:
@@ -627,6 +788,247 @@ func TestContext_Free(t *testing.T) {
 			require.Equal(t, 59*time.Minute, host.timers[0].delay)
 		})
 	}
+}
+
+func TestContext_Free(t *testing.T) {
+	t.Run("font callback closes during frame setup", func(t *testing.T) {
+		ctx := NewContext(newTestStack())
+		r := gpu.NewRaster(100, 40)
+		sink := &gpu.FuncSink{MeasureTextFunc: func(string, int, float32, string) (float32, bool) {
+			return 42, true
+		}}
+		r.AttachSink(sink)
+
+		sink.FontFunc = func(string, int) { ctx.Free() }
+
+		regions, err := ctx.Render(r, 100, 40, true)
+		require.NoError(t, err)
+		require.Zero(t, regions)
+		require.True(t, ctx.closed)
+		require.Nil(t, ctx.RD.currentFrame())
+		require.False(t, ctx.RD.UsesBackendMetrics())
+		require.Nil(t, ctx.RD.TextMetricsID())
+	})
+
+	t.Run("release backend text metrics", func(t *testing.T) {
+		ctx := NewContext(newTestStack())
+		r := gpu.NewRaster(100, 40)
+		r.AttachSink(&gpu.FuncSink{MeasureTextFunc: func(string, int, float32, string) (float32, bool) {
+			return 42, true
+		}})
+
+		_, err := ctx.Render(r, 100, 40, true)
+		require.NoError(t, err)
+		require.True(t, ctx.RD.UsesBackendMetrics())
+		require.Same(t, r.TextMetricsID(), ctx.RD.TextMetricsID())
+
+		ctx.Free()
+		require.False(t, ctx.RD.UsesBackendMetrics())
+		require.Nil(t, ctx.RD.TextMetricsID())
+	})
+
+	t.Run("viewport damage closes before clipped child", func(t *testing.T) {
+		view := &closingViewport{}
+		InitBase(view, view.Component())
+
+		child := InitBase(&Base{})
+		child.SetGeometry(Geom{HasClip: true, Clip: Pixels(0, 0, 10, 10)})
+		require.True(t, view.Add(child))
+
+		ctx := NewContext(view)
+		ctx.Configure(100, 100)
+		ctx.Layout()
+		require.True(t, ctx.closed)
+		require.Nil(t, ctx.clips)
+	})
+
+	for _, kind := range []string{"hover", "modal"} {
+		t.Run("close while mounting "+kind, func(t *testing.T) {
+			layer := &hoverFixture{}
+			InitBase(layer)
+
+			freed := 0
+
+			layer.free = func() { freed++ }
+
+			root := InitBase(&hoverProviderFixture{layer: layer})
+
+			root.Meta.Flags = ClsInteractive
+			root.W, root.H = 40, 40
+
+			ctx := NewContext(root)
+
+			var x int
+
+			v := anim.DefaultMotionVars()
+
+			v.Events = anim.EvMotionInterrupt
+			v.On = func(*anim.Motion, int) {
+				ctx.Free()
+				t.Cleanup(NewContext(root).Free)
+			}
+			anim.Value(&x).To(1).Options(v).Play(ctx.Playback).Release()
+			anim.Value(&x).To(2).Play(layer.AnimationPlayer()).Release()
+
+			if kind == "hover" {
+				ctx.Motion(20, 20, 0)
+			} else {
+				ctx.BeginModal(layer)
+			}
+
+			require.True(t, ctx.closed)
+			require.Zero(t, layer.placed)
+			require.Nil(t, ctx.Modal)
+			require.Nil(t, ctx.HoverLayer())
+			require.Nil(t, layer.Parent())
+			require.Equal(t, 1, freed)
+		})
+	}
+
+	t.Run("shortcut registered during cleanup", func(t *testing.T) {
+		ctx := NewContext(newTestStack())
+
+		var unbind func()
+
+		ctx.OnFree(func() { unbind = ctx.Bind("ctrl+k", ctx.Root) })
+		ctx.Free()
+		require.Empty(t, ctx.keys)
+		unbind()
+	})
+
+	t.Run("popup replacement closes context", func(t *testing.T) {
+		root := newTestStack()
+		ctx := NewContext(root)
+		old := InitBase(&freeFixture{free: func() {
+			ctx.Free()
+			t.Cleanup(NewContext(root).Free)
+		}})
+		ctx.Popups.Open(old, root, nil)
+
+		replacement := InitBase(&Base{})
+		ctx.Popups.Open(replacement, root, nil)
+		require.True(t, ctx.closed)
+		require.Zero(t, ctx.Popups.Len())
+		require.Nil(t, replacement.Parent())
+	})
+
+	for _, action := range []string{"close", "remove"} {
+		t.Run(action+" during configure", func(t *testing.T) {
+			root, child := newTestStack(), InitBase(&Base{})
+			root.Add(child)
+
+			ctx := NewContext(root)
+
+			defer ctx.Free()
+
+			Bind(ctx)
+			root.SetEvents(true)
+			child.SetEvents(true)
+
+			root.On = func(e Event) {
+				if _, ok := e.(ConfigureEvent); !ok {
+					return
+				}
+
+				next := &root.Base
+
+				if action == "close" {
+					ctx.Free()
+				} else {
+					root.Remove(child)
+
+					next = child
+				}
+
+				mounted := NewContext(next)
+				Bind(mounted)
+				t.Cleanup(mounted.Free)
+			}
+			child.On = func(e Event) {
+				if _, ok := e.(ConfigureEvent); ok {
+					t.Fatal("stale configure after remount")
+				}
+			}
+
+			Arrange(root, 0, 0, 80, 40, ctx.RD)
+			Arrange(child, 0, 0, 40, 20, ctx.RD)
+			ctx.Key("", "Escape", 0)
+			require.NotSame(t, ctx, child.Ctx())
+		})
+	}
+
+	t.Run("event dispatch stays disabled", func(t *testing.T) {
+		ctx := NewContext(nil)
+		check := func() {
+			Bind(ctx)
+
+			called := false
+			handled := ctx.Deliver(nil, CallEvent{Fn: func() { called = true }})
+
+			require.False(t, called)
+			require.False(t, handled)
+			require.False(t, ctx.EventsEnabled())
+		}
+		ctx.OnFree(check)
+		ctx.Free()
+		check()
+	})
+
+	t.Run("root grab with active modal", func(t *testing.T) {
+		root := InitBase(&pressFixture{})
+
+		root.Meta.Flags = ClsInteractive
+		root.W, root.H = 40, 40
+
+		ctx := NewContext(root)
+		ctx.Press(20, 20, 0)
+		require.Same(t, root, ctx.Grab)
+
+		freed := 0
+		tool := InitBase(&freeFixture{free: func() { freed++ }})
+		ctx.BeginModal(tool)
+		require.Same(t, root, tool.Parent())
+
+		ctx.Free()
+		ctx.Free()
+		require.Equal(t, 1, freed)
+		require.Nil(t, tool.Parent())
+		require.Nil(t, ctx.Grab)
+	})
+
+	t.Run("reentrant cleanup sees mounted trees once", func(t *testing.T) {
+		root, header := newTestStack(), newTestStack()
+		ctx := NewContext(root)
+		ctx.SetHeader(header)
+
+		var calls []string
+
+		require.True(t, ctx.SetA11yHooks(a11y.Hooks{
+			NodeFree: func(a11y.Source) { t.Fatal("destroyed borrowed tree") },
+			CtxFree: func(a11y.Context) {
+				calls = append(calls, "accessibility")
+
+				require.Same(t, ctx, header.Ctx())
+
+				if len(calls) == 1 {
+					ctx.Free()
+				}
+			},
+			Forget:  func(a11y.Context, a11y.Source) {},
+			Publish: func(a11y.Context, string) {},
+		}))
+		ctx.OnFree(func() {
+			calls = append(calls, "cleanup")
+
+			require.Same(t, ctx, root.Ctx())
+			ctx.Free()
+		})
+		ctx.Free()
+		ctx.Free()
+		require.Equal(t, []string{"accessibility", "cleanup"}, calls)
+		require.Nil(t, root.Ctx())
+		require.Nil(t, header.Ctx())
+	})
 
 	t.Run("ContextFreeForgetsImageWaiters", func(t *testing.T) {
 		ctx := NewContext(newTestStack())
@@ -735,7 +1137,102 @@ func TestDamageMargin(t *testing.T) {
 		int(float32(DefaultTheme().MenuShadowWidth)*float32(1))+6)
 }
 
+type remountEditor struct {
+	propFixture
+	overlay Widget
+	finish  func()
+}
+
+func (w *remountEditor) TouchOverlay() Widget {
+	return w.overlay
+}
+
+func (w *remountEditor) FinishEdit(bool) {
+	w.finish()
+}
+
 func TestContext_EndEdit(t *testing.T) {
+	for _, during := range []string{"overlay destruction", "finish edit"} {
+		t.Run("detach during "+during, func(t *testing.T) {
+			field := &remountEditor{}
+			InitBase(field, field.Component())
+
+			root := newTestStack(field)
+			ctx := NewContext(root)
+			require.True(t, ctx.TakeFocus(field))
+
+			field.Edit = &text.Editor{}
+			field.finish = func() { root.Remove(field) }
+
+			if during == "overlay destruction" {
+				finished := false
+
+				field.finish = func() {
+					require.Same(t, ctx, field.Ctx())
+					require.False(t, finished)
+
+					finished = true
+				}
+				field.overlay = InitBase(&freeFixture{free: func() {
+					require.True(t, finished)
+					root.Remove(field)
+				}})
+
+				require.True(t, ctx.ShowTouchOverlay())
+			}
+
+			ctx.Free()
+			require.Nil(t, field.Parent())
+			require.Nil(t, field.ActiveEdit())
+		})
+
+		t.Run("remount during "+during, func(t *testing.T) {
+			field := &remountEditor{}
+			InitBase(field, field.Component())
+
+			root := newTestStack(field)
+			ctx := NewContext(root)
+			require.True(t, ctx.TakeFocus(field))
+
+			edit := &text.Editor{}
+			remount := func() {
+				root.Remove(field)
+
+				next := NewContext(field)
+				t.Cleanup(next.Free)
+				require.True(t, next.TakeFocus(field))
+
+				field.Edit = edit
+			}
+
+			field.finish = remount
+
+			if during == "overlay destruction" {
+				finished := false
+
+				field.finish = func() {
+					require.Same(t, ctx, field.Ctx())
+					require.False(t, finished)
+
+					finished = true
+				}
+				field.overlay = InitBase(&freeFixture{free: func() {
+					require.True(t, finished)
+					remount()
+				}})
+
+				require.True(t, ctx.ShowTouchOverlay())
+			}
+
+			ctx.Free()
+
+			field.finish = func() {}
+
+			require.Same(t, &field.Base, field.Ctx().Focus)
+			require.Same(t, edit, field.Edit)
+		})
+	}
+
 	root := newTestStack()
 	ctx := NewContext(root)
 	n := newPropFixture()
@@ -749,7 +1246,155 @@ func TestContext_EndEdit(t *testing.T) {
 	require.Nil(t, n.Edit)
 }
 
+type closingFrame struct{ Base }
+
+func (n *closingFrame) Frame() {
+	n.Ctx().Free()
+}
+
+type modalFrame struct{ touchTestClass }
+
+func (n *modalFrame) Frame() {
+	n.Ctx().BeginModal(InitBase(&Base{}))
+}
+
+type closingDraw struct {
+	Base
+	Container
+	draw func()
+}
+
+func (n *closingDraw) Draw(*Renderer) {
+	if n.draw != nil {
+		n.draw()
+	}
+}
+
 func TestContext_RenderFrame(t *testing.T) {
+	t.Run("blocked touch overlay closes before paint", func(t *testing.T) {
+		root := &modalFrame{}
+		ctx := NewContext(InitBase(root))
+
+		root.overlay = InitBase(&freeFixture{free: ctx.Free})
+		require.True(t, ctx.TakeFocus(root))
+		require.True(t, ctx.ShowTouchOverlay())
+
+		r := gpu.NewRaster(100, 40)
+		begins := 0
+
+		r.AttachSink(&gpu.FuncSink{BeginFrameFunc: func(int, int) { begins++ }})
+
+		regions, err := ctx.Render(r, 100, 40, true)
+		require.NoError(t, err)
+		require.True(t, ctx.closed)
+		require.Zero(t, regions)
+		require.Nil(t, cached[ImageCache](&ctx.local))
+		require.Zero(t, begins)
+	})
+
+	t.Run("remount during draw skips children and siblings", func(t *testing.T) {
+		root := newTestStack()
+		ctx := NewContext(root)
+
+		var draws []string
+
+		first := &closingDraw{draw: func() {
+			draws = append(draws, "first")
+
+			ctx.Free()
+			t.Cleanup(NewContext(root).Free)
+		}}
+		InitBase(first, first.Component())
+		first.Add(InitBase(&closingDraw{draw: func() { draws = append(draws, "child") }}))
+		root.Add(first)
+		root.Add(InitBase(&closingDraw{draw: func() { draws = append(draws, "sibling") }}))
+
+		_, err := ctx.Render(gpu.NewRaster(100, 40), 100, 40, true)
+		require.NoError(t, err)
+		require.Equal(t, []string{"first"}, draws)
+	})
+
+	t.Run("close during first dirty region", func(t *testing.T) {
+		root := &closingDraw{}
+		ctx := NewContext(InitBase(root))
+		r := gpu.NewRaster(100, 40)
+		ends := 0
+
+		r.AttachSink(&gpu.FuncSink{EndFrameFunc: func() error {
+			ends++
+
+			return nil
+		}})
+
+		_, err := ctx.Render(r, 100, 40, true)
+		require.NoError(t, err)
+
+		root.draw = ctx.Free
+
+		ctx.DirtyRect(Pixels(0, 0, 10, 10))
+		ctx.DirtyRect(Pixels(80, 0, 10, 10))
+
+		regions, err := ctx.Render(r, 100, 40, false)
+		require.NoError(t, err)
+		require.True(t, ctx.closed)
+		require.Equal(t, 2, ends)
+		require.Nil(t, cached[ImageCache](&ctx.local))
+		require.Zero(t, regions)
+	})
+
+	t.Run("close when sink begins", func(t *testing.T) {
+		ctx := NewContext(nil)
+		r := gpu.NewRaster(32, 24)
+
+		var calls []string
+
+		r.AttachSink(&gpu.FuncSink{
+			BeginFrameFunc: func(int, int) {
+				calls = append(calls, "begin")
+
+				ctx.Free()
+			},
+			EndFrameFunc: func() error {
+				calls = append(calls, "end")
+
+				return nil
+			},
+		})
+
+		regions, err := ctx.Render(r, 32, 24, true)
+		require.NoError(t, err)
+		require.Equal(t, []string{"begin", "end"}, calls)
+		require.Nil(t, cached[ImageCache](&ctx.local))
+		require.Nil(t, ctx.RD.lastFrame)
+		require.Zero(t, regions)
+	})
+
+	t.Run("close during submission", func(t *testing.T) {
+		ctx := NewContext(nil)
+		r := gpu.NewRaster(32, 24)
+		r.AttachSink(&gpu.FuncSink{EndFrameFunc: func() error {
+			ctx.Free()
+
+			return nil
+		}})
+
+		_, err := ctx.Render(r, 32, 24, true)
+		require.NoError(t, err)
+		require.Nil(t, cached[ImageCache](&ctx.local))
+		require.Nil(t, ctx.RD.lastFrame)
+	})
+
+	t.Run("close from frame callback", func(t *testing.T) {
+		root := InitBase(&closingFrame{})
+		ctx := NewContext(root)
+		regions, err := ctx.Render(gpu.NewRaster(32, 24), 32, 24, true)
+		require.NoError(t, err)
+		require.Nil(t, root.Ctx())
+		require.Nil(t, ctx.RD.lastFrame)
+		require.Nil(t, cached[ImageCache](&ctx.local))
+		require.Zero(t, regions)
+	})
+
 	t.Run("ThemeStableWithinFrame", func(t *testing.T) {
 		ctx := NewContext(nil)
 
@@ -1007,6 +1652,25 @@ func TestContext_SetAnimations(t *testing.T) {
 }
 
 func TestContext_SetA11yHooks(t *testing.T) {
+	t.Run("installation racing close is released or rejected", func(t *testing.T) {
+		ctx := NewContext(nil)
+		freed := false
+		hooks := a11y.Hooks{
+			NodeFree: func(a11y.Source) {},
+			CtxFree:  func(a11y.Context) { freed = true },
+			Forget:   func(a11y.Context, a11y.Source) {},
+			Publish:  func(a11y.Context, string) {},
+		}
+		installed := make(chan bool)
+
+		go func() { installed <- ctx.SetA11yHooks(hooks) }()
+
+		ctx.Free()
+		require.Equal(t, <-installed, freed)
+		require.False(t, ctx.SetA11yHooks(hooks))
+		require.Nil(t, ctx.a11yHooks.Load())
+	})
+
 	t.Run("RecursiveFreeUsesOwningHooks", func(t *testing.T) {
 		child := newTestStack()
 		root := newTestStack(child)

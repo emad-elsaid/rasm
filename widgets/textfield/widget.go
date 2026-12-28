@@ -111,11 +111,9 @@ func (w *TextField) SetTextValue(s string) {
 
 // SetValueString synchronizes the active buffer and notifies listeners on change.
 func (w *TextField) SetValueString(s string) {
-	if w.Text == s {
+	if w.Text == s || !w.prepareChange() {
 		return
 	}
-
-	rasm.RecordUndo(w, rasm.UndoText)
 
 	w.Text = s
 	if w.Edit != nil {
@@ -150,7 +148,9 @@ func (w *TextField) ToText() (string, bool) {
 // FromText commits text without replacing the editor's undo history.
 func (w *TextField) FromText(s string) bool {
 	if w.Text != s {
-		rasm.RecordUndo(w, rasm.UndoText)
+		if !w.prepareChange() {
+			return false
+		}
 
 		w.Text = s
 		rasm.Changed(w)
@@ -505,6 +505,13 @@ func (w *TextField) SetMask(s string) {
 // SetLive controls whether text edits emit changes before confirmation.
 func (w *TextField) SetLive(on bool) {
 	w.UpdateStyle(&w.Live, on, false)
+}
+
+func (w *TextField) prepareChange() bool {
+	ctx := w.Ctx()
+	rasm.RecordUndo(w, rasm.UndoText)
+
+	return w.Ctx() == ctx
 }
 
 func handleKey(ctx *rasm.Context, edit *text.Editor, e *input.Event) int {

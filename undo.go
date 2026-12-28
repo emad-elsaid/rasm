@@ -62,7 +62,13 @@ func StoreScalar(owner *Base, dst *float64, value float64, notify, noUndo bool) 
 	}
 
 	if notify && !noUndo {
+		ctx := owner.Ctx()
+
 		RecordUndo(owner, UndoNumber)
+
+		if ctx != nil && ctx.closed || owner.Ctx() != ctx {
+			return
+		}
 	}
 
 	*dst = value
@@ -110,7 +116,7 @@ func recordEdit(u undoEntry) {
 	n, kind := u.node, u.kind
 	ctx := n.Ctx()
 
-	if ctx == nil || ctx.History.inInput == 0 || ctx.History.applying {
+	if ctx == nil || ctx.closed || ctx.History.inInput == 0 || ctx.History.applying {
 		return
 	}
 
@@ -126,6 +132,10 @@ func recordEdit(u undoEntry) {
 
 	u.interaction = ctx.History.interaction
 	if u.numbers == nil && !undoCapture(&u, 0) {
+		return
+	}
+
+	if ctx.closed || n.Ctx() != ctx {
 		return
 	}
 
@@ -172,9 +182,15 @@ func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
 
 func undoCapture(u *undoEntry, slot int) bool {
 	if owner, ok := u.node.logicalParent().Widget().(childHistory); ok && (u.kind == UndoNumber || u.kind == UndoText) {
+		ctx := u.node.Ctx()
+
 		u.restore[slot] = owner.ChildUndo(u.node)
 		if u.restore[slot] != nil {
 			return true
+		}
+
+		if ctx == nil || ctx.closed || u.node.Ctx() != ctx {
+			return false
 		}
 	}
 
@@ -252,8 +268,13 @@ func undoApply(u *undoEntry, slot int) {
 		}
 
 		if n.Has(CapMultilineInput) {
+			ctx := n.Ctx()
+
 			field.SetTextValue(u.t[slot])
-			Emit(n, EvChange, nil, 0, 0)
+
+			if ctx != nil && !ctx.closed && n.Ctx() == ctx {
+				ctx.Emit(n, EvChange, nil, 0, 0)
+			}
 		} else {
 			field.SetValueString(u.t[slot])
 		}
