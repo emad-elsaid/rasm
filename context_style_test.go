@@ -106,6 +106,48 @@ func (p *popupProbe) Draw(*rasm.Renderer) {
 }
 
 func TestPopupStack_CloseAfter(t *testing.T) {
+	t.Run("partial repaint keeps damage from child dismissal", func(t *testing.T) {
+		ctx := rasm.NewContext(newDot())
+		t.Cleanup(ctx.Free)
+
+		r := gpu.NewRaster(64, 48)
+		outer, inner := &popupProbe{}, &popupProbe{}
+		rasm.InitBase(outer)
+		rasm.InitBase(inner)
+		ctx.Popups.Open(outer, ctx.Root, nil)
+		ctx.Popups.Open(inner, outer, outer)
+
+		inner.draw = func() {
+			rasm.RendererOf(inner).Fill(0, 0, 64, 48, [4]uint8{0, 255, 0, 255})
+		}
+
+		_, err := ctx.Render(r, 64, 48, true)
+		require.NoError(t, err)
+
+		const outside = 40*64 + 50
+
+		childPixel := r.Pixels()[outside]
+
+		outer.draw = func() {
+			outer.draw = nil
+
+			ctx.Popups.CloseAfter(outer)
+		}
+
+		ctx.DirtyRect(rasm.Pixels(0, 0, 8, 8))
+
+		_, err = ctx.Render(r, 64, 48, false)
+		require.NoError(t, err)
+		require.Equal(t, 1, ctx.Popups.Len())
+		require.Equal(t, childPixel, r.Pixels()[outside])
+		require.NotEqual(t, childPixel, r.Pixels()[0])
+
+		_, err = ctx.Render(r, 64, 48, false)
+		require.NoError(t, err)
+		require.Equal(t, r.Pixels()[0], r.Pixels()[outside])
+		require.False(t, ctx.NeedsRender())
+	})
+
 	t.Run("close nested popup during damage request", func(t *testing.T) {
 		ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 		t.Cleanup(ctx.Free)

@@ -24,6 +24,7 @@ type Renderer struct {
 	Ctx      *Context     // the context drawing, for image waiters
 	Theme    *theme.Theme // this context's theme
 	painting *Base
+	full     bool
 	epoch    *LayoutEpoch
 	icons    icons.Cache
 
@@ -1008,8 +1009,8 @@ func (rd *Renderer) takeIdleClips(from *Renderer) {
 }
 
 func (rd *Renderer) currentFrame() *Renderer {
-	if n := len(rd.frameStack); n > 0 {
-		return rd.frameStack[n-1]
+	if rd != nil && len(rd.frameStack) > 0 {
+		return rd.frameStack[len(rd.frameStack)-1]
 	}
 
 	return nil

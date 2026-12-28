@@ -914,8 +914,14 @@ func (w *hitCounter) Hit(_, _ int) *rasm.Base {
 }
 
 func TestContext_PreservesFocus(t *testing.T) {
-	for _, action := range []string{"press", "context menu"} {
-		t.Run(action+" returns borrowed target at the same coordinates", func(t *testing.T) {
+	for _, tc := range []struct{ action, phase string }{
+		{"press", "Placement"},
+		{"context menu", "Placement"},
+		{"TakeFocus", "Placement"},
+		{"press", "OnChange"},
+		{"context menu", "OnChange"},
+	} {
+		t.Run(tc.action+" returns borrowed target during "+tc.phase, func(t *testing.T) {
 			editor := rasm.Init(&textfield.TextField{})
 			button := newCounterButton()
 			owner := rasm.Init(&column.Column{Content: []rasm.Widget{editor, button}})
@@ -939,31 +945,46 @@ func TestContext_PreservesFocus(t *testing.T) {
 			x, y := button.X+button.W/2, button.Y+button.H/2
 			require.Same(t, &button.Base, s.Ctx.HitAt(x, y))
 
-			parent.placement = func() *rasm.PopupPlacement {
-				s.Ctx.Popups.CloseAll()
+			if tc.phase == "OnChange" {
+				editor.OnChange = func(string) { s.Ctx.Popups.CloseAll() }
+			} else {
+				parent.placement = func() *rasm.PopupPlacement {
+					s.Ctx.Popups.CloseAll()
 
-				return nil
+					return nil
+				}
 			}
 
 			rasm.BindEvent(s.Ctx, rasm.BuiltinKind(rasm.EvContextClick), func(rasm.Event) {
 				button.clicks++
 			})
 
-			click := s.Press
-			if action == "context menu" {
-				click = s.Ctx.ContextMenu
+			switch tc.action {
+			case "TakeFocus":
+				require.False(t, s.Ctx.TakeFocus(button))
+			case "context menu":
+				require.Equal(t, 1, s.Ctx.ContextMenu(x, y, 0))
+			default:
+				require.Equal(t, 1, s.Press(x, y, 0))
 			}
 
-			require.Equal(t, 1, click(x, y, 0))
 			require.Same(t, &owner.Base, button.Parent())
 			require.Same(t, &button.Base, s.Ctx.HitAt(x, y))
-			require.Empty(t, editor.Text)
-			require.Same(t, &editor.Base, s.Focus())
-			require.Equal(t, "x", editor.Edit.Text)
 			require.Zero(t, button.clicks)
 			require.Nil(t, s.Ctx.Grab)
-		})
 
+			if tc.phase == "OnChange" {
+				require.Equal(t, "x", editor.Text)
+				require.Nil(t, s.Focus())
+			} else {
+				require.Empty(t, editor.Text)
+				require.Same(t, &editor.Base, s.Focus())
+				require.Equal(t, "x", editor.Edit.Text)
+			}
+		})
+	}
+
+	for _, action := range []string{"press", "context menu"} {
 		t.Run(action+" without popups", func(t *testing.T) {
 			root := &hitCounter{}
 			root.InitFor(root)

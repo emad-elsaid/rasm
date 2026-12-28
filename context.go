@@ -1795,7 +1795,13 @@ func (ctx *Context) CancelPress(mods int) {
 }
 
 func (ctx *Context) canFocus(n *Base) bool {
-	return ctx.canInteract(n) && !ctx.PreservesFocus(n) && ctx.canInteract(n)
+	if !ctx.canInteract(n) {
+		return false
+	}
+
+	inPopup := ctx.Popups.containing(n) != nil
+
+	return !ctx.PreservesFocus(n) && (!inPopup || ctx.Popups.containing(n) != nil) && ctx.canInteract(n)
 }
 
 func (ctx *Context) canInteract(n *Base) bool {
@@ -3021,7 +3027,7 @@ func (ctx *Context) preparePressFocus(target *Base, x, y, button int) bool {
 
 	ctx.EndEdit(true)
 
-	return ctx.Focus == nil && target == ctx.pressTarget(x, y, button)
+	return ctx.Focus == nil && target == ctx.pressTarget(x, y, button) && popup == ctx.Popups.containing(target)
 }
 
 func (ctx *Context) popupHitChanged(popup, target *Base, x, y int) bool {
@@ -3287,7 +3293,7 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 	if ctx.Focus != nil && (under != ctx.Focus || !under.Has(CapTextInput|CapMultilineInput)) {
 		ctx.EndEdit(true)
 
-		if ctx.Focus != nil || under != ctx.HitAt(x, y) {
+		if ctx.Focus != nil || under != ctx.HitAt(x, y) || popup != ctx.Popups.containing(under) {
 			return 1
 		}
 	}
@@ -3728,6 +3734,18 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) (int, error) {
 	return ctx.paintFrame(frame)
 }
 
+func (ctx *Context) takeDamage() (bool, []image.Rectangle) {
+	if !ctx.FullDirty {
+		ctx.compact()
+	}
+
+	full, dirty := ctx.FullDirty, ctx.Dirty
+
+	ctx.FullDirty, ctx.Dirty = false, nil
+
+	return full, dirty
+}
+
 func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
 	if ctx.touchLayer() != nil {
 		ctx.FullDirty = true
@@ -3740,7 +3758,9 @@ func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
 
 	var bounds image.Rectangle
 
-	full := ctx.FullDirty
+	full, dirty := ctx.takeDamage()
+
+	frame.renderer.full = full
 
 	var regions int
 
@@ -3749,12 +3769,10 @@ func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
 
 		regions = 1
 	} else {
-		ctx.compact()
-
-		regions = len(ctx.Dirty)
+		regions = len(dirty)
 
 		window := image.Rect(0, 0, w, h)
-		for _, d := range ctx.Dirty {
+		for _, d := range dirty {
 			d = d.Intersect(window)
 
 			if !d.Empty() {
@@ -3765,7 +3783,7 @@ func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
 		}
 
 		if bounds.Empty() {
-			bounds = ctx.Dirty[0]
+			bounds = dirty[0]
 		}
 	}
 
@@ -3777,8 +3795,9 @@ func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
 		ctx.checkDamage(frame)
 	}
 
-	ctx.FullDirty = false
-	ctx.Dirty = ctx.Dirty[:0]
+	if ctx.Dirty == nil {
+		ctx.Dirty = dirty[:0]
+	}
 
 	if hooks := ctx.a11yHooks.Load(); ctx.A11y.Publisher != nil && hooks != nil {
 		hooks.Publish(ctx, "")

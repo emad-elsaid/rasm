@@ -87,7 +87,7 @@ func drawTreeIn(n *Base, rd *Renderer) {
 
 		if n.visuals != nil {
 			full := NodeRect(n).In(rd.Clip)
-			n.visuals.finish(full || rd.Ctx != nil && rd.Ctx.FullDirty)
+			n.visuals.finish(full || rd.full)
 		}
 	}()
 
