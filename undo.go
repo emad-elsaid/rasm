@@ -122,6 +122,10 @@ func recordEdit(u undoEntry) {
 		}
 	}
 
+	if ctx.History.pendingKey {
+		ctx.History.beginInteraction()
+	}
+
 	if alreadyRecorded(ctx, n, kind) {
 		return
 	}

@@ -6,6 +6,7 @@ package rasm
 type History struct {
 	inInput     int
 	applying    bool
+	pendingKey  bool
 	interaction uint
 	entries     []undoEntry
 	pos         int
@@ -92,10 +93,25 @@ func (h *History) forget(subtree *Base) {
 	h.pos = min(newPos, w)
 }
 
+// A nested key starts an interaction only if it records an edit.
+func (h *History) beginKey() func() {
+	if h.inInput == 1 {
+		h.beginInteraction()
+
+		return func() {}
+	}
+
+	pending := h.pendingKey
+
+	h.pendingKey = true
+
+	return func() { h.pendingKey = pending }
+}
+
 func (h *History) beginInteraction() {
-	// A focus commit or nested input can leave edits before the counter advances.
 	h.finishInteraction()
 
+	h.pendingKey = false
 	h.interaction++
 }
 

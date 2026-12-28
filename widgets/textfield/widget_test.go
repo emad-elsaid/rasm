@@ -207,40 +207,71 @@ func TestTextField_Key(t *testing.T) {
 		require.False(t, s.Ctx.History.Undo())
 	})
 
-	t.Run("replacement during grouped live typing", func(t *testing.T) {
-		var (
-			changes []string
-			field   *TextField
-		)
-
-		field = New("", "", Opt{Live: true, OnChange: func(value string) {
-			changes = append(changes, value)
-			if value == "ab" {
-				field.Ctx().Motion(10, 10, 0)
-				field.FromText("AB")
-			}
-		}})
-
+	t.Run("nested paste is a separate edit", func(t *testing.T) {
+		field := New("", "start", Opt{})
 		s := coretest.New(field, 200, 40)
 
 		defer s.Close()
 
-		s.Click(field.W/2, field.H/2, 0)
-		s.Key("a", "a", 0)
-		s.Key("b", "b", 0)
-		require.Equal(t, "AB", field.Text)
+		field.OnChange = func() {
+			field.OnChange = nil
 
-		require.True(t, s.Ctx.History.Undo())
-		require.Equal(t, []string{"a", "ab", "AB", "a"}, changes)
-		require.Equal(t, "a", field.Text)
-		require.True(t, s.Ctx.History.Undo())
-		require.Empty(t, field.Text)
+			s.SetClipboard("second")
+			s.Ctx.Key("", "v", input.Ctrl)
+		}
 
-		require.True(t, s.Ctx.History.Redo())
-		require.Equal(t, "a", field.Text)
-		require.True(t, s.Ctx.History.Redo())
-		require.Equal(t, "AB", field.Text)
+		s.Motion(10, 10, 0)
+		s.SetClipboard("first")
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, "second", field.Text)
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "first", field.Text)
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "start", field.Text)
 	})
+
+	for _, tc := range []struct {
+		name string
+		move func(*rasm.Context)
+	}{
+		{"motion", func(ctx *rasm.Context) { ctx.Motion(10, 10, 0) }},
+		{"left", func(ctx *rasm.Context) { ctx.Key("", "Left", 0) }},
+	} {
+		t.Run("replacement after nested "+tc.name, func(t *testing.T) {
+			var (
+				changes []string
+				field   *TextField
+			)
+
+			field = New("", "", Opt{Live: true, OnChange: func(value string) {
+				changes = append(changes, value)
+				if value == "ab" {
+					tc.move(field.Ctx())
+					field.FromText("AB")
+				}
+			}})
+
+			s := coretest.New(field, 200, 40)
+
+			defer s.Close()
+
+			s.Click(field.W/2, field.H/2, 0)
+			s.Key("a", "a", 0)
+			s.Key("b", "b", 0)
+			require.Equal(t, "AB", field.Text)
+
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, []string{"a", "ab", "AB", "a"}, changes)
+			require.Equal(t, "a", field.Text)
+			require.True(t, s.Ctx.History.Undo())
+			require.Empty(t, field.Text)
+
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, "a", field.Text)
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, "AB", field.Text)
+		})
+	}
 
 	t.Run("live typing undoes as one group", func(t *testing.T) {
 		field := New("", "", Opt{Live: true})

@@ -3150,7 +3150,8 @@ func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
 	}
 
 	ctx.heldKey, ctx.keyTaken = keysym, false
-	ctx.History.beginInteraction()
+
+	defer ctx.History.beginKey()()
 
 	e := ctx.makeEvent(nil, ctx.PointerX, ctx.PointerY, mods)
 
