@@ -560,8 +560,9 @@ func (f *flow) prepareBox(b *box, rd *rasm.Renderer, c *rasm.Base, item Item, de
 }
 
 type line struct {
-	start, end, count int
-	size, height      float32
+	start, end, count, auto int
+	size, height            float32
+	grow, shrink            bool
 }
 
 func (f *flow) breakLines(a axes, constrained bool) (mainSize, crossSize float32) {
@@ -569,7 +570,8 @@ func (f *flow) breakLines(a axes, constrained bool) (mainSize, crossSize float32
 
 	l := line{}
 
-	for i, b := range f.boxes {
+	for i := range f.boxes {
+		b := &f.boxes[i]
 		if b.collapsed {
 			l.end = i + 1
 
@@ -592,6 +594,13 @@ func (f *flow) breakLines(a axes, constrained bool) (mainSize, crossSize float32
 
 		l.count++
 
+		l.grow = l.grow || b.grow > 0
+		l.shrink = l.shrink || b.shrink > 0
+
+		if b.autoStart {
+			l.auto++
+		}
+
 		l.size += width
 
 		l.height = max(l.height, b.height+b.inset.total())
@@ -611,10 +620,6 @@ func (f *flow) breakLines(a axes, constrained bool) (mainSize, crossSize float32
 
 // Start from the flex bases, freezing only constraints that oppose the chosen direction.
 func resolve(boxes []box, space float32) float32 {
-	if space == 0 {
-		return 0
-	}
-
 	growing := space > 0
 
 	for i := range boxes {
@@ -764,10 +769,15 @@ func (f *flow) placeLine(rd *rasm.Renderer, a axes, l line, top, height float32)
 		slices.Reverse(boxes)
 	}
 
-	free := resolve(boxes, a.size-l.size)
-	auto := autoSpace(boxes, free)
+	free := a.size - l.size
+	if free > 0 && l.grow || free < 0 && l.shrink {
+		free = resolve(boxes, free)
+	}
 
-	if auto > 0 {
+	var auto float32
+
+	if free > 0 && l.auto > 0 {
+		auto = free / float32(l.auto)
 		free = 0
 	}
 
@@ -776,7 +786,8 @@ func (f *flow) placeLine(rd *rasm.Renderer, a axes, l line, top, height float32)
 
 	i := 0
 
-	for _, b := range boxes {
+	for j := range boxes {
+		b := &boxes[j]
 		if b.collapsed {
 			b.child.Corners = f.mask
 			f.place(rd, b, x, top, height)
@@ -804,22 +815,6 @@ func (f *flow) placeLine(rd *rasm.Renderer, a axes, l line, top, height float32)
 	}
 }
 
-func autoSpace(boxes []box, space float32) float32 {
-	var count float32
-
-	for _, b := range boxes {
-		if b.autoStart {
-			count++
-		}
-	}
-
-	if count == 0 {
-		return 0
-	}
-
-	return max(0, space/count)
-}
-
 func (f *flow) corners(i, count int) int {
 	if f.vertical() {
 		return f.joinCorners(i, count, rasm.CnrTL|rasm.CnrTR, rasm.CnrBL|rasm.CnrBR)
@@ -845,15 +840,17 @@ func (f *flow) joinCorners(i, count, first, last int) int {
 	return c & f.mask
 }
 
-func (f *flow) place(rd *rasm.Renderer, b box, x, top, height float32) {
+func (f *flow) place(rd *rasm.Renderer, b *box, x, top, height float32) {
 	available := height - b.inset.total()
+	h := b.height
+
 	if b.align == Stretch {
-		b.height = b.cross.clamp(available)
+		h = b.cross.clamp(available)
 	}
 
-	offset, _ := distribute(b.align, available-b.height, 1, f.wrap == WrapReverse)
+	offset, _ := distribute(b.align, available-h, 1, f.wrap == WrapReverse)
 	x, y := f.xy(x+b.margin.before, top+b.inset.before+offset)
-	w, h := f.xy(b.size, b.height)
+	w, h := f.xy(b.size, h)
 	rasm.Arrange(b.child, x, y, w, h, rd)
 }
 
