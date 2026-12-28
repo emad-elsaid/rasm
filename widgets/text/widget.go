@@ -76,9 +76,14 @@ func New(s string, o Opt) *Text {
 	return n
 }
 
-// InitCaption initializes zero-value text, optionally attaching it as a decorative child.
-func (w *Text) InitCaption(owner *rasm.Base) {
+// Init binds the text and its image data in place.
+func (w *Text) Init() {
 	rasm.InitBase(w, &w.ImageData)
+}
+
+// InitCaption initializes text, optionally attaching it as a decorative child.
+func (w *Text) InitCaption(owner *rasm.Base) {
+	w.Init()
 
 	if owner == nil {
 		return

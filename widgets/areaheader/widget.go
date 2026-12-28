@@ -19,7 +19,7 @@ type Areaheader struct {
 // New keeps non-spacer children at their natural width.
 func New(o rasm.Opt, children ...rasm.Widget) *Areaheader {
 	n := &Areaheader{}
-	n.layout.Init(n, flex.Opt{Opt: o, Gap: new(0), Resolve: headerItem}, children)
+	n.layout.InitFor(n, flex.Opt{Opt: o, Gap: new(0), Resolve: headerItem}, children)
 
 	return n
 }

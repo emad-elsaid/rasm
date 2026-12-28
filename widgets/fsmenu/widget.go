@@ -27,7 +27,7 @@ type Fsmenu struct {
 // New creates an independent bookmarks menu.
 func New() *Fsmenu {
 	w := &Fsmenu{}
-	w.layout.Init(w, flex.Opt{
+	w.layout.InitFor(w, flex.Opt{
 		Direction: flex.Column, Gap: new(0),
 		Resolve: func(rd *rasm.Renderer, _, _, _ *rasm.Base, item flex.Item) flex.Item {
 			item.MinHeight, item.MaxHeight = rd.LayoutUnit(), rd.LayoutUnit()

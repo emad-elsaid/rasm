@@ -32,7 +32,7 @@ func New(title string, value []float64, o Opt) *VectorField {
 	}
 
 	w := &VectorField{fields: make([]*number.Number, len(value)), onChange: o.OnChange}
-	w.layout.Init(w, flex.Opt{Direction: flex.Column}, nil)
+	w.layout.InitFor(w, flex.Opt{Direction: flex.Column}, nil)
 
 	if title != "" {
 		w.Add(text.New(title, text.Opt{}))

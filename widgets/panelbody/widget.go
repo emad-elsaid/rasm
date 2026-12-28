@@ -17,7 +17,7 @@ type PanelBody struct {
 // New surrounds ordinary rows with margins and leaves nested panels flush.
 func New(children ...rasm.Widget) *PanelBody {
 	body := &PanelBody{}
-	body.layout.Init(body, flex.Opt{Direction: flex.Column, Gap: new(0), Resolve: contentMargins}, children)
+	body.layout.InitFor(body, flex.Opt{Direction: flex.Column, Gap: new(0), Resolve: contentMargins}, children)
 
 	return body
 }

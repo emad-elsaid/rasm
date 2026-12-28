@@ -16,7 +16,8 @@ type Box struct {
 // New creates a box with options.
 func New(o Opt, children ...rasm.Widget) *Box {
 	box := &Box{}
-	box.Init(box, flex.Opt{Opt: o.Opt, Gap: o.Spacing, Join: o.Align, Items: o.Items, Direction: flex.Column}, children)
+	layout := flex.Opt{Opt: o.Opt, Gap: o.Spacing, Join: o.Align, Items: o.Items, Direction: flex.Column}
+	box.InitFor(box, layout, children)
 
 	box.Padding = o.Padding
 

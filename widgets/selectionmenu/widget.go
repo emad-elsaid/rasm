@@ -23,7 +23,7 @@ type SelectionMenu struct {
 // New builds a touch toolbar for an editor.
 func New(editor rasm.Widget) *SelectionMenu {
 	w := &SelectionMenu{}
-	w.layout.Init(w, flex.Opt{Gap: new(0), Resolve: actionSize}, nil)
+	w.layout.InitFor(w, flex.Opt{Gap: new(0), Resolve: actionSize}, nil)
 
 	owner := rasm.BaseOf(editor)
 

@@ -41,7 +41,7 @@ func New(left, right rasm.Widget, o Opt) *Split {
 		children = []rasm.Widget{left, w.grip, right}
 	}
 
-	w.Init(w, layout, children)
+	w.InitFor(w, layout, children)
 
 	w.Padding = o.Padding
 	w.SetSplit(initial)

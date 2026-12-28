@@ -44,7 +44,7 @@ func New(pages []SideTab, o Opt) *Sidetabs {
 	w := &Sidetabs{}
 
 	rasm.InitBase(w)
-	w.Init(&w.Base, func(i int) { sideReveal(w, i) }, w.reorder)
+	w.InitFor(&w.Base, func(i int) { sideReveal(w, i) }, w.reorder)
 	o.Apply(w)
 
 	byPage := make(map[*rasm.Base]SideTab, len(pages))

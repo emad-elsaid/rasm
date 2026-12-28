@@ -126,6 +126,13 @@ const (
 
 )
 
+// Init panics on an unbound base because only the concrete widget can identify its owner.
+func (n *Base) Init() {
+	if n.Widget() == nil {
+		panic("rasm: use the widget's constructor or implement Init on the concrete widget")
+	}
+}
+
 // BaseWidget exposes the tree node shared by widgets that embed Base.
 func (n *Base) BaseWidget() *Base {
 	return n
@@ -211,7 +218,7 @@ func accessible(n *Base) a11y.Source {
 	return n
 }
 
-// InitBase initializes the widget and each supplied pointer to an embedded component.
+// InitBase binds the concrete owner and attaches its components on the first call only.
 func InitBase(w Widget, parts ...Component) *Base {
 	n := BaseOf(w)
 	if n == nil || n.widget != nil {
