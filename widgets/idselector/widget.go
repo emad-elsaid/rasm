@@ -154,20 +154,20 @@ func (w *IDSelector) ChildUndo(child *rasm.Base) func() {
 
 	item := w.item(w.editTarget())
 	edit := &nameEdit{item: item, original: item.name, previous: item.redo}
-	draft := w.Name.Text
+	name, selection := w.renameSnapshot(item)
 
 	item.redo = nil
 	w.editing = edit
 
 	return func() {
 		if !edit.renamed {
-			w.restoreChildUndo(child, item.name, item)
+			w.restoreChildUndo(child, selection.name, selection)
 
 			return
 		}
 
 		item.redo = nil
-		w.restoreChildUndo(child, draft, item)
+		w.restoreRename(item, name, selection)
 	}
 }
 
@@ -179,14 +179,7 @@ func (w *IDSelector) ChildRedo(child *rasm.Base) func() {
 
 	edit := w.editing
 	item := edit.item
-	name := item.name
-	selection := item
-
-	if w.Name.Changing() && w.editTarget() == item.name && !slices.Contains(w.Browse.Items, w.Name.Text) {
-		name = w.Name.Text
-	} else if w.Name.Text != item.name {
-		selection = w.item(w.Name.Text)
-	}
+	name, selection := w.renameSnapshot(item)
 
 	edit.renamed = name != edit.original
 	if !edit.renamed {
@@ -199,16 +192,7 @@ func (w *IDSelector) ChildRedo(child *rasm.Base) func() {
 
 	return func() {
 		item.redo = nil
-		if item == selection {
-			w.restoreChildUndo(child, name, item)
-		} else {
-			notify := w.renameItem(item, name) && w.Name.Text == selection.name
-			w.restoreChildUndo(child, selection.name, selection)
-
-			if notify {
-				rasm.ChangeEvent{N: &w.Base}.Deliver()
-			}
-		}
+		w.restoreRename(item, name, selection)
 
 		item.redo = &name
 	}
@@ -440,6 +424,30 @@ func (w *IDSelector) editTarget() string {
 	}
 
 	return w.Name.Text
+}
+
+func (w *IDSelector) renameSnapshot(item *selectorItem) (string, *selectorItem) {
+	draft := w.Name.Text
+	if draft == item.name || w.editTarget() == item.name && !slices.Contains(w.Browse.Items, draft) {
+		return draft, item
+	}
+
+	return item.name, w.item(draft)
+}
+
+func (w *IDSelector) restoreRename(item *selectorItem, name string, selection *selectorItem) {
+	if item == selection {
+		w.restoreChildUndo(&w.Name.Base, name, item)
+
+		return
+	}
+
+	notify := w.renameItem(item, name) && w.Name.Text == selection.name
+	w.restoreChildUndo(&w.Name.Base, selection.name, selection)
+
+	if notify {
+		rasm.ChangeEvent{N: &w.Base}.Deliver()
+	}
 }
 
 func (w *IDSelector) restoreChildUndo(child *rasm.Base, name string, item *selectorItem) {

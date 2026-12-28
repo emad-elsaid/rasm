@@ -565,36 +565,46 @@ func TestIDSelector_RestoreChildUndo(t *testing.T) {
 }
 
 func TestIDSelector_ChildRedo(t *testing.T) {
-	t.Run("nested paste during child callback", func(t *testing.T) {
-		w, s := selectorSession("A")
+	for _, tc := range []struct {
+		draft, first string
+		index        int
+	}{
+		{"X", "X", 0},
+		{"B", "A", 1},
+	} {
+		t.Run("nested paste during child callback for "+tc.draft, func(t *testing.T) {
+			w, s := selectorSession("A")
 
-		defer s.Close()
+			defer s.Close()
 
-		w.Name.OnChange = func(string) {
-			w.Name.OnChange = nil
-			pasteName(s, w, "Y")
-		}
+			w.Name.OnChange = func(string) {
+				w.Name.OnChange = nil
+				pasteName(s, w, "Y")
+			}
 
-		pasteName(s, w, "X")
+			pasteName(s, w, tc.draft)
 
-		check := func(name string) {
-			t.Helper()
-			require.Equal(t, name, w.Value())
-			require.Equal(t, []string{name, "B"}, w.Names())
-			require.Equal(t, 0, int(w.Browse.Value))
-		}
+			check := func(first string, index int) {
+				t.Helper()
 
-		check("Y")
-		require.True(t, s.Ctx.History.Undo())
-		check("X")
-		require.True(t, s.Ctx.History.Undo())
-		check("A")
+				names := []string{first, "B"}
+				require.Equal(t, names, w.Names())
+				require.Equal(t, names[index], w.Value())
+				require.Equal(t, index, int(w.Browse.Value))
+			}
 
-		require.True(t, s.Ctx.History.Redo())
-		check("X")
-		require.True(t, s.Ctx.History.Redo())
-		check("Y")
-	})
+			check("Y", 0)
+			require.True(t, s.Ctx.History.Undo())
+			check(tc.first, tc.index)
+			require.True(t, s.Ctx.History.Undo())
+			check("A", 0)
+
+			require.True(t, s.Ctx.History.Redo())
+			check(tc.first, tc.index)
+			require.True(t, s.Ctx.History.Redo())
+			check("Y", 0)
+		})
+	}
 
 	t.Run("selection follows renamed original item", func(t *testing.T) {
 		w, s := selectorSession("A")
