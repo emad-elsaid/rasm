@@ -15,6 +15,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/disclosure"
 	"github.com/emad-elsaid/rasm/widgets/flex"
+	"github.com/emad-elsaid/rasm/widgets/reorderable"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/virtuallist"
@@ -92,7 +93,84 @@ func (p *redrawProbe) Arrange(*rasm.Renderer) {
 	p.arrangements++
 }
 
+type clippedColumn struct {
+	column.Column
+}
+
+func (c *clippedColumn) Arrange(rd *rasm.Renderer) {
+	c.Column.Arrange(rd)
+	c.SetGeometry(rasm.Geom{HasClip: true, Clip: rasm.NodeRect(c)})
+}
+
 func TestBase_Redraw(t *testing.T) {
+	t.Run("stationary drag", func(t *testing.T) {
+		first := text.New("First", text.Opt{})
+		last := text.New("Last", text.Opt{})
+		stack := reorderable.New(reorderable.Opt{}, first, text.New("Middle", text.Opt{}), last)
+		s := coretest.New(stack, 200, 200)
+
+		defer s.Close()
+
+		s.Ctx.SetAnimations(false)
+		s.Frame()
+		s.Press(first.X/2, first.Y+first.H/2, 0)
+		s.Motion(first.X/2, last.Y+last.H/2, 0)
+
+		r := s.Frame()
+		require.Same(t, &stack.Base, s.Ctx.Grab)
+
+		first.ColorText, first.HasColorText = [4]uint8{255, 0, 0, 255}, true
+		first.Redraw()
+
+		_, err := s.Ctx.Render(r, 200, 200, false)
+		require.NoError(t, err)
+		require.True(t, slices.Equal(r.Pixels(), s.Frame().Pixels()))
+		s.Cancel(0)
+	})
+
+	t.Run("reflow moves a clipped sibling", func(t *testing.T) {
+		title := text.New("Title", text.Opt{})
+		next := &clippedColumn{}
+		next.InitFor(next)
+		next.Add(text.New("Moved", text.Opt{}))
+
+		ctx, draw := redrawFrames(t, column.New(column.Opt{Spacing: new(50)}, title, next))
+		draw()
+
+		before := next.Geom.Clip
+
+		title.Text = "Title\nSubtitle\nMore"
+		title.Redraw()
+
+		partial := slices.Clone(draw())
+
+		require.False(t, before.Overlaps(next.Geom.Clip))
+
+		ctx.Redraw()
+		require.True(t, slices.Equal(partial, draw()))
+	})
+
+	t.Run("clipped overflow stays inside sidebar", func(t *testing.T) {
+		title := text.New(strings.Repeat("Line\n", 12), text.Opt{})
+		short := column.New(column.Opt{}, title)
+		short.SetGeometry(rasm.Geom{Reqh: 60, HasClip: true, Clip: image.Rect(0, 0, 200, 60)})
+
+		sidebar := column.New(column.Opt{}, short)
+		next := text.New("Unrelated", text.Opt{})
+		ctx, draw := redrawFrames(t, column.New(column.Opt{Spacing: new(30)}, sidebar, next))
+		draw()
+		require.Greater(t, title.H, next.Y)
+
+		var damage image.Rectangle
+
+		ctx.Trace = &rasm.Trace{Region: func(region image.Rectangle) { damage = damage.Union(region) }}
+
+		sidebar.Redraw()
+		draw()
+		require.False(t, damage.Empty())
+		require.False(t, damage.Overlaps(rasm.NodeRect(next)), "damage: %v", damage)
+	})
+
 	for _, tc := range []struct {
 		name    string
 		padding int
