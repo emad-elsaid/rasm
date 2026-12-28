@@ -32,6 +32,7 @@ type TextField struct {
 	Placeholder string
 	Mask        rune
 	Live        bool
+	RecordUndo  func(before, after string) // Overrides field history for composite controls.
 }
 
 // New creates a single-line text field.
@@ -125,7 +126,7 @@ func (w *TextField) SetValueString(s string) {
 		return
 	}
 
-	rasm.RecordUndo(w, rasm.UndoText)
+	w.recordUndo(s, rasm.UndoText)
 
 	w.Text = s
 	if w.Edit != nil {
@@ -496,9 +497,17 @@ func (w *TextField) SetLive(on bool) {
 	w.UpdateStyle(&w.Live, on, false)
 }
 
+func (w *TextField) recordUndo(s string, kind int) {
+	if w.RecordUndo != nil {
+		w.RecordUndo(w.Text, s)
+	} else {
+		rasm.RecordUndo(w, kind)
+	}
+}
+
 func (w *TextField) commit(s string, kind int) {
 	if w.Text != s {
-		rasm.RecordUndo(w, kind)
+		w.recordUndo(s, kind)
 
 		w.Text = s
 		rasm.Changed(w)

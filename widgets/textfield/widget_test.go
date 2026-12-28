@@ -148,6 +148,49 @@ func TestTextField_SetMask(t *testing.T) {
 }
 
 func TestTextField_Key(t *testing.T) {
+	t.Run("undo typing burst inside change callback", func(t *testing.T) {
+		field := New("", "", Opt{Live: true})
+		s := coretest.New(field, 200, 40)
+
+		defer s.Close()
+
+		field.OnChange = func() {
+			if field.Text == "ab" {
+				field.OnChange = nil
+
+				require.True(t, s.Ctx.History.Undo())
+			}
+		}
+
+		s.Click(field.W/2, field.H/2, 0)
+		s.Key("a", "a", 0)
+		s.Key("b", "b", 0)
+		require.Empty(t, field.Text)
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "ab", field.Text)
+	})
+
+	t.Run("removing middle field keeps typing groups separate", func(t *testing.T) {
+		a := New("", "", Opt{Live: true})
+		b := New("", "", Opt{Live: true})
+		root := column.New(column.Opt{}, a, b)
+		s := coretest.New(root, 200, 80)
+
+		defer s.Close()
+
+		for _, field := range []*TextField{a, b, a} {
+			s.Click(field.X+field.W/2, field.Y+field.H/2, 0)
+			s.Key("x", "x", 0)
+		}
+
+		require.Equal(t, "xx", a.Text)
+		require.Equal(t, "x", b.Text)
+		root.Remove(b)
+		s.Key("", "Left", 0)
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "x", a.Text)
+	})
+
 	t.Run("button click commits within history limit", func(t *testing.T) {
 		field := New("", "", Opt{})
 		btn := button.New("Apply", button.Opt{})

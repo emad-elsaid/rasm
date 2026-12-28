@@ -11,7 +11,7 @@ const (
 	UndoColor       = 2
 	UndoNumbers     = 3
 	UndoTextReplace = 4 // A discrete replacement that never merges with adjacent typing.
-	UndoString      = 5
+	undoAction      = 5
 )
 
 // undoEntry stores one widget's state before and after an edit.
@@ -24,11 +24,7 @@ type undoEntry struct {
 	numbers     *[2][]float64
 	interaction uint
 	mergeTyping bool
-}
-
-type stringValue interface {
-	Value() string
-	SetValue(value string)
+	apply       func(redo bool)
 }
 
 type scalarValue interface {
@@ -90,6 +86,13 @@ func recordUndoImpl(n *Base, kind int) {
 	recordEdit(undoEntry{node: n, kind: kind})
 }
 
+// RecordUndoAction records a widget-owned edit with fixed undo and redo states.
+func RecordUndoAction(w Widget, apply func(redo bool)) {
+	if n := BaseOf(w); n != nil && apply != nil {
+		recordEdit(undoEntry{node: n, kind: undoAction, apply: apply})
+	}
+}
+
 // RecordUndoPair commits a completed two-value gesture with its original values.
 func RecordUndoPair(w Widget, a, b float64) {
 	n := BaseOf(w)
@@ -126,7 +129,7 @@ func recordEdit(u undoEntry) {
 		ctx.History.beginInteraction()
 	}
 
-	if alreadyRecorded(ctx, n, kind) {
+	if kind != undoAction && alreadyRecorded(ctx, n, kind) {
 		return
 	}
 
@@ -173,13 +176,8 @@ func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
 
 func undoCapture(u *undoEntry, slot int) bool {
 	switch u.kind {
-	case UndoString:
-		value, ok := u.node.widget.(stringValue)
-		if !ok {
-			return false
-		}
-
-		u.t[slot] = value.Value()
+	case undoAction:
+		return u.apply != nil
 	case UndoNumber:
 		value, ok := u.node.widget.(scalarValue)
 		if !ok {
@@ -227,10 +225,8 @@ func undoApply(u *undoEntry, slot int) {
 	n := u.node
 
 	switch u.kind {
-	case UndoString:
-		if v, ok := n.widget.(stringValue); ok {
-			v.SetValue(u.t[slot])
-		}
+	case undoAction:
+		u.apply(slot == 1)
 	case UndoNumber:
 		if v, ok := n.widget.(scalarValue); ok {
 			v.SetValue(u.v[slot])

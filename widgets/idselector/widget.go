@@ -26,7 +26,6 @@ type IDSelector struct {
 	browse   *dropdown.Dropdown
 	name     *textfield.TextField
 	initial  string
-	value    string // Last synchronized name, before either child's next change.
 	fake     *toggle.Toggle
 	onNew    func(string)
 	onUnlink func()
@@ -65,6 +64,7 @@ func New(items []string, value string, o Opt) *IDSelector {
 		onNew: o.OnNew, onUnlink: o.OnUnlink,
 	}
 
+	name.RecordUndo = root.recordEdit
 	browse.NoUndo = true
 	browse.FallbackIcon = icon
 
@@ -80,8 +80,7 @@ func New(items []string, value string, o Opt) *IDSelector {
 		}
 	}})
 	rasm.On(browse, rasm.Handlers{Change: func(rasm.Widget) {
-		rasm.RecordUndo(root, rasm.UndoString)
-		root.SetValue(idBrowseValue(browse))
+		root.browseChanged()
 	}})
 	rasm.On(name, rasm.Handlers{Change: func(rasm.Widget) {
 		idSelectorRenamed(root, name.Text)
@@ -248,12 +247,11 @@ func (w *IDSelector) syncBrowse() {
 		return
 	}
 
-	w.value = w.name.Text
-
-	i := slices.Index(b.Items, w.value)
+	name := w.Value()
+	i := slices.Index(b.Items, name)
 
 	// Reset must distinguish an empty field from an unmatched name.
-	if w.value == "" {
+	if name == "" {
 		i = len(b.Items)
 	} else if i < 0 {
 		i = len(b.Items) + 1
@@ -280,20 +278,49 @@ func updateIDSelection(n *IDSelector, name string, notify bool) {
 	}
 }
 
+func (w *IDSelector) browseChanged() {
+	name := idBrowseValue(w.browse)
+	w.recordEdit(w.Value(), name)
+	w.SetValue(name)
+}
+
+func (w *IDSelector) renameSource(name string) string {
+	if name == "" || slices.Contains(w.browse.Items, name) {
+		return ""
+	}
+
+	return idBrowseValue(w.browse)
+}
+
+func (w *IDSelector) recordEdit(before, after string) {
+	old := w.renameSource(after)
+	rasm.RecordUndoAction(w, func(redo bool) {
+		value, from, to := before, after, old
+		if redo {
+			value, from, to = after, old, after
+		}
+
+		if old != "" {
+			w.rename(from, to)
+		}
+
+		w.SetValue(value)
+	})
+}
+
+func (w *IDSelector) rename(from, to string) {
+	items := w.Names()
+	if i := slices.Index(items, from); i >= 0 && !slices.Contains(items, to) {
+		items[i] = to
+		setIDItems(w, items)
+	}
+}
+
 // idSelectorRenamed renames the selected item in place when the name is unused.
 func idSelectorRenamed(n *IDSelector, name string) {
-	items := n.Names()
-	oldIndex := int(n.browse.Value)
-
-	if oldIndex >= 0 && oldIndex < len(items) && name != "" && !slices.Contains(items, name) {
-		items[oldIndex] = name
-		setIDItems(n, items)
+	if old := n.renameSource(name); old != "" {
+		n.rename(old, name)
 	} else {
-		// RecordUndo reads the pre-edit name synchronously through Value.
-		n.name.Text = n.value
-		rasm.RecordUndo(n, rasm.UndoString)
-
-		n.name.Text = name
 		n.syncBrowse()
 	}
 

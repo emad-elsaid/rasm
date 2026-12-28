@@ -327,8 +327,8 @@ names a leaf widget type.
 
 - **Node and frame helpers**: `CancelPress`, `Is`, `Emit`, `Changed`,
   `Invalidate`, `NodeHasImage`, `NodeRect`, `AlphaOr`, `StateOf`.
-- **Editing**: `EditNext`, `RecordUndo`, `RecordUndoPair`.
-  `Context.UndoLimit` counts entries. Undo keeps the newest gesture intact
+- **Editing**: `EditNext`, `RecordUndo`, `RecordUndoPair`, `RecordUndoAction`.
+  `Context.History.Limit` counts entries. Undo keeps the newest gesture intact
   even when it exceeds the limit and removes older gestures as a whole.
 - **Drawing**: `Renderer.DrawNodeImage`, `Renderer.DrawNodeImageFit`.
   `ctx.RD.Sample(x, y)` reads a packed pixel from the last rendered buffer.

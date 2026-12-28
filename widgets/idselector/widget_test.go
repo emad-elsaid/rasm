@@ -169,6 +169,55 @@ func TestIDSelector_SetValueSilent(t *testing.T) {
 }
 
 func TestIdSelectorRenamed(t *testing.T) {
+	t.Run("undo rename after silent selection", func(t *testing.T) {
+		n := New([]string{"A", "B"}, "A", Opt{})
+		s := coretest.New(n, 320, 40)
+
+		defer s.Close()
+
+		s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+		s.Key("", "a", input.Ctrl)
+		s.Key("C", "C", 0)
+		s.Key("", "Return", 0)
+		require.Equal(t, []string{"C", "B"}, n.Names())
+
+		n.SetValueSilent("B")
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"A", "B"}, n.Names())
+		require.Equal(t, "A", n.Value())
+
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"C", "B"}, n.Names())
+		require.Equal(t, "C", n.Value())
+	})
+
+	t.Run("selection uses one history entry", func(t *testing.T) {
+		var n *IDSelector
+
+		n = New([]string{"A", "B"}, "missing", Opt{OnChange: func(name string) {
+			if name == "missing" {
+				n.SetValueSilent("A")
+			}
+		}})
+
+		s := coretest.New(n, 320, 40)
+
+		defer s.Close()
+
+		s.Motion(n.name.X+10, n.name.Y+n.name.H/2, 0)
+		s.SetClipboard("B")
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, "B", n.Value())
+
+		depth, _ := s.Ctx.History.Depth()
+		require.Equal(t, 1, depth)
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "A", n.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "B", n.Value())
+		require.Equal(t, []string{"A", "B"}, n.Names())
+	})
+
 	t.Run("consecutive pastes into an inactive field", func(t *testing.T) {
 		n := New([]string{"A", "B"}, "missing", Opt{})
 		s := coretest.New(n, 320, 40)

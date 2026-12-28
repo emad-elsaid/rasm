@@ -19,6 +19,8 @@ func (h *History) Undo() bool {
 		return false
 	}
 
+	h.finishInteraction()
+
 	h.applying = true
 	defer func() { h.applying = false }()
 
@@ -132,8 +134,12 @@ func (h *History) finishInteraction() {
 		return
 	}
 
-	// A change callback can promote the last keystroke to a replacement.
-	if last.mergeTyping && last.kind == UndoText && h.pos > 1 {
+	merge := last.mergeTyping && last.kind == UndoText
+	for i := h.pos - 1; i >= 0 && h.entries[i].interaction == h.interaction; i-- {
+		h.entries[i].mergeTyping = false
+	}
+
+	if merge && h.pos > 1 {
 		prev := &h.entries[h.pos-2]
 		if prev.kind == UndoText && prev.node == last.node && h.interaction-prev.interaction <= 24 {
 			*last = undoEntry{}
