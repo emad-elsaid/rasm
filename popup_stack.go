@@ -269,15 +269,25 @@ func (s *PopupStack) captures(target *Base) bool {
 		p := PopupPlaceOf(popup)
 
 		i = s.containingIndex(target)
-		if i < j {
+		if i < 0 {
+			return false
+		}
+
+		if s.At(j) != popup {
+			// Check the replacement once; keep focus if placement changes ownership again.
+			live := slices.Clone(s.items[:i+1])
+			if s.capturesKeys(live) || s.At(i) != live[i] {
+				return true
+			}
+
 			break
 		}
 
-		if s.At(j) == popup && p != nil && p.CaptureKeys {
+		if j <= i && p != nil && p.CaptureKeys {
 			return true
 		}
 
-		if j == i {
+		if j >= i {
 			break
 		}
 	}

@@ -813,41 +813,50 @@ func (b *touchButton) Touch(_ *input.Event, _, phase int) int {
 }
 
 func TestContext_TakeFocus(t *testing.T) {
-	t.Run("replacement captures the same borrowed body", func(t *testing.T) {
-		editor := textfield.New("", "", textfield.Opt{})
-		field := textfield.New("", "", textfield.Opt{})
-		owner := column.New(column.Opt{}, field)
-		s := coretest.New(column.New(column.Opt{}, editor, owner), 400, 300)
+	for _, scope := range []string{"child", "stack"} {
+		t.Run(scope+" replacement captures the same borrowed body", func(t *testing.T) {
+			editor := textfield.New("", "", textfield.Opt{})
+			field := textfield.New("", "", textfield.Opt{})
+			owner := column.New(column.Opt{}, field)
+			s := coretest.New(column.New(column.Opt{}, editor, owner), 400, 300)
 
-		defer s.Close()
+			defer s.Close()
 
-		s.Ctx.FocusNode(editor)
-		s.Key("x", "x", 0)
+			s.Ctx.FocusNode(editor)
+			s.Key("x", "x", 0)
 
-		parent := &popupProbe{}
-		rasm.InitBase(parent)
-		s.Ctx.Popups.Open(parent, owner, nil)
-		s.Ctx.Popups.Open(popoverpanel.New(&owner.Base, &field.Base), owner, parent)
+			parent := &popupProbe{}
+			rasm.InitBase(parent)
+			s.Ctx.Popups.Open(parent, owner, nil)
+			s.Ctx.Popups.Open(popoverpanel.New(&owner.Base, &field.Base), owner, parent)
 
-		replacement := popoverpanel.New(&owner.Base, &field.Base)
+			replacement := popoverpanel.New(&owner.Base, &field.Base)
 
-		replacement.Placement().CaptureKeys = true
+			replacement.Placement().CaptureKeys = true
 
-		parent.placement = func() *rasm.PopupPlacement {
-			parent.placement = nil
-			s.Ctx.Popups.CloseAfter(parent)
-			s.Ctx.Popups.Open(replacement, owner, parent)
+			var keep rasm.Widget
 
-			return nil
-		}
+			if scope == "child" {
+				keep = parent
+			}
 
-		taken := s.Ctx.TakeFocus(field)
-		require.Same(t, &replacement.Base, field.Parent())
-		require.False(t, taken)
-		require.Empty(t, editor.Text)
-		require.Same(t, &editor.Base, s.Focus())
-		require.Equal(t, "x", editor.Edit.Text)
-	})
+			parent.placement = func() *rasm.PopupPlacement {
+				parent.placement = nil
+
+				s.Ctx.Popups.CloseAfter(keep)
+				s.Ctx.Popups.Open(replacement, owner, keep)
+
+				return nil
+			}
+
+			taken := s.Ctx.TakeFocus(field)
+			require.Same(t, &replacement.Base, field.Parent())
+			require.False(t, taken)
+			require.Empty(t, editor.Text)
+			require.Same(t, &editor.Base, s.Focus())
+			require.Equal(t, "x", editor.Edit.Text)
+		})
+	}
 
 	for _, state := range []string{"disabled", "hidden"} {
 		t.Run(state+" popup skips placement", func(t *testing.T) {
