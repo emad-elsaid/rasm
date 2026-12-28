@@ -1828,7 +1828,7 @@ func (ctx *Context) mountTree(n *Base) {
 }
 
 func (ctx *Context) mountNodes(n *Base, pending []*anim.Player) []*anim.Player {
-	if c := n.frame; c != nil {
+	if c := n.frame; c != nil && n.Ctx() == ctx {
 		ctx.hasFrameListeners = true
 		if c.remaining > 0 {
 			c.wakeAt = ctx.Now().Add(c.remaining)

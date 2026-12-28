@@ -63,6 +63,21 @@ func (h *virtualTimerHost) UIClock() time.Time {
 }
 
 func TestContext_SetHost(t *testing.T) {
+	t.Run("freed popup without an owning root", func(t *testing.T) {
+		ctx := NewContext(nil)
+		defer ctx.Free()
+
+		popup := InitBase(new(timerWidget))
+		popup.RequestFrame(time.Hour)
+		ctx.Popups.Open(popup, nil, nil)
+		popup.Free()
+
+		host := &timerHost{}
+		ctx.SetHost(host)
+		require.Empty(t, host.timers)
+		require.Nil(t, ctx.firstWake)
+	})
+
 	t.Run("borrowed popover body keeps its lead", func(t *testing.T) {
 		child, sibling := InitBase(new(timerWidget)), InitBase(new(timerWidget))
 		body := newTestStack(child).BaseWidget()
