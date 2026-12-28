@@ -1072,15 +1072,16 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 		return
 	}
 
-	request := target
-	if rd.ViewScale > 0 {
-		request = r.zoomRaster(ctx, target)
+	if ctx != nil && r.kind == imageRefSource && frame == 0 && ctx.imagePass.cache != ctx.ImageCache() {
+		defer ctx.imagePass.begin(ctx.ImageCache()).endPass()
 	}
 
 	rd.prepareTimed(ctx, r.timed, bounds)
 
-	ib, imgSource, cropped := r.drawFrame(ctx, request, frame == 0)
+	ib, sub, cropped := r.drawFrame(ctx, target, frame == 0, rd.ViewScale > 0)
 	if ib == nil {
+		sub.register(ctx, bounds, gpu.PixmapKey{})
+
 		return
 	}
 
@@ -1104,14 +1105,9 @@ func (rd *Renderer) imageRefDraw(ctx *Context, r *imageRef, fit, frame int, box 
 		return
 	}
 
-	imageNoteWaiter(ctx, imgSource, rd.imageBounds(dst), ib.Key)
+	sub.register(ctx, rd.imageBounds(dst), ib.Key)
 
-	fi := 0
-	if ib.Frames > 1 && frame > 0 {
-		fi = min(frame-1, ib.Frames-1)
-	}
-
-	pm := ib.Pixmap(fi)
+	pm := ib.Pixmap(max(0, min(target.Frame, ib.Frames)-1))
 	if pm == nil {
 		return
 	}

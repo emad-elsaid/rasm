@@ -30,6 +30,7 @@ type Context struct {
 	gpu           *gpu.Runtime
 	Playback      *anim.Player // animation timelines owned by this context
 	images        *ImageCache
+	imagePass     imagePass
 	shared        *Caches
 	local         Caches
 	Trace         *Trace      // optional synchronous diagnostics on the UI thread
@@ -3647,7 +3648,7 @@ func (ctx *Context) drawRegion(frame *renderFrame, rect image.Rectangle) {
 		}
 	}
 
-	imagePassBegin(ctx, rect)
+	defer imagePassBegin(ctx, rect).endPass()
 
 	w, h := frame.width, frame.height
 	rd := frame.renderer
