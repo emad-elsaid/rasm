@@ -511,8 +511,12 @@ func (n *Panel) Press(e *input.Event) int {
 		at := dragPoint{n.X, n.Y}
 
 		n.drag = dragState{active: true, origin: at, drawn: at}
-		if n.Parent() != nil {
-			n.drag.treeIndex = n.Parent().ChildIndex(&n.Base)
+		if p := n.Parent(); p != nil {
+			n.drag.treeIndex = p.ChildIndex(&n.Base)
+			if n.drag.treeIndex == p.ChildCount()-1 {
+				n.drag.treeIndex = -1 // Restore at the end even if a divider appears.
+			}
+
 			n.drag.order = panelOrder(&n.Base)
 		}
 
