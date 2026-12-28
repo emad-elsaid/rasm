@@ -391,7 +391,7 @@ func TestImageCache_Clear(t *testing.T) {
 
 		cache.Clear()
 
-		_, _, ok := cache.lookupWhole(key, imgFit(), epoch)
+		_, _, ok := cache.lookupWhole(&imageSubscription{source: key, want: imgFit(), epoch: epoch})
 		require.False(t, ok)
 		require.Zero(t, cache.Stats().Pending)
 	})
@@ -1345,16 +1345,52 @@ func TestImageCache_Scaled(t *testing.T) {
 }
 
 func TestImageSubscription_Register(t *testing.T) {
-	for _, mode := range []string{"deferred success", "deferred failure"} {
+	t.Run("resize after joining retained fit", func(t *testing.T) {
+		cache := NewImageCache()
+		ctx := &Context{images: cache}
+		path := writeCachePNG(t, 8, 8)
+		_, ok := cache.Info(path)
+		require.True(t, ok)
+
+		rect := Pixels(0, 0, 4, 4)
+		ref := imageRef{kind: imageRefSource, source: newImageFile(nil, path)}
+
+		cache.decode = func(_ string, target imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit) {
+			cache.Clear()
+			require.NoError(t, os.Rename(writeCachePNG(t, 10, 5), path))
+
+			frame, sub, _ := ref.drawFrame(ctx, imgFit(), false, false)
+			require.Nil(t, frame)
+
+			_, ok := cache.Info(path)
+			require.True(t, ok)
+			sub.register(ctx, rect, gpu.PixmapKey{})
+
+			return imbuf.NewImBuf(4, 4, 1), target
+		}
+
+		cache.Prefetch(path, imgFit())
+		cache.Poll()
+		require.Equal(t, []image.Rectangle{rect}, ctx.pending)
+	})
+
+	for _, mode := range []string{"deferred success", "deferred failure", "probe before registration"} {
 		t.Run(mode, func(t *testing.T) {
 			cache := NewImageCache()
 			ctx := &Context{images: cache}
 			rect := Pixels(0, 0, 4, 4)
-			ref := imageRef{kind: imageRefSource, source: newImageFile(nil, "pending")}
+			path := writeCachePNG(t, 4, 4)
+			ref := imageRef{kind: imageRefSource, source: newImageFile(nil, path)}
 
 			cache.decode = func(_ string, target imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit) {
 				frame, sub, _ := ref.drawFrame(ctx, imgFit(), false, false)
 				require.Nil(t, frame)
+
+				if mode == "probe before registration" {
+					_, ok := cache.Info(path)
+					require.True(t, ok)
+				}
+
 				sub.register(ctx, rect, gpu.PixmapKey{})
 
 				if mode == "deferred failure" {
@@ -1367,7 +1403,7 @@ func TestImageSubscription_Register(t *testing.T) {
 				return imbuf.NewImBuf(4, 4, 1), fit
 			}
 
-			cache.Prefetch("pending", imgFit())
+			cache.Prefetch(path, imgFit())
 			require.Empty(t, ctx.pending)
 			require.Equal(t, 1, cache.Poll())
 
@@ -1382,6 +1418,42 @@ func TestImageSubscription_Register(t *testing.T) {
 }
 
 func TestImageFile_DrawWhole(t *testing.T) {
+	t.Run("exit and republish before readback", func(t *testing.T) {
+		cache := NewImageCache()
+		ctx := &Context{images: cache}
+		path := writeCachePNG(t, 8, 8)
+		ref := imageRef{kind: imageRefSource, source: newImageFile(nil, path)}
+
+		cache.SetNotify(func() {
+			cache.SetNotify(nil)
+			cache.Exit()
+			cache.Prefetch(path, imgFit())
+			require.Equal(t, 1, cache.Poll())
+		})
+
+		frame, _, _ := ref.drawFrame(ctx, imgFit(), false, false)
+		require.Nil(t, frame)
+		require.NotNil(t, cache.peekWhole(path, imgFit()))
+	})
+
+	t.Run("poll changes retained fit", func(t *testing.T) {
+		cache := NewImageCache()
+		ctx := &Context{images: cache}
+		path := writeCachePNG(t, 8, 8)
+		_, ok := cache.Info(path)
+		require.True(t, ok)
+		cache.Prefetch(path, imgFit())
+		cache.Clear()
+		require.NoError(t, os.Rename(writeCachePNG(t, 10, 5), path))
+		cache.Get(path, imbuf.FitWithin(7, 7))
+
+		ref := imageRef{kind: imageRefSource, source: newImageFile(nil, path)}
+		frame, _, _ := ref.drawFrame(ctx, imgFit(), false, false)
+		require.NotNil(t, frame)
+		require.Equal(t, image.Pt(4, 2), image.Pt(frame.X, frame.Y))
+		require.Equal(t, 3, cache.Stats().Decoded)
+	})
+
 	for _, mode := range []string{"unfinished replacement", "covered replacement"} {
 		t.Run(mode, func(t *testing.T) {
 			started, release := make(chan struct{}), make(chan struct{})

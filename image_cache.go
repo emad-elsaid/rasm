@@ -157,7 +157,7 @@ func (c *ImageCache) Get(src string, target imbuf.ImageFit) *imbuf.ImBuf {
 
 // Scaled requests a whole-image fit and may return nil, true while pending.
 func (c *ImageCache) Scaled(src string, want imbuf.ImageFit) (*imbuf.ImBuf, bool) {
-	ib, req, ok := c.lookupWhole(src, want, imageEpoch{})
+	ib, req, ok := c.lookupWhole(&imageSubscription{source: src, want: want})
 	c.run(req, nil)
 
 	return ib, ok
@@ -229,26 +229,24 @@ func (c *ImageCache) resetSources() {
 	c.idleBytes = 0
 }
 
-func (c *ImageCache) lookupWhole(
-	src string,
-	want imbuf.ImageFit,
-	epoch imageEpoch,
-) (*imbuf.ImBuf, *imagecache.Request, bool) {
+func (c *ImageCache) lookupWhole(sub *imageSubscription) (*imbuf.ImBuf, *imagecache.Request, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	if epoch.lifetime != nil && epoch != c.epoch {
+	if sub.epoch.lifetime != nil && sub.epoch != c.epoch {
 		return nil, nil, false
 	}
 
-	info := c.headerLocked(src)
-	whole, ok := c.store.Whole(src, info, want)
+	info := c.headerLocked(sub.source)
+	whole, ok := c.store.Whole(sub.source, info, sub.want)
 
 	if !ok {
 		return nil, nil, false
 	}
 
-	ib, req := c.store.Lookup(src, whole, info)
+	sub.fit = whole
+
+	ib, req := c.store.Lookup(sub.source, whole, info)
 
 	return ib, req, true
 }
@@ -448,18 +446,34 @@ func (c *ImageCache) peekWhole(src string, want imbuf.ImageFit) *imbuf.ImBuf {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	ib, _ := c.peekWholeLocked(src, want)
+	ib, _, _ := c.peekWholeLocked(imageSubscription{source: src, want: want, epoch: c.epoch})
 
 	return ib
 }
 
-func (c *ImageCache) peekWholeLocked(src string, want imbuf.ImageFit) (*imbuf.ImBuf, imbuf.ImageFit) {
-	whole, ok := c.store.Whole(src, c.headerLocked(src), want)
-	if !ok {
-		return nil, imbuf.ImageFit{}
+func (c *ImageCache) peekWholeLocked(sub imageSubscription) (*imbuf.ImBuf, imbuf.ImageFit, bool) {
+	if sub.epoch != c.epoch {
+		return nil, imbuf.ImageFit{}, false
 	}
 
-	return c.store.Peek(src, whole)
+	whole, ok := c.store.Whole(sub.source, c.headerLocked(sub.source), sub.want)
+	if !ok {
+		return nil, imbuf.ImageFit{}, false
+	}
+
+	ib, pending := c.store.Peek(sub.source, whole)
+	if ib != nil || whole == sub.fit {
+		return ib, pending, false
+	}
+
+	// A header probe resolves sizing before Poll rekeys a deferred request.
+	if sub.fit.Fit >= imbuf.FitWhole {
+		if _, deferred := c.store.Peek(sub.source, sub.fit); deferred.BoxW > 0 {
+			return nil, deferred, false
+		}
+	}
+
+	return nil, pending, pending.BoxW == 0 && whole.Fit < imbuf.FitWhole
 }
 
 func (c *ImageCache) openAnim(src string, data []byte, w, h int) (*imbuf.Anim, bool) {

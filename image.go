@@ -216,6 +216,7 @@ type imageSubscription struct {
 	source string
 	epoch  imageEpoch
 	want   imbuf.ImageFit
+	fit    imbuf.ImageFit
 }
 
 func (sub imageSubscription) repaintIfCleared(ctx *Context, rect image.Rectangle) {
@@ -247,8 +248,13 @@ func (sub imageSubscription) register(ctx *Context, rect image.Rectangle, key gp
 	view := imageDamage{ctx: ctx, rect: rect, key: key}
 
 	if sub.want.BoxW > 0 {
-		current, pending := c.peekWholeLocked(sub.source, sub.want)
+		current, pending, retry := c.peekWholeLocked(sub)
 		switch {
+		case retry:
+			c.mu.Unlock()
+			ctx.queueImageDamage(rect)
+
+			return
 		case current != nil:
 			view.key = current.Key
 		case pending.BoxW > 0:
@@ -480,7 +486,7 @@ func (f imageFile) resolveFrame(
 		if frame == nil && src != "" {
 			sub.want = target
 
-			ib, ok := f.drawWhole(c, sub, data)
+			ib, ok := f.drawWhole(c, &sub, data)
 			if ok {
 				return ib, sub, true
 			}
@@ -499,20 +505,29 @@ func (f imageFile) resolveFrame(
 	}
 }
 
-func (f imageFile) drawWhole(c *ImageCache, sub imageSubscription, data []byte) (*imbuf.ImBuf, bool) {
-	ib, req, ok := c.lookupWhole(sub.source, sub.want, sub.epoch)
-	if !ok || (ib != nil && req == nil) {
-		return ib, ok
+func (f imageFile) drawWhole(c *ImageCache, sub *imageSubscription, data []byte) (*imbuf.ImBuf, bool) {
+	for attempt := 0; ; attempt++ {
+		ib, req, ok := c.lookupWhole(sub)
+		if !ok || (ib != nil && req == nil) {
+			return ib, ok
+		}
+
+		if !c.run(req, data) {
+			f.snapshot.discard(data)
+		}
+
+		// Poll here because synchronous decoding does not wake the UI thread.
+		c.Poll()
+
+		c.mu.Lock()
+
+		ib, _, retry := c.peekWholeLocked(*sub)
+		c.mu.Unlock()
+
+		if !retry || attempt > 0 {
+			return ib, true
+		}
 	}
-
-	if !c.run(req, data) {
-		f.snapshot.discard(data)
-	}
-
-	// Poll here because synchronous decoding does not wake the UI thread.
-	c.Poll()
-
-	return c.peekWhole(sub.source, sub.want), true
 }
 
 // zoomRaster bounds the whole vector raster, including content outside a cover crop.
