@@ -46,11 +46,12 @@ func (m *IME) Event(typ int, e *ImeEvent) int {
 		if e != nil && e.Result != "" {
 			// Use the key path so committed text supports undo and live change notifications.
 			was := c.Composing
-			layer := ctx.touch.layer
+			layer, hover := ctx.touch.layer, ctx.HoverLayer()
 
 			c.Composing = false
 
-			m.deliver(e.Result, was)
+			ctx.inputEntry(func() int { return ctx.inKey(e.Result, "", 0, was) })
+			ctx.dismissOriginalHover(hover)
 
 			c.Composing = was
 
@@ -72,19 +73,7 @@ func (m *IME) Event(typ int, e *ImeEvent) int {
 
 // Commit inserts any unfinished composition when editing ends.
 func (m *IME) Commit() {
-	ctx := m.ctx
-	f := ctx.Focus
-	c := imeComp(f)
-
-	if c == nil || !c.Composing || len(c.Text) == 0 {
-		return
-	}
-
-	value := c.Text
-
-	c.Composing = false
-	imeCompSet(c, nil)
-	m.deliver(value, true)
+	m.ctx.dismissOriginalHover(m.commitPending())
 }
 
 // Composing reports whether the focused editor has an active composition.
@@ -127,16 +116,22 @@ func (m *IME) State() (ImeState, bool) {
 	return next.state, changed
 }
 
-func (m *IME) deliver(value string, composing bool) {
+// The caller dismisses the original hover after finishing any deferred edit.
+func (m *IME) commitPending() *Base {
 	ctx := m.ctx
-	hover := ctx.HoverLayer()
+	c := imeComp(ctx.Focus)
 
-	ctx.inputEntry(func() int { return ctx.inKey(value, "", 0, composing) })
-
-	// Destroying the hover layer can transfer focus to another editor.
-	if hover != nil && ctx.HoverLayer() == hover {
-		ctx.DismissHover()
+	if c == nil || !c.Composing || len(c.Text) == 0 {
+		return nil
 	}
+
+	value, hover := c.Text, ctx.HoverLayer()
+
+	c.Composing = false
+	imeCompSet(c, nil)
+	ctx.inputEntry(func() int { return ctx.inKey(value, "", 0, true) })
+
+	return hover
 }
 
 // imeCompSet stores the composition text, cursor and target clause.

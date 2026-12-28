@@ -917,6 +917,38 @@ func TestSidetabs_Arrange(t *testing.T) {
 	}
 
 	for _, name := range []string{"tabs", "sidetabs"} {
+		t.Run(name+" hover destruction restarts a deferred edit after IME commit", func(t *testing.T) {
+			field := &touchField{}
+			field.InitFor(field)
+			field.Configure("", "A", rasm.Opt{}, nil)
+
+			strip, owner := grabStrip(name == "sidetabs", field, nil)
+			s := coretest.New(owner, 320, 160)
+
+			defer s.Close()
+
+			field.layer.close = func() {
+				strip.Select(0)
+				s.Ctx.Layout()
+				field.Activate()
+				s.Key("y", "y", 0)
+			}
+
+			s.Frame()
+			s.Ctx.FocusNode(field)
+			s.Key("x", "x", 0)
+			require.True(t, field.showOverlay(s, true))
+			s.Ctx.IME.Event(rasm.ImeCompositionStart, nil)
+			s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Composite: "文"})
+			strip.Select(1)
+			s.Ctx.Layout()
+
+			require.Same(t, &field.Base, s.Focus())
+			require.NotNil(t, field.Edit)
+			require.Equal(t, "y", field.Edit.Text)
+			require.Equal(t, "x文", field.Text)
+		})
+
 		t.Run(name+" touch overlay destruction restarts a deferred edit", func(t *testing.T) {
 			var changes []string
 

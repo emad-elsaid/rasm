@@ -1939,6 +1939,12 @@ func (ctx *Context) releaseLayer(n *Base) {
 	}
 }
 
+func (ctx *Context) dismissOriginalHover(hover *Base) {
+	if hover != nil && ctx.HoverLayer() == hover {
+		ctx.DismissHover()
+	}
+}
+
 func (ctx *Context) forgetHover(subtree *Base) {
 	if layer := ctx.HoverLayer(); layer != nil && layer.parent.IsWithin(subtree) {
 		ctx.DismissHover()

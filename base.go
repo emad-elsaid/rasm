@@ -110,11 +110,13 @@ func (n *Base) SetLayoutHidden(hidden bool) bool {
 
 	// A commit callback can restore the page during a nested layout.
 	if focus := ctx.Focus; focus.IsWithin(n) {
-		ctx.IME.Commit()
+		hover := ctx.IME.commitPending()
 
 		if n.layoutHidden && ctx.Focus == focus {
 			ctx.EndEdit(true)
 		}
+
+		ctx.dismissOriginalHover(hover)
 	}
 
 	if n.layoutHidden {
