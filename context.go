@@ -466,12 +466,11 @@ func (ctx *Context) SetHeader(w Widget) {
 	}
 
 	header := InitWidget(w)
-	old := ctx.Header()
-
-	if header == nil && BaseOf(w) != nil {
+	if ctx.closed || header == nil && BaseOf(w) != nil {
 		return
 	}
 
+	old := ctx.Header()
 	if header == old || (header != nil && (header.parent != nil || header.ctxRoot != nil)) {
 		return
 	}
@@ -1074,7 +1073,11 @@ func (ctx *Context) BeginModal(w Widget) {
 	}
 
 	tool := InitWidget(w)
-	if tool == nil || tool.ctxRoot != nil || tool.parent != nil {
+	if ctx.closed || ctx.Root == nil || tool == nil {
+		return
+	}
+
+	if tool.ctxRoot != nil || tool.parent != nil {
 		return
 	}
 
