@@ -32,7 +32,6 @@ type TextField struct {
 	Placeholder string
 	Mask        rune
 	Live        bool
-	changing    bool
 }
 
 // Init binds the editor at its final address.
@@ -122,12 +121,7 @@ func (w *TextField) SetValueString(s string) {
 	}
 
 	w.Stale()
-	w.notifyChange()
-}
-
-// Changing reports whether the field is dispatching a text change, including BeforeChange.
-func (w *TextField) Changing() bool {
-	return w.changing
+	rasm.Changed(w)
 }
 
 // ToText returns the unmasked value.
@@ -141,7 +135,7 @@ func (w *TextField) FromText(s string) bool {
 		rasm.RecordUndo(w, rasm.UndoText)
 
 		w.Text = s
-		w.notifyChange()
+		rasm.Changed(w)
 	}
 
 	return true
@@ -534,16 +528,6 @@ func finishKey(n *rasm.Base, result int) {
 
 		rasm.EditNext(n, dir)
 	}
-}
-
-func (w *TextField) notifyChange() {
-	previous := w.changing
-
-	w.changing = true
-
-	defer func() { w.changing = previous }()
-
-	rasm.Changed(w)
 }
 
 func (w *TextField) inset(rd *rasm.Renderer) int {

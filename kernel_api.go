@@ -52,8 +52,20 @@ func Changed(w Widget) {
 
 	n.Invalidate()
 
-	if hook, ok := n.widget.(interface{ beforeChange() }); ok {
-		hook.beforeChange()
+	if owner, ok := n.widget.(interface{ changeHook() *ChangeHook }); ok {
+		hook := owner.changeHook()
+		if field, ok := n.widget.(interface{ TextValue() string }); ok {
+			previous := hook.changingText
+			value := field.TextValue()
+
+			hook.changingText = &value
+
+			defer func() { hook.changingText = previous }()
+		}
+
+		if hook.BeforeChange != nil {
+			hook.BeforeChange()
+		}
 	}
 
 	var value float64
