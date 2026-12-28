@@ -564,7 +564,6 @@ func newDragRig(t *testing.T) *dragRig {
 func newDragRigIn(t *testing.T, parent string) *dragRig {
 	t.Helper()
 
-	root := newParent(parent)
 	a, b := New("A", Opt{}), New("B", Opt{})
 	a.Body.Add(labelNode("A body content"))
 
@@ -572,9 +571,7 @@ func newDragRigIn(t *testing.T, parent string) *dragRig {
 		b.Body.Add(labelNode("B body content"))
 	}
 
-	root.Add(a)
-	root.Add(b)
-
+	root := newParent(parent, a, b)
 	ctx := rasm.NewContext(root)
 	ctx.SetAnimations(false)
 	t.Cleanup(ctx.Free)
@@ -1240,6 +1237,65 @@ func TestPanel_Release(t *testing.T) {
 }
 
 func TestPanel_Cancel(t *testing.T) {
+	for _, parent := range []string{"row", "column"} {
+		for _, gesture := range []string{"press", "cross"} {
+			t.Run(parent+" append after "+gesture, func(t *testing.T) {
+				r := newDragRigIn(t, parent)
+				r.press(t, r.b)
+
+				if gesture == "cross" {
+					to := r.before(r.a)
+					r.ctx.Motion(to.X, to.Y, 0)
+					require.Same(t, r.b, r.root.Child(0))
+				}
+
+				c := New("C", Opt{})
+				require.True(t, r.root.Add(c))
+				r.ctx.CancelPress(0)
+				require.Same(t, r.a, r.root.Child(0))
+				require.Same(t, r.b, r.root.Child(1))
+				require.Same(t, c, r.root.Child(2))
+			})
+		}
+	}
+
+	for _, tc := range []struct {
+		name          string
+		from          int
+		start, finish bool
+	}{
+		{"keep divider", 0, true, true},
+		{"enable resize dragging right pane", 1, false, true},
+		{"enable resize dragging left pane", 0, false, true},
+		{"disable resize dragging right pane", 1, true, false},
+		{"disable resize dragging left pane", 0, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newDragRigIn(t, "split")
+			w := rasm.As[*split.Split](r.root)
+			w.SetResizable(tc.start)
+			r.ctx.Layout()
+
+			panes := [2]*Panel{r.a, r.b}
+			r.press(t, panes[tc.from])
+
+			to := r.cross(panes[1-tc.from], tc.from)
+			r.ctx.Motion(to.X, to.Y, 0)
+			require.Same(t, r.b, w.Child(0))
+			w.SetResizable(tc.finish)
+			r.ctx.CancelPress(0)
+			require.Same(t, r.a, w.Child(0))
+			require.Same(t, r.b, w.Child(w.ChildCount()-1))
+			require.Nil(t, r.ctx.Overlay().Node)
+
+			if tc.finish {
+				require.Same(t, w.Divider(), w.Child(1))
+			} else {
+				require.Equal(t, 2, w.ChildCount())
+			}
+		})
+	}
+
 	cases := []struct {
 		name   string
 		cancel func(r *dragRig) int
@@ -1274,14 +1330,14 @@ func TestPanel_Cancel(t *testing.T) {
 	}
 }
 
-func newParent(name string) dragParent {
+func newParent(name string, a, b *Panel) dragParent {
 	switch name {
 	case "row":
-		return row.New(row.Opt{})
+		return row.New(row.Opt{}, a, b)
 	case "split":
-		return split.New(nil, nil, split.Opt{})
+		return split.New(a, b, split.Opt{})
 	case "column":
-		return column.New(column.Opt{})
+		return column.New(column.Opt{}, a, b)
 	}
 
 	panic("newParent: unknown " + name)

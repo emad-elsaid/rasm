@@ -113,8 +113,8 @@ func TestPopoverPanel_BorrowedBody(t *testing.T) {
 	for name, body := range map[string]*rasm.Base{
 		"area":        area.New("Editor", text.New("Body", text.Opt{}), area.Opt{}).ChildBase(0),
 		"button":      button.New("Go", button.Opt{}).ChildBase(0),
-		"picker":      &picker.Circle.Base,
-		"value strip": &picker.ValueStrip.Base,
+		"picker":      &picker.Area.Base,
+		"value strip": &picker.Strip.Base,
 		"browser":     browser.ChildBase(0),
 		"file list":   &browser.List().Base,
 		"markdown":    markdown.New("Body", markdown.Opt{}).ChildBase(0),

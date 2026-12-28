@@ -13,4 +13,9 @@ func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
 		return New("Open", Opt{})
 	})
+	b.Run("click", func(b *testing.B) {
+		coretest.MeasureWidget(b, func() rasm.Widget {
+			return New("Open", Opt{OnClick: func() {}})
+		})
+	})
 }

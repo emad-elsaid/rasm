@@ -106,12 +106,12 @@ func checkPicker(win rasm.HostWindow, picker *colorpicker.ColorPicker, sw *swatc
 	theme := win.Renderer().ThemeSnapshot()
 	menuBg := demoutil.ARGB(theme.MenuBack.Inner)
 
-	area, strip := picker.Circle, picker.ValueStrip
+	area, strip := &picker.Area, &picker.Strip
 	sl0, sl1 := picker.Sliders[0], picker.Sliders[1]
 	alpha, hex := picker.AlphaSlider, picker.Hex
 
 	demoutil.Check("all picker parts exist",
-		area != nil && strip != nil && sl0 != nil && sl1 != nil &&
+		area.Mode == hsvcontrol.Circle && strip.Mode == hsvcontrol.ValueStrip && sl0 != nil && sl1 != nil &&
 			alpha != nil && hex != nil && picker.Dropper != nil)
 	demoutil.Check("picker is inside the window",
 		picker.X >= 0 && picker.Y >= 0 && picker.X+picker.W <= W && picker.Y+picker.H <= H)
