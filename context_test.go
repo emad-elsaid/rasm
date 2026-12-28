@@ -307,7 +307,7 @@ func TestContextInput_Forget(t *testing.T) {
 	ctx.Hover, ctx.Grab, ctx.Focus, ctx.Modal = node, node, node, node
 	ctx.lastClickNode = node
 
-	ctx.contextInput.forget(parent)
+	ctx.contextInput.forget(parent, false)
 
 	if ctx.Hover != nil || ctx.Grab != nil || ctx.Focus != nil || ctx.Modal != nil {
 		t.Fatal("interaction targets in a forgotten subtree should be cleared")
@@ -397,7 +397,34 @@ func TestScrollTake(t *testing.T) {
 	require.False(t, ScrollAtEnd(5, 10, -1))
 }
 
+type redirectEditor struct {
+	Base
+	next *Base
+}
+
+func (e *redirectEditor) ClearEdit() {
+	if ctx := e.Ctx(); ctx.Focus == &e.Base {
+		ctx.TakeFocus(e.next)
+	}
+}
+
 func TestContext_Forget(t *testing.T) {
+	t.Run("hiding an editor preserves focus transferred by ClearEdit", func(t *testing.T) {
+		root := newTestStack()
+		next := newTestStack().BaseWidget()
+		editor := InitBase(&redirectEditor{next: next})
+		root.Add(editor)
+		root.Add(next)
+
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		require.True(t, ctx.TakeFocus(editor))
+		editor.SetVisible(false)
+		require.Same(t, next, ctx.Focus)
+	})
+
 	t.Run("FlagForgetOnHide", func(t *testing.T) {
 		root := newTestStack()
 		ctx := NewContext(root)
@@ -1138,8 +1165,18 @@ func TestContext_EndEdit(t *testing.T) {
 			field.finish = func() { root.Remove(field) }
 
 			if during == "overlay destruction" {
-				field.overlay = InitBase(&freeFixture{free: field.finish})
-				field.finish = func() { t.Error("finished the detached edit") }
+				finished := false
+
+				field.finish = func() {
+					require.Same(t, ctx, field.Ctx())
+					require.False(t, finished)
+
+					finished = true
+				}
+				field.overlay = InitBase(&freeFixture{free: func() {
+					require.True(t, finished)
+					root.Remove(field)
+				}})
 
 				require.True(t, ctx.ShowTouchOverlay())
 			}
@@ -1169,9 +1206,20 @@ func TestContext_EndEdit(t *testing.T) {
 			}
 
 			field.finish = remount
+
 			if during == "overlay destruction" {
-				field.overlay = InitBase(&freeFixture{free: remount})
-				field.finish = func() { t.Error("finished the remounted edit") }
+				finished := false
+
+				field.finish = func() {
+					require.Same(t, ctx, field.Ctx())
+					require.False(t, finished)
+
+					finished = true
+				}
+				field.overlay = InitBase(&freeFixture{free: func() {
+					require.True(t, finished)
+					remount()
+				}})
 
 				require.True(t, ctx.ShowTouchOverlay())
 			}

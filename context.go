@@ -96,7 +96,7 @@ type contextInput struct {
 	touch touch
 }
 
-func (s *contextInput) forget(subtree *Base) {
+func (s *contextInput) forget(subtree *Base, suppression bool) {
 	if s.Hover != nil && s.Hover.IsWithin(subtree) {
 		s.Hover = nil
 	}
@@ -104,20 +104,34 @@ func (s *contextInput) forget(subtree *Base) {
 	if s.Grab != nil {
 		if drag, ok := s.Grab.widget.(DragForgetter); ok {
 			drag.ForgetDrag(subtree)
-		}
 
-		if s.Grab.IsWithin(subtree) {
-			s.releasePointer()
-
-			s.Grab = nil
-			s.dragging = false
+			if suppression && !subtree.layoutHidden {
+				return
+			}
 		}
 	}
 
-	if s.Focus != nil && s.Focus.IsWithin(subtree) {
+	if s.Grab.IsWithin(subtree) {
+		s.releasePointer()
+
+		if suppression && !subtree.layoutHidden {
+			return
+		}
+
+		s.Grab = nil
+		s.dragging = false
+	}
+
+	if s.Focus.IsWithin(subtree) {
 		clearEdit(s.Focus)
 
-		s.Focus = nil
+		if suppression && !subtree.layoutHidden {
+			return
+		}
+
+		if s.Focus.IsWithin(subtree) {
+			s.Focus = nil
+		}
 	}
 
 	if s.Modal != nil && s.Modal.IsWithin(subtree) {
@@ -562,7 +576,9 @@ func (ctx *Context) Emit(widget Widget, kind int, ref any, a, b float64) {
 func (ctx *Context) EndEdit(confirm bool) {
 	f := ctx.Focus
 	if confirm {
-		ctx.IME.Commit()
+		hover := ctx.IME.commitPending()
+
+		defer ctx.dismissOriginalHover(hover)
 
 		if ctx.Focus != f {
 			return
@@ -570,14 +586,22 @@ func (ctx *Context) EndEdit(confirm bool) {
 	}
 
 	ctx.Focus = nil
-	ctx.HideTouchOverlay()
 
 	if f == nil {
+		ctx.HideTouchOverlay()
+
 		return
 	}
 
+	layer := ctx.touch.layer
+
 	if editor, ok := f.widget.(Editor); ok && f.Ctx() == ctx {
 		editor.FinishEdit(confirm)
+	}
+
+	// Destroy can restart this editor; FinishEdit can install a new overlay.
+	if layer != nil && ctx.touch.layer == layer {
+		ctx.HideTouchOverlay()
 	}
 
 	if owner := f.Ctx(); f.freed || owner != nil && owner != ctx {
@@ -1324,7 +1348,12 @@ func (ctx *Context) Key(chars, keysym string, mods int) int {
 		ctx.pickEscape = false
 	}
 
-	return ctx.inputEntry(func() int { return ctx.inKey(chars, keysym, mods, false) })
+	return ctx.inputEntry(func() int {
+		ctx.dismissTouchForInput()
+		ctx.DismissHover()
+
+		return ctx.inKey(chars, keysym, mods, false)
+	})
 }
 
 // HeldKey returns the last pressed key until its release or keyboard focus loss.
@@ -1898,7 +1927,7 @@ func (ctx *Context) closeInput() {
 	}
 
 	if ctx.Grab != nil {
-		ctx.contextInput.forget(ctx.Grab)
+		ctx.contextInput.forget(ctx.Grab, false)
 	}
 
 	ctx.releasePointer()
@@ -2067,27 +2096,45 @@ func (ctx *Context) releaseLayer(n *Base) {
 	}
 }
 
+func (ctx *Context) dismissOriginalHover(hover *Base) {
+	if hover != nil && ctx.HoverLayer() == hover {
+		ctx.DismissHover()
+	}
+}
+
 func (ctx *Context) forgetHover(subtree *Base) {
 	if layer := ctx.HoverLayer(); layer != nil && layer.parent.IsWithin(subtree) {
 		ctx.DismissHover()
 	}
 }
 
-func (ctx *Context) forgetInput(subtree *Base) {
+func (ctx *Context) forgetInput(subtree *Base, suppression bool) {
 	ctx.forgetHover(subtree)
+
+	if suppression && !subtree.layoutHidden {
+		return
+	}
 
 	if layer := ctx.touch.layer; layer != nil && layer.parent.IsWithin(subtree) {
 		ctx.HideTouchOverlay()
+
+		if suppression && !subtree.layoutHidden {
+			return
+		}
 	}
 
 	hover, grab, modal := ctx.Hover, ctx.Grab, ctx.Modal
-	ctx.contextInput.forget(subtree)
+	ctx.contextInput.forget(subtree, suppression)
 
-	if ctx.IME.last.node.IsWithin(subtree) {
+	if (!suppression || subtree.layoutHidden) && ctx.IME.last.node.IsWithin(subtree) {
 		ctx.IME.last.node = nil
 	}
 
-	ctx.Popups.forget(subtree)
+	if suppression {
+		ctx.Popups.forgetOwned(subtree, subtree)
+	} else {
+		ctx.Popups.forget(subtree)
+	}
 
 	if hover != ctx.Hover || grab != ctx.Grab || modal != ctx.Modal {
 		ctx.updateCursor()
@@ -2100,7 +2147,7 @@ func (ctx *Context) forget(subtree *Base) {
 		hooks.Forget(ctx, subtree)
 	}
 
-	ctx.forgetInput(subtree)
+	ctx.forgetInput(subtree, false)
 	ctx.contextAnimation.forget(subtree)
 	ctx.History.forget(subtree)
 }
@@ -3484,11 +3531,10 @@ func (ctx *Context) undoKey(keysym string, mods int) int {
 }
 
 func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
-	ctx.dismissTouchForInput()
-	ctx.DismissHover()
-
-	if ctx.IME.Composing() && (chars != "" || ctx.Popups.contextMenu == nil && input.KeysymIs(keysym, "Escape")) {
-		return 1
+	if !imeCommit && ctx.IME.Composing() {
+		if chars != "" || ctx.Popups.contextMenu == nil && input.KeysymIs(keysym, "Escape") {
+			return 1
+		}
 	}
 
 	ctx.heldKey, ctx.keyTaken = keysym, false

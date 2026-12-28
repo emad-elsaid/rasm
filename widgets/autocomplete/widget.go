@@ -59,7 +59,7 @@ func (w *Autocomplete) Key(e *input.Event) int {
 	}
 
 	if text != w.TextValue() || caret != textarea.Caret(&w.Textarea) {
-		w.Suggest()
+		w.refreshSuggestions(e.Text != "")
 	}
 
 	return handled
@@ -67,6 +67,10 @@ func (w *Autocomplete) Key(e *input.Event) int {
 
 // Suggest refreshes the popup for the current caret, including after programmatic edits.
 func (w *Autocomplete) Suggest() {
+	w.refreshSuggestions(false)
+}
+
+func (w *Autocomplete) refreshSuggestions(committed bool) {
 	ctx := w.Ctx()
 	if ctx == nil || ctx.Focus != &w.Base || w.Suggestions == nil {
 		return
@@ -74,7 +78,7 @@ func (w *Autocomplete) Suggest() {
 
 	w.dismiss(ctx)
 
-	if ctx.IME.Composing() || w.HasSelection() || ctx.Popups.Len() != 0 {
+	if !committed && ctx.IME.Composing() || w.HasSelection() || ctx.Popups.Len() != 0 {
 		return
 	}
 

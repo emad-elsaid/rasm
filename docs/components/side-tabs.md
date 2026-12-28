@@ -2,6 +2,9 @@
 
 Shows one page alongside a vertical, icon-oriented page selector.
 
+When layout hides a page, it commits the active edit and clears focus on that page.
+Selecting the page again respects its `SetVisible` setting.
+
 ## Attributes
 
 | Attribute | Type | Description |

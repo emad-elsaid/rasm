@@ -37,6 +37,15 @@ func (c *Container) Members() *ChildList {
 	return nil
 }
 
+// ChildRevision changes when the container adds, removes or reorders children.
+func (c *Container) ChildRevision() uint64 {
+	if members := c.Members(); members != nil {
+		return members.revision
+	}
+
+	return 0
+}
+
 // Add appends a child, moving it from its previous parent if necessary.
 func (c *Container) Add(child Widget) bool {
 	return c.AddAt(child, -1)

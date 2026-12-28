@@ -6,8 +6,9 @@ import "slices"
 
 // ChildList holds a widget's dynamic children in order. Bind a named field with InitBase.
 type ChildList struct {
-	owner *Base
-	nodes []*Base
+	owner    *Base
+	nodes    []*Base
+	revision uint64
 }
 
 // AttachTo binds the list only during its owner's initialization.
@@ -104,6 +105,8 @@ func (l *ChildList) Move(w Widget, index int) bool {
 	}
 
 	l.nodes[index] = child
+	l.revision++
+
 	invalidateReach(child)
 	l.owner.Relayout()
 
@@ -178,6 +181,7 @@ func (l *ChildList) insert(w Widget, index int, old *Base) bool {
 	}
 
 	l.nodes = slices.Insert(l.nodes, l.insertionIndex(index), child)
+	l.revision++
 	l.mount(child)
 	n.Relayout()
 
@@ -309,6 +313,7 @@ func (l *ChildList) vacate(child, replacement *Base) bool {
 
 	child.parent = nil
 	child.layoutHidden = false
+	l.revision++
 
 	if replacement == nil {
 		l.nodes = slices.Delete(l.nodes, i, i+1)
