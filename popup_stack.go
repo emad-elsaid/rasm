@@ -347,6 +347,10 @@ func (s *PopupStack) captureKey(e *input.Event, imeCommit bool) (result int, cap
 
 	captured = result != 0 || s.Index(top) >= 0 || s.capturesKeys(original) || menu != nil && menu == s.contextMenu
 
+	if result == 0 && s.ctx.Modal != nil {
+		return s.ctx.modalKey(e.Keysym), true, false
+	}
+
 	return result, captured, s.At(s.Len()-1) != next || next != nil && !slices.Contains(original, next)
 }
 

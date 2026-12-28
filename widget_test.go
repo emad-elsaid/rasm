@@ -1606,6 +1606,50 @@ func TestContext_InKey(t *testing.T) {
 	}
 }
 
+func TestContext_ModalKey(t *testing.T) {
+	for _, action := range []string{"declines", "handles"} {
+		t.Run("child "+action+" Escape before modal", func(t *testing.T) {
+			s := coretest.New(newDot(), 400, 300)
+			defer s.Close()
+
+			parent := &popupProbe{}
+			rasm.InitBase(parent)
+			s.Ctx.Popups.Open(parent, s.Ctx.Root, nil)
+
+			capture := &rasm.PopupPlacement{CaptureKeys: true}
+			tool := &inlineButton{}
+
+			parent.placement = func() *rasm.PopupPlacement { return capture }
+
+			child := &viewport.Viewport{OnKey: func(*input.Event) int {
+				s.Ctx.Popups.CloseAfter(parent)
+
+				if action == "handles" {
+					s.Ctx.BeginModal(tool)
+
+					return 1
+				}
+
+				parent.placement = func() *rasm.PopupPlacement {
+					s.Ctx.BeginModal(tool)
+
+					return capture
+				}
+
+				return 0
+			}}
+			s.Ctx.Popups.Open(child, parent, parent)
+
+			handled := s.Key("", "Escape", 0)
+			require.Equal(t, 1, s.Ctx.Popups.Len())
+			require.Same(t, &parent.Base, s.Ctx.Popups.At(0))
+			require.Equal(t, 1, tool.inits)
+			require.Equal(t, action == "handles", s.Ctx.Modal == &tool.Base)
+			require.Equal(t, 1, handled)
+		})
+	}
+}
+
 func TestPopupStack_CaptureKey(t *testing.T) {
 	t.Run("touch replacement waits for the next key", func(t *testing.T) {
 		editor := &touchEditor{overlay: newDot()}
