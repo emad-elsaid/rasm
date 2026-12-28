@@ -883,6 +883,32 @@ func TestSidetabs_Arrange(t *testing.T) {
 		{"tabs hover", false, true},
 		{"sidetabs hover", true, true},
 	} {
+		t.Run(tc.name+" platform IME result keeps pending composition on focus transfer", func(t *testing.T) {
+			field := &touchField{}
+			field.InitFor(field)
+			field.Configure("", "", rasm.Opt{}, nil)
+
+			next := textfield.New("", "B", textfield.Opt{})
+			_, owner := grabStrip(tc.side, column.New(column.Opt{}, field, next), nil)
+			s := coretest.New(owner, 320, 160)
+
+			defer s.Close()
+
+			field.layer.close = func() {
+				s.Ctx.FocusNode(next)
+			}
+
+			s.Frame()
+			s.Ctx.FocusNode(field)
+			require.True(t, field.showOverlay(s, tc.hover))
+			s.Ctx.IME.Event(rasm.ImeCompositionStart, nil)
+			s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Result: "界", Composite: "面"})
+
+			require.Same(t, &next.Base, s.Focus())
+			require.Equal(t, "B", next.Edit.Text)
+			require.Equal(t, "界面", field.Text)
+		})
+
 		t.Run(tc.name+" IME commit precedes overlay focus transfer", func(t *testing.T) {
 			field := &touchField{}
 			field.InitFor(field)

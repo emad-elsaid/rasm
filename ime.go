@@ -51,9 +51,10 @@ func (m *IME) Event(typ int, e *ImeEvent) int {
 			c.Composing = false
 
 			ctx.inputEntry(func() int { return ctx.inKey(e.Result, "", 0, was) })
-			ctx.dismissOriginalHover(hover)
 
 			c.Composing = was
+
+			ctx.dismissOriginalHover(hover)
 
 			if layer != nil && ctx.touch.layer == layer {
 				ctx.dismissTouchForInput()
