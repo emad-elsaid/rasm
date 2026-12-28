@@ -20,7 +20,7 @@ func rasmDemo() {
 	const W, H = 480, 360
 
 	r := gpu.NewRaster(W, H)
-	root := column.New(column.Opt{})
+	root := rasm.Init(&column.Column{})
 	ctx := rasm.NewContext(root)
 	menu.Bind(ctx)
 	ctx.SetAnimations(false)

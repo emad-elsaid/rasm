@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
@@ -16,13 +17,22 @@ import (
 
 func main() {
 	// #region popover-open
-	pop := popover.New("Settings", popover.Opt{Icon: icons.Preferences()},
-		checkbox.New("Wireframe", true, checkbox.Opt{}),
-		slider.New("Size", 0.5, slider.Opt{}),
-		text.New("Popover body", text.Opt{}),
-	)
+	pop := rasm.Init(&popover.Popover{
+		Text: "Settings",
+		Icon: icons.Preferences(),
+		Content: []rasm.Widget{
+			rasm.Init(&checkbox.Checkbox{Label: "Wireframe", Value: 1}),
+			rasm.Init(&slider.Slider{Label: "Size", Value: 0.5}),
+			rasm.Init(&text.Text{Text: "Popover body"}),
+		},
+	})
 	a := app.New()
-	window := a.NewWindowWith("Popover", [2]int{520, 260}, app.Opts{}, column.New(column.Opt{Padding: 16}, pop))
+	window := a.NewWindowWith(
+		"Popover",
+		[2]int{520, 260},
+		app.Opts{},
+		rasm.Init(&column.Column{Padding: 16, Content: []rasm.Widget{pop}}),
+	)
 	window.RenderRaster(520, 260, true)
 
 	x, y := pop.X+pop.W/2, pop.Y+pop.H/2

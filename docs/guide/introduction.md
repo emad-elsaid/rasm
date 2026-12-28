@@ -31,7 +31,7 @@ The same Go code can draw widgets in a browser with WebAssembly or in a test wit
 
 ## What you get
 
-Build a `rasm.Widget` tree with typed constructors and callbacks. Combine
+Build a `rasm.Widget` tree with Go struct literals and callbacks. Combine
 panels, tabs, lists, grids, trees, color fields, and menus. For larger tools,
 use the node editor or split the screen into areas as in Blender.
 
@@ -45,12 +45,12 @@ reference pixels for tests. For GPU rendering, `gpu/backends` provides `gl`,
 | Package | Use it for |
 |---|---|
 | `app` | App lifecycle, windows, and services. |
-| `widgets/*` | Widget constructors and callbacks. Import the packages you use. |
+| `widgets/*` | Widget types and callbacks. Import the packages you use. |
 | `rasm` | The widget tree, context, layout, input, window loop, and themes. |
 | `gpu` | Custom drawing, text, images, meshes, and rendering backends. |
 | `theme` | Palettes, presets, and named theme definitions. |
 
-See the [component directory](/reference/components) for all constructors, or
+See the [component directory](/reference/components) for all widgets, or
 jump to [List View](/components/list-view),
 [Number Slider](/components/number-slider), or
 [Color Picker](/components/color-picker).

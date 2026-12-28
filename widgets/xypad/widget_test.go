@@ -5,13 +5,14 @@ package xypad
 import (
 	"testing"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/stretchr/testify/require"
 )
 
 func TestXYPad_Drag(t *testing.T) {
 	t.Run("Detach ends drag", func(t *testing.T) {
-		w := New("", .2, .7, Opt{})
+		w := rasm.Init(&XYPad{XValue: .2, YValue: .7})
 		s := coretest.New(w, 300, 160)
 		s.Frame()
 		s.Press(135, 10, 0)
@@ -20,7 +21,7 @@ func TestXYPad_Drag(t *testing.T) {
 	})
 
 	t.Run("Cancel preserves redo", func(t *testing.T) {
-		w := New("", .2, .7, Opt{})
+		w := rasm.Init(&XYPad{XValue: .2, YValue: .7})
 		s := coretest.New(w, 300, 160)
 
 		defer s.Close()
@@ -37,7 +38,7 @@ func TestXYPad_Drag(t *testing.T) {
 	})
 
 	t.Run("Undo both axes after switching", func(t *testing.T) {
-		w := New("", .2, .7, Opt{})
+		w := rasm.Init(&XYPad{XValue: .2, YValue: .7})
 		s := coretest.New(w, 300, 160)
 
 		defer s.Close()
@@ -63,9 +64,10 @@ func TestXYPad_Drag(t *testing.T) {
 	t.Run("release completes the drag", func(t *testing.T) {
 		var changes [][2]float64
 
-		w := New("", 0, 0, Opt{
-			X: Axis{Step: .5}, Y: Axis{Step: .5},
-			OnChange: func(x, y float64) { changes = append(changes, [2]float64{x, y}) },
+		w := rasm.Init(&XYPad{
+			Horizontal: Axis{Step: .5},
+			Vertical:   Axis{Step: .5},
+			OnChange:   func(x, y float64) { changes = append(changes, [2]float64{x, y}) },
 		})
 		s := coretest.New(w, 200, 220)
 
@@ -81,7 +83,7 @@ func TestXYPad_Drag(t *testing.T) {
 		require.Equal(t, [2]float64{0, 1}, changes[len(changes)-1])
 	})
 	t.Run("caption is outside the plot", func(t *testing.T) {
-		w := New("Position", .5, .5, Opt{})
+		w := rasm.Init(&XYPad{Label: "Position", XValue: .5, YValue: .5})
 		s := coretest.New(w, 200, 220)
 
 		defer s.Close()
@@ -96,9 +98,11 @@ func TestXYPad_Drag(t *testing.T) {
 	t.Run("signed axes snap independently and cancel atomically", func(t *testing.T) {
 		var changes [][2]float64
 
-		w := New("Offset", 0, 0, Opt{
-			X: Axis{Min: -2, Max: 2, Step: 1}, Y: Axis{Max: 10, Step: 2},
-			OnChange: func(x, y float64) { changes = append(changes, [2]float64{x, y}) },
+		w := rasm.Init(&XYPad{
+			Label:      "Offset",
+			Horizontal: Axis{Min: -2, Max: 2, Step: 1},
+			Vertical:   Axis{Max: 10, Step: 2},
+			OnChange:   func(x, y float64) { changes = append(changes, [2]float64{x, y}) },
 		})
 		s := coretest.New(w, 200, 220)
 
@@ -111,7 +115,7 @@ func TestXYPad_Drag(t *testing.T) {
 		require.Equal(t, [][2]float64{{1, 8}, {-2, 10}, {0, 0}}, changes)
 	})
 	t.Run("keyboard selects accessible axis", func(t *testing.T) {
-		w := New("", 0, 0, Opt{Y: Axis{Max: 10, Step: 2}})
+		w := rasm.Init(&XYPad{Vertical: Axis{Max: 10, Step: 2}})
 		s := coretest.New(w, 200, 220)
 
 		defer s.Close()

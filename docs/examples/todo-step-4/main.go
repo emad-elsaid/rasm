@@ -6,6 +6,7 @@ package main
 import (
 	"strings"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 
 	"github.com/emad-elsaid/rasm/app"
@@ -22,35 +23,45 @@ import (
 func main() {
 	// #region todo-step-4
 	draft := "Plan the week"
-	tasks := column.New(column.Opt{})
-	entry := textfield.New("Task", "Plan the week", textfield.Opt{
+	tasks := rasm.Init(&column.Column{})
+	entry := rasm.Init(&textfield.TextField{
+		Label: "Task",
+		Text:  "Plan the week",
 		OnChange: func(value string) {
 			draft = value
 		},
 	})
 	a := app.New()
-	root := column.New(column.Opt{Padding: 8, Spacing: new(6)},
-		text.New("My tasks", text.Opt{}),
-		row.New(
-			row.Opt{Items: []flex.Item{flex.Portion(1), {}}}, entry,
-			button.New("Add", button.Opt{
-				OnClick: func() {
-					title := strings.TrimSpace(draft)
-					if title == "" {
-						return
-					}
+	root := rasm.Init(&column.Column{
+		Padding: 8,
+		Spacing: 6,
+		Content: []rasm.Widget{
+			rasm.Init(&text.Text{Text: "My tasks"}),
+			rasm.Init(&row.Row{
+				Items: []flex.Item{flex.Portion(1), {}},
+				Content: []rasm.Widget{
+					entry,
+					rasm.Init(&button.Button{
+						Caption: text.Text{Text: "Add"},
+						OnClick: func() {
+							title := strings.TrimSpace(draft)
+							if title == "" {
+								return
+							}
 
-					tasks.Add(box.New(box.Opt{}, text.New(title, text.Opt{})))
+							tasks.Add(rasm.Init(&box.Box{Content: []rasm.Widget{rasm.Init(&text.Text{Text: title})}}))
 
-					draft = ""
+							draft = ""
 
-					entry.SetTextValue("")
+							entry.SetTextValue("")
+						},
+					}),
 				},
 			}),
-		),
-		text.New("Your tasks", text.Opt{}),
-		scroll.New(tasks, scroll.Opt{Height: 200}),
-	)
+			rasm.Init(&text.Text{Text: "Your tasks"}),
+			rasm.Init(&scroll.Scroll{Content: tasks, Height: 200}),
+		},
+	})
 	window := a.NewWindowWith("To-do", [2]int{520, 430}, app.Opts{}, root)
 	// #endregion todo-step-4
 	example.Run(window)

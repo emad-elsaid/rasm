@@ -13,6 +13,6 @@ func BenchmarkWidget(b *testing.B) {
 	items := []string{"One", "Two", "Three"}
 
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New("Mode", items, "Two", Opt{})
+		return rasm.Init(&Dropdown{Label: "Mode", Items: items, Initial: "Two"})
 	})
 }

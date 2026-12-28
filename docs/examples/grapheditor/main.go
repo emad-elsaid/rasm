@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/grapheditor"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -19,8 +20,8 @@ func main() {
 	}
 
 	// #region grapheditor
-	readout := text.New("Drag a square key or a round tangent", text.Opt{Muted: true})
-	graph := grapheditor.New(grapheditor.Opt{
+	readout := rasm.Init(&text.Text{Text: "Drag a square key or a round tangent", Muted: true})
+	graph := rasm.Init(&grapheditor.GraphEditor{
 		Snap: grapheditor.Point{Time: 1, Value: 0.05},
 		OnChange: func(i int, k grapheditor.Keyframe) {
 			readout.SetText(
@@ -42,12 +43,12 @@ func main() {
 		{Time: 95, Value: 0.3, In: grapheditor.Point{Time: -16, Value: 0.5}},
 	})
 	// #endregion grapheditor
-	example.Show("grapheditor", 633, 300, text.New("Opacity by frame", text.Opt{Bold: true}), graph, readout)
+	example.Show("grapheditor", 633, 300, rasm.Init(&text.Text{Text: "Opacity by frame", Bold: true}), graph, readout)
 }
 
 func path() {
 	// #region grapheditor-alternate
-	path := grapheditor.New(grapheditor.Opt{Path: true})
+	path := rasm.Init(&grapheditor.GraphEditor{Path: true})
 	path.SetView(grapheditor.Point{}, grapheditor.Point{Time: 10, Value: 4})
 	path.SetKeys([]grapheditor.Keyframe{
 		{Time: 1, Value: 1, Out: grapheditor.Point{Time: 3, Value: 2}},
@@ -55,6 +56,6 @@ func path() {
 		{Time: 4, Value: 3, In: grapheditor.Point{Time: 2, Value: 1}},
 	})
 	// #endregion grapheditor-alternate
-	example.Show("grapheditor", 633, 300, text.New("Motion path", text.Opt{Bold: true}), path,
-		text.New("Drag empty space to pan. Scroll to zoom.", text.Opt{Muted: true}))
+	example.Show("grapheditor", 633, 300, rasm.Init(&text.Text{Text: "Motion path", Bold: true}), path,
+		rasm.Init(&text.Text{Text: "Drag empty space to pan. Scroll to zoom.", Muted: true}))
 }

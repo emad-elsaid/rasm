@@ -1,15 +1,15 @@
 # Events and state
 
-Components expose typed callbacks in their option structs. For anything not
-covered, `rasm.On` installs a raw `rasm` handler.
+Assign callbacks directly to widget fields. Use `rasm.On` for other events.
 
 ## Typed callbacks
 
 ```go
 count := 0
-label := text.New("0", text.Opt{})
+label := rasm.Init(&text.Text{Text: "0"})
 
-button := button.New("+1", button.Opt{
+button := rasm.Init(&button.Button{
+	Caption: text.Text{Text: "+1"},
 	OnClick: func() {
 		count++
 		label.SetText(fmt.Sprint(count))
@@ -22,18 +22,18 @@ You can safely update the tree in a callback.
 
 | Component | Callback |
 |---|---|
-| Button, IconButton, `menu.Item` | `OnClick` |
+| Button, `menu.Item` | `OnClick` |
 | Checkbox, Toggle, Decorator | `OnChange(bool)` |
-| NumberField, NumberSlider, Int | `OnChange(float64)` |
-| TextField, TextArea, SearchField | `OnChange(string)` |
-| Dropdown, EnumRow | `OnChange(string)` |
+| Number, Slider | `OnChange(float64)` |
+| TextField, Textarea, Search | `OnChange(string)` |
+| Dropdown, Enum | `OnChange(string)` |
 | Color picker | `OnChange(colors.Color)` on the swatch |
 | Panel | `OnToggle(bool)`, `OnPin(bool)`, `OnMove(from, to int)` |
-| Tabs, SideTabs | `OnChange(int)` |
-| ListView | `OnChange(int)`, `OnRename(int, string)` |
-| TreeView | `OnChange(*tree.Node)`, `OnToggle`, `OnRename` |
-| GridView | `OnChange(int)`, `OnActivate(int)` |
-| FileBrowser | `OnChange(dir)`, `OnSubmit(paths)` |
+| Tabs, Sidetabs | `OnChange(int)` |
+| List | `OnChange(int)`, `OnRename(int, string)` |
+| Tree | `OnChange(*tree.Node)`, `OnToggle`, `OnRename` |
+| Gridview | `OnChange(int)`, `OnActivate(int)` |
+| Filebrowser | `OnChange(dir)`, `OnSubmit(paths)` |
 
 ## Streaming from a goroutine
 
@@ -77,15 +77,16 @@ Attach the controls to a window before changing their values so the context can 
 This example prints `12` and `Draft` without opening the window:
 
 ```go
-amount := number.New("Amount", 10, number.Opt{
-	OnChange: func(value float64) { fmt.Println(value) },
-})
-title := textfield.New("Title", "", textfield.Opt{
-	OnChange: func(value string) { fmt.Println(value) },
-})
+amount := &number.Number{
+    Label: "Amount", Value: 10,
+    OnChange: func(value float64) { fmt.Println(value) },
+}
+title := &textfield.TextField{
+    Label: "Title", OnChange: func(value string) { fmt.Println(value) },
+}
 a := app.New()
 defer a.Close()
-a.NewWindow("Edit", column.New(column.Opt{}, amount, title))
+a.NewWindow("Edit", &column.Column{Content: []rasm.Widget{amount, title}})
 
 amount.SetValue(12)
 amount.SetValueSilent(10)
@@ -93,8 +94,8 @@ title.SetValueString("Draft")
 title.SetTextValue("")
 ```
 
-Numeric fields use `float64` even for integer input. `number.New` uses the
-starting value as the reset default unless you specify `number.Opt.Default`.
+Numeric fields use `float64` even for integer input. `number.Number` uses the
+starting value as the reset default unless you specify `Defval` and `DefaultSet`.
 Call `SetDefault` to change the reset value without changing the displayed value.
 
 ### Changes to tabs, ID selectors, and directions
@@ -104,7 +105,7 @@ Tabs and side tabs share the same selection behavior.
 
 | Operation | What listeners receive |
 |---|---|
-| Set the initial value in `New` | No event |
+| Set the initial value in the literal | No event |
 | Repeat the same index, name, or normalized direction | No event from the setter |
 | Call `SetCurrent`, `SetIDSelectorValueSilent`, or `SetColor` | No event |
 | Change the value with a notifying setter | One `ChangeEvent` from the control |
@@ -120,15 +121,15 @@ Undoing a rename reports the restored name once. Calling a setter outside input 
 ## Panels and tabs
 
 ```go
-settings := panel.New("Settings", panel.Opt{
-	Collapsed: false,
-	OnToggle:  func(open bool) { fmt.Println("open", open) },
-	OnPin:     func(pinned bool) { fmt.Println("pinned", pinned) },
-}, body)
+settings := rasm.Init(&panel.Panel{
+	Title:    "Settings",
+	OnToggle: func(open bool) { fmt.Println("open", open) },
+	OnPin:    func(pinned bool) { fmt.Println("pinned", pinned) },
+	Content:  []rasm.Widget{body},
+})
 
-tabs := tabs.New(pages, tabs.Opt{
-	Current:  0,
-	OnChange: func(i int) { fmt.Println("tab", i) },
+tabs := rasm.Init(&tabs.Tabs{
+    Tabs: pages, OnChange: func(i int) { fmt.Println("tab", i) },
 })
 ```
 
@@ -209,7 +210,7 @@ unbinding leave the observer in `ctx.On` intact.
 
 ## Control input and visibility
 
-`Opt.Disabled` and `Opt.Hidden` set the initial state. Change them later with:
+`Disabled` and `Hidden` set the initial state. Change them later with:
 
 ```go
 node.SetEnabled(false)

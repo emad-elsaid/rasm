@@ -1,6 +1,6 @@
 # Ramp
 
-`ramp.New()` creates a linear black-to-white gradient with draggable stops.
+`ramp.Ramp` creates a linear black-to-white gradient with draggable stops.
 `ramp.Evaluate(gradient, 0.5)` returns the red, green, blue, and alpha components at a normalized position.
 
 ::: example ramp

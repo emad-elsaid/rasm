@@ -24,9 +24,9 @@ func TestSidebarCategories(t *testing.T) {
 	regionSetup()
 
 	t.Run("LastCategory", func(t *testing.T) {
-		s := New(Opt{})
+		s := rasm.Init(&Sidebar{})
 		for i := range 33 {
-			p := panel.New("", panel.Opt{})
+			p := rasm.Init(&panel.Panel{})
 
 			p.Category = fmt.Sprintf("Tab %d", i)
 			s.Add(p)
@@ -37,7 +37,7 @@ func TestSidebarCategories(t *testing.T) {
 		require.Equal(t, "Tab 32", sidebarActive(s, sidebarCategories(s)))
 	})
 
-	s := New(Opt{})
+	s := rasm.Init(&Sidebar{})
 
 	for _, spec := range []struct {
 		cat    string
@@ -45,7 +45,7 @@ func TestSidebarCategories(t *testing.T) {
 	}{
 		{"Item", false}, {"Tool", false}, {"Item", false}, {"View", true},
 	} {
-		p := panel.New("", panel.Opt{})
+		p := rasm.Init(&panel.Panel{})
 
 		p.Category = spec.cat
 		p.Pinned = spec.pinned
@@ -72,9 +72,9 @@ func TestSidebarCategories(t *testing.T) {
 func TestSidebarTabsW(t *testing.T) {
 	regionSetup()
 
-	s := New(Opt{})
-	s.Add(panel.New("", panel.Opt{}))
-	s.Add(panel.New("", panel.Opt{}))
+	s := rasm.Init(&Sidebar{})
+	s.Add(rasm.Init(&panel.Panel{}))
+	s.Add(rasm.Init(&panel.Panel{}))
 
 	rasm.As[*panel.Panel](s.Child(1)).Category = ""
 
@@ -95,10 +95,10 @@ func TestSidebarTabRects(t *testing.T) {
 	regionSetup()
 
 	rd := rasm.NewRenderer()
-	s := New(Opt{})
+	s := rasm.Init(&Sidebar{})
 
 	for _, c := range []string{"Item", "Tool", "View"} {
-		p := panel.New("", panel.Opt{})
+		p := rasm.Init(&panel.Panel{})
 
 		p.Category = c
 		s.Add(p)
@@ -137,16 +137,16 @@ func TestSidebarTabRects(t *testing.T) {
 func TestSidebar_Wheel(t *testing.T) {
 	regionSetup()
 
-	s := New(Opt{})
+	s := rasm.Init(&Sidebar{})
 
 	for _, c := range []string{"Item", "Tool", "View"} {
-		p := panel.New("", panel.Opt{})
+		p := rasm.Init(&panel.Panel{})
 
 		p.Category = c
 		s.Add(p)
 	}
 
-	root := column.New(column.Opt{})
+	root := rasm.Init(&column.Column{})
 	root.Add(s)
 
 	ctx := rasm.NewContext(root)
@@ -179,10 +179,16 @@ func TestSidebar_Wheel(t *testing.T) {
 func TestSidebar_Press(t *testing.T) {
 	t.Run("PanelPin", func(t *testing.T) {
 		pinned := false
-		pinPanel := panel.New("Pin", panel.Opt{Category: "One", OnPin: func(v bool) { pinned = v }},
-			text.New("pin", text.Opt{}))
-		other := panel.New("Other", panel.Opt{Category: "Two"}, text.New("other", text.Opt{}))
-		pinSide := New(Opt{}, pinPanel, other)
+		pinPanel := rasm.Init(&panel.Panel{
+			Title:    "Pin",
+			Category: "One",
+			OnPin:    func(v bool) { pinned = v },
+			Content:  []rasm.Widget{rasm.Init(&text.Text{Text: "pin"})},
+		})
+		other := rasm.Init(
+			&panel.Panel{Title: "Other", Category: "Two", Content: []rasm.Widget{rasm.Init(&text.Text{Text: "other"})}},
+		)
+		pinSide := rasm.Init(&Sidebar{Content: []rasm.Widget{pinPanel, other}})
 		s := coretest.New(pinSide, 240, 300)
 
 		defer s.Close()
@@ -196,13 +202,22 @@ func TestSidebar_Press(t *testing.T) {
 
 	t.Run("SidebarTabs", func(t *testing.T) {
 		sideChanged := -1
-		sb := New(Opt{Current: 1, OnChange: func(i int) { sideChanged = i }},
-			panel.New("A", panel.Opt{Category: "One"}, text.New("a", text.Opt{})),
-			panel.New("B", panel.Opt{Category: "Two"}, text.New("b", text.Opt{})),
-			panel.New("C", panel.Opt{Category: "Two", Pinned: true}),
-		)
+		sb := rasm.Init(&Sidebar{
+			Current:  1,
+			OnChange: func(i int) { sideChanged = i },
+			Content: []rasm.Widget{
+				rasm.Init(
+					&panel.Panel{Title: "A", Category: "One", Content: []rasm.Widget{rasm.Init(&text.Text{Text: "a"})}},
+				),
+				rasm.Init(
+					&panel.Panel{Title: "B", Category: "Two", Content: []rasm.Widget{rasm.Init(&text.Text{Text: "b"})}},
+				),
+				rasm.Init(&panel.Panel{Title: "C", Category: "Two", Pinned: true}),
+			},
+		})
 		require.Equal(t, "sidebar", sb.Type())
-		require.Equal(t, 3, sb.ChildCount())
+		require.Equal(t, 4, sb.ChildCount())
+		require.Same(t, &sb.caption, sb.Child(3))
 		require.Equal(t, 1, sb.Current)
 		require.Equal(t, "One", rasm.As[*panel.Panel](sb.Child(0)).Category)
 		require.Equal(t, "Two", rasm.As[*panel.Panel](sb.Child(1)).Category)

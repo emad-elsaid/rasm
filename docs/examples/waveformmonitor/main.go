@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"math"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/waveformmonitor"
 )
@@ -25,8 +26,8 @@ func main() {
 		}
 	}
 
-	luma := waveformmonitor.New(frame, waveformmonitor.Opt{})
-	parade := waveformmonitor.New(frame, waveformmonitor.Opt{Parade: true})
+	luma := rasm.Init(&waveformmonitor.WaveformMonitor{Input: frame})
+	parade := rasm.Init(&waveformmonitor.WaveformMonitor{Input: frame, Parade: true})
 	// #endregion waveformmonitor
 	example.Show("waveformmonitor", 580, 510, luma, parade)
 }

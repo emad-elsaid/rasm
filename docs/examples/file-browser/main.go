@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/filebrowser"
 	"github.com/emad-elsaid/rasm/widgets/filelist"
@@ -35,12 +36,13 @@ func run() error {
 	}
 
 	// #region file-browser
-	browser := filebrowser.New(dir, filebrowser.Opt{
-		Mode:     filebrowser.FBModeOpen,
-		Multiple: true,
-		Filters:  []string{"All Files\t*", "Images\t*.png *.jpg"},
+	browser := rasm.Init(&filebrowser.Filebrowser{
+		Directory:   dir,
+		InitialMode: filebrowser.FBModeOpen,
+		MultiSelect: true,
+		Filters:     []string{"All Files\t*", "Images\t*.png *.jpg"},
 	})
-	volumes := fsmenu.New()
+	volumes := rasm.Init(&fsmenu.Fsmenu{})
 	volumes.BindBrowser(browser.List().Browser(), filelist.FBCatVolumes)
 	// #endregion file-browser
 	example.Show("file-browser", 760, 460, volumes, browser)
@@ -50,14 +52,13 @@ func run() error {
 
 func alternate(dir string) {
 	// #region file-browser-alternate
-	browser := filebrowser.New(
-		dir, filebrowser.Opt{
-			Mode:    filebrowser.FBModeSave,
-			File:    "copy.blend",
-			Button:  "Save As",
-			Filters: []string{"Scenes\t*.blend"},
-		},
-	)
+	browser := rasm.Init(&filebrowser.Filebrowser{
+		Directory:   dir,
+		InitialMode: filebrowser.FBModeSave,
+		Filename:    "copy.blend",
+		Button:      "Save As",
+		Filters:     []string{"Scenes\t*.blend"},
+	})
 	// #endregion file-browser-alternate
 	example.Show("file-browser-alternate", 760, 420, browser)
 }

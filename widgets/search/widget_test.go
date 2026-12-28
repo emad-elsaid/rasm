@@ -12,17 +12,17 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNew(t *testing.T) {
+func TestSearch_Init(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	t.Run("SearchInitAndLiveEdit", func(t *testing.T) {
-		s := New("", Opt{Placeholder: "Search"})
+		s := rasm.Init(&Search{Placeholder: "Search"})
 		require.Equal(t, rasm.ClsInteractive|rasm.ClsValue|rasm.ClsDrags, s.Meta.Flags)
 		require.Equal(t, "Search", s.Placeholder)
 		require.True(t, s.Live)
 		require.Equal(t, "SEARCH", s.Icon.Name())
 
-		ctx, _, s := coretest.LayoutField(t, column.New(column.Opt{}), New("", Opt{}))
+		ctx, _, s := coretest.LayoutField(t, rasm.Init(&column.Column{}), rasm.Init(&Search{}))
 		// Pressing the magnifier still starts editing.
 		require.Equal(t, 1, ctx.Press(s.X+2, s.Y+s.H/2, 0))
 		require.Same(t, s.BaseWidget(), ctx.Focus)
@@ -32,7 +32,7 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("SearchDrawsMagnifier", func(t *testing.T) {
-		ctx, root, s := coretest.LayoutField(t, column.New(column.Opt{}), New("", Opt{}))
+		ctx, root, s := coretest.LayoutField(t, rasm.Init(&column.Column{}), rasm.Init(&Search{}))
 
 		ctx.LayoutDirty = true
 		ctx.Layout()
@@ -42,7 +42,7 @@ func TestNew(t *testing.T) {
 		icon := coretest.CountAbove(rd.R, s.X, s.Y, s.X+rd.IconSize()+4, s.Y+s.H, 90)
 		require.Positive(t, icon, "the magnifier paints over the field")
 
-		_, root2, tf := coretest.LayoutField(t, column.New(column.Opt{}), textfield.New("", "", textfield.Opt{}))
+		_, root2, tf := coretest.LayoutField(t, rasm.Init(&column.Column{}), rasm.Init(&textfield.TextField{}))
 		coretest.Draw(rd, root2)
 
 		plain := coretest.CountAbove(

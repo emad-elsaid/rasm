@@ -73,13 +73,13 @@ func recordingTree(log *eventLog) rasm.Widget {
 
 	n.Meta = rasm.Metadata{Flags: rasm.ClsInteractive | rasm.ClsButtons, Caps: rasm.CapPreciseWheel}
 
-	return column.New(column.Opt{}, n)
+	return rasm.Init(&column.Column{Content: []rasm.Widget{n}})
 }
 
 func TestRecording_Replay(t *testing.T) {
 	t.Run("Edit and capture", func(t *testing.T) {
-		field := textfield.New("", "", textfield.Opt{})
-		s := coretest.New(column.New(column.Opt{}, field), 180, 70)
+		field := rasm.Init(&textfield.TextField{})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{field}}), 180, 70)
 
 		defer s.Close()
 
@@ -111,8 +111,8 @@ func TestRecording_Replay(t *testing.T) {
 		s.SetClipboard("changed after snapshot")
 
 		for range 2 {
-			fresh := textfield.New("", "", textfield.Opt{})
-			got, err := trace.Replay(column.New(column.Opt{}, fresh))
+			fresh := rasm.Init(&textfield.TextField{})
+			got, err := trace.Replay(rasm.Init(&column.Column{Content: []rasm.Widget{fresh}}))
 			require.NoError(t, err)
 
 			defer got.Close()
@@ -207,7 +207,7 @@ func TestRecording_Replay(t *testing.T) {
 			{Kind: "advance", Duration: math.MaxInt64},
 			{Kind: "advance", Duration: time.Nanosecond},
 		}
-		s, err := trace.Replay(column.New(column.Opt{}))
+		s, err := trace.Replay(rasm.Init(&column.Column{}))
 		require.ErrorContains(t, err, "step 2")
 		require.Nil(t, s)
 	})
@@ -220,7 +220,7 @@ func TestRecording_Replay(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			trace := coretest.Recording{{Kind: "resize", Width: 100, Height: 100}, step}
-			s, err := trace.Replay(column.New(column.Opt{}))
+			s, err := trace.Replay(rasm.Init(&column.Column{}))
 			require.ErrorContains(t, err, "step 1")
 			require.Nil(t, s)
 		})

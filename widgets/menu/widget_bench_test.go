@@ -14,7 +14,7 @@ func BenchmarkWidget(b *testing.B) {
 	actions := []rasm.MenuItem{{Text: "Open", Enabled: 1}, {Text: "Save", Enabled: 1}}
 
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New(actions, Opt{})
+		return rasm.Init(&Menu{Items: actions})
 	})
 
 	b.Run("Filter", func(b *testing.B) {
@@ -23,7 +23,7 @@ func BenchmarkWidget(b *testing.B) {
 			items[i] = rasm.MenuItem{Text: "Cube " + strconv.Itoa(i), Enabled: 1}
 		}
 
-		m := New([]rasm.MenuItem{{Text: "Add", Enabled: 1, Sub: items}}, Opt{})
+		m := rasm.Init(&Menu{Items: []rasm.MenuItem{{Text: "Add", Enabled: 1, Sub: items}}})
 		for b.Loop() {
 			m.index = nil
 

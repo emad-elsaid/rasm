@@ -7,16 +7,16 @@ The preferred zone uses the theme's progress color. An adjacent zone uses amber,
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `value` | `float64` | Current gauge value. |
-| `meter.Opt` | `meter.Opt` | Configuration. Use the zero value for defaults. |
-| `Min`, `Max` | `*float64` | Optional scale bounds. |
-| `Low`, `High` | `*float64` | Thresholds defining the gauge zones. |
-| `Optimum` | `*float64` | Value marking the preferred zone. |
+| `Value` | `float64` | Current gauge value. |
+| `meter.Meter` | `meter.Meter` | Configuration. Use the zero value for defaults. |
+| `Vmin`, `Vmax` | `float64` | Optional scale bounds. |
+| `LowLimit`, `HighLimit` | `float64` | Thresholds defining the gauge zones. |
+| `Target` | `float64` | Value marking the preferred zone. |
 | `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |
-| `Disabled` | `bool` | Shared option: start with input turned off. |
-| `Hidden` | `bool` | Shared option: start hidden. |
-| `Events` | `bool` | Shared option: forward raw input events. |
-| `ViewEvents` | `bool` | Shared option: report view changes. |
+| `Disabled` | `bool` | start with input turned off. |
+| `Hidden` | `bool` | start hidden. |
+| `Events` | `bool` | forward raw input events. |
+| `ViewEvents` | `bool` | report view changes. |
 
 ## Examples
 

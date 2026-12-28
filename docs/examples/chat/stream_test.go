@@ -23,7 +23,7 @@ func trackedGenerator(done chan<- struct{}) func(string, chan<- string, <-chan s
 
 func TestStream(t *testing.T) {
 	t.Run("deliver the complete generated reply once", func(t *testing.T) {
-		status := text.New("", text.Opt{})
+		status := rasm.Init(&text.Text{})
 		s := coretest.New(status, 320, 80)
 
 		defer s.Close()
@@ -53,7 +53,7 @@ func TestStream(t *testing.T) {
 	})
 
 	t.Run("cancel before the first UI tick", func(t *testing.T) {
-		status := text.New("", text.Opt{})
+		status := rasm.Init(&text.Text{})
 		s := coretest.New(status, 320, 80)
 
 		defer s.Close()
@@ -68,7 +68,7 @@ func TestStream(t *testing.T) {
 		require.NotNil(t, s.Frame())
 	})
 	t.Run("cancel a callback already queued by the host", func(t *testing.T) {
-		s := coretest.New(text.New("", text.Opt{}), 320, 80)
+		s := coretest.New(rasm.Init(&text.Text{}), 320, 80)
 		defer s.Close()
 
 		var queued func()

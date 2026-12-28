@@ -7,10 +7,13 @@ histogram. Bin values are in the range 0..1.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `bins` | `[]float64` | Bin values. For three channels, interleave red, green, and blue values in that order for each bin. |
+| `Bins` | `[]float64` | Bin values. For three channels, interleave red, green, and blue values in that order for each bin. |
 | `Channels` | `int` | Use `1` for luma or `3` for interleaved color channels. The default is `1`. |
-| `Height` | `*float64` | Widget height. Use `nil` for the default of 5 units. |
-| `Opt` | `rasm.Opt` | Shared description, visibility, and event options. |
+| `HeightUnits` | `float32` | Widget height. Use zero for the default of 5 units. |
+
+The plot reads `Bins` directly. You can edit the slice in place or replace it and set `Channels`.
+The plot ignores incomplete bins.
+Call `histogram.SetHistogramBins(plot, bins, channels)` to copy a replacement slice and request a repaint.
 
 ## Examples
 

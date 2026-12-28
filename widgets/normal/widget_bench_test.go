@@ -11,6 +11,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New("Normal", [3]float64{0, 0, 1}, Opt{})
+		return rasm.Init(&Normal{Label: "Normal", Direction: [3]float64{0, 0, 1}})
 	})
 }

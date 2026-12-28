@@ -16,18 +16,21 @@ func TestHistory_Redo(t *testing.T) {
 
 	var changes []bool
 
-	box := checkbox.New("Option", false, checkbox.Opt{OnChange: func(checked bool) {
-		changes = append(changes, checked)
-		if len(changes) == 1 || len(changes) >= 5 {
-			return
-		}
+	box := rasm.Init(&checkbox.Checkbox{
+		Label: "Option",
+		OnChange: func(checked bool) {
+			changes = append(changes, checked)
+			if len(changes) == 1 || len(changes) >= 5 {
+				return
+			}
 
-		if checked {
-			require.False(t, h.Undo())
-		} else {
-			require.False(t, h.Redo())
-		}
-	}})
+			if checked {
+				require.False(t, h.Undo())
+			} else {
+				require.False(t, h.Redo())
+			}
+		},
+	})
 	s := coretest.New(box, 100, 30)
 
 	defer s.Close()

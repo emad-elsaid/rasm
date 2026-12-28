@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/menu"
@@ -18,9 +19,9 @@ func main() {
 	}
 
 	// #region menu-button
-	button := menubutton.New(
-		"Edit",
-		[]menu.Item{
+	button := rasm.Init(&menubutton.Menubutton{
+		Text: "Edit",
+		Items: []menu.Item{
 			{
 				Text:     "Undo",
 				Shortcut: "Ctrl Z",
@@ -28,17 +29,17 @@ func main() {
 			},
 			{Text: "Redo", Disabled: true},
 		},
-		menubutton.Opt{Icon: icons.MenuPanel()},
-	)
+		Icon: icons.MenuPanel(),
+	})
 	// #endregion menu-button
 	example.Show("Menu button", 420, 120, button)
 }
 
 func alternate() {
 	// #region menu-button-alternate
-	button := menubutton.New(
-		"File",
-		[]menu.Item{
+	button := rasm.Init(&menubutton.Menubutton{
+		Text: "File",
+		Items: []menu.Item{
 			{Text: "Open", Shortcut: "Ctrl O"},
 			{
 				Text: "Export",
@@ -48,8 +49,8 @@ func alternate() {
 				},
 			},
 		},
-		menubutton.Opt{Icon: icons.File()},
-	)
+		Icon: icons.File(),
+	})
 	// #endregion menu-button-alternate
 	example.Show("Menu button alternate", 420, 120, button)
 }

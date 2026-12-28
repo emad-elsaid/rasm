@@ -16,21 +16,34 @@ import (
 // Radio selects an option without toggling it off on a second press.
 type Radio struct {
 	rasm.Base
-	children rasm.Container
 	rasm.ChangeHook
-	caption *text.Text
+	caption text.Text
 	Value   float64
 	NoUndo  bool
 }
 
-// New creates a Radio node.
-func New() *Radio {
-	w := &Radio{}
-	rasm.InitBase(w, w.children.Component())
+// Init binds the radio at its final address.
+func (b *Radio) Init() {
+	if b.Widget() != nil {
+		return
+	}
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
+	rasm.InitBase(b)
+	b.caption.Decorate()
+}
 
-	return w
+// ChildCount reports the number of inline controls.
+func (*Radio) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (b *Radio) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &b.caption
+	}
+
+	return nil
 }
 
 // ScalarValue returns the current value, where zero means unselected.

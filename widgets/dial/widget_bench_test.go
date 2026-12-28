@@ -11,6 +11,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New("Rotation", 45, Opt{Min: -180, Max: 180, Step: 5, Suffix: "°"})
+		return rasm.Init(&Dial{Label: "Rotation", Value: 45, Vmin: -180, Vmax: 180, Step: 5, Suffix: "°"})
 	})
 }

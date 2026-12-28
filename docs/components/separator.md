@@ -1,4 +1,4 @@
-# `separator.New`
+# `separator.Separator`
 
 Adds vertical separation, optionally drawing a horizontal line.
 
@@ -6,9 +6,8 @@ Adds vertical separation, optionally drawing a horizontal line.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `separator.Opt.Line` | `bool` | Draw a line when true. |
-| `separator.Opt.Factor` | `*float64` | Size in units. Use `nil` for the default of `0.5`. |
-| `separator.Opt.Opt` | `rasm.Opt` | Shared component options. |
+| `Line` | `bool` | Draw a line when true. |
+| `Factor` | `float64` | Size in units. Zero selects 0.5. Use `separator.NoSpace` for a single pixel. |
 
 ## Examples
 

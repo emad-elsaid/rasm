@@ -4,31 +4,31 @@
 package grid
 
 import (
+	"cmp"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 )
 
 // Grid lays out children in equal-width columns.
 type Grid struct {
+	Content []rasm.Widget
 	rasm.Base
 	flex.Gutters
 	Columns int
 }
 
-// New creates a grid with options.
-func New(o Opt, children ...rasm.Widget) *Grid {
-	n := &Grid{Columns: 2, Align: o.Align, Padding: o.Padding, Spacing: -1}
-	if o.Spacing != nil {
-		n.Spacing = *o.Spacing
+// Init binds the grid at its final address.
+func (n *Grid) Init() {
+	if n.Widget() != nil {
+		return
 	}
 
-	n.InitFor(n, o.Opt, children)
+	n.Columns = n.columns()
 
-	if o.Columns != nil {
-		n.SetColumns(*o.Columns)
-	}
+	n.Bind(n, n.Content)
 
-	return n
+	n.Content = nil
 }
 
 // WidgetInfo returns the grid widget's class metadata.
@@ -51,7 +51,7 @@ func gridGaps(rd *rasm.Renderer, s *Grid) (horizontal, vertical float32) {
 
 // Measure uses the widest child for each column and the tallest in each row.
 func (n *Grid) Measure(rd *rasm.Renderer) (width, height float32) {
-	cols := max(1, n.Columns)
+	cols := max(1, n.columns())
 	gap, rowGap := gridGaps(rd, n)
 
 	var cw, h, rowh float32
@@ -89,7 +89,7 @@ func (n *Grid) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange fills equal-width columns in row-major order.
 func (n *Grid) Arrange(rd *rasm.Renderer) {
-	cols := max(1, n.Columns)
+	cols := max(1, n.columns())
 	gap, rowGap := gridGaps(rd, n)
 	r := n.LayoutRect
 	p := n.Inset(rd)
@@ -129,4 +129,8 @@ func (n *Grid) Arrange(rd *rasm.Renderer) {
 
 		k++
 	}
+}
+
+func (n *Grid) columns() int {
+	return cmp.Or(n.Columns, 2)
 }

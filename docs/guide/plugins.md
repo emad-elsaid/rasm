@@ -6,7 +6,7 @@ state, put your own state alongside it, and implement the behaviors you need.
 ## A custom widget: `Lamp`
 
 Each bulb owns its `On` state. Click it to switch between lit and unlit.
-To build one, embed `rasm.Base`, initialize it in the constructor, and
+To build one, embed `rasm.Base`, bind it in `Init()`, and
 implement the methods that handle layout, drawing, and input.
 
 <<< @/examples/custom-widget/lamp/lamp.go
@@ -34,8 +34,7 @@ import (
 )
 
 func main() {
-    lamp := lamp.New()
-    lamp.On = true
+    lamp := &lamp.Lamp{On: true, Glow: 1, Hue: 44}
 
     a := app.New()
     a.NewWindow("Lamp", lamp)
@@ -64,14 +63,14 @@ adjusting the shape and light. Each slider changes a field on the same
 
 ### Two independent lamps
 
-Call `lamp.New` twice. Only the first bulb starts lit. Toggle either bulb
+Create two `lamp.Lamp` values. Only the first bulb starts lit. Toggle either bulb
 and check that the other keeps its state.
 
 ::: example custom-widget alternate
 :::
 
-Constructors return a pointer to the concrete widget. Pass constructed widgets directly to `Add`,
-`NewContext`, or `SetHeader`. These APIs call `Init()` only on unbound widgets.
+Call `rasm.InitBase(w)` in the widget's `Init()` method to bind the embedded
+base. Pass pointers to `Add`, `NewContext`, or `SetHeader`.
 Use `w.BaseWidget()` when an
 API requires `*rasm.Base`. Keep widgets by pointer: adding a widget again moves
 it, so construct a new one for each occurrence.
@@ -81,53 +80,45 @@ example alongside an animated custom-rendered component.
 
 ## Initialize widget literals
 
-You can initialize `text.Text`, `button.Button`, and `column.Column` in place.
+You can initialize `text.Text` and `column.Column` in place.
 Pass the widget by pointer at its final address. Rasm calls `Init()` when
 mounting an unbound root or child. Call `Init()` yourself before adding children to a container.
 Don't copy an initialized widget or a struct that contains one.
 
 ```go
 title := text.Text{Text: "Settings", Bold: true}
-root := column.Column{Padding: 12, Spacing: -1}
+title.Init()
+root := column.Column{Padding: 12}
 root.Init()
 root.Add(&title)
 ```
 
-In a column literal, `Spacing: 0` removes the gap and `Spacing: -1` selects the theme gap.
+In a column literal, zero spacing uses the theme gap. Set `Spacing: flex.NoGap` to remove it.
 Calling `Init()` again preserves the widget's state and handlers.
 
 If you embed a column, define `Init()` on the outer widget.
 The promoted `Column.Init()` receives only the inner column, so it can't bind your widget's methods.
 
-```go
-type Sidebar struct {
-    column.Column
-    Title text.Text
-    Apply button.Button
-}
+<<< @/examples/declarative/main.go#sidebar
 
-func (s *Sidebar) Init() {
-    s.Column.InitFor(s)
-}
-
-func (*Sidebar) ChildCount() int { return 2 }
-
-func (s *Sidebar) Child(i int) rasm.Widget {
-    switch i {
-    case 0:
-        return &s.Title
-    case 1:
-        return &s.Apply
-    }
-
-    return nil
-}
-```
-
-`InitFor` binds `Sidebar` first. Rasm then initializes `Title` and `Apply` in place.
-If `Sidebar` also embeds `rasm.ImageData`, pass the component after the owner: `s.Column.InitFor(s, &s.ImageData)`.
+`InitFor` binds `sidebar` first. Rasm then initializes each child at its field address.
+If `sidebar` also embeds `rasm.ImageData`, pass the component after the owner: `s.Column.InitFor(s, &s.ImageData)`.
 If you embed `rasm.Base` directly, call `rasm.InitBase(s, &s.ImageData)` in `Init()` instead.
 Only the first call binds the owner and attaches components.
+
+### Edit several widgets in one frame
+
+Click **Edit title** to change the title and a button caption with one call to
+`s.Redraw()`. Click **Publish changes** to update both panes with `w.Ctx().Redraw()`.
+Use **Toggle divider** to add or remove the drag handle. Both panes keep their addresses.
+
+::: example declarative
+:::
+
+The workspace stores the sidebar, its controls and the preview in one Go value.
+The split manages the optional divider. To change the pane width, call `SetSplit`.
+
+<<< @/examples/declarative/main.go#declarative
 
 ## Adding input and drawing
 
@@ -158,11 +149,10 @@ The kernel checks `ViewSetter` separately so a read-only view can still report i
 A widget plugin is a plain Go package with two parts:
 
 - A concrete type that implements `rasm.Widget`.
-- A constructor that returns a new pointer to that type. Bind the owner with
-  `rasm.InitBase(w)` in the constructor or in the widget's `Init()` method.
+- An `Init()` method that binds the widget at its final address.
 
 Widgets require neither class registration nor a `Plugin` interface. Some built-in packages
-use `init` to install kernel hooks. Create widgets with typed constructors.
+use `init` to install kernel hooks. Use a struct literal for each widget.
 Rasm uses `Metadata.Name` and `Base.Type()` only for debugging, props, and
 accessibility, never for name lookup.
 
@@ -172,28 +162,28 @@ Import the packages for the widgets your app constructs:
 
 ```go
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 )
 
-root := column.New(column.Opt{})
-root.Add(button.New("", button.Opt{}))
+root := rasm.Init(&column.Column{})
+root.Add(&button.Button{})
 ```
 
-`rasm` provides shared options. Import feature
-packages such as `widgets/button` explicitly for their constructors.
+`rasm.Base` provides shared fields. Import the package for each concrete widget.
 
 Composite widgets import the widgets they use. For example, `filebrowser`
 imports `filelist`, `textfield`, `panel`, and `menu`. The `colorpicker` package
 imports `hsvcontrol`, `slider`, and `textfield`. Go rejects import cycles.
 
-To customize a built-in widget, write a constructor or compose existing widgets.
+To customize a built-in widget, embed it or compose existing widgets.
 
 ## Plugin types
 
 | Type | Contract | Wiring |
 |---|---|---|
-| Widget | `rasm.Widget` and optional behavior interfaces | a package with `New<Name>()` |
+| Widget | `rasm.Widget` and optional behavior interfaces | a pointer to a concrete widget |
 | Host | `rasm.HostWindow` or `rasm.Surface` | `App.WindowFactory` or direct construction |
 | Renderer/backend | `gpu.Sink` | `raster.AttachSink(backend.Sink())` |
 
@@ -211,16 +201,15 @@ no `widgets/*` package.
 `package rasm_test`, builds a widget from its own Go type, renders it, and checks a
 pixel without editing `rasm`.
 
-`widgets/badge` is a standalone widget built with `rasm.Opt` and `rasm.Base`.
+`widgets/badge` is a standalone widget that embeds `rasm.Base`.
 
-## Shared options and motion
+## Shared fields and motion
 
 To support [tooltips](/components/tooltip), embed `tooltip.Support` from `widgets/tooltip`.
-Add a `Tooltip rasm.Widget` field to the widget's `Opt` and
-call `w.SetTooltip(o.Tooltip)` in the constructor. Call `tooltip.Of(w)`
+Set `Tooltip` on the widget. Call `tooltip.Of(w)`
 to read the text from any widget.
 
-Call `rasm.Opt.Apply(n)` to apply shared fields. To animate a numeric value,
+To animate a numeric value,
 pass its setter to `anim.Setter` and play the animation on `n.AnimationPlayer()`.
 
 Inside `Draw` or `DrawTree`, use the renderer's state helper for automatic

@@ -244,6 +244,7 @@ type contextFrame struct {
 	configurePending  bool
 	hasViewListeners  bool
 	hasFrameListeners bool
+	firstWake         *Base
 }
 
 // NewContext initializes and mounts a detached root, leaving the context empty on rejection.
@@ -340,13 +341,13 @@ func (ctx *Context) Free() {
 	ctx.imageMu.Lock()
 
 	ctx.closed = true
-	ctx.pending = nil
+	ctx.firstWake, ctx.pending = nil, nil
 	ctx.imageMu.Unlock()
 	ctx.stopTimer()
-
 	ctx.HideTouchOverlay()
 	ctx.DismissHover()
 	ctx.Popups.CloseAll()
+	ctx.pauseVirtualFrames(ctx.Modal)
 
 	if ctx.Grab != nil {
 		ctx.contextInput.forget(ctx.Grab)
@@ -380,12 +381,12 @@ func (ctx *Context) Free() {
 		ctx.Playback.Reset()
 	}
 
-	if ctx.Root != nil && ctx.Root.ctxRoot == ctx {
-		ctx.Root.ctxRoot = nil
-	}
+	for _, n := range []*Base{ctx.Root, ctx.Header()} {
+		if n != nil && n.ctxRoot == ctx {
+			ctx.pauseVirtualFrames(n)
 
-	if header := ctx.Header(); header != nil && header.ctxRoot == ctx {
-		header.ctxRoot = nil
+			n.ctxRoot = nil
+		}
 	}
 
 	ctx.Root, ctx.viewport.header = nil, nil
@@ -529,14 +530,12 @@ func (ctx *Context) Deliver(widget Widget, e Event) bool {
 	}
 
 	if c, ok := n.widget.(EventForwarder); ok {
-		if target := c.ForwardEvent(kind); target != nil && target.On != nil {
-			target.On(e)
+		if target := c.ForwardEvent(kind); target != nil {
+			target.deliver(e)
 		}
 	}
 
-	if n.On != nil {
-		n.On(e)
-	}
+	n.deliver(e)
 
 	return false
 }
@@ -994,7 +993,7 @@ func (ctx *Context) DismissHover() int {
 
 // StartHover asks the innermost eligible widget for a passive overlay.
 func (ctx *Context) StartHover(immediate bool) {
-	if ctx.hoverLayer != nil || ctx.Grab != nil {
+	if ctx.closed || ctx.hoverLayer != nil || ctx.Grab != nil {
 		return
 	}
 
@@ -1038,9 +1037,8 @@ func (ctx *Context) BeginModal(w Widget) {
 	}
 
 	tool.parent = ctx.Root
-	ctx.mountTree(tool)
-
 	ctx.Modal = tool
+	ctx.mountTree(tool)
 	ctx.updateCursor()
 	ctx.Request()
 }
@@ -1052,6 +1050,8 @@ func (ctx *Context) EndModal() {
 	ctx.Modal = nil
 
 	if m != nil {
+		ctx.Popups.forget(m)
+
 		m.parent = nil
 		ctx.stopTreeMotions(m)
 		m.Free()
@@ -1834,18 +1834,38 @@ func (ctx *Context) regionScrollUpdateAlpha(x, y int) int {
 }
 
 func (ctx *Context) mountTree(n *Base) {
-	if pending := ctx.mountNodes(n, nil); len(pending) > 0 {
+	first := ctx.firstWake
+	pending := ctx.mountNodes(n, nil)
+
+	if ctx.firstWake != first {
+		ctx.armTimer()
+	}
+
+	if len(pending) > 0 {
 		ctx.Playback.Adopt(pending...)
 	}
 }
 
 func (ctx *Context) mountNodes(n *Base, pending []*anim.Player) []*anim.Player {
-	if n.frame != nil {
+	if c := n.frame; c != nil && n.Ctx() == ctx {
 		ctx.hasFrameListeners = true
+		if c.remaining > 0 {
+			c.wakeAt = ctx.Now().Add(c.remaining)
+			c.remaining = 0
+		} else if !c.wakeAt.IsZero() && !c.virtual && ctx.virtualTime() {
+			c.wakeAt = ctx.Now().Add(max(time.Until(c.wakeAt), 0))
+		}
+
+		c.virtual = ctx.virtualTime()
+		ctx.trackFrame(n)
 	}
 
 	if n.ViewEventsEnabled() {
 		ctx.hasViewListeners = true
+	}
+
+	if n.configured {
+		ctx.configurePending = true
 	}
 
 	n.arrange = true
@@ -2066,6 +2086,55 @@ func (ctx *Context) animStep() {
 	ctx.LayoutDirty = true
 }
 
+func (ctx *Context) pauseVirtualFrames(n *Base) {
+	if !ctx.virtualTime() {
+		return
+	}
+
+	now := ctx.Now()
+
+	walkFrames(n, nil, func(listener *Base) {
+		c := listener.frame
+		if !c.virtual || c.wakeAt.IsZero() {
+			return
+		}
+
+		c.remaining = max(c.wakeAt.Sub(now), 0)
+		c.wantFrame = c.wantFrame || c.remaining == 0
+		c.wakeAt = time.Time{}
+	})
+}
+
+func walkFrames(n *Base, snapshot *Context, visit func(*Base)) {
+	if n == nil {
+		return
+	}
+
+	if n.frame != nil {
+		visit(n)
+	}
+
+	// Keep the owner's slot order unless only the popup receives frames.
+	if snapshot != nil && n.borrowedBody() != nil && !snapshot.inputOnly(n.parent) {
+		return
+	}
+
+	for i := range n.ChildCount() {
+		child := n.ChildBase(i)
+		if child != nil && (child.parent == n || snapshot != nil && child.Borrowed()) {
+			walkFrames(child, snapshot, visit)
+		}
+	}
+}
+
+func (ctx *Context) unmountFrames(n *Base) {
+	ctx.pauseVirtualFrames(n)
+
+	if ctx.firstWake.IsWithin(n) || ctx.inputOnly(ctx.firstWake) {
+		ctx.refreshFrameWake()
+	}
+}
+
 func (ctx *Context) motionOwners(n *Base) []*Base {
 	if !ctx.Playback.HasOwnedMotions() {
 		return nil
@@ -2088,6 +2157,8 @@ func (ctx *Context) motionOwners(n *Base) []*Base {
 }
 
 func (ctx *Context) stopTreeMotions(n *Base) {
+	ctx.unmountFrames(n)
+
 	player := ctx.Playback
 
 	for _, target := range ctx.motionOwners(n) {
@@ -2116,10 +2187,16 @@ func (ctx *Context) rebaseDeadlines(from, to time.Time) {
 		ctx.touch.LongPressAt = to.Add(max(due.Sub(from), 0))
 	}
 
-	for _, n := range ctx.frameNodes() {
+	rebase := func(n *Base) {
 		if due := n.frame.wakeAt; !due.IsZero() && n.Ctx() == ctx {
 			n.frame.wakeAt = to.Add(max(due.Sub(from), 0))
+			n.frame.virtual = ctx.virtualTime()
 		}
+	}
+	walkFrames(ctx.Modal, nil, rebase)
+
+	for _, n := range ctx.frameNodes() {
+		rebase(n)
 	}
 }
 
@@ -2206,31 +2283,16 @@ func (ctx *Context) frameNodes() []*Base {
 		return nil
 	}
 
-	var (
-		nodes []*Base
-		walk  func(*Base)
-	)
+	var nodes []*Base
 
-	walk = func(n *Base) {
-		if n == nil {
-			return
-		}
-
-		if n.frame != nil {
-			nodes = append(nodes, n)
-		}
-
-		for _, child := range n.ChildBases() {
-			walk(child)
-		}
-	}
-	walk(ctx.Root)
-	walk(ctx.Header())
-	walk(ctx.touch.layer)
-	walk(ctx.HoverLayer())
+	collect := func(n *Base) { nodes = append(nodes, n) }
+	walkFrames(ctx.Root, ctx, collect)
+	walkFrames(ctx.Header(), ctx, collect)
+	walkFrames(ctx.touch.layer, ctx, collect)
+	walkFrames(ctx.HoverLayer(), ctx, collect)
 
 	for _, popup := range ctx.Popups.items {
-		walk(popup)
+		walkFrames(popup, ctx, collect)
 	}
 
 	ctx.hasFrameListeners = len(nodes) > 0
@@ -2238,28 +2300,78 @@ func (ctx *Context) frameNodes() []*Base {
 	return nodes
 }
 
-func (ctx *Context) nextFrameWake() time.Time {
-	var due time.Time
+func (ctx *Context) inputOnly(n *Base) bool {
+	if ctx.Modal == nil {
+		return false
+	}
 
-	for _, n := range ctx.frameNodes() {
-		if n.Ctx() == ctx {
-			due = earlierDeadline(due, n.frame.wakeAt)
+	for ; n != nil; n = n.parent {
+		if n == ctx.Modal {
+			return true
+		}
+
+		if slices.Contains(ctx.Popups.items, n) || n == ctx.touch.layer || n == ctx.HoverLayer() {
+			return false
 		}
 	}
 
-	return due
+	return false
+}
+
+func (ctx *Context) trackFrame(n *Base) bool {
+	c := n.frame
+	if ctx.closed || c.wakeAt.IsZero() || ctx.inputOnly(n) {
+		return false
+	}
+
+	if first := ctx.firstWake; first != nil && first != n && !c.wakeAt.Before(first.frame.wakeAt) {
+		return false
+	}
+
+	ctx.firstWake = n
+
+	return true
+}
+
+func (ctx *Context) nextFrameWake() time.Time {
+	if ctx.firstWake == nil {
+		return time.Time{}
+	}
+
+	return ctx.firstWake.frame.wakeAt
+}
+
+func (ctx *Context) refreshFrameWake() {
+	ctx.scanFrameWakes(time.Time{})
+	ctx.armTimer()
 }
 
 func (ctx *Context) wakeFrames() bool {
+	now := ctx.wakeLimit()
+	if ctx.firstWake == nil || ctx.nextFrameWake().After(now) {
+		return false
+	}
+
+	return ctx.scanFrameWakes(now)
+}
+
+func (ctx *Context) scanFrameWakes(now time.Time) bool {
 	redraw := false
 
-	now := ctx.wakeLimit()
+	ctx.firstWake = nil
+
 	for _, n := range ctx.frameNodes() {
+		if n.Ctx() != ctx {
+			continue
+		}
+
 		c := n.frame
-		if !c.wakeAt.IsZero() && !c.wakeAt.After(now) && n.Ctx() == ctx {
+		if !now.IsZero() && !c.wakeAt.IsZero() && !c.wakeAt.After(now) {
 			c.wakeAt = time.Time{}
 			c.wantFrame = true
 			redraw = true
+		} else {
+			ctx.trackFrame(n)
 		}
 	}
 
@@ -2273,6 +2385,7 @@ func (ctx *Context) wakeLimit() time.Time {
 // updateFrames runs requested frames and refreshes new or resized widgets.
 func (ctx *Context) updateFrames() {
 	now := ctx.wakeLimit()
+	refresh := false
 
 	for _, n := range ctx.frameNodes() {
 		c := n.frame
@@ -2285,6 +2398,11 @@ func (ctx *Context) updateFrames() {
 		}
 
 		if !c.wakeAt.IsZero() && !c.wakeAt.After(now) {
+			if n == ctx.firstWake {
+				ctx.firstWake = nil
+				refresh = true
+			}
+
 			c.wakeAt = time.Time{}
 			c.wantFrame = true
 		}
@@ -2299,6 +2417,10 @@ func (ctx *Context) updateFrames() {
 		if f, ok := n.widget.(Framer); ok {
 			f.Frame()
 		}
+	}
+
+	if refresh {
+		ctx.refreshFrameWake()
 	}
 }
 

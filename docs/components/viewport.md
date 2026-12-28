@@ -1,12 +1,12 @@
 # Viewport
 
-`viewport.New` embeds a scene rendered by a `gpu.RenderFunc`. The viewport
+`viewport.Viewport` embeds a scene rendered by a `gpu.RenderFunc`. The viewport
 retains its output between frames. When only the scene changes, call
 `InvalidateContent()` and then `Invalidate()` to repaint without layout.
 
 ```go
 func preview(render gpu.RenderFunc) *viewport.Viewport {
-    return viewport.New(viewport.Opt{Render: render})
+	return rasm.Init(&viewport.Viewport{Render: render})
 }
 ```
 

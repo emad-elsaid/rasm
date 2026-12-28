@@ -14,18 +14,22 @@ import (
 
 // Breadcrumb shows the current location after a row of ancestor buttons.
 type Breadcrumb struct {
+	Path []string
 	rasm.Base
 	layout     flex.Layout
-	onNavigate func(int)
+	trail      rasm.ChildList
+	OnNavigate func(int)
 }
 
-// New takes path labels in root-to-current order.
-func New(path []string, o Opt) *Breadcrumb {
-	w := &Breadcrumb{onNavigate: o.OnNavigate}
-	w.layout.InitFor(w, flex.Opt{Opt: o.Opt, Gap: new(0), DefaultItem: flex.Item{Shrink: 1}}, nil)
-	w.SetPath(path)
+// Init binds the breadcrumb at its final address.
+func (w *Breadcrumb) Init() {
+	if w.Widget() != nil {
+		return
+	}
 
-	return w
+	w.layout = flex.Layout{Spacing: flex.NoGap, DefaultItem: flex.Item{Shrink: 1}}
+	w.layout.Bind(w, nil, &w.trail)
+	w.InvalidateContent()
 }
 
 // Detached clears the removed control's layout rules and cached size.
@@ -40,39 +44,56 @@ func (*Breadcrumb) WidgetInfo() rasm.Metadata {
 
 // SetPath replaces the displayed path without invoking OnNavigate.
 func (w *Breadcrumb) SetPath(path []string) {
-	for w.ChildCount() > 0 {
-		w.ChildBase(w.ChildCount() - 1).Free()
+	w.Path = path
+	w.InvalidateContent()
+}
+
+// InvalidateContent keeps the mounted trail while its labels match the current path.
+func (w *Breadcrumb) InvalidateContent() {
+	if w.matchesPath() {
+		w.syncButtons()
+
+		return
 	}
 
-	for i, name := range path {
-		if i > 0 {
-			w.layout.Add(text.New("", text.Opt{Icon: icons.RightArrow(), Muted: true}))
+	for w.ChildCount() > 0 {
+		last := w.ChildBase(w.ChildCount() - 1)
+		if !w.trail.Remove(last) {
+			return
 		}
 
-		if i == len(path)-1 {
-			w.layout.Add(text.New(name, text.Opt{Bold: true}))
+		last.Free()
+	}
+
+	for i, name := range w.Path {
+		if i > 0 {
+			w.trail.Add(&text.Text{Icon: icons.RightArrow(), Muted: true})
+		}
+
+		if i == len(w.Path)-1 {
+			w.trail.Add(&text.Text{Text: name, Bold: true})
 
 			break
 		}
 
-		w.layout.Add(button.New(name, button.Opt{
-			Tooltip: tooltip.Text("Go to " + name), Disabled: !w.Enabled(), Flat: true,
+		w.trail.Add(&button.Button{
+			Caption:  text.Text{Text: name},
+			Tooltip:  tooltip.Text("Go to " + name),
+			Disabled: !w.Enabled(),
+			Flat:     true,
 			OnClick: func() {
-				if w.Enabled() && w.onNavigate != nil {
-					w.onNavigate(i)
+				if w.Enabled() && w.OnNavigate != nil {
+					w.OnNavigate(i)
 				}
 			},
-		}))
+		})
 	}
 }
 
 // SetEnabled toggles navigation for every ancestor.
 func (w *Breadcrumb) SetEnabled(on bool) {
 	w.Base.SetEnabled(on)
-
-	for _, child := range w.ChildBases() {
-		child.SetEnabled(on)
-	}
+	w.syncButtons()
 }
 
 // Measure includes ancestors temporarily hidden by a narrow layout.
@@ -115,4 +136,27 @@ func (w *Breadcrumb) Arrange(rd *rasm.Renderer) {
 	}
 
 	w.layout.Arrange(rd)
+}
+
+func (w *Breadcrumb) matchesPath() bool {
+	if w.ChildCount() != max(0, 2*len(w.Path)-1) {
+		return false
+	}
+
+	for i, name := range w.Path {
+		label, ok := w.Child(i * 2).(interface{ DisplayText() string })
+		if !ok || label.DisplayText() != name {
+			return false
+		}
+	}
+
+	return true
+}
+
+func (w *Breadcrumb) syncButtons() {
+	for i := 0; i+1 < w.ChildCount(); i += 2 {
+		if b := w.ChildBase(i); b.Disabled != w.Disabled {
+			b.SetEnabled(w.Enabled())
+		}
+	}
 }

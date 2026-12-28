@@ -17,11 +17,11 @@ import (
 )
 
 func TestSelectionHandles_Hit(t *testing.T) {
-	field := textarea.New("word", textarea.Opt{})
+	field := rasm.Init(&textarea.Textarea{Text: "word"})
 	field.Ime().SetCaret(120, 80, 1, 20)
 	field.Ime().SetAnchor(rasm.Pixels(80, 80, 1, 20))
 
-	w := selectionhandles.New(field)
+	w := rasm.Init(&selectionhandles.SelectionHandles{Owner: field})
 	s := coretest.New(w, 400, 200)
 
 	defer s.Close()
@@ -43,8 +43,8 @@ func TestSelectionHandles_Release(t *testing.T) {
 		{name: "unmask before frame", mask: true, unmask: true},
 	} {
 		t.Run("masking during a cut/"+tc.name, func(t *testing.T) {
-			field := textfield.New("", "one two", textfield.Opt{Live: true})
-			s := coretest.New(column.New(column.Opt{Padding: 70}, field), 400, 260)
+			field := rasm.Init(&textfield.TextField{Text: "one two", Live: true})
+			s := coretest.New(rasm.Init(&column.Column{Padding: 70, Content: []rasm.Widget{field}}), 400, 260)
 
 			defer s.Close()
 
@@ -81,8 +81,8 @@ func TestSelectionHandles_Release(t *testing.T) {
 
 	for _, phase := range []int{input.TouchUp, input.TouchCancel} {
 		t.Run(map[int]string{input.TouchUp: "release outside", input.TouchCancel: "cancel"}[phase], func(t *testing.T) {
-			field := textfield.New("", "one two", textfield.Opt{Live: true})
-			s := coretest.New(column.New(column.Opt{Padding: 70}, field), 400, 260)
+			field := rasm.Init(&textfield.TextField{Text: "one two", Live: true})
+			s := coretest.New(rasm.Init(&column.Column{Padding: 70, Content: []rasm.Widget{field}}), 400, 260)
 
 			defer s.Close()
 

@@ -1,163 +1,163 @@
 # Component Index
 
 Browse the [component catalog](/components/text) or use the tables to find
-a Go constructor. Each component name links to its examples and options.
+a Go type or function. Each component links to its examples and fields.
 To build a custom widget, see the [Widget Plugins guide](/guide/plugins).
 For a runnable gallery, see [Custom Components](/guide/custom-components).
 
 ## Inputs
 
-| Component | Go constructor | Purpose |
+| Component | Go type or function | Purpose |
 |---|---|---|
-| [Text](/components/text) | `text.New(text, opt)` | Static text with an optional icon or line wrapping |
-| [Tooltip](/components/tooltip) | `tooltip.New(content)` | Preview a hover hint |
-| [Badge](/components/badge) | `badge.New(text, opt)` | Compact status label |
-| [Button](/components/button) | `button.New(text, opt)` | Operator button |
-| [Icon Button](/components/icon-button) | `button.New("", button.Opt{Icon: icon})` | Icon-only button |
-| [Checkbox](/components/checkbox) | `checkbox.New(label, value, opt)` | Checkbox |
-| [Radio](/components/radio) | `radio.New()` | Single-selection button |
-| [Toggle](/components/toggle) | `toggle.New(label, value, opt)` | Toggle switch |
-| [Range Slider](/components/rangeslider) | `rangeslider.New(label, low, high, opt)` | Adjust two endpoints |
-| [XY Pad](/components/xypad) | `xypad.New(label, x, y, opt)` | Edit two coordinates together |
-| [Dial](/components/dial) | `dial.New(label, value, opt)` | Rotate a numeric control |
-| [Tag Input](/components/taginput) | `taginput.New(tags, opt)` | Add and remove tags |
-| [Breadcrumb](/components/breadcrumb) | `breadcrumb.New(path, opt)` | Navigate a hierarchy |
-| [Toast](/components/toast) | `toast.New(message, opt)` | Show a dismissible notification |
-| [Decorator](/components/decorator) | `decorator.New(value, opt)` | Checkmark without a box |
-| [Number Field](/components/number-field) | `number.New(label, value, opt)` | Floating-point field |
-| [Vector Field](/components/vector-field) | `vectorfield.New(title, value, opt)` | Linked numeric axes |
-| [Number Slider](/components/number-slider) | `slider.New(label, value, opt)` | Numeric slider |
-| [Int](/components/int) | `number.New(label, value, number.Opt{Integer: true})` | Integer field |
-| [Num](/components/num) | `number.New(label, value, opt)` | Integer or floating-point field |
-| [Text Field](/components/text-field) | `textfield.New(label, value, opt)` | Edit one line of text |
-| [Text Area](/components/text-area) | `textarea.New(value, opt)` | Multi-line text |
-| [Selection handles](/components/selection-handles) | `selectionhandles.New(editor)` | Drag the ends of a selection |
-| [Selection menu](/components/selection-menu) | `selectionmenu.New(editor)` | Floating editing commands |
-| [Search Field](/components/search-field) | `search.New(value, opt)` | Search box |
-| [Hotkey Field](/components/hotkey-field) | `hotkey.New(label, value, opt)` | Shortcut capture field |
-| [Dropdown](/components/dropdown) | `dropdown.New(label, items, value, opt)` | Dropdown menu |
-| [Enum Row](/components/enum-row) | `enum.New(label, items, value, opt)` | Inline enum buttons |
-| [Color Swatch](/components/color-swatch) | `swatch.New(label, value, opt)` | Compact color field |
-| [Color Picker](/components/color-picker) | `colorpicker.New(swatch)` | Full color picker popup |
-| [Eyedropper](/components/eyedropper) | `eyedropper.New(pick)` | Sample a window pixel |
-| [Color control](/components/hsv-control) | `hsvcontrol.New(picker, opt)` | Choose hue, saturation, or brightness |
-| [Progress](/components/progress) | `progress.New(value, opt)` | Progress bar |
-| [Meter](/components/meter) | `meter.New(value, opt)` | Threshold meter |
-| [Scrollbar](/components/scrollbar) | `scrollbar.New(opt)` | Standalone scrollbar |
+| [Text](/components/text) | `text.Text` | Static text with an optional icon or line wrapping |
+| [Tooltip](/components/tooltip) | `tooltip.Tooltip` | Preview a hover hint |
+| [Badge](/components/badge) | `badge.Badge` | Compact status label |
+| [Button](/components/button) | `button.Button` | Operator button |
+| [Icon Button](/components/icon-button) | `button.Button` | Icon-only button |
+| [Checkbox](/components/checkbox) | `checkbox.Checkbox` | Checkbox |
+| [Radio](/components/radio) | `radio.Radio` | Single-selection button |
+| [Toggle](/components/toggle) | `toggle.Toggle` | Toggle switch |
+| [Range Slider](/components/rangeslider) | `rangeslider.RangeSlider` | Adjust two endpoints |
+| [XY Pad](/components/xypad) | `xypad.XYPad` | Edit two coordinates together |
+| [Dial](/components/dial) | `dial.Dial` | Rotate a numeric control |
+| [Tag Input](/components/taginput) | `taginput.TagInput` | Add and remove tags |
+| [Breadcrumb](/components/breadcrumb) | `breadcrumb.Breadcrumb` | Navigate a hierarchy |
+| [Toast](/components/toast) | `toast.Toast` | Show a dismissible notification |
+| [Decorator](/components/decorator) | `decorator.Decorator` | Checkmark without a box |
+| [Number Field](/components/number-field) | `number.Number` | Floating-point field |
+| [Vector Field](/components/vector-field) | `vectorfield.VectorField` | Linked numeric axes |
+| [Number Slider](/components/number-slider) | `slider.Slider` | Numeric slider |
+| [Int](/components/int) | `number.Number` | Integer field |
+| [Num](/components/num) | `number.Number` | Integer or floating-point field |
+| [Text Field](/components/text-field) | `textfield.TextField` | Edit one line of text |
+| [Text Area](/components/text-area) | `textarea.Textarea` | Multi-line text |
+| [Selection handles](/components/selection-handles) | `selectionhandles.SelectionHandles` | Drag the ends of a selection |
+| [Selection menu](/components/selection-menu) | `selectionmenu.SelectionMenu` | Floating editing commands |
+| [Search Field](/components/search-field) | `search.Search` | Search box |
+| [Hotkey Field](/components/hotkey-field) | `hotkey.Hotkey` | Shortcut capture field |
+| [Dropdown](/components/dropdown) | `dropdown.Dropdown` | Dropdown menu |
+| [Enum Row](/components/enum-row) | `enum.Enum` | Inline enum buttons |
+| [Color Swatch](/components/color-swatch) | `swatch.Swatch` | Compact color field |
+| [Color Picker](/components/color-picker) | `colorpicker.ColorPicker` | Full color picker popup |
+| [Eyedropper](/components/eyedropper) | `eyedropper.Eyedropper` | Sample a window pixel |
+| [Color control](/components/hsv-control) | `hsvcontrol.HSVControl` | Choose hue, saturation, or brightness |
+| [Progress](/components/progress) | `progress.Progress` | Progress bar |
+| [Meter](/components/meter) | `meter.Meter` | Threshold meter |
+| [Scrollbar](/components/scrollbar) | `scrollbar.Scrollbar` | Standalone scrollbar |
 
 ## Layout
 
-| Component | Go constructor | Purpose |
+| Component | Go type or function | Purpose |
 |---|---|---|
-| [Column](/components/column) | `column.New(opt, children...)` | Vertical stack |
-| [Flex](/components/flex) | `flex.New(opt, children...)` | Flexible rows and columns with wrapping |
-| [Row](/components/row) | `row.New(opt, children...)` | Horizontal stack |
-| [Box](/components/box) | `box.New(opt, children...)` | Padded box background |
-| [Grid](/components/grid) | `grid.New(opt, children...)` | Fixed-column grid |
-| [Frame](/components/frame) | `frame.New(children...)` | Pack, grid, or place children |
-| [Split](/components/split) | `split.New(left, right, opt)` | Two panes with proportional widths |
-| [Divider](/components/divider) | `divider.New(opt)` | Drag handle for adjacent panes |
-| [Panel](/components/panel) | `panel.New(title, opt, children...)` | Collapsible panel with a header |
-| [Panel Body](/components/panel-body) | `panelbody.New(children...)` | Lay out panel contents |
-| [Tabs](/components/tabs) | `tabs.New(pages, opt)` | Tabbed pages |
-| [Side Tabs](/components/side-tabs) | `sidetabs.New(pages, opt)` | Icon tab strip for a sidebar |
-| [Sidebar](/components/sidebar) | `sidebar.New(opt, panels...)` | Category tabs and panels |
-| [Scroll View](/components/scroll-view) | `scroll.New(child, opt)` | Scrollable viewport |
-| [Separator](/components/separator) | `separator.New(opt)` | Divider |
-| [Spacer](/components/spacer) | `separator.New(separator.Opt{Factor: new(1.0)})` | Empty space |
-| [Canvas](/components/canvas) | `canvas.New(opt)` | Empty custom-drawing node |
-| [Viewport](/components/viewport) | `viewport.New(opt)` | Embed a rendered scene |
+| [Column](/components/column) | `column.Column` | Vertical stack |
+| [Flex](/components/flex) | `flex.Flex` | Flexible rows and columns with wrapping |
+| [Row](/components/row) | `row.Row` | Horizontal stack |
+| [Box](/components/box) | `box.Box` | Padded box background |
+| [Grid](/components/grid) | `grid.Grid` | Fixed-column grid |
+| [Frame](/components/frame) | `frame.Frame` | Pack, grid, or place children |
+| [Split](/components/split) | `split.Split` | Two panes with proportional widths |
+| [Divider](/components/divider) | `divider.Divider` | Drag handle for adjacent panes |
+| [Panel](/components/panel) | `panel.Panel` | Collapsible panel with a header |
+| [Panel Body](/components/panel-body) | `panelbody.PanelBody` | Lay out panel contents |
+| [Tabs](/components/tabs) | `tabs.Tabs` | Tabbed pages |
+| [Side Tabs](/components/side-tabs) | `sidetabs.Sidetabs` | Icon tab strip for a sidebar |
+| [Sidebar](/components/sidebar) | `sidebar.Sidebar` | Category tabs and panels |
+| [Scroll View](/components/scroll-view) | `scroll.Scroll` | Scrollable viewport |
+| [Separator](/components/separator) | `separator.Separator` | Divider |
+| [Spacer](/components/spacer) | `separator.Separator` | Empty space |
+| [Canvas](/components/canvas) | `canvas.Canvas` | Empty custom-drawing node |
+| [Viewport](/components/viewport) | `viewport.Viewport` | Embed a rendered scene |
 
 ## Data views
 
-| Component | Go constructor | Purpose |
+| Component | Go type or function | Purpose |
 |---|---|---|
-| [List View](/components/list-view) | `list.New(items, value, options)` | Selectable list |
-| [Table](/components/table) | `table.New(columns, data, options)` | Sort, filter, and resize typed columns |
-| [Timeline](/components/timeline) | `timeline.New(opt)` | Inspect timed events, scrub keyframes, and embed clip controls |
-| [Reorderable](/components/reorderable) | `reorderable.New(opt, children...)` | Drag rows of controls into a new order |
-| [Property Inspector](/components/propertyinspector) | `propertyinspector.New(fields, opt)` | Edit mixed numeric values, keyframes, and links |
-| [Tree View](/components/tree-view) | `tree.New(roots, options)` | Outliner tree |
+| [List View](/components/list-view) | `list.List` | Selectable list |
+| [Table](/components/table) | `table.Table` | Sort, filter, and resize typed columns |
+| [Timeline](/components/timeline) | `timeline.Timeline` | Inspect timed events, scrub keyframes, and embed clip controls |
+| [Reorderable](/components/reorderable) | `reorderable.Reorderable` | Drag rows of controls into a new order |
+| [Property Inspector](/components/propertyinspector) | `propertyinspector.PropertyInspector` | Edit mixed numeric values, keyframes, and links |
+| [Tree View](/components/tree-view) | `tree.Tree` | Outliner tree |
 | [Tree Item](/components/tree-item) | `tree.Item(label, options, children...)` | Tree row |
-| [Grid View](/components/grid-view) | `gridview.New(items, value, options)` | Preview tiles |
-| [File List](/components/file-list) | `filelist.New()` | Sortable directory rows with inline renaming |
-| [File System Menu](/components/file-system-menu) | `fsmenu.New()` | File browser places and bookmarks |
-| [File Browser](/components/file-browser) | `filebrowser.New(directory, options)` | Embedded file browser |
+| [Grid View](/components/grid-view) | `gridview.Gridview` | Preview tiles |
+| [File List](/components/file-list) | `filelist.Filelist` | Sortable directory rows with inline renaming |
+| [File System Menu](/components/file-system-menu) | `fsmenu.Fsmenu` | File browser places and bookmarks |
+| [File Browser](/components/file-browser) | `filebrowser.Filebrowser` | Embedded file browser |
 
 ## Documents and developer tools
 
 The [streaming chat guide](/guide/chat) shows how to combine documents, a
 variable-height history, a prompt, and a [command palette](/guide/menus#command-palette).
 
-| Component | Go constructor | Purpose |
+| Component | Go type or function | Purpose |
 |---|---|---|
-| [Rich Text](/components/rich-text) | `richtext.New(runs, opt)` | Selectable styled runs and links |
-| [Markdown](/components/markdown) | `markdown.New(source, opt)` | Formatted Markdown with tables and fenced code |
-| [Virtual List](/components/virtual-list) | `virtuallist.New(count, build, opt)` | Mount rows as they enter a scrolling viewport |
-| [Autocomplete](/components/autocomplete) | `autocomplete.New(value, opt)` | Complete `@` mentions and `/` commands in a multiline field |
-| [Code View](/components/code-view) | `codeview.New(source, opt)` | Read highlighted source with optional line numbers |
-| [Code Editor](/components/code-editor) | `codeeditor.New(source, opt)` | Edit code with callback-driven diagnostics and completion |
-| [Diff View](/components/diff-view) | `diffview.New(patch, opt)` | Review a unified patch in one or two columns |
-| [Disclosure](/components/disclosure) | `disclosure.New(title, opt, children...)` | Expand or collapse a group of widgets |
-| [Log View](/components/log-view) | `logview.New(opt)` | Append and filter log records with terminal colors |
+| [Rich Text](/components/rich-text) | `richtext.Richtext` | Selectable styled runs and links |
+| [Markdown](/components/markdown) | `markdown.Markdown` | Formatted Markdown with tables and fenced code |
+| [Virtual List](/components/virtual-list) | `virtuallist.VirtualList` | Mount rows as they enter a scrolling viewport |
+| [Autocomplete](/components/autocomplete) | `autocomplete.Autocomplete` | Complete `@` mentions and `/` commands in a multiline field |
+| [Code View](/components/code-view) | `codeview.Codeview` | Read highlighted source with optional line numbers |
+| [Code Editor](/components/code-editor) | `codeeditor.CodeEditor` | Edit code with callback-driven diagnostics and completion |
+| [Diff View](/components/diff-view) | `diffview.DiffView` | Review a unified patch in one or two columns |
+| [Disclosure](/components/disclosure) | `disclosure.Disclosure` | Expand or collapse a group of widgets |
+| [Log View](/components/log-view) | `logview.LogView` | Append and filter log records with terminal colors |
 
 ## Node editor
 
-| Component | Go constructor | Purpose |
+| Component | Go type or function | Purpose |
 |---|---|---|
-| [Graph Node](/components/graph-node) | `graphnode.New(title, options)` | Node with sockets and controls |
-| [Node Editor](/components/node-editor) | `nodeeditor.New(opt, nodes...)` | Pan/zoom canvas with links |
+| [Graph Node](/components/graph-node) | `graphnode.GraphNode` | Node with sockets and controls |
+| [Node Editor](/components/node-editor) | `nodeeditor.NodeEditor` | Pan/zoom canvas with links |
 
 ## Editors and templates
 
-| Component | Go constructor | Purpose |
+| Component | Go type or function | Purpose |
 |---|---|---|
-| [Color Ramp](/components/color-ramp) | `colorramp.New(stops, options)` | Gradient ramp editor |
-| [Ramp](/components/ramp) | `ramp.New()` | Editable gradient stops |
-| [Curve Mapping](/components/curve-mapping) | `curvemapping.New(points, options)` | Curve editor |
-| [Curve](/components/curve) | `curve.New()` | Normalized curve editor |
-| [Normal Ball](/components/normal-ball) | `normal.New(label, value, options)` | Normal direction ball |
-| [Histogram](/components/histogram) | `histogram.New(bins, options)` | Histogram display |
-| [Graph Editor](/components/grapheditor) | `grapheditor.New(opt)` | Edit keyframes and Bézier handles |
-| [Waveform](/components/waveform) | `waveform.New(samples, opt)` | Display audio peaks and scrub a clip |
-| [Vectorscope](/components/vectorscope) | `vectorscope.New(frame, opt)` | Inspect chroma distribution |
-| [Waveform Monitor](/components/waveformmonitor) | `waveformmonitor.New(frame, opt)` | Inspect luminance or separate red, green, and blue channels by column |
-| [Gizmo](/components/gizmo) | `gizmo.New(transform, opt)` | Translate, rotate, scale, and resize |
-| [Orientation Cube](/components/orientationcube) | `orientationcube.New(view, opt)` | Rotate or align a projected view |
-| [Zoom View](/components/zoomview) | `zoomview.New(child, opt)` | Pan, zoom, measure, and select in two dimensions |
-| [ID Selector](/components/id-selector) | `idselector.New(items, value, options)` | Data-block selector |
-| [Path Field](/components/path-field) | `pathfield.New(label, value, options)` | Path with a browse button |
+| [Color Ramp](/components/color-ramp) | `colorramp.ColorRamp` | Gradient ramp editor |
+| [Ramp](/components/ramp) | `ramp.Ramp` | Editable gradient stops |
+| [Curve Mapping](/components/curve-mapping) | `curvemapping.CurveMapping` | Curve editor |
+| [Curve](/components/curve) | `curve.Curve` | Normalized curve editor |
+| [Normal Ball](/components/normal-ball) | `normal.Normal` | Normal direction ball |
+| [Histogram](/components/histogram) | `histogram.Histogram` | Histogram display |
+| [Graph Editor](/components/grapheditor) | `grapheditor.GraphEditor` | Edit keyframes and Bézier handles |
+| [Waveform](/components/waveform) | `waveform.Waveform` | Display audio peaks and scrub a clip |
+| [Vectorscope](/components/vectorscope) | `vectorscope.Vectorscope` | Inspect chroma distribution |
+| [Waveform Monitor](/components/waveformmonitor) | `waveformmonitor.WaveformMonitor` | Inspect luminance or separate red, green, and blue channels by column |
+| [Gizmo](/components/gizmo) | `gizmo.Gizmo` | Translate, rotate, scale, and resize |
+| [Orientation Cube](/components/orientationcube) | `orientationcube.OrientationCube` | Rotate or align a projected view |
+| [Zoom View](/components/zoomview) | `zoomview.ZoomView` | Pan, zoom, measure, and select in two dimensions |
+| [ID Selector](/components/id-selector) | `idselector.IDSelector` | Data-block selector |
+| [Path Field](/components/path-field) | `pathfield.PathField` | Path with a browse button |
 
 ## Menus and popovers
 
-| Component | Go constructor or API | Purpose |
+| Component | Go type or function or API | Purpose |
 |---|---|---|
-| [Menu Bar](/components/menu-bar) | `menubar.New(options, items...)` | Header menu bar |
-| [Menu Button](/components/menu-button) | `menubutton.New(text, items, options)` | Pulldown menu button |
+| [Menu Bar](/components/menu-bar) | `menubar.Menubar` | Header menu bar |
+| [Menu Button](/components/menu-button) | `menubutton.Menubutton` | Pulldown menu button |
 | [Menu Show](/components/menu-show) | `menu.Show(ctx, owner, items, options)` | Open a menu from code |
 | [Pie Menu Show](/components/pie-menu-show) | `pie.Show(ctx, items, title, x, y)` | Open a pie menu |
-| [Popover](/components/popover) | `popover.New(text, options, children...)` | Button with a floating body |
-| [Popover Panel](/components/popover-panel) | `popoverpanel.New(owner, body)` | Temporary popup container |
+| [Popover](/components/popover) | `popover.Popover` | Button with a floating body |
+| [Popover Panel](/components/popover-panel) | `popoverpanel.PopoverPanel` | Temporary popup container |
 | [Menu Separator](/components/menu-separator) | `menu.Separator()` | Separate groups of actions in a menu |
 | [Context Menu](/components/context-menu) | `menu.Bind(ctx)` / `a.NewWindow(...)` | Enable context-menu dispatch for a bound context |
 
 ## Screens and areas
 
-| Component | Go constructor | Purpose |
+| Component | Go type or function | Purpose |
 |---|---|---|
-| [Screen](/components/screen) | `screen.New(options, areas...)` | Split-area layout |
-| [Screen Modal](/components/screen-modal) | `screenmodal.New(host)` | Interactive split or join preview |
-| [Area](/components/area) | `area.New(editor, body, options)` | One editor area |
-| [Area Header](/components/area-header) | `areaheader.New(opt, children...)` | Editor toolbar |
+| [Screen](/components/screen) | `screen.Screen` | Split-area layout |
+| [Screen Modal](/components/screen-modal) | `screenmodal.ScreenModal` | Interactive split or join preview |
+| [Area](/components/area) | `area.Area` | One editor area |
+| [Area Header](/components/area-header) | `areaheader.Areaheader` | Editor toolbar |
 | [Region](/components/region) | `view.AddRegion(node, options)` | Named area region |
-| [Two Area Screen](/components/two-area-screen) | `screen.New(options, first, second)` | Common two-pane screen |
+| [Two Area Screen](/components/two-area-screen) | `screen.Screen` | Common two-pane screen |
 
 ## Media
 
-| Component | Go constructor | Purpose |
+| Component | Go type or function | Purpose |
 |---|---|---|
-| [Image](/components/image) | `image.New(src, options)` | Image or animated image |
-| [Video](/components/video) | `video.New(src, options)` | Display video frames from an `io.ReadSeeker` |
+| [Image](/components/image) | `image.Image` | Image or animated image |
+| [Video](/components/video) | `video.Video` | Display video frames from an `io.ReadSeeker` |
 
 ## App and plumbing
 

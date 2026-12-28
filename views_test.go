@@ -196,6 +196,44 @@ func TestPopupStack_Open(t *testing.T) {
 }
 
 func TestAppendNotifications(t *testing.T) {
+	t.Run("live view subscription after mounting", func(t *testing.T) {
+		root := newTestStack()
+		view := newScrollTestWidget()
+		root.Add(view)
+
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		var changes int
+
+		ctx.Tap = func(e Event) {
+			if event, ok := e.(ViewEvent); ok && event.N == &view.Base {
+				changes++
+			}
+		}
+
+		view.ViewEvents = true
+		require.True(t, view.ViewEventsEnabled())
+		root.Redraw()
+		ctx.viewsCheck()
+		ctx.viewsCheck()
+		require.Equal(t, 1, changes)
+
+		view.ViewEvents = false
+		view.Scroll++
+
+		ctx.Redraw()
+		ctx.viewsCheck()
+		require.Equal(t, 1, changes)
+
+		view.ViewEvents = true
+
+		ctx.Redraw()
+		ctx.viewsCheck()
+		require.Equal(t, 2, changes)
+	})
+
 	root := newTestStack()
 	for range 256 {
 		n := newTestStack().BaseWidget()

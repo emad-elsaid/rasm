@@ -55,13 +55,13 @@ images := rasm.NewImageCache()
 defer images.Exit()
 opts := app.Opts{Images: images}
 a := app.New()
-root := column.New(column.Opt{})
+root := rasm.Init(&column.Column{})
 window := a.NewWindowWith("Editor", [2]int{800, 600}, opts, root)
 defer a.Close()
 themes := theme.NewRegistry()
 data := []byte(`{"themes":[{"name":"Studio","font.size":15}]}`)
 if err := themes.LoadJSON(data); err != nil {
-    return err
+	return err
 }
 window.Ctx.ApplyTheme(themes, "Studio")
 ```
@@ -84,12 +84,12 @@ To add the same tools to your own `*app.Window`, import
 ```go
 tools := inspector.New(window.Ctx)
 show := func() {
-    if err := tools.Show(); err != nil {
-        log.Print(err)
-    }
+	if err := tools.Show(); err != nil {
+		log.Print(err)
+	}
 }
 window.Bind("f12", show)
-root.Add(button.New("Inspect", button.Opt{OnClick: show}))
+root.Add(&button.Button{Caption: text.Text{Text: "Inspect"}, OnClick: show})
 ```
 
 Call `Show` on the UI goroutine once the target window is open. It uses the
@@ -153,7 +153,7 @@ Trace callbacks are synchronous and must not mutate the observed tree.
 
 ## Widget composition
 
-Constructors return concrete pointers. Containers, `rasm.On`, and `rasm.NewContext`
+Widgets live at stable addresses. Containers, `rasm.On`, and `rasm.NewContext`
 accept `rasm.Widget`. `Child`, `Children` and `ParentWidget` expose the original
 instances. The kernel links the embedded bases for traversal and dispatches
 optional behaviors through their owners.
@@ -178,7 +178,7 @@ placing or drawing it. `child.Borrowed()` reports whether a popup has the child.
 `rasm.Base` manages tree links, geometry, layout invalidation, input routing,
 and lifecycle. A setting belongs on `Base` only if it makes sense for every
 widget. Widgets own their specialized state and expose typed methods.
-In a custom constructor, call `rasm.InitBase(w)`. If you embed components,
+In a custom widget's `Init()`, call `rasm.InitBase(w)`. If you embed components,
 pass their addresses after `w` to bind them to the widget for layout and redraw.
 
 ### Choose how a widget owns its children
@@ -229,13 +229,19 @@ Keep both methods read-only. The first row has index 0 in `w.rows` and
 index 1 in `Results`. Only the list can add, remove, or reorder rows.
 Rasm checks that the owner exposes a new row before detaching it from its previous parent.
 
+For movable content alongside fixed fields, embed `rasm.Container` and
+call `rasm.InitBase(w, w.Container.Mixed())`. Use `w.Members().ChildCount()` and
+`w.Members().Child(i)` for the movable part of the order. The indices
+for `AddAt` and `Move` count only those members. For example, a tab strip
+can move a page without moving its caption.
+
 ### Change control values
 
 Controls such as buttons use a `text.Text` child for the caption.
 Call `DisplayText()` on the control to read its caption and `SetText` to change it.
 
 ```go
-area := textarea.New("Draft", textarea.Opt{Rows: 8})
+area := rasm.Init(&textarea.Textarea{Text: "Draft", Rows: 8})
 area.SetRows(12)
 area.SetTextValue("Revised draft")
 ```
@@ -288,7 +294,7 @@ automatically. Standalone contexts use `menu.Bind(ctx)`. The same editing
 operations are available with Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y, Ctrl+X, Ctrl+C,
 Ctrl+V, Delete, and Ctrl+A. On macOS use Command in place of Ctrl.
 
-To add selection handles to a custom editor, return `selectionhandles.New(editor)` from `TouchOverlay() rasm.Widget`.
+To add selection handles to a custom editor, return `rasm.Init(&selectionhandles.SelectionHandles{Owner: editor})` from `TouchOverlay() rasm.Widget`.
 Implement `rasm.IMEProvider`, `rasm.Dragger`, `rasm.DoublePresser`, `SelectingText() bool`, `ReverseSelection()`, and `CollapseSelection()`.
 Use `Composition` from `github.com/emad-elsaid/rasm/text` to record both endpoints in window pixels with `SetCaret` and `SetAnchor`.
 An empty anchor rectangle indicates a collapsed selection. The editor owns
@@ -313,16 +319,18 @@ the motion's `Cleanup` callback. See [Animations](/guide/theming#animations).
 
 ### Calling the API
 
-Each widget has one constructor, `New`. Pass required inputs first, then
-one `Opt` value, then children. Use `Opt{}` for defaults. Widgets without
-configuration omit `Opt`. A split takes two named panes before its options.
+Set the fields on the widget itself. `rasm.Init` calls `Init()` and returns
+the same pointer. A container initializes fresh children before it mounts them.
 
 ```go
-column.New(column.Opt{Padding: 12},
-    text.New("Name", text.Opt{Bold: true}),
-    textfield.New("", "Cube", textfield.Opt{}),
-    button.New("Save", button.Opt{OnClick: save}),
-)
+rasm.Init(&column.Column{
+	Padding: 12,
+	Content: []rasm.Widget{
+		&text.Text{Text: "Name", Bold: true},
+		&textfield.TextField{Text: "Cube"},
+		&button.Button{Caption: text.Text{Text: "Save"}, OnClick: save},
+	},
+})
 ```
 
 ## Widget plugins
@@ -369,7 +377,8 @@ names a leaf widget type.
 Embed `rasm.Base` to implement `rasm.Widget`. It provides `BaseWidget() *rasm.Base`
 and the internal method that `rasm.BaseOf` uses to handle typed nil pointers.
 For [widget literals](/guide/plugins#initialize-widget-literals), implement `Init()` on the concrete pointer.
-The promoted `Base.Init()` panics if no constructor has bound the owner.
+The promoted `Base.Init()` panics on an unbound widget. Call `rasm.InitBase(w)` in the concrete widget's `Init()` method.
+
 The tree holds pointers to that embedded state. Call `Widget()` on a base to
 get the concrete instance that handles the widget's behavior.
 `WidgetInfo()` supplies optional metadata defaults.
@@ -386,14 +395,11 @@ or widget flags such as `ClsCollapsible`.
 For example, `CapTextInput` opens an edit on focus and `CapPopupOwner` opens a
 popup. Methods define how each instance responds.
 
-### Typed constructors
+### Owner binding
 
-Widget constructors such as `button.New("", button.Opt{})` return concrete pointers.
-`rasm.InitBase(w, components...)` binds the concrete owner and attaches the supplied components only on the first call.
-Embed `rasm.Binding` in a reusable component to access the owner through `OwnerBase()`.
-
-`Add`, `NewContext`, and `SetHeader` call `Init()` only on unbound widgets.
-If you need to measure a literal before mounting it, call `rasm.InitWidget(w)` first.
+Call `Init()` at the widget's final address.
+`rasm.InitBase(w, components...)` initializes the embedded base and binds
+the supplied components to their owner. Embed `rasm.Binding` in a reusable component to access the owner through `OwnerBase()`.
 Use `w.BaseWidget()` when an API requires `*rasm.Base`.
 `rasm.Is[*button.Button](n)` checks the Go type of the widget. `Base.Type()`
 returns its descriptive metadata name.
@@ -491,14 +497,14 @@ to force one renderer. Only `auto` tries multiple [renderers](/guide/renderers):
 1. Create `widgets/<name>` with a type embedding `rasm.Base` and implement
    the needed methods such as `Measure` and `Draw` on pointer receivers.
 2. Return `rasm.Metadata` from `WidgetInfo()` for kernel roles or accessibility.
-3. Define `X` and `New` in `widget.go`. In `New`, call `rasm.InitBase(w, components...)` once and return `*X`.
-4. Put `Opt` in `opt.go` when the widget has options.
+3. Define `X` and its `Init()` method in `widget.go`. Call `rasm.InitBase(w, components...)` once.
+4. Declare properties on `X`. Use `ChildCount()` and `Child(i)` to expose fixed children.
 5. Keep `rasm` free of the import.
 6. Add headless tests in `widget_test.go` and `BenchmarkWidget` in `widget_bench_test.go`.
    Run `go test . -run TestBase_BaseWidget`.
 
 `widgets/badge` is a worked example: it imports `rasm` and
-defines the `badge` widget and its constructor. See
+defines the `badge` widget and its `Init()` method. See
 [Widget Plugins](/guide/plugins).
 
 ## Adding a host

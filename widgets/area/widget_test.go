@@ -20,13 +20,13 @@ import (
 )
 
 func areaBody(name string) *rasm.Base {
-	return column.New(column.Opt{}, text.New(name, text.Opt{})).BaseWidget()
+	return rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: name})}}).BaseWidget()
 }
 
 func TestArea_Editor(t *testing.T) {
 	t.Run("sidebar as main body", func(t *testing.T) {
-		body := sidebar.New(sidebar.Opt{})
-		a := New("Properties", body, Opt{})
+		body := rasm.Init(&sidebar.Sidebar{})
+		a := rasm.Init(&Area{EditorName: "Properties", Body: body})
 		rasm.Arrange(a, 0, 0, 400, 300, rasm.NewRenderer())
 		require.Same(t, body, a.RegionByName(RegionWindow))
 		require.Nil(t, a.Region(RgnUI))
@@ -34,14 +34,12 @@ func TestArea_Editor(t *testing.T) {
 		require.Equal(t, a.LayoutRect, body.LayoutRect)
 	})
 
-	header := text.New("header", text.Opt{})
+	header := rasm.Init(&text.Text{Text: "header"})
 	body := areaBody("body")
-	sideContent := sidebar.New(sidebar.Opt{}, panel.New("Tools", panel.Opt{}))
+	sideContent := rasm.Init(&sidebar.Sidebar{Content: []rasm.Widget{rasm.Init(&panel.Panel{Title: "Tools"})}})
 	resized := [2]int{}
-	a := New("3D Viewport", body, Opt{
-		Header: []rasm.Widget{header},
-	})
-	require.True(t, a.AddRegion(text.New("footer", text.Opt{}), RegionOpts{
+	a := rasm.Init(&Area{EditorName: "3D Viewport", Body: body, Header: []rasm.Widget{header}})
+	require.True(t, a.AddRegion(rasm.Init(&text.Text{Text: "footer"}), RegionOpts{
 		Region: RegionFooter,
 		Hidden: true,
 	}))
@@ -84,7 +82,7 @@ func TestArea_Editor(t *testing.T) {
 	require.Equal(t, "bottom", RegionSide(footer))
 	require.Empty(t, RegionName(a.RegionByName(RegionWindow)))
 
-	ctx := coretest.Bind(column.New(column.Opt{}, a))
+	ctx := coretest.Bind(rasm.Init(&column.Column{Content: []rasm.Widget{a}}))
 	ctx.Configure(800, 500)
 	ctx.Deliver(sideContent.BaseWidget(), rasm.NewEvent(sideContent.BaseWidget(), rasm.EvResize, nil, 240, 1))
 	require.Equal(t, [2]int{240, 1}, resized)
@@ -96,8 +94,8 @@ func TestArea_Editor(t *testing.T) {
 }
 
 func TestRegionSetHotkey(t *testing.T) {
-	a := New("editor", areaBody("body"), Opt{})
-	side := sidebar.New(sidebar.Opt{})
+	a := rasm.Init(&Area{EditorName: "editor", Body: areaBody("body")})
+	side := rasm.Init(&sidebar.Sidebar{})
 	require.True(t, a.AddRegion(side, RegionOpts{Region: RegionSidebar, Hotkey: "Ctrl+n"}))
 
 	s := coretest.New(a, 600, 400)
@@ -116,8 +114,8 @@ func TestRegionSetHotkey(t *testing.T) {
 }
 
 func TestArea_MaxRegionSize(t *testing.T) {
-	a := New("editor", nil, Opt{})
-	ch := text.New("", text.Opt{}).BaseWidget()
+	a := rasm.Init(&Area{EditorName: "editor"})
+	ch := rasm.Init(&text.Text{}).BaseWidget()
 	require.True(t, a.AddRegion(ch, RegionOpts{Region: "channels"}))
 	rasm.Arrange(a, 0, 0, 600, 400, rasm.NewRenderer())
 	require.Equal(t, 599, a.maxRegionSize(ch, aeRightToTopLeft))
@@ -125,8 +123,8 @@ func TestArea_MaxRegionSize(t *testing.T) {
 
 func TestArea_Detached(t *testing.T) {
 	t.Run("remove during resize", func(t *testing.T) {
-		a := New("Editor", areaBody("body"), Opt{})
-		side := sidebar.New(sidebar.Opt{}, panel.New("Tools", panel.Opt{}))
+		a := rasm.Init(&Area{EditorName: "Editor", Body: areaBody("body")})
+		side := rasm.Init(&sidebar.Sidebar{Content: []rasm.Widget{rasm.Init(&panel.Panel{Title: "Tools"})}})
 		require.True(t, a.AddRegion(side, RegionOpts{Region: RegionSidebar, Size: new(220), Resizable: new(true)}))
 
 		s := coretest.New(a, 800, 600)
@@ -143,7 +141,7 @@ func TestArea_Detached(t *testing.T) {
 	})
 
 	child := areaBody("view")
-	src, dst := New("one", nil, Opt{}), New("two", nil, Opt{})
+	src, dst := rasm.Init(&Area{EditorName: "one"}), rasm.Init(&Area{EditorName: "two"})
 	require.True(t, src.AddRegion(child, RegionOpts{Region: RegionFooter, Hidden: true}))
 	src.MoveChildrenTo(dst)
 	require.True(t, RegionHidden(child))
@@ -155,19 +153,19 @@ func TestArea_Detached(t *testing.T) {
 
 func TestArea_AddRegion(t *testing.T) {
 	t.Run("a borrowed view still occupies its assigned region", func(t *testing.T) {
-		body := sidebar.New(sidebar.Opt{})
-		a := New("editor", body, Opt{})
+		body := &sidebar.Sidebar{}
+		a := rasm.Init(&Area{EditorName: "editor", Body: body})
 		footer := areaBody("footer")
 		require.True(t, a.AddRegion(footer, RegionOpts{Region: RegionFooter}))
 
 		next := areaBody("next")
-		source := column.New(column.Opt{}, next)
+		source := rasm.Init(&column.Column{Content: []rasm.Widget{next}})
 		s := coretest.New(a, 480, 320)
 
 		defer s.Close()
 
 		s.Frame()
-		s.Ctx.Popups.Open(popoverpanel.New(&a.Base, &body.Base), a, nil)
+		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &a.Base, Body: &body.Base}, a, nil)
 		require.True(t, body.Borrowed())
 		require.False(t, a.Add(next))
 		require.False(t, a.AddRegion(next, RegionOpts{Region: RegionWindow}))
@@ -181,13 +179,13 @@ func TestArea_AddRegion(t *testing.T) {
 
 	t.Run("literal main view", func(t *testing.T) {
 		body := &text.Text{Text: "Editor"}
-		a := New("editor", body, Opt{})
+		a := rasm.Init(&Area{EditorName: "editor", Body: body})
 		require.Same(t, body, a.RegionByName(RegionWindow))
 		require.Same(t, a, body.ParentWidget())
 		require.Same(t, &body.Base, body.OwnerBase())
 	})
 
-	a := New("editor", areaBody("main"), Opt{})
+	a := rasm.Init(&Area{EditorName: "editor", Body: areaBody("main")})
 	footer := areaBody("footer")
 	require.True(t, a.AddRegion(footer, RegionOpts{Region: RegionFooter}))
 	require.False(t, a.AddRegion(footer, RegionOpts{Region: RegionWindow}))

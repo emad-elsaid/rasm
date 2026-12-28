@@ -5,6 +5,7 @@ package autocomplete
 import (
 	"testing"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/stretchr/testify/require"
 )
@@ -22,10 +23,10 @@ func TestAutocomplete_Key(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var submitted, changed string
 
-			w := New("", Opt{
+			w := rasm.Init(&Autocomplete{
 				OnSubmit: func(s string) { submitted = s },
 				OnChange: func(s string) { changed = s },
-				Suggest: func(trigger rune, query string) []string {
+				Suggestions: func(trigger rune, query string) []string {
 					if trigger == '@' && query == "é" {
 						return []string{"Éric", "Élodie"}
 					}

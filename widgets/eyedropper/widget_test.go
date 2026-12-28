@@ -12,7 +12,7 @@ import (
 )
 
 func TestEyedropper_Press(t *testing.T) {
-	ctx := rasm.NewContext(column.New(column.Opt{}))
+	ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 	defer ctx.Free()
 
 	r := gpu.NewRaster(2, 2)
@@ -22,10 +22,12 @@ func TestEyedropper_Press(t *testing.T) {
 
 	var got [3]float32
 
-	w := New(func(rgb [3]float32) {
-		require.Nil(t, ctx.Modal)
+	w := rasm.Init(&Eyedropper{
+		Pick: func(rgb [3]float32) {
+			require.Nil(t, ctx.Modal)
 
-		got = rgb
+			got = rgb
+		},
 	})
 	ctx.BeginModal(w)
 	ctx.Press(1, 0, 0)

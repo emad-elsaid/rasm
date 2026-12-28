@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -24,7 +25,7 @@ func main() {
 		"MenuShow",
 		[2]int{520, 260},
 		app.Opts{},
-		column.New(column.Opt{Padding: 16}, text.New("Menu is open", text.Opt{})),
+		rasm.Init(&column.Column{Padding: 16, Content: []rasm.Widget{rasm.Init(&text.Text{Text: "Menu is open"})}}),
 	)
 	menu.Show(
 		window.Ctx,
@@ -48,13 +49,13 @@ func main() {
 
 func alternate() {
 	// #region menu-show-alternate
-	owner := text.New("Open commands", text.Opt{})
+	owner := rasm.Init(&text.Text{Text: "Open commands"})
 	a := app.New()
 	window := a.NewWindowWith(
 		"Anchored menu",
 		[2]int{520, 260},
 		app.Opts{},
-		column.New(column.Opt{Padding: 16}, owner),
+		rasm.Init(&column.Column{Padding: 16, Content: []rasm.Widget{owner}}),
 	)
 	menu.Show(
 		window.Ctx,

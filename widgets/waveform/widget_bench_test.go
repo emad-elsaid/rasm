@@ -12,6 +12,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return waveform.New([]float32{0, 0.2, -0.9, 0.7, -0.3, 0.1, 0}, waveform.Opt{})
+		return rasm.Init(&waveform.Waveform{Samples: []float32{0, 0.2, -0.9, 0.7, -0.3, 0.1, 0}})
 	})
 }

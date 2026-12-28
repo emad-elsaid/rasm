@@ -12,9 +12,9 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		w := image.New("", image.Opt{})
+		w := rasm.Init(&image.Image{})
 		w.SetImage([]byte{20, 60, 200, 255, 200, 40, 20, 255}, 2, 1)
 
-		return New(w, Opt{})
+		return rasm.Init(&ZoomView{Content: w})
 	})
 }

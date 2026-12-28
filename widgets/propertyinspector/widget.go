@@ -6,18 +6,18 @@ package propertyinspector
 import (
 	"slices"
 
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/decorator"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // Field holds one value per selected object and the selection's current keyframe flag.
@@ -40,77 +40,53 @@ func (f Field) Mixed() bool {
 
 type fieldRow struct {
 	field  *Field
-	name   *text.Text
-	editor *number.Number
-	key    *decorator.Decorator
+	group  row.Row
+	name   text.Text
+	editor number.Number
+	key    decorator.Decorator
 	source int
 }
 
 // PropertyInspector binds editable rows to a caller-owned slice of fields.
 type PropertyInspector struct {
+	Fields []Field
 	rasm.Base
 	layout       flex.Layout
 	rows         []fieldRow
 	drag, target int
-	onChange     func(int)
+	OnChange     func(int)
 }
 
-// New binds fields in order; empty value slices produce disabled editors.
-func New(fields []Field, o Opt) *PropertyInspector {
-	w := &PropertyInspector{rows: make([]fieldRow, len(fields)), drag: -1, target: -1, onChange: o.OnChange}
-	w.layout.InitFor(w, flex.Opt{Direction: flex.Column}, nil)
-	o.Apply(w)
-
-	for i := range fields {
-		f := &fields[i]
-		r := &w.rows[i]
-
-		r.field, r.source = f, -1
-		r.name = text.New(f.Name, text.Opt{Icon: icons.Unlinked()})
-
-		var initial float64
-
-		if len(f.Values) > 0 {
-			initial = f.Values[0]
-		}
-
-		r.editor = number.New("", initial, number.Opt{
-			OnScrubStart: func() func() {
-				if !r.editor.Mixed {
-					return nil
-				}
-
-				values := slices.Clone(f.Values)
-
-				return func() {
-					copy(f.Values, values)
-					w.changed(i)
-				}
-			},
-			OnChange: func(v float64) {
-				for j := range f.Values {
-					f.Values[j] = v
-				}
-
-				w.changed(i)
-			},
-		})
-		r.key = decorator.New(f.Keyed, decorator.Opt{
-			Tooltip: tooltip.Text("Toggle keyframe"),
-			OnChange: func(on bool) {
-				f.Keyed = on
-
-				w.changed(i)
-			},
-		})
-
-		items := []flex.Item{flex.Portion(1), flex.Portion(1), {}}
-		w.layout.Add(row.New(row.Opt{Items: items}, r.name, r.editor, r.key))
+// Init binds the propertyinspector at its final address.
+func (w *PropertyInspector) Init() {
+	if w.Widget() != nil {
+		return
 	}
 
-	w.Refresh()
+	w.rows = make([]fieldRow, len(w.Fields))
+	w.drag, w.target = -1, -1
 
-	return w
+	for i := range w.Fields {
+		w.rows[i].init(w, i)
+	}
+
+	w.layout.Direction = flex.Column
+	w.layout.Bind(w, nil)
+	w.Refresh()
+}
+
+// ChildCount returns the number of bound property rows.
+func (w *PropertyInspector) ChildCount() int {
+	return len(w.rows)
+}
+
+// Child returns the row for field i.
+func (w *PropertyInspector) Child(i int) rasm.Widget {
+	if i < 0 || i >= len(w.rows) {
+		return nil
+	}
+
+	return &w.rows[i].group
 }
 
 // Measure returns the preferred size of the controls.
@@ -121,11 +97,6 @@ func (w *PropertyInspector) Measure(rd *rasm.Renderer) (width, height float32) {
 // Arrange places the controls in the assigned bounds.
 func (w *PropertyInspector) Arrange(rd *rasm.Renderer) {
 	w.layout.Arrange(rd)
-}
-
-// Detached clears the removed control's layout rules and cached size.
-func (w *PropertyInspector) Detached(child *rasm.Base) {
-	w.layout.Detached(child)
 }
 
 // WidgetInfo lets passive property labels start link drags.
@@ -182,16 +153,19 @@ func (w *PropertyInspector) Link(source, target int) bool {
 
 // Refresh silently removes incompatible links and propagates external field changes.
 func (w *PropertyInspector) Refresh() {
-	for i, r := range w.rows {
+	for i := range w.rows {
+		r := &w.rows[i]
 		if r.source >= 0 && (len(r.field.Values) == 0 || len(w.rows[r.source].field.Values) != len(r.field.Values)) {
-			w.rows[i].source = -1
+			r.source = -1
 
 			r.name.SetIcon(icons.Unlinked())
 		}
 	}
 
-	for i, r := range w.rows {
+	for i := range w.rows {
+		r := &w.rows[i]
 		root := i
+
 		for w.rows[root].source >= 0 {
 			root = w.rows[root].source
 		}
@@ -233,7 +207,8 @@ func (w *PropertyInspector) Refresh() {
 
 // Press starts linking from a populated property label.
 func (w *PropertyInspector) Press(e *input.Event) int {
-	for i, r := range w.rows {
+	for i := range w.rows {
+		r := &w.rows[i]
 		if len(r.field.Values) > 0 && r.name.Contains(e.X, e.Y) {
 			w.drag = i
 
@@ -296,8 +271,8 @@ func (w *PropertyInspector) Cancel() {
 }
 
 func (w *PropertyInspector) rowAt(e *input.Event) int {
-	for i, r := range w.rows {
-		if r.name.Parent().Contains(e.X, e.Y) {
+	for i := range w.rows {
+		if w.rows[i].group.Contains(e.X, e.Y) {
 			return i
 		}
 	}
@@ -308,7 +283,49 @@ func (w *PropertyInspector) rowAt(e *input.Event) int {
 func (w *PropertyInspector) changed(i int) {
 	w.Refresh()
 
-	if w.onChange != nil {
-		w.onChange(i)
+	if w.OnChange != nil {
+		w.OnChange(i)
 	}
+}
+
+func (r *fieldRow) init(w *PropertyInspector, i int) {
+	f := &w.Fields[i]
+
+	r.field, r.source = f, -1
+	r.name.Text, r.name.Icon = f.Name, icons.Unlinked()
+
+	if len(f.Values) > 0 {
+		r.editor.Value = f.Values[0]
+	}
+
+	r.editor.OnScrubStart = func() func() {
+		if !r.editor.Mixed {
+			return nil
+		}
+
+		values := slices.Clone(f.Values)
+
+		return func() {
+			copy(f.Values, values)
+			w.changed(i)
+		}
+	}
+	r.editor.OnChange = func(v float64) {
+		for j := range f.Values {
+			f.Values[j] = v
+		}
+
+		w.changed(i)
+	}
+	r.key.Value = checkbox.State(f.Keyed)
+	r.key.Tooltip = tooltip.Text("Toggle keyframe")
+	r.key.OnChange = func(on bool) {
+		f.Keyed = on
+
+		w.changed(i)
+	}
+	r.group.InitFixed(3, func(j int) rasm.Widget {
+		return [...]rasm.Widget{&r.name, &r.editor, &r.key}[j]
+	})
+	r.group.SetItem(&r.key, flex.Item{})
 }

@@ -23,6 +23,11 @@ import (
 
 // Tree presents expandable items as a flattened sequence of visible rows.
 type Tree struct {
+	Roots    []*Node
+	Columns  []string
+	OnChange func(item *Node)
+	OnToggle func(item *Node, column string, value bool)
+	OnRename func(item *Node, name string)
 	rasm.Base
 	rows.Editable
 	toggling *Node
@@ -68,38 +73,35 @@ type treeData struct {
 	toggleValue int
 }
 
-// New builds an outliner with expandable rows and optional toggle columns.
-func New(roots []*Node, o Opt) *Tree {
-	widget := &Tree{data: treeData{guides: true}}
-
-	rows.BindEditable(&widget.Editable, widget, model{widget})
-
-	widget.Striped = true
-
-	o.Apply(widget)
-
-	if o.Rows <= 0 {
-		o.Rows = 8
+// Init binds the tree at its final address.
+func (w *Tree) Init() {
+	if w.Widget() != nil {
+		return
 	}
 
-	widget.SetRows(o.Rows)
+	w.data.guides = true
+	rows.BindEditable(&w.Editable, w, model{w})
 
-	marks := make([]icons.Icon, 0, 2*len(o.Columns))
-	for _, c := range o.Columns {
+	w.Striped = true
+
+	if w.Rows <= 0 {
+		w.Rows = 8
+	}
+
+	marks := make([]icons.Icon, 0, 2*len(w.Columns))
+	for _, c := range w.Columns {
 		off, on := treeToggleIcons(c)
 
 		marks = append(marks, off, on)
 	}
 
-	if len(marks) > 0 {
-		widget.SetIcons(marks)
-	}
+	w.SetIcons(marks)
 
-	widget.data.names = append([]string{}, o.Columns...)
-	SetRoots(widget, roots)
-	bindTree(widget, o)
+	w.data.names = append([]string{}, w.Columns...)
+	SetRoots(w, w.Roots)
 
-	return widget
+	w.Roots = nil
+	bindTree(w)
 }
 
 // NodeOpts configures a tree row.
@@ -189,13 +191,11 @@ func treeToggleIcons(column string) (off, on icons.Icon) {
 	return icons.Checkmark(), icons.X()
 }
 
-func bindTree(widget *Tree, o Opt) {
-	cb, tog, ren := o.OnChange, o.OnToggle, o.OnRename
-
+func bindTree(widget *Tree) {
 	rasm.On(widget, rasm.Handlers{
 		Change: func(rasm.Widget) {
-			if cb != nil {
-				cb(widget.data.selected)
+			if widget.OnChange != nil {
+				widget.OnChange(widget.data.selected)
 			}
 		},
 		TreeToggle: func(_ rasm.Widget, ref any, col int, value bool) {
@@ -209,13 +209,13 @@ func bindTree(widget *Tree, o Opt) {
 				it.SetToggle(col, value)
 			}
 
-			if tog != nil {
-				tog(it, colName(widget.data.names, col), value)
+			if widget.OnToggle != nil {
+				widget.OnToggle(it, colName(widget.data.names, col), value)
 			}
 		},
 		Rename: func(_ rasm.Widget, row int, text string) {
-			if ren != nil {
-				ren(itemOf(widget, Row(widget, row)), text)
+			if widget.OnRename != nil {
+				widget.OnRename(itemOf(widget, Row(widget, row)), text)
 			}
 		},
 	})

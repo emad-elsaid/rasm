@@ -188,7 +188,11 @@ func (s *PopupStack) validateOpen(popup, owner *Base) (*Base, bool) {
 	}
 
 	provider, ok := popup.widget.(interface{ BorrowedBody(anchor *Base) *Base })
-	if !ok || owner == nil || owner.borrowedBody() != nil || popup.children != ordinaryChildren {
+	if !ok || owner == nil || owner.borrowedBody() != nil {
+		return nil, false
+	}
+
+	if popup.managed || popup.children != ordinaryChildren {
 		return nil, false
 	}
 

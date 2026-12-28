@@ -11,6 +11,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New([]Field{{Name: "Width", Values: []float64{4, 8}}}, Opt{})
+		return rasm.Init(&PropertyInspector{Fields: []Field{{Name: "Width", Values: []float64{4, 8}}}})
 	})
 }

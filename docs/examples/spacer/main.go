@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/row"
@@ -19,24 +20,28 @@ func main() {
 	}
 
 	// #region spacer
-	root := row.New(
-		row.Opt{Items: []flex.Item{{}, flex.Portion(1), {}}},
-		text.New("Start", text.Opt{}),
-		separator.New(separator.Opt{Factor: new(1.0)}),
-		text.New("End", text.Opt{}),
-	)
+	root := rasm.Init(&row.Row{
+		Items: []flex.Item{{}, flex.Portion(1), {}},
+		Content: []rasm.Widget{
+			rasm.Init(&text.Text{Text: "Start"}),
+			rasm.Init(&separator.Separator{Factor: 1.0}),
+			rasm.Init(&text.Text{Text: "End"}),
+		},
+	})
 	// #endregion spacer
 	example.Show("spacer", 420, 120, root)
 }
 
 func alternate() {
 	// #region spacer-alternate
-	root := row.New(
-		row.Opt{Items: []flex.Item{{}, flex.Portion(3), {}}},
-		text.New("Start", text.Opt{}),
-		separator.New(separator.Opt{Factor: new(1.0)}),
-		text.New("End", text.Opt{}),
-	)
+	root := rasm.Init(&row.Row{
+		Items: []flex.Item{{}, flex.Portion(3), {}},
+		Content: []rasm.Widget{
+			rasm.Init(&text.Text{Text: "Start"}),
+			rasm.Init(&separator.Separator{Factor: 1.0}),
+			rasm.Init(&text.Text{Text: "End"}),
+		},
+	})
 	// #endregion spacer-alternate
 	example.Show("spacer", 420, 120, root)
 }

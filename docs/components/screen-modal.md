@@ -1,6 +1,6 @@
 # Screen modal
 
-`screenmodal.New` routes pointer input to a split or join preview.
+`screenmodal.ScreenModal` routes pointer input to a split or join preview.
 The `screenmodal.Host` moves the preview in `PointerMove`, confirms it
 in `Press`, and clears it in `Destroy`.
 

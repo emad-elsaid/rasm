@@ -15,27 +15,39 @@ import (
 
 // WaveformMonitor shows Rec. 709 luma or an RGB parade on a percentage scale.
 type WaveformMonitor struct {
-	caption *text.Text
 	rasm.Base
-	children rasm.Container
-	traces   []scope.Trace
+	Parade bool        // SetImage analyzes RGB instead of luma.
+	Input  image.Image // Init samples and releases this frame.
+
+	caption text.Text
+	traces  []scope.Trace
 }
 
-// New analyzes a frame or displays an empty graticule for nil.
-func New(frame image.Image, o Opt) *WaveformMonitor {
-	channels := 1
-	if o.Parade {
-		channels = 3
+// Init binds the monitor at its final address.
+func (w *WaveformMonitor) Init() {
+	if w.Widget() != nil {
+		return
 	}
 
-	w := &WaveformMonitor{traces: make([]scope.Trace, channels)}
-	rasm.InitBase(w, w.children.Component())
+	rasm.InitBase(w)
+	w.caption.Decorate()
+	w.SetImage(w.Input)
 
-	w.caption = text.New("", text.Opt{CaptionOf: &w.children})
-	o.Apply(w)
-	w.SetImage(frame)
+	w.Input = nil
+}
 
-	return w
+// ChildCount reports the number of inline controls.
+func (*WaveformMonitor) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (w *WaveformMonitor) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &w.caption
+	}
+
+	return nil
 }
 
 // WidgetInfo exposes the monitor as a read-only image.
@@ -45,12 +57,21 @@ func (*WaveformMonitor) WidgetInfo() rasm.Metadata {
 
 // SetImage replaces the level distribution without retaining the source.
 func (w *WaveformMonitor) SetImage(frame image.Image) {
+	channels := 1
+	if w.Parade {
+		channels = 3
+	}
+
+	if len(w.traces) != channels {
+		w.traces = make([]scope.Trace, channels)
+	}
+
 	for i := range w.traces {
 		w.traces[i].Reset()
 	}
 
 	scope.Scan(frame, func(x, r, g, b float64) {
-		if len(w.traces) == 1 {
+		if channels == 1 {
 			w.traces[0].Add(x, 1-scope.Luma(r, g, b))
 
 			return

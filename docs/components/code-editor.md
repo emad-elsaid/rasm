@@ -1,6 +1,6 @@
 # Code editor
 
-`codeeditor.New(source, opt)` edits multiline source with Go highlighting by
+`codeeditor.CodeEditor` edits multiline source with Go highlighting by
 default. For read-only snippets, use [Code View](/components/code-view).
 
 ## Example
@@ -21,19 +21,20 @@ diagnostics. `Fold(first, last)` uses zero-based line indices. `Unfold()`
 restores the hidden lines. `TextValue()` returns the full source.
 
 ```go
-editor := codeeditor.New("package main\n", codeeditor.Opt{
-    Rows: 16,
-    Complete: func(source string, caret int) []string {
-        return []string{"print", "println"}
-    },
-    Diagnose: func(source string) []codeeditor.Diagnostic {
-        if i := strings.Index(source, "TODO"); i >= 0 {
-            return []codeeditor.Diagnostic{{
-                Start: i, End: i + 4, Message: "Unfinished",
-            }}
-        }
-        return nil
-    },
+editor := rasm.Init(&codeeditor.CodeEditor{
+	Text: "package main\n",
+	Rows: 16,
+	Complete: func(source string, caret int) []string {
+		return []string{"print", "println"}
+	},
+	Diagnose: func(source string) []codeeditor.Diagnostic {
+		if i := strings.Index(source, "TODO"); i >= 0 {
+			return []codeeditor.Diagnostic{{
+				Start: i, End: i + 4, Message: "Unfinished",
+			}}
+		}
+		return nil
+	},
 })
 ```
 

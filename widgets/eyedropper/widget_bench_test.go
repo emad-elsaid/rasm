@@ -13,10 +13,10 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New(nil)
+		return rasm.Init(&Eyedropper{})
 	})
 	b.Run("input", func(b *testing.B) {
-		w := New(nil)
+		w := rasm.Init(&Eyedropper{})
 		ctx := coretest.Bind(w)
 
 		defer ctx.Free()

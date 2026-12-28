@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -17,18 +18,30 @@ import (
 
 func main() {
 	// #region tour-tabs
-	form := column.New(column.Opt{}, row.New(row.Opt{Items: []flex.Item{{}}}, text.New("Name", text.Opt{}),
-		textfield.New("", "Cube", textfield.Opt{}),
-	),
-		row.New(row.Opt{}, button.New("Apply", button.Opt{OnClick: func() {}})),
-	)
-	preview := column.New(column.Opt{}, text.New("Preview", text.Opt{Bold: true}),
-		progress.New(0.65, progress.Opt{Text: "65%"}),
-	)
-	pages := tabs.New([]tabs.Tab{
-		{Title: "Object", Page: form},
-		{Title: "Preview", Page: preview},
-	}, tabs.Opt{})
+	form := rasm.Init(&column.Column{
+		Content: []rasm.Widget{
+			rasm.Init(&row.Row{
+				Items: []flex.Item{{}},
+				Content: []rasm.Widget{
+					rasm.Init(&text.Text{Text: "Name"}),
+					rasm.Init(&textfield.TextField{Text: "Cube"}),
+				},
+			}),
+			&row.Row{Content: []rasm.Widget{&button.Button{Caption: text.Text{Text: "Apply"}}}},
+		},
+	})
+	preview := rasm.Init(&column.Column{
+		Content: []rasm.Widget{
+			rasm.Init(&text.Text{Text: "Preview", Bold: true}),
+			rasm.Init(&progress.Progress{Factor: 0.65, Text: "65%"}),
+		},
+	})
+	pages := rasm.Init(&tabs.Tabs{
+		Tabs: []tabs.Tab{
+			{Title: "Object", Page: form},
+			{Title: "Preview", Page: preview},
+		},
+	})
 	// #endregion tour-tabs
 	example.Show("tour-tabs", 540, 300, pages)
 }

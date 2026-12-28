@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"math"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/vectorscope"
 )
@@ -27,7 +28,7 @@ func main() {
 		}
 	}
 
-	scope := vectorscope.New(frame, vectorscope.Opt{SkinToneLine: true})
+	scope := rasm.Init(&vectorscope.Vectorscope{Input: frame, SkinToneLine: true})
 	// #endregion vectorscope
 	example.Show("vectorscope", 360, 340, scope)
 }

@@ -11,15 +11,12 @@ import (
 // Eyedropper captures the next window press to sample a color.
 type Eyedropper struct {
 	rasm.Base
-	pick func([3]float32)
+	Pick func([3]float32)
 }
 
-// New samples one in-bounds pixel and passes its RGB channels to pick.
-func New(pick func([3]float32)) *Eyedropper {
-	w := &Eyedropper{pick: pick}
+// Init binds the eyedropper at its final address.
+func (w *Eyedropper) Init() {
 	rasm.InitBase(w)
-
-	return w
 }
 
 // WidgetInfo requests a crosshair while sampling.
@@ -37,8 +34,8 @@ func (w *Eyedropper) Press(e *input.Event) int {
 	px, ok := ctx.RD.Sample(e.X, e.Y)
 	ctx.EndModal()
 
-	if ok && w.pick != nil {
-		w.pick([3]float32{float32(px>>16&255) / 255, float32(px>>8&255) / 255, float32(px&255) / 255})
+	if ok && w.Pick != nil {
+		w.Pick([3]float32{float32(px>>16&255) / 255, float32(px>>8&255) / 255, float32(px&255) / 255})
 	}
 
 	return 1

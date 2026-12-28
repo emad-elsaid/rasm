@@ -1,6 +1,6 @@
 # IconButton
 
-Pass an empty caption and set `Icon` in `button.Opt`.
+Pass an empty caption and set `Icon` in `button.Button`.
 
 ## Attributes
 
@@ -11,7 +11,7 @@ Pass an empty caption and set `Icon` in `button.Opt`.
 | `OnClick` | `func()` | Callback invoked on activation. |
 | `Tooltip` | `rasm.Widget` | Hint to show on hover. Use `tooltip.Text("…")` for text. |
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
-| `Events`, `ViewEvents` | `bool` | Shared options: forward input or report scroll changes. |
+| `Events`, `ViewEvents` | `bool` | forward input or report scroll changes. |
 
 ## Examples
 

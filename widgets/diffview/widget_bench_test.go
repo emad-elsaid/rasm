@@ -11,6 +11,6 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New("@@ -1 +1 @@\n-old\n+new", Opt{})
+		return rasm.Init(&DiffView{Patch: "@@ -1 +1 @@\n-old\n+new"})
 	})
 }

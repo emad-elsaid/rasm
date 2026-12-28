@@ -21,33 +21,21 @@ type Scrollbar struct {
 	rasm.ChangeHook
 	Value, Factor float64
 	NoUndo        bool
-	Vertical      bool
+	Horizontal    bool
 	DragStart     float64
 }
 
-// New creates a standalone scrollbar with a fractional range.
-func New(o Opt) *Scrollbar {
-	n := &Scrollbar{}
-	rasm.InitBase(n)
-
-	n.Vertical = true
-	n.Factor = 1
-	o.Apply(n)
-	n.SetTooltip(o.Tooltip)
-
-	if o.Horizontal {
-		n.SetVertical(false)
+// Init binds the scrollbar at its final address.
+func (w *Scrollbar) Init() {
+	if w.Widget() != nil {
+		return
 	}
 
-	if o.First != 0 {
-		n.SetFirst(o.First)
-	}
+	rasm.InitBase(w)
 
-	if o.Last != 0 {
-		n.SetLast(o.Last)
+	if w.Factor == 0 {
+		w.Factor = 1
 	}
-
-	return n
 }
 
 // ScalarValue returns the first visible fraction.
@@ -80,7 +68,7 @@ func (*Scrollbar) WidgetInfo() rasm.Metadata {
 // Measure requests a two-unit track along the scrolling axis.
 func (w *Scrollbar) Measure(rd *rasm.Renderer) (width, height float32) {
 	thick := max(8, 0.5*rd.LayoutUnit())
-	if w.Vertical {
+	if !w.Horizontal {
 		return thick, 2 * rd.LayoutUnit()
 	}
 
@@ -92,7 +80,7 @@ func (w *Scrollbar) Press(e *input.Event) int {
 	track, thumb, length := w.rects()
 	pos, base, lo, hi := e.X, track.Min.X, thumb.Min.X, thumb.Max.X
 
-	if w.Vertical {
+	if !w.Horizontal {
 		pos, base, lo, hi = e.Y, track.Min.Y, thumb.Min.Y, thumb.Max.Y
 	}
 
@@ -112,7 +100,7 @@ func (w *Scrollbar) Drag(e *input.Event) int {
 	_, _, length := w.rects()
 	d := e.Dx
 
-	if w.Vertical {
+	if !w.Horizontal {
 		d = e.Dy
 	}
 
@@ -162,12 +150,12 @@ func (w *Scrollbar) SetLast(last float64) {
 
 // SetVertical switches the scrollbar axis.
 func (w *Scrollbar) SetVertical(on bool) {
-	w.UpdateStyle(&w.Vertical, on, true)
+	w.UpdateStyle(&w.Horizontal, !on, true)
 }
 
 // rects returns the track, the thumb and the track length along the axis.
 func (w *Scrollbar) rects() (track, thumb image.Rectangle, length int) {
-	v := w.Vertical
+	v := !w.Horizontal
 	thick := w.H
 
 	if v {

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/vectorscope"
@@ -15,7 +16,7 @@ import (
 )
 
 func TestVectorscope_SetImage(t *testing.T) {
-	w := vectorscope.New(nil, vectorscope.Opt{})
+	w := rasm.Init(&vectorscope.Vectorscope{})
 	ctx := coretest.Bind(w)
 
 	defer ctx.Free()

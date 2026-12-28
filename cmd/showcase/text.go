@@ -32,20 +32,26 @@ type textComparison struct {
 	err           error
 }
 
+func (c *textComparison) Init() {
+	rasm.InitBase(c)
+
+	c.Meta.Name = "textComparison"
+}
+
 func textPage() rasm.Widget {
 	data, err := text.DefaultFont()
 	if err != nil {
-		return static.New(err.Error(), static.Opt{})
+		return rasm.Init(&static.Text{Text: err.Error()})
 	}
 
 	inter, err := text.NewPixelFont(data)
 	if err != nil {
-		return static.New(err.Error(), static.Opt{})
+		return rasm.Init(&static.Text{Text: err.Error()})
 	}
 
 	hinted, err := text.NewPixelFont(goregular.TTF)
 	if err != nil {
-		return static.New(err.Error(), static.Opt{})
+		return rasm.Init(&static.Text{Text: err.Error()})
 	}
 
 	rows := textComparisons()
@@ -58,31 +64,36 @@ func textPage() rasm.Widget {
 		}
 
 		sample.px = 14
-		rasm.InitBase(sample)
-
-		sample.Meta.Name = "textComparison"
-		nodes[i] = sample
+		nodes[i] = rasm.Init(sample)
 	}
 
 	refresh := func(px int) {
-		for i, sample := range rows {
+		for _, sample := range rows {
 			sample.px = px
 			sample.samples = [2]*gpu.Pixmap{}
 
-			nodes[i].BaseWidget().Invalidate()
+			sample.Invalidate()
 		}
 	}
-	controls := row.New(row.Opt{Items: []flex.Item{flex.Portion(1), {}}, Spacing: new(8)},
-		enum.New("", []string{"12 px", "14 px", "16 px", "18 px"}, "14 px", enum.Opt{
-			OnChange: func(s string) {
-				var px int
+	controls := rasm.Init(&row.Row{
+		Items:   []flex.Item{flex.Portion(1), {}},
+		Spacing: 8,
+		Content: []rasm.Widget{
+			rasm.Init(&enum.Enum{
+				Items:   []string{"12 px", "14 px", "16 px", "18 px"},
+				Initial: "14 px",
+				OnChange: func(s string) {
+					var px int
 
-				_, _ = fmt.Sscanf(s, "%d", &px)
-				refresh(px)
-			},
-		}),
-		button.New("Measure again", button.Opt{OnClick: func() { refresh(rows[0].px) }}),
-	)
+					_, _ = fmt.Sscanf(s, "%d", &px)
+					refresh(px)
+				},
+			}),
+			rasm.Init(
+				&button.Button{Caption: static.Text{Text: "Measure again"}, OnClick: func() { refresh(rows[0].px) }},
+			),
+		},
+	})
 
 	return page(
 		"Inter unless noted · Median render time per paragraph (11 runs, lower is faster). Cached display and GPU upload excluded.",
@@ -111,26 +122,36 @@ func textSwitches(sample *rasm.Base) rasm.Widget {
 	toggle := func(title string, flag text.Mode, inverted bool) rasm.Widget {
 		checked := (rasm.DefaultTextMode&flag != 0) != inverted
 
-		return checkbox.New(title, checked, checkbox.Opt{OnChange: func(on bool) {
-			ctx := sample.Ctx()
-			mode := ctx.TextMode() &^ flag
+		return rasm.Init(&checkbox.Checkbox{
+			Label: title,
+			Value: checkbox.State(checked),
+			OnChange: func(on bool) {
+				ctx := sample.Ctx()
+				mode := ctx.TextMode() &^ flag
 
-			if on != inverted {
-				mode |= flag
-			}
+				if on != inverted {
+					mode |= flag
+				}
 
-			if ctx != nil {
-				ctx.SetTextMode(mode)
-			}
-		}})
+				if ctx != nil {
+					ctx.SetTextMode(mode)
+				}
+			},
+		})
 	}
 
-	return row.New(row.Opt{Items: []flex.Item{{}}, Spacing: new(8)}, static.New("Live UI", static.Opt{Bold: true}),
-		toggle("Subpixel spacing", gpu.TextWholeAdvances, true),
-		toggle("Gamma", gpu.TextLinearCoverage, true),
-		toggle("Pixel alignment", gpu.TextSnap, false),
-		toggle("TrueType hinting", gpu.TextHint, false),
-		toggle("LCD (RGB)", gpu.TextLCD, false))
+	return rasm.Init(&row.Row{
+		Items:   []flex.Item{{}},
+		Spacing: 8,
+		Content: []rasm.Widget{
+			rasm.Init(&static.Text{Text: "Live UI", Bold: true}),
+			toggle("Subpixel spacing", gpu.TextWholeAdvances, true),
+			toggle("Gamma", gpu.TextLinearCoverage, true),
+			toggle("Pixel alignment", gpu.TextSnap, false),
+			toggle("TrueType hinting", gpu.TextHint, false),
+			toggle("LCD (RGB)", gpu.TextLCD, false),
+		},
+	})
 }
 
 func (*textComparison) Measure(*rasm.Renderer) (width, height float32) {

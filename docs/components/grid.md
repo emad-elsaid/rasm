@@ -1,18 +1,17 @@
-# `grid.New`
+# `grid.Grid`
 
 Arrange children in equal-width columns. `Grid` defaults to two
-columns. `grid.New` accepts explicit grid and stack options.
+columns.
 
 ## Attributes
 
 | Attribute | Type | Description |
 |---|---|---|
-| `grid.New` | `grid.Opt, ...rasm.Widget` | Configurable grid. |
-| `grid.Opt.Columns` | `*int` | Column count. Use `nil` for two columns. |
-| `grid.Opt.Opt` | `Opt` | Shared component options. |
-| `grid.Opt.Align` | `bool` | Joins children into one aligned block. |
-| `grid.Opt.Spacing` | `*int` | Gap in pixels. Use `nil` for the theme default. |
-| `grid.Opt.Padding` | `int` | Inner padding in pixels. |
+| `Content` | `[]rasm.Widget` | Children in display order. |
+| `Columns` | `int` | Column count. Zero selects two columns. |
+| `Align` | `bool` | Joins children into one aligned block. |
+| `Spacing` | `int` | Gap in pixels. Zero uses the default gap. Use `flex.NoGap` for no gap. |
+| `Padding` | `int` | Inner padding in pixels. |
 
 ## Examples
 

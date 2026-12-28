@@ -43,14 +43,15 @@ func (w *viewportLeaf) Measure(*rasm.Renderer) (width, height float32) {
 }
 
 func newViewportTable(count int) (*flex.Flex, []*viewportRow) {
-	root := flex.New(flex.Opt{Direction: flex.Column, Gap: new(int)})
+	root := rasm.Init(&flex.Flex{Direction: flex.Column, Spacing: flex.NoGap})
 	rows := make([]*viewportRow, count)
 
 	for i := range rows {
-		line := flex.New(flex.Opt{AlignItems: flex.Center, Gap: new(int)},
-			text.New("Order", text.Opt{}), badge.New("Paid", badge.Opt{}),
-			progress.New(float64(i%10)/10, progress.Opt{}))
-		panel := frame.New(line)
+		line := &flex.Flex{AlignItems: flex.Center, Spacing: flex.NoGap, Content: []rasm.Widget{
+			&text.Text{Text: "Order"}, &badge.Badge{Text: "Paid"},
+			&progress.Progress{Factor: float64(i%10) / 10},
+		}}
+		panel := rasm.Init(&frame.Frame{Content: []rasm.Widget{line}})
 		panel.SetChildLayout(line, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
 
 		row := &viewportRow{}
@@ -93,7 +94,7 @@ func (r *viewportRow) Arrange(rd *rasm.Renderer) {
 func TestContext_ScrollViewport(t *testing.T) {
 	t.Run("coalesced pixel and wheel input match a full layout", func(t *testing.T) {
 		root, rows := newViewportTable(24)
-		header := text.New("Fixed", text.Opt{})
+		header := rasm.Init(&text.Text{Text: "Fixed"})
 		header.SetGeometry(rasm.Geom{Reqh: 25})
 		header.SetEvents(true)
 
@@ -177,11 +178,11 @@ func TestContext_ScrollViewport(t *testing.T) {
 		rasm.InitBase(last)
 		rasm.InitBase(trigger)
 
-		panel := frame.New(trigger)
+		panel := rasm.Init(&frame.Frame{Content: []rasm.Widget{trigger}})
 		panel.SetGeometry(rasm.Geom{Reqh: 100})
 		panel.SetChildLayout(trigger, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
 
-		root := flex.New(flex.Opt{Direction: flex.Column, Gap: new(int)}, panel, row, last)
+		root := &flex.Flex{Direction: flex.Column, Spacing: flex.NoGap, Content: []rasm.Widget{panel, row, last}}
 		s := coretest.New(root, 320, 180)
 		t.Cleanup(s.Close)
 		s.Frame()
@@ -197,14 +198,15 @@ func TestContext_ScrollViewport(t *testing.T) {
 
 	t.Run("resolver reads the new origin", func(t *testing.T) {
 		table, _ := newViewportTable(8)
-		root := flex.New(flex.Opt{
+		root := &flex.Flex{
 			Direction: flex.Column,
+			Content:   []rasm.Widget{table},
 			Resolve: func(_ *rasm.Renderer, _, child, _ *rasm.Base, item flex.Item) flex.Item {
 				item.Margin.Top = float32(-child.Parent().Y)
 
 				return item
 			},
-		}, table)
+		}
 		s := coretest.New(root, 320, 180)
 		t.Cleanup(s.Close)
 		s.Frame()
@@ -241,14 +243,14 @@ func TestContext_ScrollViewport(t *testing.T) {
 			case "clip":
 				row.SetGeometry(rasm.Geom{HasClip: true, Clip: image.Rect(0, 60, 200, 80)})
 			case "zoom":
-				root.Add(zoomview.New(text.New("Scaled", text.Opt{}), zoomview.Opt{Zoom: 1.5}))
+				root.Add(&zoomview.ZoomView{Content: &text.Text{Text: "Scaled"}, Scale: 1.5})
 			}
 
 			s := coretest.New(root, 320, 180)
 			t.Cleanup(s.Close)
 
 			if change == "header" {
-				s.Ctx.SetHeader(text.New("Fixed", text.Opt{}))
+				s.Ctx.SetHeader(&text.Text{Text: "Fixed"})
 			}
 
 			s.Frame()

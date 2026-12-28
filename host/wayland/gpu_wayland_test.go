@@ -16,6 +16,7 @@ import (
 	"github.com/emad-elsaid/rasm/host/selection"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -277,7 +278,7 @@ func TestWindow_OpenPresenter(t *testing.T) {
 
 func TestHostState_DrawFrame(t *testing.T) {
 	t.Run("CleanupDuringFallback", func(t *testing.T) {
-		ctx := rasm.NewContext(column.New(column.Opt{}))
+		ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 		defer ctx.Free()
 
 		h := &hostState{}
@@ -313,7 +314,7 @@ func TestHostState_DrawFrame(t *testing.T) {
 			src.sink = &gpu.FuncSink{EndFrameFunc: func() error { return boom }}
 
 			h := &hostState{}
-			win := &Window{host: h, ctx: rasm.NewContext(column.New(column.Opt{})), raster: gpu.NewRaster(4, 4)}
+			win := &Window{host: h, ctx: rasm.NewContext(rasm.Init(&column.Column{})), raster: gpu.NewRaster(4, 4)}
 
 			win.gpu, win.backend = true, src
 			win.raster.AttachSink(src.Sink())
@@ -394,8 +395,8 @@ func TestWindow_Presenter(t *testing.T) {
 			t.Setenv(selection.RendererEnv, "vulkan")
 			t.Setenv("RASM_UI_SCALE", "1")
 
-			root := column.New(column.Opt{})
-			child := button.New("VK", button.Opt{})
+			root := rasm.Init(&column.Column{})
+			child := rasm.Init(&button.Button{Caption: text.Text{Text: "VK"}})
 			root.Add(child)
 
 			ctx := rasm.NewContext(root)
