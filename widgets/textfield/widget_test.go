@@ -43,6 +43,40 @@ func TestTextField_TextValue(t *testing.T) {
 	require.Equal(t, []string{"second"}, changes)
 }
 
+func TestTextField_Changing(t *testing.T) {
+	w := rasm.Init(&TextField{Text: "outer"})
+	s := coretest.New(w, 200, 40)
+
+	defer s.Close()
+
+	s.Frame()
+
+	var calls []string
+
+	w.BeforeChange = func() {
+		require.True(t, w.Changing())
+
+		calls = append(calls, "before:"+w.Text)
+
+		if w.Text == "outer" {
+			w.SetValueString("")
+			require.False(t, w.Changing())
+
+			w.Text = "outer"
+			require.True(t, w.Changing())
+		}
+	}
+	w.OnChange = func(value string) {
+		require.True(t, w.Changing())
+
+		calls = append(calls, "change:"+value)
+	}
+
+	rasm.Changed(w)
+	require.False(t, w.Changing())
+	require.Equal(t, []string{"before:outer", "before:", "change:", "change:outer"}, calls)
+}
+
 func TestBeginEdit(t *testing.T) {
 	t.Run("CommitsPreviousField", func(t *testing.T) {
 		a, b := rasm.Init(&TextField{Text: "one"}), rasm.Init(&TextField{Text: "two"})

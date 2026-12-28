@@ -111,7 +111,7 @@ func (w *IDSelector) SetEnabled(on bool) {
 
 // InvalidateContent selects a directly edited name on redraw.
 func (w *IDSelector) InvalidateContent() {
-	if w.Name.Text != w.committed && !w.Name.ChangingText(w.Name.Text) {
+	if w.Name.Text != w.committed && !w.Name.Changing() {
 		w.selection = nil
 		w.syncBrowse()
 	}

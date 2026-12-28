@@ -32,6 +32,8 @@ type TextField struct {
 	Placeholder string
 	Mask        rune
 	Live        bool
+	changing    bool
+	dispatched  string
 }
 
 // Init binds the editor at its final address.
@@ -122,6 +124,22 @@ func (w *TextField) SetValueString(s string) {
 
 	w.Stale()
 	rasm.Changed(w)
+}
+
+// WithChangeDispatch remembers the notified text through BeforeChange and event delivery.
+func (w *TextField) WithChangeDispatch(send func(*rasm.Base)) {
+	previous, active := w.dispatched, w.changing
+
+	w.dispatched, w.changing = w.Text, true
+
+	defer func() { w.dispatched, w.changing = previous, active }()
+
+	send(&w.Base)
+}
+
+// Changing reports whether the current text is being dispatched.
+func (w *TextField) Changing() bool {
+	return w.changing && w.dispatched == w.Text
 }
 
 // ToText returns the unmasked value.
