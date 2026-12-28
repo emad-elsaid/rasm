@@ -14,11 +14,11 @@ import (
 func main() {
 	// #region value-strip
 	color := example.NewHSV(0.08, 0.9, 0.7)
-	strip := hsvcontrol.New(color, hsvcontrol.Opt{Mode: hsvcontrol.ValueStrip})
+	strip := rasm.Init(&hsvcontrol.HSVControl{Picker: color, Mode: hsvcontrol.ValueStrip})
 	strip.SetGeometry(rasm.Geom{Reqw: 40, Reqh: 180})
 
 	values := color.Readout(strip)
-	content := row.New(row.Opt{Items: []flex.Item{{}}}, strip, values)
+	content := rasm.Init(&row.Row{Items: []flex.Item{{}}, Content: []rasm.Widget{strip, values}})
 	// #endregion value-strip
 	example.Show("value-strip", 480, 300, content)
 }

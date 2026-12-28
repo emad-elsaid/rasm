@@ -6,6 +6,7 @@ package main
 import (
 	"math"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/gizmo"
 	"github.com/emad-elsaid/rasm/widgets/orientationcube"
@@ -20,7 +21,7 @@ func main() {
 	}
 
 	// #region orientationcube
-	cube := orientationcube.New(orientationcube.View{Yaw: .7, Pitch: .55}, orientationcube.Opt{})
+	cube := rasm.Init(&orientationcube.OrientationCube{Orientation: orientationcube.View{Yaw: .7, Pitch: .55}})
 	// #endregion orientationcube
 	example.Show("orientationcube", 320, 220, cube)
 }
@@ -28,12 +29,13 @@ func main() {
 func alternate() {
 	// #region orientationcube-alternate
 	view := orientationcube.View{Yaw: math.Pi / 4, Pitch: math.Pi / 6}
-	g := gizmo.New(gizmo.Transform{}, gizmo.Opt{Axes: view.Axes()})
-	cube := orientationcube.New(view, orientationcube.Opt{
-		Snap:     math.Pi / 12,
-		OnChange: func(v orientationcube.View) { g.SetAxes(v.Axes()) },
+	g := rasm.Init(&gizmo.Gizmo{Value: gizmo.Transform{}, Axes: view.Axes()})
+	cube := rasm.Init(&orientationcube.OrientationCube{
+		Orientation: view,
+		Snap:        math.Pi / 12,
+		OnChange:    func(v orientationcube.View) { g.SetAxes(v.Axes()) },
 	})
-	controls := row.New(row.Opt{}, g, cube)
+	controls := rasm.Init(&row.Row{Content: []rasm.Widget{g, cube}})
 	// #endregion orientationcube-alternate
 	example.Show("orientationcube", 480, 280, controls)
 }

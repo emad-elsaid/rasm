@@ -11,15 +11,15 @@ import (
 
 func TestDecorator_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
-	d := New(false, Opt{})
+	d := rasm.Init(&Decorator{})
 	w, h := rasm.Natural(d, rd)
 	require.InDelta(t, rd.Unit(), w, 0)
 	require.InDelta(t, rd.Unit(), h, 0)
 }
 
-func TestNew(t *testing.T) {
+func TestDecorator_Init(t *testing.T) {
 	t.Run("InitialValue", func(t *testing.T) {
-		dec := New(true, Opt{})
+		dec := rasm.Init(&Decorator{Value: 1})
 
 		require.Equal(t, "decorator", dec.Type())
 		require.InDelta(t, 1, dec.Value, 1e-9)

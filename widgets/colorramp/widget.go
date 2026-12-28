@@ -7,8 +7,6 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
@@ -20,11 +18,8 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/separator"
 	"github.com/emad-elsaid/rasm/widgets/swatch"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
-
-func interpolationNames() [4]string {
-	return [4]string{"Linear", "Ease", "B-Spline", "Constant"}
-}
 
 // ColorStop is one color ramp stop.
 type ColorStop struct {
@@ -34,82 +29,101 @@ type ColorStop struct {
 
 // ColorRamp edits a gradient through its band and active-stop controls.
 type ColorRamp struct {
+	Initial              []ColorStop
+	InitialInterpolation string
+	OnChange             func([]ColorStop)
 	rasm.Base
 	layout        flex.Layout
-	band          *ramp.Ramp
-	position      *number.Number
-	swatch        *swatch.Swatch
-	interpolation *dropdown.Dropdown
-	onChange      func([]ColorStop)
+	tools         row.Row
+	add, remove   button.Button
+	gap           separator.Separator
+	interpolation dropdown.Dropdown
+	band          ramp.Ramp
+	details       row.Row
+	position      number.Number
+	swatch        swatch.Swatch
 }
 
-func fallbackColorStops() []ColorStop {
-	return []ColorStop{
-		{Pos: 0, Color: colors.Color{0, 0, 0, 1}},
-		{Pos: 1, Color: colors.Color{1, 1, 1, 1}},
-	}
+func interpolationNames() []string {
+	return []string{"Linear", "Ease", "B-Spline", "Constant"}
 }
 
-// New edits ramp stops and reports them sorted by position.
-func New(stops []ColorStop, o Opt) *ColorRamp {
-	if stops == nil {
-		stops = fallbackColorStops()
+// Init binds the colorramp at its final address.
+func (w *ColorRamp) Init() {
+	if w.Widget() != nil {
+		return
 	}
 
-	band := ramp.New()
-	setRampStops(band, stops)
+	w.add.Icon = icons.Add()
+	w.add.Tooltip = tooltip.Text("Add a stop after the active one")
+	w.add.OnClick = func() { w.AddStop() }
+	w.remove.Icon = icons.Remove()
+	w.remove.Tooltip = tooltip.Text("Delete the active stop")
+	w.remove.OnClick = w.RemoveStop
+	w.gap.Factor = 1
 
-	names := interpolationNames()
-	interp := max(0, slices.Index(names[:], o.Interpolation))
+	w.interpolation.Items = interpolationNames()
+	w.interpolation.Initial = w.InitialInterpolation
+	w.interpolation.OnChange = func(name string) { w.SetInterpolation(name) }
+	w.tools.InitFixed(4, func(i int) rasm.Widget {
+		return [...]rasm.Widget{&w.add, &w.remove, &w.gap, &w.interpolation}[i]
+	})
 
-	posField := number.New("Pos", 0, number.Opt{
-		Min: new(0.0), Max: new(1.0), Step: new(0.01),
+	w.position.Label = "Pos"
+	w.position.HasMin = true
+	w.position.Vmax = 1
+	w.position.Step = 0.01
+	w.position.OnChange = func(pos float64) { w.SetActivePos(pos) }
+	w.swatch.OnChange = func(c colors.Color) { w.SetActiveColor(c) }
+	w.details.InitFixed(2, func(i int) rasm.Widget {
+		return [...]rasm.Widget{&w.position, &w.swatch}[i]
 	})
-	preview := swatch.New("", colors.Color{0, 0, 0, 1}, swatch.Opt{})
-	interpNode := dropdown.New("", names[:], names[interp], dropdown.Opt{})
-	add := button.New("", button.Opt{
-		Icon: icons.Add(), Tooltip: tooltip.Text("Add a stop after the active one"),
-	})
-	remove := button.New("", button.Opt{
-		Icon: icons.Remove(), Tooltip: tooltip.Text("Delete the active stop"),
-	})
-	gap := separator.New(separator.Opt{Factor: new(1.0)})
-	tools := row.New(
-		row.Opt{Items: []flex.Item{{}, {}}},
-		add,
-		remove,
-		gap,
-		interpNode,
-	)
 
-	root := &ColorRamp{
-		band: band, position: posField, swatch: preview,
-		interpolation: interpNode, onChange: o.OnChange,
+	w.layout.Direction = flex.Column
+	w.layout.Bind(w, nil)
+	w.tools.SetItem(&w.add, flex.Item{})
+	w.tools.SetItem(&w.remove, flex.Item{})
+
+	// Sync the editor before band callbacks registered through rasm.On.
+	rasm.On(&w.band, rasm.Handlers{})
+
+	dispatch := w.band.On
+
+	w.band.On = func(e rasm.Event) {
+		if _, ok := e.(rasm.ChangeEvent); ok {
+			w.notify()
+		}
+
+		dispatch(e)
 	}
-	options := flex.Opt{Opt: o.Opt, Direction: flex.Column}
-	root.layout.InitFor(root, options, []rasm.Widget{tools, band, row.New(row.Opt{}, posField, preview)})
 
-	rasm.On(band, rasm.Handlers{Change: func(rasm.Widget) { root.notify() }})
-	rasm.On(posField, rasm.Handlers{Change: func(rasm.Widget) {
-		band.SetActivePos(posField.Value)
-		root.notify()
-	}})
-	rasm.On(preview, rasm.Handlers{Change: func(rasm.Widget) {
-		c := preview.ColorValue()
-		band.SetActiveColor(c)
-		root.notify()
-	}})
-	rasm.On(interpNode, rasm.Handlers{Change: func(rasm.Widget) {
-		band.SetInterpolation(int(interpNode.Value))
-		root.notify()
-	}})
-	rasm.On(add, rasm.Handlers{Click: func() { root.AddStop() }})
-	rasm.On(remove, rasm.Handlers{Click: root.RemoveStop})
+	if w.Initial != nil {
+		setRampStops(&w.band, w.Initial)
 
-	band.SetInterpolation(interp)
-	colorRampSync(root)
+		w.Initial = nil
+	}
 
-	return root
+	w.band.SetInterpolation(int(w.interpolation.Value))
+	w.InvalidateContent()
+}
+
+// ChildCount includes the toolbar, gradient and active-stop controls.
+func (*ColorRamp) ChildCount() int {
+	return 3
+}
+
+// Child returns a control group in display order.
+func (w *ColorRamp) Child(i int) rasm.Widget {
+	switch i {
+	case 0:
+		return &w.tools
+	case 1:
+		return &w.band
+	case 2:
+		return &w.details
+	}
+
+	return nil
 }
 
 // Measure returns the preferred size of the controls.
@@ -132,12 +146,19 @@ func (*ColorRamp) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "colorramp"}
 }
 
-// setRampStops writes stops through Rasm's ramp API.
-func setRampStops(band *ramp.Ramp, stops []ColorStop) {
-	if band == nil {
+// InvalidateContent mirrors the band's active stop into the controls without notifying.
+func (w *ColorRamp) InvalidateContent() {
+	if w == nil || w.Widget() == nil {
 		return
 	}
 
+	pos, c, _ := ramp.Get(&w.band, w.band.Active())
+	w.position.SetValueInitial(float64(pos))
+	w.swatch.SetColor(c)
+}
+
+// setRampStops writes stops through Rasm's ramp API.
+func setRampStops(band *ramp.Ramp, stops []ColorStop) {
 	pos := make([]float32, len(stops))
 
 	cols := make([][4]float32, len(stops))
@@ -149,24 +170,6 @@ func setRampStops(band *ramp.Ramp, stops []ColorStop) {
 	ramp.Set(band, pos, cols, len(stops))
 }
 
-// colorRampSync writes the active stop into the controls without notifying.
-func colorRampSync(n *ColorRamp) {
-	if n == nil || n.band == nil {
-		return
-	}
-
-	band := n.band
-	pos, c, _ := ramp.Get(band, band.Active())
-
-	if f := n.position; f != nil {
-		f.SetValueInitial(float64(pos))
-	}
-
-	if s := n.swatch; s != nil {
-		s.SetColor(c)
-	}
-}
-
 // uiDispatches reports whether the node carries callbacks to run.
 func uiDispatches(n *ramp.Ramp) bool {
 	ctx := n.Ctx()
@@ -174,18 +177,15 @@ func uiDispatches(n *ramp.Ramp) bool {
 	return ctx != nil && ctx.EventsEnabled() && n.On != nil
 }
 
-// Stops returns a copy of the stops in storage order.
+// Stops returns stops in storage order.
 func (w *ColorRamp) Stops() []ColorStop {
-	if w == nil || w.band == nil {
+	if w == nil || w.Widget() == nil {
 		return nil
 	}
 
-	band := w.band
-	count := band.Count()
-
-	out := make([]ColorStop, count)
+	out := make([]ColorStop, w.band.Count())
 	for i := range out {
-		pos, c, _ := ramp.Get(band, i)
+		pos, c, _ := ramp.Get(&w.band, i)
 
 		out[i] = ColorStop{Pos: float64(pos), Color: colors.Color(c)}
 	}
@@ -193,7 +193,7 @@ func (w *ColorRamp) Stops() []ColorStop {
 	return out
 }
 
-// SortedStops returns a copy of the stops ordered by position.
+// SortedStops returns stops ordered by position.
 func (w *ColorRamp) SortedStops() []ColorStop {
 	out := w.Stops()
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Pos < out[j].Pos })
@@ -203,92 +203,76 @@ func (w *ColorRamp) SortedStops() []ColorStop {
 
 // Active returns the active stop or a zero ColorStop if the ramp is empty.
 func (w *ColorRamp) Active() ColorStop {
-	if w == nil || w.band == nil || w.band.Count() == 0 {
+	if w == nil || w.band.Count() == 0 {
 		return ColorStop{}
 	}
 
-	band := w.band
-	pos, c, _ := ramp.Get(band, band.Active())
+	pos, c, _ := ramp.Get(&w.band, w.band.Active())
 
 	return ColorStop{Pos: float64(pos), Color: colors.Color(c)}
 }
 
 // Interpolation returns the name of the interpolation mode.
 func (w *ColorRamp) Interpolation() string {
-	if w == nil || w.band == nil {
+	if w == nil || w.Widget() == nil {
 		return ""
 	}
 
-	band := w.band
-	i := band.Interpolation()
-
-	names := interpolationNames()
-	if i < 0 || i >= len(names) {
-		return ""
-	}
-
-	return names[i]
+	return interpolationNames()[w.band.Interpolation()]
 }
 
 // Evaluate samples the gradient at position t.
 func (w *ColorRamp) Evaluate(t float64) colors.Color {
-	var c [4]float32
-
-	if w != nil && w.band != nil {
-		c = ramp.Evaluate(w.band, float32(t))
+	if w == nil || w.Widget() == nil {
+		return colors.Color{}
 	}
 
-	return colors.Color(c)
+	return colors.Color(ramp.Evaluate(&w.band, float32(t)))
 }
 
 // SetStops replaces the stops and reports the sorted stops.
 func (w *ColorRamp) SetStops(stops []ColorStop) {
-	if w == nil {
+	if w == nil || w.Widget() == nil {
 		return
 	}
 
-	setRampStops(w.band, stops)
+	setRampStops(&w.band, stops)
 	w.notify()
 }
 
 // SetInterpolation selects a known interpolation and ignores unknown names.
 func (w *ColorRamp) SetInterpolation(name string) {
-	if w == nil || w.band == nil {
+	if w == nil || w.Widget() == nil {
 		return
 	}
 
-	band := w.band
 	names := interpolationNames()
-	i := slices.Index(names[:], name)
+	i := slices.Index(names, name)
 
-	if i < 0 {
+	if i < 0 || w.band.Interpolation() == i {
 		return
 	}
 
-	if band.Interpolation() == i {
-		return
+	if !slices.Equal(w.interpolation.Items, names) {
+		w.interpolation.SetItems(names)
 	}
 
-	band.SetInterpolation(i)
-
-	if d := w.interpolation; d != nil {
-		d.SetValueInitial(float64(i))
-	}
-
+	w.band.SetInterpolation(i)
+	w.interpolation.SetValueInitial(float64(i))
 	w.notify()
 }
 
 // SetActive selects the active stop by index.
 func (w *ColorRamp) SetActive(i int) {
-	if w != nil && w.band != nil {
+	if w != nil {
 		w.band.SetActive(i)
-		colorRampSync(w)
+		w.InvalidateContent()
 	}
 }
 
 // SetActivePos moves the active stop, as the Pos field does.
 func (w *ColorRamp) SetActivePos(pos float64) {
-	if w != nil && w.band != nil {
+	if w != nil {
 		w.band.SetActivePos(pos)
 	}
 
@@ -297,7 +281,7 @@ func (w *ColorRamp) SetActivePos(pos float64) {
 
 // SetActiveColor sets the active stop's color.
 func (w *ColorRamp) SetActiveColor(c colors.Color) {
-	if w != nil && w.band != nil {
+	if w != nil {
 		w.band.SetActiveColor([4]float32(c))
 	}
 
@@ -306,11 +290,11 @@ func (w *ColorRamp) SetActiveColor(c colors.Color) {
 
 // AddStop adds a stop at the given position or halfway to the next stop.
 func (w *ColorRamp) AddStop(at ...float64) {
-	if w == nil || w.band == nil {
+	if w == nil || w.Widget() == nil {
 		return
 	}
 
-	band := w.band
+	band := &w.band
 	active := band.Active()
 	pos := 0.0
 
@@ -332,36 +316,33 @@ func (w *ColorRamp) AddStop(at ...float64) {
 		}
 	}
 
+	fallback := !uiDispatches(band)
 	band.AddStopAt(pos)
 
-	if !uiDispatches(band) {
+	if fallback {
 		w.notify()
 	}
-
-	colorRampSync(w)
 }
 
 // RemoveStop removes the active stop and selects the first by position.
 func (w *ColorRamp) RemoveStop() {
-	if w == nil || w.band == nil {
+	if w == nil || w.Widget() == nil {
 		return
 	}
 
-	band := w.band
-	before := band.Count()
+	band := &w.band
+	fallback := band.Count() <= 1 || !uiDispatches(band)
 	band.RemoveActive()
 
-	if band.Count() == before || !uiDispatches(band) {
-		w.notify() // the last stop, or no event loop: report once
+	if fallback {
+		w.notify()
 	}
-
-	colorRampSync(w)
 }
 
 func (w *ColorRamp) notify() {
-	colorRampSync(w)
+	w.InvalidateContent()
 
-	if w != nil && w.onChange != nil {
-		w.onChange(w.SortedStops())
+	if w != nil && w.OnChange != nil {
+		w.OnChange(w.SortedStops())
 	}
 }

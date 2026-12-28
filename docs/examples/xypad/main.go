@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/xypad"
 )
@@ -11,7 +12,7 @@ import (
 func main() {
 	// #region xypad
 	axis := xypad.Axis{Min: -1, Max: 1, Step: 0.1}
-	node := xypad.New("Light", 0.4, 0.6, xypad.Opt{X: axis, Y: axis})
+	node := rasm.Init(&xypad.XYPad{Label: "Light", XValue: 0.4, YValue: 0.6, Horizontal: axis, Vertical: axis})
 	// #endregion xypad
 	example.Show("xypad", 300, 280, node)
 }

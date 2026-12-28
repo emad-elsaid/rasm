@@ -14,35 +14,53 @@ import (
 )
 
 func TestSet(t *testing.T) {
-	h := New(nil, Opt{})
+	h := rasm.Init(&Histogram{})
 	require.NotNil(t, h)
 	require.Equal(t, "histogram", h.Type())
-	require.InDelta(t, 5, h.HeightUnits, 0)
 
 	Set(h, []float32{0, 1, 0.5}, 3, 1)
 
-	d := h.data
-	require.Equal(t, 3, d.n)
-	require.Equal(t, 1, d.channels)
-	require.Equal(t, []float32{0, 1, 0.5}, d.bins)
+	require.Equal(t, 1, h.Channels)
+	require.Equal(t, []float64{0, 1, 0.5}, h.Bins)
 
 	// channels clamp to 1..3
 	Set(h, []float32{0, 1, 0.5}, 3, 0)
-	require.Equal(t, 1, h.data.channels)
+	require.Equal(t, 1, h.Channels)
 	Set(h, []float32{0, 1, 0.5}, 3, 5)
-	require.Equal(t, 3, h.data.channels)
+	require.Equal(t, 3, h.Channels)
+	require.Equal(t, []float64{0, 1, 0.5, 0, 0, 0, 0, 0, 0}, h.Bins)
 
 	// a single bin still allocates one slot
 	Set(h, []float32{0.25}, 1, 1)
-	require.Equal(t, 1, h.data.n)
-	require.Len(t, h.data.bins, 1)
+	require.Equal(t, []float64{0.25}, h.Bins)
 }
 
 func TestHistogram_Draw(t *testing.T) {
+	t.Run("live bins and channel count", func(t *testing.T) {
+		bins := []float64{0, 0, 0}
+		h := rasm.Init(&Histogram{Bins: bins})
+
+		bins[1] = 1
+
+		rd := rasm.NewRenderer()
+		r := coretest.Frame(rd, 200, 100)
+		rasm.Arrange(h, 0, 0, 200, 100, rd)
+		h.Draw(rd)
+		require.Greater(t, lum(r, 100, 4), lum(r, 4, 4)+30)
+
+		h.Bins = []float64{1, 0, 0, 0, 0, 1}
+		h.Channels = 3
+		h.Draw(rd)
+
+		left, right := pixel(r, 4, 8), pixel(r, 195, 8)
+		require.Greater(t, left>>16&255, left&255+20)
+		require.Greater(t, right&255, right>>16&255+20)
+	})
+
 	t.Run("HistogramDraw", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		r := coretest.Frame(rd, 240, 140)
-		h := New(nil, Opt{})
+		h := rasm.Init(&Histogram{})
 
 		h.X, h.Y, h.W, h.H = 10, 10, 200, 100
 		Set(h, []float32{0, 1, 0.5}, 3, 1)
@@ -58,7 +76,7 @@ func TestHistogram_Draw(t *testing.T) {
 
 		// three channels tint the left/middle/right peaks
 		r3 := coretest.Frame(rd, 240, 140)
-		h3 := New(nil, Opt{})
+		h3 := rasm.Init(&Histogram{})
 
 		h3.X, h3.Y, h3.W, h3.H = 10, 10, 200, 100
 		Set(h3, []float32{
@@ -76,11 +94,11 @@ func TestHistogram_Draw(t *testing.T) {
 	})
 
 	t.Run("HistogramMappingAndDraw", func(t *testing.T) {
-		h := New([]float64{0, 1, 0}, Opt{Height: new(4.0)})
+		h := rasm.Init(&Histogram{Bins: []float64{0, 1, 0}, HeightUnits: 4.0})
 		require.Equal(t, "histogram", h.Type())
 		require.InDelta(t, 4, h.HeightUnits, 1e-6)
 
-		root := column.New(column.Opt{Padding: 4}, h)
+		root := rasm.Init(&column.Column{Padding: 4, Content: []rasm.Widget{h}})
 		ctx := coretest.Bind(root)
 		ctx.Configure(200, 120)
 
@@ -97,12 +115,16 @@ func TestHistogram_Draw(t *testing.T) {
 		require.Greater(t, peak, back+30, "the middle bin is the histogram peak")
 
 		// three interleaved channels tint the peaks
-		rgb := New([]float64{
-			1, 0, 0,
-			0, 1, 0,
-			0, 0, 1,
-		}, Opt{Height: new(4.0), Channels: 3})
-		root2 := column.New(column.Opt{Padding: 4}, rgb)
+		rgb := rasm.Init(&Histogram{
+			Bins: []float64{
+				1, 0, 0,
+				0, 1, 0,
+				0, 0, 1,
+			},
+			HeightUnits: 4.0,
+			Channels:    3,
+		})
+		root2 := rasm.Init(&column.Column{Padding: 4, Content: []rasm.Widget{rgb}})
 		ctx2 := coretest.Bind(root2)
 		ctx2.Configure(200, 120)
 
@@ -119,8 +141,11 @@ func TestHistogram_Draw(t *testing.T) {
 		require.Greater(t, int((red>>16)&0xff), int(red&0xff)+20)
 		require.Greater(t, int(blue&0xff), int((blue>>16)&0xff)+20)
 
-		SetHistogramBins(h, []float64{0, 0, 0}, 1)
-		SetHistogramBins(h, []float64{0, 1, 0}, 5)
+		bins := []float64{0, 1, 0}
+		SetHistogramBins(h, bins, 5)
+		clear(bins)
+		require.Equal(t, []float64{0, 1, 0}, h.Bins)
+		require.Equal(t, 3, h.Channels)
 	})
 }
 
@@ -131,11 +156,19 @@ func pixelLum(p uint32) int {
 func TestHistogram_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 	u := rd.Unit()
-	hist := New(nil, Opt{})
+	hist := rasm.Init(&Histogram{})
 	require.Equal(t, a11y.RoleImage, hist.Meta.A11yRole)
 
 	w, h := rasm.Natural(hist, rd)
 	require.InDelta(t, 6*u, w, 0)
+	require.InDelta(t, 5*u, h, 0)
+
+	hist.HeightUnits = 7
+	_, h = hist.Measure(rd)
+	require.InDelta(t, 7*u, h, 0)
+
+	hist.HeightUnits = 0
+	_, h = hist.Measure(rd)
 	require.InDelta(t, 5*u, h, 0)
 }
 

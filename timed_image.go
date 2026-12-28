@@ -65,7 +65,7 @@ func (v *TimedImage) frameSize(ctx *Context) (width, height int, ok bool) {
 
 	if v.fallback.path != "" {
 		c := ctx.ImageCache()
-		if info, ok := c.probe(v.fallback.resolve(c)); ok {
+		if info, ok := v.fallback.info(c); ok {
 			return info.Width, info.Height, true
 		}
 	}

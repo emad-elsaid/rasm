@@ -4,13 +4,14 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/badge"
 )
 
 func main() {
 	// #region badge
-	status := badge.New("Running", badge.Opt{})
+	status := rasm.Init(&badge.Badge{Text: "Running"})
 	// #endregion badge
 	example.Show("badge", 480, 300, status)
 }

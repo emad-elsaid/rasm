@@ -16,28 +16,59 @@ import (
 // PathField pairs an editable path with a file or directory picker.
 type PathField struct {
 	rasm.Base
+	Editor    textfield.TextField
+	Directory bool
+	OnBrowse  func() string
+	browse    button.Button
 	layout    flex.Layout
-	field     *textfield.TextField
-	directory bool
-	onBrowse  func() string
+	suspended [2]bool
 }
 
-// New uses OnBrowse when provided and otherwise opens a file browser.
-func New(label, value string, o Opt) *PathField {
-	field := textfield.New(label, value, textfield.Opt{
-		OnChange: o.OnChange,
-	})
-	browse := button.New("", button.Opt{
-		Icon: icons.FileFolder(), Tooltip: tooltip.Text("Open the file browser"),
-	})
-	root := &PathField{field: field, directory: o.Directory, onBrowse: o.OnBrowse}
+// Init binds the path editor and its browse button in place.
+func (w *PathField) Init() {
+	if w.Widget() != nil {
+		return
+	}
 
-	options := flex.Opt{Opt: o.Opt, Join: true, Items: []flex.Item{flex.Portion(1)}}
-	root.layout.InitFor(root, options, []rasm.Widget{field, browse})
+	w.browse.Icon = icons.FileFolder()
+	w.browse.Tooltip = tooltip.Text("Open the file browser")
+	w.browse.OnClick = w.Browse
 
-	rasm.On(browse, rasm.Handlers{Click: root.Browse})
+	w.layout = flex.Layout{Align: true, Items: []flex.Item{flex.Portion(1)}}
+	w.layout.Bind(w, nil)
 
-	return root
+	if w.Disabled {
+		w.SetEnabled(false)
+	}
+}
+
+// ChildCount includes the editor and browse button even when hidden.
+func (*PathField) ChildCount() int {
+	return 2
+}
+
+// Child returns a control in display order or nil outside the row.
+func (w *PathField) Child(i int) rasm.Widget {
+	switch i {
+	case 0:
+		return &w.Editor
+	case 1:
+		return &w.browse
+	}
+
+	return nil
+}
+
+// SetEnabled suspends input without enabling controls disabled individually.
+func (w *PathField) SetEnabled(on bool) {
+	w.Base.SetEnabled(on)
+
+	for i, child := range w.ChildBases() {
+		if !on && child.Enabled() || on && w.suspended[i] {
+			w.suspended[i] = !on
+			child.SetEnabled(on)
+		}
+	}
 }
 
 // Measure returns the preferred size of the controls.
@@ -50,11 +81,6 @@ func (w *PathField) Arrange(rd *rasm.Renderer) {
 	w.layout.Arrange(rd)
 }
 
-// Detached clears the removed control's layout rules and cached size.
-func (w *PathField) Detached(child *rasm.Base) {
-	w.layout.Detached(child)
-}
-
 // WidgetInfo identifies the pathfield composite.
 func (*PathField) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "pathfield"}
@@ -62,8 +88,8 @@ func (*PathField) WidgetInfo() rasm.Metadata {
 
 // Value returns the text in the path field.
 func (w *PathField) Value() string {
-	if w != nil && w.field != nil {
-		return w.field.Text
+	if w != nil {
+		return w.Editor.Text
 	}
 
 	return ""
@@ -71,21 +97,21 @@ func (w *PathField) Value() string {
 
 // SetValue sets the path and reports it.
 func (w *PathField) SetValue(path string) {
-	if w != nil && w.field != nil {
-		w.field.SetValueString(path)
+	if w != nil {
+		w.Editor.SetValueString(path)
 	}
 }
 
 // SetValueSilent sets the path without notifying.
 func (w *PathField) SetValueSilent(path string) {
-	if w != nil && w.field != nil {
-		w.field.SetTextValue(path)
+	if w != nil {
+		w.Editor.SetTextValue(path)
 	}
 }
 
-// Directory reports whether the picker chooses folders.
-func (w *PathField) Directory() bool {
-	return w != nil && w.directory
+// IsDirectory reports whether the picker chooses folders.
+func (w *PathField) IsDirectory() bool {
+	return w != nil && w.Directory
 }
 
 // Browse activates the field's folder button.
@@ -96,8 +122,8 @@ func (w *PathField) Browse() {
 
 	var path string
 
-	if w.onBrowse != nil {
-		path = w.onBrowse()
+	if w.OnBrowse != nil {
+		path = w.OnBrowse()
 	} else {
 		path = w.pickPath()
 	}
@@ -109,7 +135,7 @@ func (w *PathField) Browse() {
 
 func (w *PathField) pickPath() string {
 	mode := filebrowser.FBModeOpen
-	if w.directory {
+	if w.Directory {
 		mode = filebrowser.FBModeDirectory
 	}
 

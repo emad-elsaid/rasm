@@ -512,12 +512,7 @@ func (e *Run) Origin() (ox, oy int) {
 	return e.ox, e.oy
 }
 
-// Glyphs returns the run's per-glyph coverage masks for a glyph atlas.
-// Each mask is cropped to the glyph's ink at its actual pen phase, so an
-// atlas can cache and draw glyphs individually. nil means the run has no
-// ink or cannot be split faithfully (underline is a run-level stroke, and
-// overlapping ink composites additively under the run mask but not as
-// source-over quads); the caller then falls back to Mask.
+// Glyphs returns independently drawable masks, or nil when the caller must use Mask.
 func (e *Run) Glyphs() []Glyph {
 	if e == nil || e.font == nil {
 		return nil
@@ -532,15 +527,39 @@ func (e *Run) Glyphs() []Glyph {
 	}
 
 	e.glyphReady = true
-	if len(e.layout) != 0 && e.layout[0].shape != nil {
+	if e.contextual || e.color != nil || e.dynamic {
 		return nil
 	}
 
-	if e.mask == nil || e.font.flags&(FontUnderline|FontShadow|int(ModeMask)) != 0 {
+	if e.mask == nil || e.font.flags&(FontUnderline|FontShadow|int(ModeMask&^TextSnap)) != 0 {
 		return nil
 	}
 
-	return e.rasterizeGlyphs()
+	// Splitting scans a run-sized scratch mask per glyph.
+	shaped := len(e.layout) > 0 && e.layout[0].shape != nil
+	if (shaped || e.font.flags&int(TextSnap) != 0) && !textAreaFits(len(e.layout), len(e.mask)) {
+		return nil
+	}
+
+	glyphs := e.rasterizeGlyphs()
+	if glyphsOverlap(glyphs) {
+		if !shaped {
+			return nil
+		}
+
+		glyphs = e.joinInk(glyphs)
+	}
+
+	size := int64(unsafe.Sizeof(Glyph{})) * int64(cap(glyphs))
+	for _, g := range glyphs {
+		size += int64(len(g.Mask) + len(g.Joined))
+	}
+
+	e.charge(size)
+
+	e.glyphs = glyphs
+
+	return glyphs
 }
 
 func (e *Run) prepare() {
@@ -876,7 +895,7 @@ func (e *Run) metrics(raster *glyphRaster) (pad, above, mw, mh int) {
 
 	for _, g := range e.layout {
 		if g.shape != nil && g.face.shape.bitmap {
-			box := bitmapBounds(g, g.dot(0, 0))
+			box := bitmapBounds(g, g.dot(0, 0, 0))
 
 			pad = max(pad, -box.Min.X)
 			right = max(right, box.Max.X)
@@ -939,10 +958,7 @@ func (e *Run) build() {
 	dst := image.NewGray(image.Rect(0, 0, mw*scale, mh))
 
 	for _, g := range e.layout {
-		dot := g.dot(pad, above)
-		if mode&TextSnap != 0 {
-			dot.X = fixed.I(dot.X.Round())
-		}
+		dot := g.dot(pad, above, mode)
 
 		if g.shape != nil && colors.draw(raster, g, dot, mw, mh) {
 			continue
@@ -966,10 +982,8 @@ func (e *Run) finishMask(dst *image.Gray, pad, above, mw, mh int, mode Mode) {
 
 	if mode&TextLCD != 0 {
 		mask, e.lcd = lcdCoverage(dst, mode)
-	} else if mode != 0 {
-		for i, v := range mask {
-			mask[i] = correctedCoverage(v, mode)
-		}
+	} else {
+		correctMask(mask, mode)
 	}
 
 	if s.flags&FontUnderline != 0 {
@@ -1016,6 +1030,16 @@ func (e *Run) finishMask(dst *image.Gray, pad, above, mw, mh int, mode Mode) {
 	}
 }
 
+func correctMask(mask []byte, mode Mode) {
+	if mode == 0 {
+		return
+	}
+
+	for i, v := range mask {
+		mask[i] = correctedCoverage(v, mode)
+	}
+}
+
 func (e *Run) rasterizeGlyphs() []Glyph {
 	e.font.owner.glyphMu.Lock()
 	defer e.font.owner.glyphMu.Unlock()
@@ -1027,12 +1051,20 @@ func (e *Run) rasterizeGlyphs() []Glyph {
 	scratch := raster.gray(e.mw, e.mh)
 	pixels := 0
 
+	var glyphs []Glyph
+
 	s := e.font
+	mode := Mode(s.flags) & ModeMask
+
 	for _, g := range e.layout {
 		clear(scratch.Pix)
 
-		dot := g.dot(e.ox, e.oy)
-		if !raster.draw(scratch, g, dot, 0, 1) {
+		dot := g.dot(e.ox, e.oy, mode)
+		if !raster.draw(scratch, g, dot, mode, 1) {
+			if g.shape != nil {
+				return nil
+			}
+
 			s.notdefBox(scratch, dot.X, dot.Y, g.adv)
 		}
 
@@ -1043,29 +1075,68 @@ func (e *Run) rasterizeGlyphs() []Glyph {
 
 		pixels += (x1 - x0) * (y1 - y0)
 		if pixels > textPixelBudget {
-			e.glyphs = nil
-
 			return nil
 		}
 
-		mask := make([]byte, (x1-x0)*(y1-y0))
-		for y := y0; y < y1; y++ {
-			copy(mask[(y-y0)*(x1-x0):], scratch.Pix[y*scratch.Stride+x0:y*scratch.Stride+x1])
+		glyph := cropGlyph(scratch.Pix, scratch.Stride, x0, y0, x1, y1)
+		correctMask(glyph.Mask, mode)
+
+		glyph.R = g.r
+		glyph.Phase = int(dot.X) & 63
+
+		if g.shape != nil {
+			if x0 == 0 || y0 == 0 || x1 == e.mw || y1 == e.mh {
+				return nil
+			}
+
+			glyph.Face = g.face.identity
+			glyph.ID = uint16(g.shape.id)
+			glyph.PhaseY = uint8(dot.Y & 63)
 		}
 
-		e.glyphs = append(e.glyphs, Glyph{
-			R: g.r, X: x0, Y: y0, W: x1 - x0, H: y1 - y0,
-			Phase: int(g.pen) & 63, Mask: mask,
-		})
+		glyphs = append(glyphs, glyph)
 	}
 
-	if glyphsOverlap(e.glyphs) {
-		e.glyphs = nil // additive run coverage, not source-over quads
-	} else {
-		e.charge(int64(pixels) + 72*int64(cap(e.glyphs)))
+	return glyphs
+}
+
+// Keep connected ink together: source-over quads cannot reproduce additive joins.
+func (e *Run) joinInk(glyphs []Glyph) []Glyph {
+	slices.SortFunc(glyphs, func(a, b Glyph) int { return cmp.Compare(a.X, b.X) })
+
+	out := glyphs[:0]
+	for len(glyphs) > 0 {
+		g := glyphs[0]
+		right, bottom := g.X+g.W, g.Y+g.H
+		n := 1
+
+		for n < len(glyphs) && glyphs[n].X < right {
+			next := glyphs[n]
+
+			right = max(right, next.X+next.W)
+			g.Y = min(g.Y, next.Y)
+			bottom = max(bottom, next.Y+next.H)
+			n++
+		}
+
+		group := glyphs[:n]
+
+		glyphs = glyphs[n:]
+
+		if !glyphsOverlap(group) {
+			out = append(out, group...)
+
+			continue
+		}
+
+		g = cropGlyph(e.mask, e.mw, g.X, g.Y, right, bottom)
+		g.Joined = string(g.Mask)
+		out = append(out, g)
 	}
 
-	return e.glyphs
+	clear(out[len(out):cap(out)])
+
+	return out
 }
 
 // ASCII metrics in font units are shared by all sizes of one parsed face.
@@ -1347,7 +1418,7 @@ func flt26(v fixed.Int26_6) float32 {
 	return float32(v) / 64
 }
 
-func (g runGlyph) dot(pad, above int) fixed.Point26_6 {
+func (g runGlyph) dot(pad, above int, mode Mode) fixed.Point26_6 {
 	x := int64(pad)*64 + g.pen
 	y := fixed.I(above)
 
@@ -1356,7 +1427,12 @@ func (g runGlyph) dot(pad, above int) fixed.Point26_6 {
 		y += g.shape.offset.Y
 	}
 
-	return fixed.Point26_6{X: fixed.Int26_6(max(math.MinInt32, min(math.MaxInt32, x))), Y: y}
+	dot := fixed.Point26_6{X: fixed.Int26_6(max(math.MinInt32, min(math.MaxInt32, x))), Y: y}
+	if mode&TextSnap != 0 {
+		dot.X = fixed.I(dot.X.Round())
+	}
+
+	return dot
 }
 
 func (g runGlyph) hintedFont(mode Mode) *PixelFont {

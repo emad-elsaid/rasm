@@ -7,10 +7,13 @@ Add, move, and remove stops, choose interpolation, and edit the active stop.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `stops` | `[]colorramp.ColorStop` | Each stop pairs a position from 0 to 1 with red, green, blue, and alpha values. Pass `nil` for a black-to-white ramp. |
-| `Interpolation` | `string` | Choose `"Linear"`, `"Ease"`, `"B-Spline"`, or `"Constant"`. The default is `"Linear"`. |
+| `Initial` | `[]colorramp.ColorStop` | Each stop pairs a position from 0 to 1 with red, green, blue, and alpha values. Pass `nil` for a black-to-white ramp. |
+| `InitialInterpolation` | `string` | Choose `"Linear"`, `"Ease"`, `"B-Spline"`, or `"Constant"`. The default is `"Linear"`. |
 | `OnChange` | `func([]colorramp.ColorStop)` | Called with stops sorted by position. |
-| `Opt` | `rasm.Opt` | Shared widget options. |
+
+Call `ramp.SetInterpolation(name)` to switch modes.
+The setter ignores unknown names. `ramp.Interpolation()` returns
+the current mode's name.
 
 Use `ramp.Stops()` for a copy in storage order or `ramp.SortedStops()` for a copy in position order.
 Call `ramp.SetStops(stops)` to apply edits and notify listeners. Use `ramp.Evaluate(t)` to sample the gradient.

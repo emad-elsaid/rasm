@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/menubutton"
@@ -23,7 +24,7 @@ func main() {
 		menu.Separator(),
 		{Text: "Quit", OnClick: func() { println("Quit") }},
 	}
-	button := menubutton.New("File", items, menubutton.Opt{})
+	button := rasm.Init(&menubutton.Menubutton{Text: "File", Items: items})
 	// #endregion menu-separator
 	example.Show("Menu separator", 400, 140, button)
 }
@@ -36,11 +37,7 @@ func alternate() {
 		menu.Separator(),
 		{Text: "Select all", Shortcut: "Ctrl A"},
 	}
-	button := menubutton.New(
-		"Edit",
-		items,
-		menubutton.Opt{},
-	)
+	button := rasm.Init(&menubutton.Menubutton{Text: "Edit", Items: items})
 	// #endregion menu-separator-alternate
 	example.Show("Edit menu separator", 400, 140, button)
 }

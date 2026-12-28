@@ -9,7 +9,7 @@ and heap use tens of megabytes and stay in memory until you reload the page.
 
 ## 1. A label
 
-Use `text.New` to display a greeting. Set `Bold` to emphasize it.
+Use `text.Text` to display a greeting. Set `Bold` to emphasize it.
 
 ::: example tour-label
 :::
@@ -60,7 +60,7 @@ Use `ScrollView` to scroll a tall child inside a fixed-height viewport.
 
 ## 8. Split the window
 
-`Split` places two panes side by side. `Factor` sets the first pane's
+`Split` places two panes side by side. `InitialRatio` sets the first pane's
 share of the available width.
 
 ::: example tour-split

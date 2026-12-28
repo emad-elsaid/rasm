@@ -6,13 +6,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/stretchr/testify/require"
 )
 
 func TestRangeSlider_Drag(t *testing.T) {
 	t.Run("Cancel preserves undo", func(t *testing.T) {
-		w := New("", .2, .7, Opt{})
+		w := rasm.Init(&RangeSlider{Low: .2, High: .7})
 		s := coretest.New(w, 300, 160)
 
 		defer s.Close()
@@ -31,7 +32,7 @@ func TestRangeSlider_Drag(t *testing.T) {
 	})
 
 	t.Run("Undo after switching handles", func(t *testing.T) {
-		w := New("", .2, .7, Opt{})
+		w := rasm.Init(&RangeSlider{Low: .2, High: .7})
 		s := coretest.New(w, 300, 160)
 
 		defer s.Close()
@@ -55,7 +56,7 @@ func TestRangeSlider_Drag(t *testing.T) {
 	})
 
 	t.Run("track click eases but a drag takes over immediately", func(t *testing.T) {
-		w := New("", .1, .9, Opt{})
+		w := rasm.Init(&RangeSlider{Low: .1, High: .9})
 		s := coretest.New(w, 210, 40)
 
 		defer s.Close()
@@ -87,8 +88,11 @@ func TestRangeSlider_Drag(t *testing.T) {
 	t.Run("release completes the drag", func(t *testing.T) {
 		var changes [][2]float64
 
-		w := New("", .5, .5, Opt{
-			Step: .25, OnChange: func(a, b float64) { changes = append(changes, [2]float64{a, b}) },
+		w := rasm.Init(&RangeSlider{
+			Low:      .5,
+			High:     .5,
+			Step:     .25,
+			OnChange: func(a, b float64) { changes = append(changes, [2]float64{a, b}) },
 		})
 		s := coretest.New(w, 210, 40)
 
@@ -106,12 +110,14 @@ func TestRangeSlider_Drag(t *testing.T) {
 	t.Run("clamp against peer and cancel", func(t *testing.T) {
 		var changes [][2]float64
 
-		w := New(
-			"Frames",
-			8,
-			2,
-			Opt{Max: 10, Step: 1, OnChange: func(a, b float64) { changes = append(changes, [2]float64{a, b}) }},
-		)
+		w := rasm.Init(&RangeSlider{
+			Label:    "Frames",
+			Low:      8,
+			High:     2,
+			Max:      10,
+			Step:     1,
+			OnChange: func(a, b float64) { changes = append(changes, [2]float64{a, b}) },
+		})
 		s := coretest.New(w, 210, 40)
 
 		defer s.Close()
@@ -125,7 +131,7 @@ func TestRangeSlider_Drag(t *testing.T) {
 		require.Equal(t, [][2]float64{{5, 8}, {8, 8}, {2, 8}}, changes)
 	})
 	t.Run("separate overlapping handles then switch by keyboard", func(t *testing.T) {
-		w := New("", .5, .5, Opt{Step: .25})
+		w := rasm.Init(&RangeSlider{Low: .5, High: .5, Step: .25})
 		s := coretest.New(w, 210, 40)
 
 		defer s.Close()

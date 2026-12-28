@@ -22,55 +22,56 @@ import (
 
 // NodeEditor edits linked graph nodes in a pannable, zoomable view.
 type NodeEditor struct {
+	Nodes    []*graphnode.GraphNode
+	Links    []NodeLink
+	OnLinks  func([]NodeLink)
+	OnDelete func([]*graphnode.GraphNode)
 	rasm.Base
 	rasm.Container
 	Items []string
 	data  nodeEdit
 }
 
-// New builds the canvas and deletes selected nodes by default when OnDelete is nil.
-func New(o Opt, nodes ...*graphnode.GraphNode) *NodeEditor {
-	n := &NodeEditor{data: nodeEdit{zoom: 1, panx: -1e30, pany: -1e30}}
-	rasm.InitBase(n, n.Component())
-	o.Apply(n)
-
-	if o.Height != nil {
-		n.SetHeight(float32(*o.Height))
+// Init binds the nodeeditor at its final address.
+func (editor *NodeEditor) Init() {
+	if editor.Widget() != nil {
+		return
 	}
 
-	for _, node := range nodes {
+	editor.data = nodeEdit{zoom: 1, panx: -1e30, pany: -1e30}
+	rasm.InitBase(editor, editor.Component())
+
+	for _, node := range editor.Nodes {
 		if node != nil {
-			n.Add(node)
+			editor.Add(node)
 		}
 	}
 
-	SetNodeEditorLinks(n, o.Links)
+	editor.Nodes = nil
+	SetNodeEditorLinks(editor, editor.Links)
 
-	onLinks, onDelete := o.OnLinks, o.OnDelete
-
-	rasm.On(n, rasm.Handlers{
+	editor.Links = nil
+	rasm.On(editor, rasm.Handlers{
 		ChangeArgs: func(_ rasm.Widget, a, b float64) {
 			switch int(a) {
 			case NodeEventLinks:
-				if onLinks != nil {
-					onLinks(NodeLinks(n))
+				if editor.OnLinks != nil {
+					editor.OnLinks(NodeLinks(editor))
 				}
 			case NodeEventDelete:
-				sel := Selected(n)
-				if onDelete != nil {
-					onDelete(sel)
+				sel := Selected(editor)
+				if editor.OnDelete != nil {
+					editor.OnDelete(sel)
 
 					return
 				}
 
 				for _, node := range sel {
-					RemoveNode(n, node)
+					RemoveNode(editor, node)
 				}
 			}
 		},
 	})
-
-	return n
 }
 
 // Draw renders the graph clipped to the editor viewport.
@@ -1487,7 +1488,7 @@ func drawNodeSockets(
 				m := float32(nodeDYS) * s // content margin
 				row := rasm.Pixels(int(x+m), int(cy-hh*0.5), int(w-2*m), int(hh))
 				field := isInput && so.Value != "" && !linked[[2]int{index, k}]
-				drawSocketLabel(rd, node.Caption, isInput, field, so, row)
+				drawSocketLabel(rd, &node.Caption, isInput, field, so, row)
 			}
 
 			sx0 := x + w
@@ -1884,4 +1885,11 @@ func socketType[T any]() string {
 	}
 
 	return ""
+}
+
+// NodeLink connects output Out to input In, using indices when From or To is nil.
+type NodeLink struct {
+	From, To           *graphnode.GraphNode
+	FromIndex, ToIndex int
+	Out, In            int
 }

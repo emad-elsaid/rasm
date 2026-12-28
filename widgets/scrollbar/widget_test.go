@@ -12,7 +12,7 @@ import (
 
 func TestScrollbar_SetVertical(t *testing.T) {
 	rd := rasm.NewRenderer()
-	sb := New(Opt{})
+	sb := rasm.Init(&Scrollbar{})
 	width, height := rasm.Natural(sb, rd)
 	require.Greater(t, height, width)
 
@@ -25,7 +25,7 @@ func TestScrollbar_SetVertical(t *testing.T) {
 
 func TestScrollbar_Drag(t *testing.T) {
 	for _, horizontal := range []bool{false, true} {
-		sb := New(Opt{Horizontal: horizontal, Last: 0.01})
+		sb := rasm.Init(&Scrollbar{Horizontal: horizontal, Factor: 0.01})
 		ctx := rasm.NewContext(sb)
 		t.Cleanup(ctx.Free)
 
@@ -55,7 +55,7 @@ func TestScrollbar_Drag(t *testing.T) {
 }
 
 func TestScrollbar_Wheel(t *testing.T) {
-	sb := New(Opt{})
+	sb := rasm.Init(&Scrollbar{})
 	require.NotNil(t, sb)
 
 	sb.X, sb.Y, sb.W, sb.H = 0, 0, 12, 200
@@ -90,7 +90,7 @@ func TestScrollbar_Wheel(t *testing.T) {
 }
 
 func TestScrollbar_MoveTo(t *testing.T) {
-	sb := New(Opt{})
+	sb := rasm.Init(&Scrollbar{})
 
 	sb.X, sb.Y, sb.W, sb.H = 0, 0, 12, 100
 	sb.Value, sb.Factor = 0.8, 1.0

@@ -16,8 +16,8 @@ import (
 
 func TestMenubutton_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
-	ctx, root := coretest.PickerRig(t, column.New(column.Opt{}))
-	mb := New("", nil, Opt{})
+	ctx, root := coretest.PickerRig(t, rasm.Init(&column.Column{}))
+	mb := rasm.Init(&Menubutton{})
 
 	mb.SetText("File")
 	root.Add(mb)
@@ -27,7 +27,7 @@ func TestMenubutton_Draw(t *testing.T) {
 	mb.SetMenuItems(src)
 
 	src[0].Text = "Changed"
-	require.Equal(t, "Open", mb.items[0].Text, "items are copied")
+	require.Equal(t, "Open", mb.Items[0].Text, "items are copied")
 
 	require.Equal(t, 1, mb.Press(&input.Event{}))
 	require.Equal(t, 1, ctx.Popups.Len())
@@ -73,8 +73,8 @@ func TestMenubutton_Draw(t *testing.T) {
 }
 
 func TestMenubutton_Key(t *testing.T) {
-	ctx, root := coretest.PickerRig(t, column.New(column.Opt{}))
-	mb := New("", nil, Opt{})
+	ctx, root := coretest.PickerRig(t, rasm.Init(&column.Column{}))
+	mb := rasm.Init(&Menubutton{})
 
 	mb.SetText("File")
 	root.Add(mb)
@@ -88,11 +88,11 @@ func TestMenubutton_Key(t *testing.T) {
 }
 
 func TestMenubutton_SetMenuItems(t *testing.T) {
-	ctx, root := coretest.MenuRig(t, column.New(column.Opt{}))
+	ctx, root := coretest.MenuRig(t, rasm.Init(&column.Column{}))
 	t.Cleanup(ctx.Free)
 	menu.Bind(ctx)
 
-	button := New("File", []menu.Item{{Text: "New", Description: "Create a file"}}, Opt{})
+	button := rasm.Init(&Menubutton{Text: "File", Items: []menu.Item{{Text: "New", Description: "Create a file"}}})
 	root.Add(button)
 	ctx.Layout()
 	button.Press(&input.Event{})
@@ -117,5 +117,5 @@ func TestMenubutton_SetMenuItems(t *testing.T) {
 	require.NotNil(t, popup)
 	require.True(t, popup.A11yItem(0, &row))
 	require.Equal(t, "Open a file", row.Description)
-	require.Equal(t, "Ctrl+O", button.items[0].Shortcut)
+	require.Equal(t, "Ctrl+O", button.Items[0].Shortcut)
 }

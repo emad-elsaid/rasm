@@ -195,7 +195,7 @@ func (a *GlyphAtlas) DrawGlyphs(b *Builder, x, y float32, s string, size float32
 	rgba [4]float32, pageSlot func(i int, p *AtlasPage) int,
 ) bool {
 	family, flags := b.FontFamily(), b.FontFlags()
-	if flags&int(gpu.TextModeMask) != 0 || a.gen != b.TextResources().TextGeneration() {
+	if flags&int(gpu.TextModeMask&^gpu.TextSnap) != 0 || a.gen != b.TextResources().TextGeneration() {
 		return false
 	}
 
@@ -212,6 +212,12 @@ func (a *GlyphAtlas) DrawGlyphs(b *Builder, x, y float32, s string, size float32
 	entries := make([]AtlasEntry, len(glyphs))
 	for i, g := range glyphs {
 		k := GlyphKey{Family: family, Flags: flags, Size: size, R: g.R, Phase: g.Phase}
+		if g.Joined != "" {
+			k = GlyphKey{Joined: g.Joined, Width: g.W}
+		} else if g.Face != nil {
+			k = GlyphKey{Face: g.Face, ID: g.ID, Phase: g.Phase, PhaseY: g.PhaseY, Flags: flags}
+		}
+
 		e, ok := a.Lookup(k)
 
 		if !ok {

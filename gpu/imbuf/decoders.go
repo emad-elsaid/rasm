@@ -104,6 +104,91 @@ func (set *Decoders) DecodeFit(data []byte, target ImageFit) (*ImBuf, error) {
 		return nil, ErrUnsupportedFormat
 	}
 
+	return set.decodeProbed(data, target, info)
+}
+
+// DecodeFitInfo also returns the resolved whole-image fit and original source header.
+func (set *Decoders) DecodeFitInfo(data []byte, target ImageFit) (*ImBuf, ImageFit, ImageInfo, error) {
+	info, ok := set.Probe(data)
+	if !ok {
+		return nil, target, info, ErrUnsupportedFormat
+	}
+
+	if target.Fit >= FitWhole {
+		want := target
+
+		want.Fit -= FitWhole
+
+		target, ok = WholeFit(info, want)
+		if !ok {
+			return nil, target, info, ErrBadDimensions
+		}
+	}
+
+	ib, err := set.decodeProbed(data, target, info)
+
+	return ib, target, info, err
+}
+
+// Decode fits an image within the maximum dimensions without upscaling.
+func (set *Decoders) Decode(data []byte, maxW, maxH int) (*ImBuf, error) {
+	return set.DecodeFit(data, FitWithin(maxW, maxH))
+}
+
+// DecodeFrame decodes a zero-based animation frame or the still image.
+func (set *Decoders) DecodeFrame(data []byte, frame, maxW, maxH int) (*ImBuf, error) {
+	if frame < 0 {
+		return nil, ErrNoFrame
+	}
+
+	f := FitWithin(maxW, maxH)
+
+	f.Frame = frame + 1
+
+	return set.DecodeFit(data, f)
+}
+
+// OpenAnim copies the encoded data and decodes the animation within the requested size limits.
+func (set *Decoders) OpenAnim(data []byte, maxW, maxH int) (*Anim, error) {
+	if len(data) == 0 {
+		return nil, ErrDecode
+	}
+
+	cp := bytes.Clone(data)
+	info, ok := set.Probe(cp)
+	animated := set.byFormat[info.Format].Animated
+
+	if !ok || animated == nil || !animated(cp) {
+		return nil, ErrNotAnimation
+	}
+
+	f := FitWithin(maxW, maxH)
+
+	ib, err := set.decodeProbed(cp, f, info)
+	if err != nil {
+		return nil, err
+	}
+
+	return &Anim{ib: ib, iw: info.Width, ih: info.Height, frames: info.Frames}, nil
+}
+
+// LoadFile reads and decodes an image, rejecting files larger than ImBufMaxFileBytes.
+func (set *Decoders) LoadFile(path string, maxW, maxH int) (*ImBuf, error) {
+	return set.LoadFileLimit(path, maxW, maxH, ImBufMaxFileBytes)
+}
+
+// LoadFileLimit is LoadFile with an explicit byte ceiling: maxBytes <= 0
+// means ImBufMaxFileBytes.
+func (set *Decoders) LoadFileLimit(path string, maxW, maxH, maxBytes int) (*ImBuf, error) {
+	data, err := ReadFileLimit(nil, path, maxBytes)
+	if err != nil {
+		return nil, fmt.Errorf("load %q: %w", path, err)
+	}
+
+	return set.Decode(data, maxW, maxH)
+}
+
+func (set *Decoders) decodeProbed(data []byte, target ImageFit, info ImageInfo) (*ImBuf, error) {
 	decoder := set.byFormat[info.Format]
 	animated := decoder.Animated != nil && decoder.Animated(data)
 	vector := info.Flags&ImageInfoVector != 0 && target.Fit == FitFill
@@ -143,64 +228,6 @@ func (set *Decoders) DecodeFit(data []byte, target ImageFit) (*ImBuf, error) {
 	ib.SrcFlags = info.Flags
 
 	return ib, nil
-}
-
-// Decode fits an image within the maximum dimensions without upscaling.
-func (set *Decoders) Decode(data []byte, maxW, maxH int) (*ImBuf, error) {
-	return set.DecodeFit(data, FitWithin(maxW, maxH))
-}
-
-// DecodeFrame decodes a zero-based animation frame or the still image.
-func (set *Decoders) DecodeFrame(data []byte, frame, maxW, maxH int) (*ImBuf, error) {
-	if frame < 0 {
-		return nil, ErrNoFrame
-	}
-
-	f := FitWithin(maxW, maxH)
-
-	f.Frame = frame + 1
-
-	return set.DecodeFit(data, f)
-}
-
-// OpenAnim copies the encoded data and decodes the animation within the requested size limits.
-func (set *Decoders) OpenAnim(data []byte, maxW, maxH int) (*Anim, error) {
-	if len(data) == 0 {
-		return nil, ErrDecode
-	}
-
-	cp := bytes.Clone(data)
-	info, ok := set.Probe(cp)
-	animated := set.byFormat[info.Format].Animated
-
-	if !ok || animated == nil || !animated(cp) {
-		return nil, ErrNotAnimation
-	}
-
-	f := FitWithin(maxW, maxH)
-
-	ib, err := set.DecodeFit(cp, f)
-	if err != nil {
-		return nil, err
-	}
-
-	return &Anim{ib: ib, iw: info.Width, ih: info.Height, frames: info.Frames}, nil
-}
-
-// LoadFile reads and decodes an image, rejecting files larger than ImBufMaxFileBytes.
-func (set *Decoders) LoadFile(path string, maxW, maxH int) (*ImBuf, error) {
-	return set.LoadFileLimit(path, maxW, maxH, ImBufMaxFileBytes)
-}
-
-// LoadFileLimit is LoadFile with an explicit byte ceiling: maxBytes <= 0
-// means ImBufMaxFileBytes.
-func (set *Decoders) LoadFileLimit(path string, maxW, maxH, maxBytes int) (*ImBuf, error) {
-	data, err := ReadFileLimit(nil, path, maxBytes)
-	if err != nil {
-		return nil, fmt.Errorf("load %q: %w", path, err)
-	}
-
-	return set.Decode(data, maxW, maxH)
 }
 
 func (set *Decoders) detect(data []byte) (int, image.Config) {

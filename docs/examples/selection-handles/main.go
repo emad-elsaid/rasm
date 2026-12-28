@@ -12,12 +12,12 @@ import (
 
 func main() {
 	// #region selection-handles
-	editor := textarea.New("Press and hold a word to select it.", textarea.Opt{Rows: 3})
-	sample := textarea.New("Select", textarea.Opt{})
+	editor := rasm.Init(&textarea.Textarea{Text: "Press and hold a word to select it.", Rows: 3})
+	sample := rasm.Init(&textarea.Textarea{Text: "Select"})
 	sample.Ime().SetCaret(240, 80, 1, 20)
 	sample.Ime().SetAnchor(rasm.Pixels(160, 80, 1, 20))
 
-	preview := selectionhandles.New(sample)
+	preview := rasm.Init(&selectionhandles.SelectionHandles{Owner: sample})
 	preview.SetGeometry(rasm.Geom{Reqh: 130})
 	// #endregion selection-handles
 	example.Show("selection-handles", 440, 260, preview, editor)

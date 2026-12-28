@@ -1,7 +1,7 @@
 # Popover panel
 
-`popoverpanel.New` prepares a panel for a child of its owner. The panel borrows
-the child when the popup opens and returns it on dismissal. For a button that manages this
+`popoverpanel.PopoverPanel` temporarily borrows a body from its owner. Closing the
+popup restores the body's original parent. For a button that manages this
 automatically, use [Popover](/components/popover).
 
 ## Live example

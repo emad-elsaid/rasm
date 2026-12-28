@@ -12,8 +12,15 @@ import (
 	"github.com/emad-elsaid/rasm/anim"
 )
 
+// NoGap places adjacent children together without joining their corners.
+const NoGap = -1
+
+// ZeroBasis starts a child at zero pixels instead of its natural size.
+const ZeroBasis = -1
+
 // Flex owns layout rules for its direct children, independent of tree order.
 type Flex struct {
+	Content []rasm.Widget
 	rasm.Base
 	Layout
 	growing map[*rasm.Base]bool
@@ -22,6 +29,7 @@ type Flex struct {
 // Layout runs Flex on the direct children of a widget. Keep it in a private
 // field when the widget owns the controls and their sizing rules.
 type Layout struct {
+	Items []Item
 	flow
 	placed   bool
 	lastMain float32
@@ -31,69 +39,55 @@ type Layout struct {
 type flow struct {
 	Gutters
 	mask                              int
-	resolveItem                       ResolveItem
-	direction                         Direction
-	wrap                              Wrapping
-	justify, alignItems, alignContent Alignment
-	padding                           Insets
+	Resolve                           ResolveItem
+	Direction                         Direction
+	Wrap                              Wrapping
+	Justify, AlignItems, AlignContent Alignment
+	Insets                            Insets
 	items                             map[*rasm.Base]Item
-	defaults                          Item
+	DefaultItem                       Item
 
-	boxes []box
-	lines []line
+	boxItem      Item
+	boxDirection Direction
+	boxAlign     Alignment
+	boxes        []box
+	lines        []line
 }
 
-// New builds a flexible container. Children keep their natural main size by default.
-func New(o Opt, children ...rasm.Widget) *Flex {
-	f := &Flex{}
-	f.InitFor(f, o, children)
-
-	return f
+// Init binds the flex at its final address.
+func (f *Flex) Init() {
+	f.InitFor(f)
 }
 
-// InitFor binds the layout and components to their owner and adds the supplied children.
-func (f *Layout) InitFor(owner rasm.Widget, o Opt, children []rasm.Widget, parts ...rasm.Component) {
-	f.configure(o)
+// InitFor binds the outer widget and its components before configuring its children.
+func (f *Flex) InitFor(owner rasm.Widget, parts ...rasm.Component) {
+	if f.Widget() != nil {
+		return
+	}
 
-	f.defaults = cloneItem(o.DefaultItem)
-	f.Gutters.InitFor(owner, o.Opt, children, parts...)
+	f.Bind(owner, f.Content, parts...)
 
-	for i, item := range o.Items {
-		if i < len(children) {
-			f.SetItem(children[i], item)
+	f.Content = nil
+}
+
+// Bind attaches a layout to its owner and associates rules with the initial children.
+func (f *Layout) Bind(owner rasm.Widget, children []rasm.Widget, parts ...rasm.Component) {
+	f.Gutters.Bind(owner, children, parts...)
+
+	for i, item := range f.Items {
+		if i < f.owner.ChildCount() {
+			f.SetItem(f.owner.Child(i), item)
 		}
 	}
+
+	f.Items = nil
 }
 
-func (f *flow) configure(o Opt) {
-	f.boxes = nil
+// Measure returns the intrinsic size of an explicit group without changing ownership.
+func Measure(rd *rasm.Renderer, o Layout, children ...*rasm.Base) (width, height float32) {
+	f := o.flow
 
-	f.resolveItem = o.Resolve
-	f.direction = o.Direction
-	f.wrap = o.Wrap
-	f.justify = o.Justify
-	f.alignItems = o.AlignItems
-	f.alignContent = o.AlignContent
-	f.padding = o.Padding
-	f.defaults = o.DefaultItem
 	f.mask = rasm.CnrAll
-
-	f.Align = o.Join
-	f.spacingUnits = o.GapUnits
-
-	if o.Gap != nil {
-		f.Spacing = *o.Gap
-	} else {
-		f.Spacing = -1
-	}
-}
-
-// Measure returns the intrinsic size of an explicit group, including hidden children.
-// This does not change tree ownership or apply widget options.
-func Measure(rd *rasm.Renderer, o Opt, children ...*rasm.Base) (width, height float32) {
-	var f flow
-
-	f.configure(o)
 	f.collect(rd, children, o.Items)
 
 	return f.measure(f.axes(rd, rasm.Rect{}), false)
@@ -101,10 +95,10 @@ func Measure(rd *rasm.Renderer, o Opt, children ...*rasm.Base) (width, height fl
 
 // Arrange places the supplied group inside bounds without reparenting it.
 // The caller selects the children and owns visibility and reflow.
-func Arrange(rd *rasm.Renderer, bounds rasm.Rect, o Opt, children ...*rasm.Base) {
-	var f flow
+func Arrange(rd *rasm.Renderer, bounds rasm.Rect, o Layout, children ...*rasm.Base) {
+	f := o.flow
 
-	f.configure(o)
+	f.mask = rasm.CnrAll
 	f.collect(rd, children, o.Items)
 
 	a := f.axes(rd, bounds)
@@ -114,7 +108,7 @@ func Arrange(rd *rasm.Renderer, bounds rasm.Rect, o Opt, children ...*rasm.Base)
 
 // Portion divides available space from a zero basis in proportion to grow.
 func Portion(grow float32) Item {
-	return Item{Grow: grow, Basis: new(float32)}
+	return Item{Grow: grow, Basis: ZeroBasis}
 }
 
 type axisOwner interface {
@@ -190,7 +184,7 @@ func (f *Flex) Destroy() {
 	}
 
 	f.growing = nil
-	f.resolveItem = nil
+	f.Resolve = nil
 	f.items = nil
 	f.boxes = nil
 	f.lines = nil
@@ -201,24 +195,24 @@ func (*Flex) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "flex"}
 }
 
-// SetItem replaces a direct child's layout rules and snapshots its basis.
+// SetItem stores a child's layout rules on its owner, even while a popup borrows it.
 func (f *Layout) SetItem(w rasm.Widget, item Item) {
 	c := rasm.BaseOf(w)
-	if c == nil || f.owner == nil || c.Parent() != f.owner {
+	if !f.owns(c) {
 		return
 	}
 
-	f.storeItem(c, cloneItem(item))
+	f.storeItem(c, item)
 }
 
 // Item returns a copy of the child's layout rules.
 func (f *Layout) Item(w rasm.Widget) Item {
 	c := rasm.BaseOf(w)
-	if c == nil || f.owner == nil || c.Parent() != f.owner {
+	if !f.owns(c) {
 		return Item{}
 	}
 
-	return cloneItem(f.rules(c))
+	return f.rules(c)
 }
 
 // Detached releases layout state when a child leaves the container.
@@ -258,7 +252,7 @@ func (f *Layout) ArrangeIn(rd *rasm.Renderer, r rasm.Rect) {
 	f.collect(rd, nil, nil)
 
 	_, cross := f.breakLines(a, true)
-	if f.wrap != NoWrap && (!f.placed || f.lastMain != a.size) {
+	if f.Wrap != NoWrap && (!f.placed || f.lastMain != a.size) {
 		f.placed = true
 		f.lastMain = a.size
 		f.owner.Reflow()
@@ -269,6 +263,10 @@ func (f *Layout) ArrangeIn(rd *rasm.Renderer, r rasm.Rect) {
 	if w, ok := f.owner.Widget().(*Flex); ok && f.canTranslate(a) {
 		rasm.AllowScrollTranslation(w)
 	}
+}
+
+func (f *Layout) owns(c *rasm.Base) bool {
+	return c != nil && f.owner != nil && (c.Parent() == f.owner || f.owner.ChildIndex(c) >= 0)
 }
 
 func (f *Layout) storeItem(c *rasm.Base, item Item) {
@@ -282,12 +280,12 @@ func (f *Layout) storeItem(c *rasm.Base, item Item) {
 
 // Restrict vertical additions to exact pixel steps; centering may add a half pixel.
 func (f *Layout) canTranslate(a axes) bool {
-	if f.resolveItem != nil || f.wrap != NoWrap || a.reverse {
+	if f.Resolve != nil || f.Wrap != NoWrap || a.reverse {
 		return false
 	}
 
 	if f.vertical() {
-		if f.justify != Auto && f.justify != Start || !pixelStep(a.main.before) || !pixelStep(a.gap) {
+		if f.Justify != Auto && f.Justify != Start || !pixelStep(a.main.before) || !pixelStep(a.gap) {
 			return false
 		}
 
@@ -334,15 +332,7 @@ func (f *flow) rules(c *rasm.Base) Item {
 		return item
 	}
 
-	return f.defaults
-}
-
-func cloneItem(item Item) Item {
-	if item.Basis != nil {
-		item.Basis = new(*item.Basis)
-	}
-
-	return item
+	return f.DefaultItem
 }
 
 func (f *flow) reset() {
@@ -355,11 +345,11 @@ func (f *flow) reset() {
 }
 
 func (f *flow) reversed() bool {
-	return f.direction == RowReverse || f.direction == ColumnReverse
+	return f.Direction == RowReverse || f.Direction == ColumnReverse
 }
 
 func (f *flow) vertical() bool {
-	return f.direction == Column || f.direction == ColumnReverse
+	return f.Direction == Column || f.Direction == ColumnReverse
 }
 
 func (f *flow) xy(x, y float32) (main, cross float32) {
@@ -393,7 +383,7 @@ type axes struct {
 
 func (f *flow) axes(rd *rasm.Renderer, r rasm.Rect) axes {
 	p := f.Inset(rd)
-	main, cross := f.edges(f.padding)
+	main, cross := f.edges(f.Insets)
 
 	main.before += p
 	main.after += p
@@ -449,6 +439,15 @@ func nextVisible(start, count int, child func(int) *rasm.Base) *rasm.Base {
 	return nil
 }
 
+func (f *flow) reserveBoxes(count int) {
+	if f.boxItem != f.DefaultItem || f.boxDirection != f.Direction || f.boxAlign != f.AlignItems {
+		f.boxes = nil
+		f.boxItem, f.boxDirection, f.boxAlign = f.DefaultItem, f.Direction, f.AlignItems
+	}
+
+	f.boxes = slices.Grow(f.boxes, count)
+}
+
 func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
 	ordered := false
 
@@ -474,7 +473,7 @@ func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
 		}
 	}
 
-	f.boxes = slices.Grow(f.boxes, count)
+	f.reserveBoxes(count)
 
 	var prev *rasm.Base
 
@@ -488,11 +487,11 @@ func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
 		if i < len(items) {
 			item = items[i]
 		} else if !override {
-			item = f.defaults
+			item = f.DefaultItem
 		}
 
-		if f.resolveItem != nil {
-			item = f.resolveItem(rd, prev, c, nextVisible(i+1, count, child), item)
+		if f.Resolve != nil {
+			item = f.Resolve(rd, prev, c, nextVisible(i+1, count, child), item)
 		}
 
 		n := len(f.boxes)
@@ -500,7 +499,7 @@ func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
 		f.boxes = f.boxes[:n+1]
 
 		b := &f.boxes[n]
-		f.prepareBox(b, rd, c, item, !override && f.owner != nil && f.resolveItem == nil)
+		f.prepareBox(b, rd, c, item, !override && f.owner != nil && f.Resolve == nil)
 
 		prev = c
 		ordered = ordered || b.order != 0
@@ -520,7 +519,6 @@ func (f *flow) prepareBox(b *box, rd *rasm.Renderer, c *rasm.Base, item Item, de
 
 	w, h := rasm.Natural(c, rd)
 
-	// Only the immutable defaults and natural size determine a reusable box.
 	if defaults && b.defaults && b.naturalW == w && b.naturalH == h {
 		b.child = c
 		b.size = b.main.clamp(b.basis)
@@ -537,7 +535,7 @@ func (f *flow) prepareBox(b *box, rd *rasm.Renderer, c *rasm.Base, item Item, de
 		grow:      item.Grow,
 		shrink:    item.Shrink,
 		order:     item.Order,
-		align:     cmp.Or(item.AlignSelf, f.alignItems, Stretch),
+		align:     cmp.Or(item.AlignSelf, f.AlignItems, Stretch),
 	}
 
 	b.margin, b.inset = f.edges(item.Margin)
@@ -545,14 +543,14 @@ func (f *flow) prepareBox(b *box, rd *rasm.Renderer, c *rasm.Base, item Item, de
 	b.main.high, b.cross.high = f.xy(item.MaxWidth, item.MaxHeight)
 	b.basis, b.height = f.xy(w, h)
 
-	if item.Basis != nil {
+	if item.Basis != 0 {
 		// A proportional child breaks lines at its zero basis, but contributes
 		// its intrinsic size to the preferred width of the resulting line.
-		if item.Grow > 0 && *item.Basis == 0 {
+		if item.Grow > 0 && item.Basis == ZeroBasis {
 			b.intrinsicExtra = b.main.clamp(b.basis) - b.main.clamp(0)
 		}
 
-		b.basis = max(0, *item.Basis)
+		b.basis = max(0, item.Basis)
 	}
 
 	b.size = b.main.clamp(b.basis)
@@ -577,7 +575,7 @@ func (f *flow) breakLines(a axes, constrained bool) (mainSize, crossSize float32
 		}
 
 		width := b.size + b.margin.total()
-		if l.count > 0 && constrained && f.wrap != NoWrap && l.size+a.gap+width > a.size {
+		if l.count > 0 && constrained && f.Wrap != NoWrap && l.size+a.gap+width > a.size {
 			f.lines = append(f.lines, l)
 
 			cross += l.height + a.lineGap
@@ -727,16 +725,16 @@ func (f *flow) placeLines(rd *rasm.Renderer, a axes, cross float32) {
 		return
 	}
 
-	reverse := f.wrap == WrapReverse
+	reverse := f.Wrap == WrapReverse
 	if reverse {
 		slices.Reverse(f.lines)
 	}
 
 	extra := a.height - cross
-	offset, gap := distribute(f.alignContent, extra, len(f.lines), reverse)
+	offset, gap := distribute(f.AlignContent, extra, len(f.lines), reverse)
 	stretch := float32(0)
 
-	if f.alignContent == Auto || f.alignContent == Stretch {
+	if f.AlignContent == Auto || f.AlignContent == Stretch {
 		stretch = max(0, extra) / float32(len(f.lines))
 		if extra > 0 {
 			offset = 0
@@ -747,7 +745,7 @@ func (f *flow) placeLines(rd *rasm.Renderer, a axes, cross float32) {
 
 	for _, l := range f.lines {
 		height := l.height + stretch
-		if f.wrap == NoWrap {
+		if f.Wrap == NoWrap {
 			height = a.height
 			top = a.top
 		}
@@ -771,7 +769,7 @@ func (f *flow) placeLine(rd *rasm.Renderer, a axes, l line, top, height float32)
 		free = 0
 	}
 
-	start, between := distribute(f.justify, free, l.count, a.reverse)
+	start, between := distribute(f.Justify, free, l.count, a.reverse)
 	x := a.start + start
 
 	i := 0
@@ -851,7 +849,7 @@ func (f *flow) place(rd *rasm.Renderer, b box, x, top, height float32) {
 		b.height = b.cross.clamp(available)
 	}
 
-	offset, _ := distribute(b.align, available-b.height, 1, f.wrap == WrapReverse)
+	offset, _ := distribute(b.align, available-b.height, 1, f.Wrap == WrapReverse)
 	x, y := f.xy(x+b.margin.before, top+b.inset.before+offset)
 	w, h := f.xy(b.size, b.height)
 	rasm.Arrange(b.child, x, y, w, h, rd)
@@ -860,17 +858,17 @@ func (f *flow) place(rd *rasm.Renderer, b box, x, top, height float32) {
 // Gutters controls child gaps and container insets.
 type Gutters struct {
 	rasm.Container
-	Align                      bool
-	owner                      *rasm.Base
-	Spacing, Padding           int
-	spacingUnits, paddingUnits float32
+	Align                  bool
+	DefaultGapUnits        float32 // Container fallback when neither pixel nor unit spacing is set.
+	owner                  *rasm.Base
+	Spacing, Padding       int
+	GapUnits, paddingUnits float32
 }
 
-// InitFor binds the gutters and components before attaching children.
-func (s *Gutters) InitFor(owner rasm.Widget, o rasm.Opt, children []rasm.Widget, parts ...rasm.Component) {
+// Bind attaches a container and adds its dynamic children in order.
+func (s *Gutters) Bind(owner rasm.Widget, children []rasm.Widget, parts ...rasm.Component) {
 	s.owner = rasm.BaseOf(owner)
 	rasm.InitBase(owner, append(parts, s.Component())...)
-	o.Apply(s.owner)
 
 	for _, child := range children {
 		s.Add(child)
@@ -884,16 +882,20 @@ func (s *Gutters) ContainerGutters() *Gutters {
 
 // Gap resolves the spacing override or uses the container's default gap.
 func (s *Gutters) Gap(rd *rasm.Renderer, fallback float32) float32 {
-	if s.Align {
+	if s.Align || s.Spacing == NoGap {
 		return 0
 	}
 
-	if s.Spacing >= 0 {
+	if s.Spacing > 0 {
 		return float32(s.Spacing)
 	}
 
-	if s.spacingUnits > 0 {
-		return s.spacingUnits * rd.LayoutUnit()
+	if s.GapUnits > 0 {
+		return s.GapUnits * rd.LayoutUnit()
+	}
+
+	if s.DefaultGapUnits > 0 {
+		return s.DefaultGapUnits * rd.LayoutUnit()
 	}
 
 	return fallback
@@ -917,13 +919,14 @@ func (s *Gutters) SetPaddingUnits(units float32) {
 // SetSpacingUnits sizes the gap in layout units until SetSpacing overrides it.
 func (s *Gutters) SetSpacingUnits(units float32) {
 	if units == 0 {
-		s.SetSpacing(0)
+		s.SetSpacing(NoGap)
 
 		return
 	}
 
-	s.spacingUnits = units
-	s.SetSpacing(-1)
+	s.SetSpacing(0)
+
+	s.GapUnits = units
 }
 
 // SetSpacing sets the gap between children in pixels.
@@ -932,6 +935,7 @@ func (s *Gutters) SetSpacing(px int) {
 	n.Stale()
 
 	s.Spacing = px
+	s.GapUnits = 0
 
 	n.Relayout()
 }
@@ -950,4 +954,59 @@ func (s *Gutters) SetPadding(px int) {
 func (s *Gutters) SetAlign(on bool) {
 	n := s.owner
 	n.UpdateStyle(&s.Align, on, true)
+}
+
+// Direction selects the main axis and its starting edge.
+type Direction int
+
+// Rows use the horizontal axis and columns use the vertical axis.
+const (
+	Row Direction = iota
+	Column
+	RowReverse
+	ColumnReverse
+)
+
+// Wrapping controls line breaks and the cross-axis starting edge.
+type Wrapping int
+
+// WrapReverse starts lines at the opposite cross edge.
+const (
+	NoWrap Wrapping = iota
+	Wrap
+	WrapReverse
+)
+
+// Alignment positions items or distributes spare space between them.
+type Alignment int
+
+// Auto inherits the container alignment, which defaults to stretch for children.
+const (
+	Auto Alignment = iota
+	Start
+	End
+	Center
+	Stretch
+	SpaceBetween
+	SpaceAround
+	SpaceEvenly
+)
+
+// Insets describes physical edge distances in pixels.
+type Insets struct{ Top, Right, Bottom, Left float32 }
+
+// ResolveItem adjusts a child’s rules for the current renderer and visible neighbors.
+// The resolver must not mutate the tree or the supplied basis.
+type ResolveItem func(rd *rasm.Renderer, prev, child, next *rasm.Base, item Item) Item
+
+// Item describes a direct child. Zero grow and shrink keep its preferred size.
+type Item struct {
+	Grow, Shrink                             float32
+	Basis                                    float32 // Zero uses the natural size; ZeroBasis starts at zero pixels.
+	MinWidth, MaxWidth, MinHeight, MaxHeight float32 // Zero maximum means unlimited.
+	Margin                                   Insets
+	AlignSelf                                Alignment
+	Collapsed                                bool // Remove the item from sizing and leave an empty rectangle at its position.
+	AutoStart                                bool // Absorb spare space before this item.
+	Order                                    int
 }

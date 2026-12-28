@@ -21,7 +21,7 @@ include `dark`, `default`, `light`, and Blender-prefixed versions such as
 The light preset uses pale panels and number fields, with dark text inputs,
 dropdowns, and unchecked boxes. Standard buttons and number fields have a
 corner radius of `0.2 × Unit()`, or 4 px at a 20 px widget height.
-For supporting text, use `text.Opt{Muted: true}` so the label follows the
+For supporting text, use `text.Text{Muted: true}` so the label follows the
 window's theme when it changes. A fixed `Color` overrides this behavior.
 
 Inspect a theme when you need a color:
@@ -76,9 +76,9 @@ pad := ctx.Pad()
 px := ctx.Px()
 ```
 
-`Unit` is Blender's widget unit at the current DPI and scale. Most sizes in
-options are in units. Pixel values for `Padding`, `Spacing`, and `Size` are
-literal pixels. Changing the scale triggers a relayout.
+`Unit` is Blender's widget unit at the current DPI and scale.
+`HeightUnits` uses this unit. `Padding` and `Spacing` use pixels.
+Changing the scale triggers a relayout.
 
 ## Fonts
 
@@ -118,7 +118,9 @@ The light preset adds a one-pixel outline to automatically tinted SVG icons.
 and full-color artwork keep their original edges.
 
 ```go
-button.New("Mesh", button.Opt{Icon: icons.MeshData()})
+rasm.Init(&button.Button{
+    Caption: text.Text{Text: "Mesh"}, Icon: icons.MeshData(),
+})
 ```
 
 ## Animations
@@ -129,13 +131,13 @@ changes take 120 ms, including when a control gains focus or becomes inactive.
 Selection takes 180 ms, expansion takes 200 ms, and reordering takes 220 ms.
 These transitions ease out.
 
-The `toggle.Opt{Switch: true}` thumb uses
+The `toggle.Toggle{Switch: true}` thumb uses
 a 160 ms ease-in-out transition. Set a duration to zero to snap that role.
 `theme.DefaultMotion()` returns a fresh set of these defaults.
 
 Paint transitions start on the first draw after a change and request frames
 only while visible and in progress. `ctx.Playback.SetReducedMotion(true)` snaps built-in transitions to their targets.
-See [plugin paint helpers](plugins.md#shared-options-and-motion).
+See [plugin paint helpers](plugins.md#shared-fields-and-motion).
 
 ```go
 ctx.SetAnimations(false)

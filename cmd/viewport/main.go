@@ -63,30 +63,51 @@ func main() {
 func newDemo() (*app.Window, *demo) {
 	v := &demo{zoom: 1, yaw: -0.35, pitch: 0.12, spinning: true}
 
-	v.view = viewport.New(viewport.Opt{
-		Render: v.render, Close: v.close, Fallback: v.fail,
-		OnFrame: v.frame, OnPress: v.press, OnMove: v.move, OnWheel: v.wheel,
+	v.view = rasm.Init(&viewport.Viewport{
+		Render:   v.render,
+		Close:    v.close,
+		Fallback: v.fail,
+		OnFrame:  v.frame,
+		OnPress:  v.press,
+		OnMove:   v.move,
+		OnWheel:  v.wheel,
 	})
 
-	v.play = button.New("Pause", button.Opt{OnClick: func() {
-		v.spin(!v.spinning)
-	}})
+	v.play = rasm.Init(&button.Button{
+		Caption: text.Text{Text: "Pause"},
+		OnClick: func() {
+			v.spin(!v.spinning)
+		},
+	})
 
-	reset := button.New("Front", button.Opt{OnClick: func() {
-		v.spin(false)
+	reset := rasm.Init(&button.Button{
+		Caption: text.Text{Text: "Front"},
+		OnClick: func() {
+			v.spin(false)
 
-		v.yaw, v.pitch, v.zoom = 0, 0, 1
-		v.view.Redraw()
-	}})
-	hint := text.New("Suzanne   /   Drag to orbit", text.Opt{})
+			v.yaw, v.pitch, v.zoom = 0, 0, 1
+			v.invalidateScene()
+		},
+	})
+	hint := rasm.Init(&text.Text{Text: "Suzanne   /   Drag to orbit"})
 
-	bar := row.New(row.Opt{Items: []flex.Item{flex.Portion(5)}}, hint, v.play, reset)
+	bar := rasm.Init(&row.Row{Items: []flex.Item{flex.Portion(5)}, Content: []rasm.Widget{hint, v.play, reset}})
 
-	root := column.New(column.Opt{Padding: 8, Spacing: new(6), Items: []flex.Item{{}, {Grow: 1}}}, bar, v.view)
+	root := rasm.Init(&column.Column{
+		Padding: 8,
+		Spacing: 6,
+		Items:   []flex.Item{{}, {Grow: 1}},
+		Content: []rasm.Widget{bar, v.view},
+	})
 	a := app.New().NewWindowWith("Suzanne — 3D viewport", [2]int{800, 600}, app.Opts{}, root)
 	a.Ctx.OnFree(v.view.Destroy)
 
 	return a, v
+}
+
+func (v *demo) invalidateScene() {
+	v.view.InvalidateContent()
+	v.view.Invalidate()
 }
 
 func (v *demo) frame() {
@@ -100,7 +121,7 @@ func (v *demo) frame() {
 	}
 
 	v.last = now
-	v.view.Redraw()
+	v.invalidateScene()
 	v.view.RequestFrame(time.Second / 60)
 }
 
@@ -123,14 +144,14 @@ func (v *demo) move(e *input.Event) int {
 
 	v.pitch = min(1.55, max(-1.55, v.pitch+(y-v.y)*0.01))
 	v.x, v.y = x, y
-	v.view.Redraw()
+	v.invalidateScene()
 
 	return 1
 }
 
 func (v *demo) wheel(e *input.Event) int {
 	v.zoom = min(3, max(0.35, v.zoom*float32(math.Exp(float64(e.WheelY)*0.1))))
-	v.view.Redraw()
+	v.invalidateScene()
 
 	return 1
 }

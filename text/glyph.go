@@ -171,9 +171,20 @@ func addCoverage(dst *image.Gray, x, y, c int) {
 	dst.Pix[i] = scalar.ClampByte(int(dst.Pix[i]) + c)
 }
 
-// glyphsOverlap reports whether two glyph ink boxes intersect and both
-// masks have ink in the shared region, so the run must keep its whole mask.
-// Boxes that only touch or whose ink is disjoint stay splittable.
+func cropGlyph(pix []byte, stride, x0, y0, x1, y1 int) Glyph {
+	g := Glyph{X: x0, Y: y0, W: x1 - x0, H: y1 - y0}
+
+	g.Mask = make([]byte, g.W*g.H)
+
+	for y := range g.H {
+		start := (g.Y+y)*stride + g.X
+		copy(g.Mask[y*g.W:], pix[start:start+g.W])
+	}
+
+	return g
+}
+
+// glyphsOverlap reports whether two masks share a nonzero pixel.
 func glyphsOverlap(g []Glyph) bool {
 	for i := 1; i < len(g); i++ {
 		a := g[i]
@@ -332,14 +343,15 @@ func os2Metrics(data []byte, index int) (typoAsc, typoDesc, typoGap, winAsc, win
 	return 0, 0, 0, 0, 0, false
 }
 
-// Glyph is one glyph of a prepared run, for per-glyph atlases. Mask is
-// W*H bytes of 8-bit coverage at the glyph's actual pen phase; X, Y are the
-// crop's top-left relative to the run mask origin (Mask's ox, oy). Phase is
-// the pen's 1/64 px fraction, part of the glyph's rasterization identity.
+// Glyph is a cropped coverage mask positioned relative to the run mask.
 type Glyph struct {
-	R     rune
-	X, Y  int
-	W, H  int
-	Phase int
-	Mask  []byte
+	R      rune
+	ID     uint16
+	PhaseY uint8
+	Face   *byte  // Opaque sized and styled face identity for shaped glyphs.
+	Joined string // Exact coverage for inseparable shaped glyphs.
+	X, Y   int
+	W, H   int
+	Phase  int
+	Mask   []byte
 }

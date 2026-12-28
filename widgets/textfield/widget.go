@@ -21,8 +21,8 @@ import (
 
 // TextField edits a single line with optional masking and live updates.
 type TextField struct {
+	OnChange func(string)
 	rasm.Base
-	children rasm.Container
 	tooltip.Support
 	rasm.ChangeHook
 	caption     static.Text
@@ -32,53 +32,42 @@ type TextField struct {
 	Placeholder string
 	Mask        rune
 	Live        bool
-	RecordUndo  func(before, after string) // Overrides field history for composite controls.
+	changing    bool
+	dispatched  string
 }
 
-// New creates a single-line text field.
-func New(label, value string, o Opt) *TextField {
-	w := &TextField{}
+// Init binds the editor at its final address.
+func (w *TextField) Init() {
 	w.InitFor(w)
-	w.SetTooltip(o.Tooltip)
-	w.Configure(label, value, o.Opt, o.OnChange)
-
-	if o.Placeholder != "" {
-		w.SetPlaceholder(o.Placeholder)
-	}
-
-	if !o.Icon.IsZero() {
-		w.SetIcon(o.Icon)
-	}
-
-	if o.Live {
-		w.SetLive(true)
-	}
-
-	return w
 }
 
-// InitFor binds the field and its private caption to the concrete owner.
+// ChildCount reports the number of inline controls.
+func (*TextField) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (w *TextField) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &w.caption
+	}
+
+	return nil
+}
+
+// InitFor binds the outer editor before initializing its editing state.
 func (w *TextField) InitFor(owner rasm.Widget) {
-	rasm.InitBase(owner, w.children.Component())
-}
-
-// Configure sets the initial label, value and change callback on the owning widget.
-func (w *TextField) Configure(label, value string, o rasm.Opt, onChange func(string)) {
-	if w.caption.Parent() == nil {
-		w.caption.InitCaption(&w.children)
+	if w.Widget() != nil {
+		return
 	}
 
-	o.Apply(w.Widget())
-
-	if label != "" {
-		w.SetLabel(label)
-	}
-
-	w.SetTextValue(value)
-
-	if onChange != nil {
-		rasm.On(w.Widget(), rasm.Handlers{Change: func(rasm.Widget) { onChange(w.Text) }})
-	}
+	rasm.InitBase(owner)
+	w.caption.Decorate()
+	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
+		if w.OnChange != nil {
+			w.OnChange(w.Text)
+		}
+	}})
 }
 
 // Arrange fits the caption to its field.
@@ -126,7 +115,7 @@ func (w *TextField) SetValueString(s string) {
 		return
 	}
 
-	w.recordUndo(s, rasm.UndoText)
+	rasm.RecordUndo(w, rasm.UndoText)
 
 	w.Text = s
 	if w.Edit != nil {
@@ -135,6 +124,22 @@ func (w *TextField) SetValueString(s string) {
 
 	w.Stale()
 	rasm.Changed(w)
+}
+
+// WithChangeDispatch remembers the notified text through BeforeChange and event delivery.
+func (w *TextField) WithChangeDispatch(send func(*rasm.Base)) {
+	previous, active := w.dispatched, w.changing
+
+	w.dispatched, w.changing = w.Text, true
+
+	defer func() { w.dispatched, w.changing = previous, active }()
+
+	send(&w.Base)
+}
+
+// Changing reports whether the current text is being dispatched.
+func (w *TextField) Changing() bool {
+	return w.changing && w.dispatched == w.Text
 }
 
 // ToText returns the unmasked value.
@@ -437,7 +442,7 @@ func (w *TextField) TouchOverlay() rasm.Widget {
 		return nil
 	}
 
-	return selectionhandles.New(w)
+	return rasm.Init(&selectionhandles.SelectionHandles{Owner: w})
 }
 
 // WidgetInfo identifies a single-line input with drag selection.
@@ -497,17 +502,9 @@ func (w *TextField) SetLive(on bool) {
 	w.UpdateStyle(&w.Live, on, false)
 }
 
-func (w *TextField) recordUndo(s string, kind int) {
-	if w.RecordUndo != nil {
-		w.RecordUndo(w.Text, s)
-	} else {
-		rasm.RecordUndo(w, kind)
-	}
-}
-
 func (w *TextField) commit(s string, kind int) {
 	if w.Text != s {
-		w.recordUndo(s, kind)
+		rasm.RecordUndo(w, kind)
 
 		w.Text = s
 		rasm.Changed(w)

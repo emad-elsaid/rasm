@@ -46,29 +46,50 @@ func main() {
 	run(activity, log)
 }
 
-func run(activity *android.Activity, log func(string, ...any)) {
+func counter(log func(string, ...any)) (value *text.Text, add, reset *button.Button) {
 	total := 0
-	title := text.New("Rasm   /   Android", text.Opt{Bold: true, Align: rasm.AlignCenter})
-	value := text.New("Taps: 0", text.Opt{Align: rasm.AlignCenter})
-	add := button.New("Tap me", button.Opt{OnClick: func() {
-		total++
-		value.SetText(fmt.Sprintf("Taps: %d", total))
-		log("tap %d", total)
-	}})
+
+	value = rasm.Init(&text.Text{Text: "Taps: 0", Align: rasm.AlignCenter})
+	add = rasm.Init(&button.Button{
+		Caption: text.Text{Text: "Tap me"},
+		OnClick: func() {
+			total++
+			value.SetText(fmt.Sprintf("Taps: %d", total))
+			log("tap %d", total)
+		},
+	})
 	add.SetActiveDefault(true)
 
-	reset := button.New("Reset", button.Opt{OnClick: func() {
-		total = 0
+	reset = rasm.Init(&button.Button{
+		Caption: text.Text{Text: "Reset"},
+		OnClick: func() {
+			total = 0
 
-		value.SetText("Taps: 0")
-		log("reset")
-	}})
-	level := slider.New("Level", 0.4, slider.Opt{OnChange: func(v float64) {
-		log("level %.3f", v)
-	}})
-	field := textfield.New("", "", textfield.Opt{Placeholder: "Type here", Live: true, OnChange: func(s string) {
-		log("length %d", len(s))
-	}})
+			value.SetText("Taps: 0")
+			log("reset")
+		},
+	})
+
+	return value, add, reset
+}
+
+func run(activity *android.Activity, log func(string, ...any)) {
+	title := rasm.Init(&text.Text{Text: "Rasm   /   Android", Bold: true, Align: rasm.AlignCenter})
+	value, add, reset := counter(log)
+	level := rasm.Init(&slider.Slider{
+		Label: "Level",
+		Value: 0.4,
+		OnChange: func(v float64) {
+			log("level %.3f", v)
+		},
+	})
+	field := rasm.Init(&textfield.TextField{
+		Placeholder: "Type here",
+		Live:        true,
+		OnChange: func(s string) {
+			log("length %d", len(s))
+		},
+	})
 
 	pad, gap := 80, 48
 	application := app.New()
@@ -83,7 +104,11 @@ func run(activity *android.Activity, log func(string, ...any)) {
 		"Rasm",
 		[2]int{},
 		app.Opts{},
-		column.New(column.Opt{Padding: pad, Spacing: &gap}, title, value, add, reset, level, field),
+		rasm.Init(&column.Column{
+			Padding: pad,
+			Spacing: gap,
+			Content: []rasm.Widget{title, value, add, reset, level, field},
+		}),
 	)
 
 	var logged bool

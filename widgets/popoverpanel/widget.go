@@ -13,32 +13,33 @@ import (
 type PopoverPanel struct {
 	rasm.Base
 	rasm.Container
-	owner *rasm.Base
-	body  *rasm.Base
+	Owner *rasm.Base
+	Body  *rasm.Base
 	place rasm.PopupPlacement
 }
 
-// New prepares a popup that borrows a child of owner only while open.
-func New(owner *rasm.Base, body *rasm.Base) *PopoverPanel {
-	p := &PopoverPanel{owner: owner, body: body}
-	rasm.InitBase(p, p.Component())
-	p.place.Reset()
+// Init binds the popoverpanel at its final address.
+func (n *PopoverPanel) Init() {
+	if n.Widget() != nil {
+		return
+	}
 
-	return p
+	rasm.InitBase(n, n.Component())
+	n.place.Reset()
 }
 
 // BorrowedBody selects the body only for its intended anchor.
 func (n *PopoverPanel) BorrowedBody(anchor *rasm.Base) *rasm.Base {
-	if anchor != n.owner {
+	if anchor != n.Owner {
 		return nil
 	}
 
-	return n.body
+	return n.Body
 }
 
-// Accept lets a standalone preview mount its detached body.
+// Accept reserves the panel's only child slot for its body.
 func (n *PopoverPanel) Accept(child *rasm.Base) bool {
-	return n.owner == nil && child == n.body && child.Parent() == nil && n.ChildCount() == 0
+	return n.Owner == nil && child == n.Body && child.Parent() == nil && n.ChildCount() == 0
 }
 
 // WidgetInfo identifies a popup dialog with a borrowed body.
@@ -60,8 +61,8 @@ func (n *PopoverPanel) Placement() *rasm.PopupPlacement {
 func (n *PopoverPanel) Measure(rd *rasm.Renderer) (width, height float32) {
 	var bw, bh float32
 
-	if n.body != nil && n.body.Parent() == &n.Base {
-		bw, bh = rasm.Natural(n.body, rd)
+	if n.Body != nil && n.Body.Parent() == &n.Base {
+		bw, bh = rasm.Natural(n.Body, rd)
 	}
 
 	p := rd.LayoutPad()
@@ -73,16 +74,16 @@ func (n *PopoverPanel) Measure(rd *rasm.Renderer) (width, height float32) {
 func (n *PopoverPanel) Arrange(rd *rasm.Renderer) {
 	p := rd.LayoutPad()
 
-	if n.body != nil && n.body.Parent() == &n.Base {
+	if n.Body != nil && n.Body.Parent() == &n.Base {
 		r := n.LayoutRect
-		rasm.Arrange(n.body, r.Xmin+p, r.Ymin+p, r.W()-2*p, r.H()-2*p, rd)
+		rasm.Arrange(n.Body, r.Xmin+p, r.Ymin+p, r.W()-2*p, r.H()-2*p, rd)
 	}
 }
 
 // Hit targets the body first and falls back to the popup itself.
 func (n *PopoverPanel) Hit(x, y int) *rasm.Base {
-	if n.body != nil && n.body.Parent() == &n.Base {
-		if f := rasm.Hit(n.body, x, y); f != nil {
+	if n.Body != nil && n.Body.Parent() == &n.Base {
+		if f := rasm.Hit(n.Body, x, y); f != nil {
 			return f
 		}
 	}

@@ -3,6 +3,7 @@
 package tabs
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -11,15 +12,40 @@ import (
 )
 
 func BenchmarkWidget(b *testing.B) {
+	for _, size := range []int{1024, 4096, 8192} {
+		b.Run("append reserved/"+strconv.Itoa(size), func(b *testing.B) {
+			pages := make([]Tab, size)
+			titles := make([]string, 2*size)
+			extra := make([]*text.Text, size)
+
+			for b.Loop() {
+				b.StopTimer()
+
+				n := rasm.Init(&Tabs{Tabs: pages})
+				n.SetItems(titles)
+
+				for i := range extra {
+					extra[i] = rasm.Init(&text.Text{})
+				}
+
+				b.StartTimer()
+
+				for _, page := range extra {
+					n.Add(page)
+				}
+			}
+		})
+	}
+
 	b.Run("reserved titles", func(b *testing.B) {
 		titles := make([]string, 2048)
 
 		for b.Loop() {
-			n := New(nil, Opt{})
+			n := rasm.Init(&Tabs{})
 			n.SetItems(titles)
 
 			for range titles {
-				n.Add(text.New("", text.Opt{}))
+				n.Add(rasm.Init(&text.Text{}))
 			}
 
 			n.Pages()
@@ -27,6 +53,6 @@ func BenchmarkWidget(b *testing.B) {
 	})
 
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New([]Tab{{Title: "Scene", Page: text.New("Scene", text.Opt{})}}, Opt{})
+		return rasm.Init(&Tabs{Tabs: []Tab{{Title: "Scene", Page: rasm.Init(&text.Text{Text: "Scene"})}}})
 	})
 }

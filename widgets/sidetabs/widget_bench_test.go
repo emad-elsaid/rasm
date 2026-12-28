@@ -13,7 +13,7 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New([]SideTab{{Title: "Scene", Page: text.New("Scene", text.Opt{})}}, Opt{})
+		return rasm.Init(&Sidetabs{Tabs: []SideTab{{Title: "Scene", Page: rasm.Init(&text.Text{Text: "Scene"})}}})
 	})
 }
 
@@ -29,12 +29,12 @@ func BenchmarkSidetabs_SyncButtons(b *testing.B) {
 			{"last-to-first", size - 1, 0},
 		} {
 			b.Run(fmt.Sprintf("%s/%d", tc.name, size), func(b *testing.B) {
-				n := New(make([]SideTab, size), Opt{})
+				n := rasm.Init(&Sidetabs{Tabs: make([]SideTab, size)})
 
 				var page rasm.Widget
 
 				if tc.from < 0 {
-					page = text.New("new", text.Opt{})
+					page = rasm.Init(&text.Text{Text: "new"})
 				} else {
 					page = n.Pages()[tc.from]
 				}

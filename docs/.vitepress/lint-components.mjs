@@ -26,7 +26,7 @@ function checkExamples(path, pkg) {
   if (pkg === 'viewport' && /^<ExamplePlayer name="viewport" \/>$/m.test(page)) {
     examples.push(read('../cmd/viewport/main.go'))
   }
-  const usage = new RegExp(`\\b${pkg}\\.\\w+\\(`)
+  const usage = new RegExp(`\\b${pkg}\\.\\w+(?:\\[[^\\n]+?\\])?\\s*[({]`)
   if (!examples.some(code => usage.test(code))) errors.push(`${path}: add a live example using ${pkg}`)
   if (new Set(examples).size !== examples.length) errors.push(`${path}: duplicate examples`)
 }

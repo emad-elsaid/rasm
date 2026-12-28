@@ -19,7 +19,7 @@ func Text(s string) rasm.Widget {
 		return nil
 	}
 
-	line := text.New(s, text.Opt{Wrap: true})
+	line := rasm.Init(&text.Text{Text: s, Wrap: true})
 
 	line.ParagraphStyle = paragraphStyle
 
@@ -40,17 +40,18 @@ func paragraphStyle(rd *rasm.Renderer, index int) ([4]uint8, float32) {
 
 // Support lends a detached widget to a passive hover layer.
 type Support struct {
-	content *rasm.Base
+	Tooltip rasm.Widget
 	active  *Tooltip
 }
 
 // TooltipText returns the readable text of the configured hint.
 func (s *Support) TooltipText() string {
-	if !available(s.content) {
+	n := rasm.InitWidget(s.Tooltip)
+	if !available(n) {
 		return ""
 	}
 
-	return description(s.content)
+	return description(n)
 }
 
 // AccessibleDescription supplies a description or a fallback name.
@@ -67,14 +68,14 @@ func (s *Support) SetTooltip(content rasm.Widget) {
 		return
 	}
 
-	s.content = next
+	s.Tooltip = content
 
 	if w == nil {
 		return
 	}
 
 	if next == nil {
-		w.Ctx().DismissHover()
+		w.dismiss()
 
 		return
 	}
@@ -86,8 +87,9 @@ func (s *Support) SetTooltip(content rasm.Widget) {
 
 // HasHoverOverlay reports whether the hint is detached or already on this control.
 func (s *Support) HasHoverOverlay() bool {
-	return s.content != nil &&
-		(s.content.Parent() == nil && s.content.Ctx() == nil || s.active != nil && s.content.Parent() == &s.active.Base)
+	n := rasm.BaseOf(s.Tooltip)
+
+	return n != nil && (n.Parent() == nil && n.Ctx() == nil || s.active != nil && n.Parent() == &s.active.Base)
 }
 
 // HoverOverlay starts the delay unless the host requests immediate display.
@@ -97,7 +99,7 @@ func (s *Support) HoverOverlay(owner *rasm.Base, immediate bool) rasm.HoverLayer
 		return nil
 	}
 
-	w := New(nil)
+	w := rasm.Init(&Tooltip{})
 
 	w.source = s
 
@@ -205,23 +207,29 @@ func Visible(ctx *rasm.Context) bool {
 
 // Tooltip surrounds a single content widget with a passive hint surface.
 type Tooltip struct {
+	Content rasm.Widget
 	rasm.Base
-	children rasm.Container
+	children rasm.ChildList
 	source   *Support
 	timer    rasm.Timer
 	borrowed *rasm.Base
 	retained bool
 }
 
-// New creates a standalone preview that owns its content.
-func New(content rasm.Widget) *Tooltip {
-	w := &Tooltip{}
-	rasm.InitBase(w, w.children.Component())
+// Init binds the tooltip at its final address.
+func (w *Tooltip) Init() {
+	if w.Widget() != nil {
+		return
+	}
+
+	rasm.InitBase(w, &w.children)
 
 	w.Reach = 12
-	w.children.Add(content)
+	if w.Content != nil {
+		w.children.Add(w.Content)
 
-	return w
+		w.Content = nil
+	}
 }
 
 // WidgetInfo identifies the passive hint.
@@ -235,7 +243,7 @@ func (w *Tooltip) Destroy() {
 		w.timer.Stop()
 	}
 
-	if w.source != nil {
+	if w.source != nil && w.source.active == w {
 		w.source.active = nil
 	}
 
@@ -310,6 +318,12 @@ func (w *Tooltip) PlaceHover(rd *rasm.Renderer) {
 		return
 	}
 
+	if !w.borrow() {
+		w.dismiss()
+
+		return
+	}
+
 	old := rasm.NodeRect(w)
 
 	if w.borrowed.W > 0 && !ctx.Reflowing() {
@@ -338,22 +352,28 @@ func (w *Tooltip) PlaceHover(rd *rasm.Renderer) {
 }
 
 func (w *Tooltip) release() {
-	if w.borrowed != nil {
-		w.children.Remove(w.borrowed)
-
-		w.borrowed.Retained = w.retained
+	if child := w.borrowed; child != nil {
 		w.borrowed = nil
+		child.Retained = w.retained
+		w.children.Remove(child)
 	}
 }
 
 func (w *Tooltip) borrow() bool {
-	child := w.source.content
-	if child == w.borrowed && child != nil && child.Parent() == &w.Base {
-		return true
+	// Removing a hint can install another one during cleanup.
+	for w.borrowed != nil {
+		if w.borrowed == rasm.BaseOf(w.source.Tooltip) && w.borrowed.Parent() == &w.Base {
+			return true
+		}
+
+		w.release()
 	}
 
-	w.release()
+	if w.source == nil {
+		return false
+	}
 
+	child := rasm.InitWidget(w.source.Tooltip)
 	if child == nil || child.Parent() != nil || child.Ctx() != nil || !w.children.Add(child) {
 		return false
 	}
@@ -361,7 +381,15 @@ func (w *Tooltip) borrow() bool {
 	w.borrowed, w.retained = child, child.Retained
 	child.Retained = true
 
+	w.Invalidate()
+
 	return true
+}
+
+func (w *Tooltip) dismiss() {
+	if ctx := w.Ctx(); ctx != nil && ctx.HoverLayer() == &w.Base {
+		ctx.DismissHover()
+	}
 }
 
 func (w *Tooltip) show() {
@@ -371,7 +399,7 @@ func (w *Tooltip) show() {
 	}
 
 	if ctx.Grab != nil || ctx.HoverTarget() != w.Parent() || !w.borrow() {
-		ctx.DismissHover()
+		w.dismiss()
 
 		return
 	}

@@ -16,6 +16,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 	"github.com/stretchr/testify/require"
 )
@@ -23,8 +24,8 @@ import (
 func attachTarget(t *testing.T, click func()) (*Inspector, *button.Button, *gpu.Raster) {
 	t.Helper()
 
-	b := button.New("Pick", button.Opt{OnClick: click})
-	ctx := coretest.Bind(column.New(column.Opt{}, b))
+	b := rasm.Init(&button.Button{Caption: text.Text{Text: "Pick"}, OnClick: click})
+	ctx := coretest.Bind(rasm.Init(&column.Column{Content: []rasm.Widget{b}}))
 	t.Cleanup(ctx.Free)
 	ctx.SetAnimationClock(func() time.Time { return time.Time{} })
 
@@ -107,7 +108,7 @@ func TestAttach(t *testing.T) {
 		i, b, _ := attachTarget(t, nil)
 		ctx := i.ctx
 
-		pop := button.New("Menu", button.Opt{})
+		pop := rasm.Init(&button.Button{Caption: text.Text{Text: "Menu"}})
 		ctx.Popups.Open(pop, b, nil)
 
 		defer ctx.Popups.CloseAll()
@@ -432,7 +433,7 @@ func TestAttach(t *testing.T) {
 		require.True(t, sameSelection)
 	})
 	t.Run("accessibility selection follows a scrolling row", func(t *testing.T) {
-		w := list.New([]string{"A", "B", "B", "D", "E", "F", "G", "H"}, 0, list.Opt{})
+		w := rasm.Init(&list.List{Items: []string{"A", "B", "B", "D", "E", "F", "G", "H"}})
 		s := coretest.New(w, 320, 80)
 
 		defer s.Close()

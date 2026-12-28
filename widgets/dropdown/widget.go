@@ -16,7 +16,6 @@ import (
 // Dropdown shows the current choice and opens a menu of alternatives.
 type Dropdown struct {
 	rasm.Base
-	children rasm.Container
 	tooltip.Support
 	caption text.Text
 	menu.Choice
@@ -25,20 +24,29 @@ type Dropdown struct {
 	history      menu.RecentSearches
 }
 
-// New creates an enum menu button; value is the selected item text.
-func New(label string, items []string, value string, opt Opt) *Dropdown {
-	n := &Dropdown{}
-	rasm.InitBase(n, &n.Choice, n.children.Component())
-
-	n.caption.InitCaption(&n.children)
-	n.SetTooltip(opt.Tooltip)
-	n.Configure(label, items, value, menu.ChoiceOpts{Opt: opt.Opt, Icons: opt.Icons, OnChange: opt.OnChange})
-
-	if opt.IconOnly {
-		n.SetIconOnly(true)
+// Init binds the dropdown at its final address.
+func (n *Dropdown) Init() {
+	if n.Widget() != nil {
+		return
 	}
 
-	return n
+	rasm.InitBase(n, &n.Choice)
+	n.caption.Decorate()
+	n.Configure()
+}
+
+// ChildCount reports the number of inline controls.
+func (*Dropdown) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (n *Dropdown) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &n.caption
+	}
+
+	return nil
 }
 
 // WidgetInfo identifies an interactive combo box that owns a popup.
@@ -60,7 +68,7 @@ func (n *Dropdown) Activate() {
 		title, current = "", ""
 	}
 
-	n.OpenChoices(menu.Opt{Title: title, Current: current, History: &n.history})
+	n.OpenChoices(&menu.Menu{Title: title, Current: current, History: &n.history})
 }
 
 // Press toggles the choice menu.

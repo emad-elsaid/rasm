@@ -38,7 +38,7 @@ func main() {
 
 	flag.Parse()
 
-	root := column.New(column.Opt{})
+	root := rasm.Init(&column.Column{})
 	ctx := rasm.NewContext(root)
 
 	ctx.SetAnimations(false)
@@ -90,8 +90,8 @@ func main() {
 }
 
 func buildMenuBar(root *column.Column) *menubutton.Menubutton {
-	bar := menubar.New(menubar.Opt{})
-	file := menubutton.New("File", nil, menubutton.Opt{})
+	bar := rasm.Init(&menubar.Menubar{})
+	file := rasm.Init(&menubutton.Menubutton{Text: "File"})
 
 	file.SetTooltip(tooltip.Text("Open the File menu\nCtrl+O"))
 	file.SetMenuItems([]menu.Item{
@@ -99,7 +99,7 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 		{Text: "Open...", Shortcut: "Ctrl+O"},
 	})
 
-	edit := menubutton.New("Edit", nil, menubutton.Opt{})
+	edit := rasm.Init(&menubutton.Menubutton{Text: "Edit"})
 
 	edit.SetMenuItems([]menu.Item{{Text: "Undo", Shortcut: "Ctrl+Z"}})
 	bar.Add(file)
@@ -107,36 +107,40 @@ func buildMenuBar(root *column.Column) *menubutton.Menubutton {
 	root.Add(bar)
 
 	// blank space so the tooltip sits above the panel title
-	spacer := separator.New(separator.Opt{})
+	spacer := rasm.Init(&separator.Separator{})
 
 	spacer.Factor = 3.5
 	root.Add(spacer)
 
-	section := panel.New("Menus and tooltips", panel.Opt{})
+	section := rasm.Init(&panel.Panel{Title: "Menus and tooltips"})
 
-	body := section.Body
-	body.Add(text.New("The File menu is opened programmatically; Auto Save is the current item,", text.Opt{}))
-	body.Add(text.New("Up highlights Open... while the pointer stays over File.", text.Opt{}))
-	body.Add(text.New("A pie menu replaces the view for the second capture.", text.Opt{}))
+	body := &section.Body
+	body.Add(rasm.Init(&text.Text{Text: "The File menu is opened programmatically; Auto Save is the current item,"}))
+	body.Add(rasm.Init(&text.Text{Text: "Up highlights Open... while the pointer stays over File."}))
+	body.Add(rasm.Init(&text.Text{Text: "A pie menu replaces the view for the second capture."}))
 	root.Add(section)
 
 	return file
 }
 
 func showMenu(ctx *rasm.Context, file *rasm.Base, win rasm.HostWindow) (*menu.Menu, image.Rectangle, uint32) {
-	menuWidget := menu.New([]rasm.MenuItem{
-		{Text: "New", Icon: icons.Plus(), Shortcut: "Ctrl+N", Checked: -1, Enabled: 1},
-		{Text: "Open...", Icon: icons.FileFolder(), Shortcut: "Ctrl+O", Checked: -1, Enabled: 1},
-		{Text: "-"},
-		{Text: "Auto Save", Checked: 1, Enabled: 1},
-		{Text: "Locked", Checked: 0, Enabled: 0},
-		{Text: "-"},
-		{Text: "Export", Checked: -1, Enabled: 1, Sub: []rasm.MenuItem{
-			{Text: "glTF", Checked: -1, Enabled: 1},
-			{Text: "OBJ", Checked: -1, Enabled: 1},
-		}},
-		{Text: "Quit", Shortcut: "Ctrl+Q", Checked: -1, Enabled: 1},
-	}, menu.Opt{Title: "File", Current: "Auto Save"})
+	menuWidget := rasm.Init(&menu.Menu{
+		Items: []rasm.MenuItem{
+			{Text: "New", Icon: icons.Plus(), Shortcut: "Ctrl+N", Checked: -1, Enabled: 1},
+			{Text: "Open...", Icon: icons.FileFolder(), Shortcut: "Ctrl+O", Checked: -1, Enabled: 1},
+			{Text: "-"},
+			{Text: "Auto Save", Checked: 1, Enabled: 1},
+			{Text: "Locked", Checked: 0, Enabled: 0},
+			{Text: "-"},
+			{Text: "Export", Checked: -1, Enabled: 1, Sub: []rasm.MenuItem{
+				{Text: "glTF", Checked: -1, Enabled: 1},
+				{Text: "OBJ", Checked: -1, Enabled: 1},
+			}},
+			{Text: "Quit", Shortcut: "Ctrl+Q", Checked: -1, Enabled: 1},
+		},
+		Title:   "File",
+		Current: "Auto Save",
+	})
 
 	menuWidget.Placement().AtX, menuWidget.Placement().AtY = 300, 90
 
@@ -209,16 +213,20 @@ func checkPie(win rasm.HostWindow, ctx *rasm.Context) {
 	ctx.Popups.CloseAll()
 	ctx.Motion(W/2, H/2, 0)
 
-	pieWidget := pie.New(ctx, []rasm.MenuItem{
-		{Text: "Delete", Checked: -1, Enabled: 1},
-		{Text: "Duplicate", Checked: -1, Enabled: 1},
-		{Text: "Extrude", Checked: -1, Enabled: 1},
-		{Text: "Move", Checked: -1, Enabled: 1},
-		{Text: "Rotate", Checked: -1, Enabled: 1},
-		{Text: "Scale", Checked: -1, Enabled: 1},
-		{Text: "Snap", Checked: -1, Enabled: 1},
-		{Text: "Select", Checked: -1, Enabled: 1},
-	}, pie.Opt{Title: "Mesh"})
+	pieWidget := rasm.Init(&pie.Pie{
+		Context: ctx,
+		Items: []rasm.MenuItem{
+			{Text: "Delete", Checked: -1, Enabled: 1},
+			{Text: "Duplicate", Checked: -1, Enabled: 1},
+			{Text: "Extrude", Checked: -1, Enabled: 1},
+			{Text: "Move", Checked: -1, Enabled: 1},
+			{Text: "Rotate", Checked: -1, Enabled: 1},
+			{Text: "Scale", Checked: -1, Enabled: 1},
+			{Text: "Snap", Checked: -1, Enabled: 1},
+			{Text: "Select", Checked: -1, Enabled: 1},
+		},
+		Title: "Mesh",
+	})
 	ctx.Popups.Open(pieWidget, ctx.Root, nil)
 	ctx.AnimBegin(pieWidget)
 	ctx.Motion(W/2+60, H/2, 0) // the East sector and item

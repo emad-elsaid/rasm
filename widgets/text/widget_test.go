@@ -47,7 +47,7 @@ func TestText_Init(t *testing.T) {
 }
 
 func TestText_SetText(t *testing.T) {
-	w := New("hello", Opt{})
+	w := rasm.Init(&Text{Text: "hello"})
 	ctx := rasm.NewContext(w)
 
 	defer ctx.Free()
@@ -64,7 +64,7 @@ func TestText_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	t.Run("Unpadded", func(t *testing.T) {
-		w := New("Save", Opt{})
+		w := rasm.Init(&Text{Text: "Save"})
 		width, height := rasm.Natural(w, rd)
 		require.InDelta(t, rd.TextWidth("Save", false), width, 0)
 		require.InDelta(t, rd.LineHeight(), height, 0)
@@ -74,7 +74,7 @@ func TestText_Measure(t *testing.T) {
 	})
 
 	t.Run("Font scale applies once", func(t *testing.T) {
-		w := New("One\nTwo", Opt{})
+		w := rasm.Init(&Text{Text: "One\nTwo"})
 		w.SetFontScale(2)
 
 		_, height := rasm.Natural(w, rd)
@@ -85,7 +85,7 @@ func TestText_Measure(t *testing.T) {
 	})
 
 	t.Run("Explicit lines", func(t *testing.T) {
-		w := New("i\nWidest\n", Opt{Bold: true})
+		w := rasm.Init(&Text{Text: "i\nWidest\n", Bold: true})
 
 		w.Inset = 3.5
 
@@ -99,7 +99,7 @@ func TestText_Measure(t *testing.T) {
 
 	for _, bold := range []bool{false, true} {
 		t.Run(fmt.Sprintf("Wrap/bold=%v", bold), func(t *testing.T) {
-			w := New("Word wrap", Opt{Wrap: true, Bold: bold})
+			w := rasm.Init(&Text{Text: "Word wrap", Wrap: true, Bold: bold})
 
 			w.Inset = 5
 
@@ -120,10 +120,34 @@ func TestText_Measure(t *testing.T) {
 	}
 }
 
+func TestText_Arrange(t *testing.T) {
+	title := rasm.Init(&Text{Text: "Search results for the current project and its dependencies", Wrap: true})
+	sidebar := rasm.Init(&column.Column{Content: []rasm.Widget{title}})
+	s := coretest.New(sidebar, 200, 200)
+
+	defer s.Close()
+
+	s.Frame()
+
+	height := title.H
+
+	title.Wrap, sidebar.Padding = false, 50
+	sidebar.Redraw()
+	s.Frame()
+	require.Equal(t, 100, title.W)
+	require.Less(t, title.H, height)
+
+	title.Wrap, sidebar.Padding = true, 0
+	sidebar.Redraw()
+	s.Frame()
+	require.Equal(t, 200, title.W)
+	require.Equal(t, height, title.H)
+}
+
 func TestText_Draw(t *testing.T) {
 	t.Run("discarded spaces do not consume continuation width", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		w := New("Delete the file", Opt{Wrap: true})
+		w := rasm.Init(&Text{Text: "Delete the file", Wrap: true})
 		rasm.Arrange(w, 0, 0, 35, 100, rd)
 
 		_, h := rasm.Natural(w, rd)
@@ -131,8 +155,8 @@ func TestText_Draw(t *testing.T) {
 	})
 
 	t.Run("wrapping follows the attached metric source after configure", func(t *testing.T) {
-		w := New(strings.Repeat("i", 30), Opt{Wrap: true, Bold: true})
-		ctx := rasm.NewContext(column.New(column.Opt{}, w))
+		w := rasm.Init(&Text{Text: strings.Repeat("i", 30), Wrap: true, Bold: true})
+		ctx := rasm.NewContext(rasm.Init(&column.Column{Content: []rasm.Widget{w}}))
 
 		defer ctx.Free()
 
@@ -170,7 +194,7 @@ func TestText_Draw(t *testing.T) {
 
 		rd.Shadow = 0
 
-		w := New("iiiiWWWW", Opt{Wrap: true})
+		w := rasm.Init(&Text{Text: "iiiiWWWW", Wrap: true})
 		width := rd.TextWidth(w.Text, false)
 
 		var lines []string
@@ -197,7 +221,10 @@ func TestText_Draw(t *testing.T) {
 	})
 
 	t.Run("embedded lines use a filtered shadow", func(t *testing.T) {
-		w := New("Before \u202eone two three four five six seven eight nine ten\u202c after", Opt{Wrap: true})
+		w := rasm.Init(&Text{
+			Text: "Before \u202eone two three four five six seven eight nine ten\u202c after",
+			Wrap: true,
+		})
 		ctx := rasm.NewContext(w)
 
 		defer ctx.Free()
@@ -231,7 +258,10 @@ func TestText_Draw(t *testing.T) {
 
 		rd.Shadow = 0
 
-		w := New("Before \u202eone two three four five six seven eight nine ten\u202c after", Opt{Wrap: true})
+		w := rasm.Init(&Text{
+			Text: "Before \u202eone two three four five six seven eight nine ten\u202c after",
+			Wrap: true,
+		})
 
 		w.Underline = strings.Index(w.Text, "three")
 		w.UnderlineEnd = w.Underline + 1
@@ -259,7 +289,7 @@ func TestText_Draw(t *testing.T) {
 
 	t.Run("Fractional inset fits at natural width", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		w := New("Save document", Opt{})
+		w := rasm.Init(&Text{Text: "Save document"})
 
 		w.Inset = 3.1
 
@@ -275,7 +305,7 @@ func TestText_Draw(t *testing.T) {
 	})
 
 	t.Run("Clipped", func(t *testing.T) {
-		w := New("abcdefghijklmno", Opt{})
+		w := rasm.Init(&Text{Text: "abcdefghijklmno"})
 		s := coretest.New(w, 300, 100)
 
 		defer s.Close()
@@ -295,7 +325,7 @@ func TestText_Draw(t *testing.T) {
 
 	t.Run("No implicit inset", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		w := New("Save", Opt{})
+		w := rasm.Init(&Text{Text: "Save"})
 		rasm.Arrange(w, 0, 0, 80, 24, rd)
 
 		frame := coretest.Frame(rd, 80, 24)
@@ -311,7 +341,7 @@ func TestText_Draw(t *testing.T) {
 
 		rd.TextDirection = gpu.FontLTR
 
-		w := New("First\nNext", Opt{Wrap: true, Align: rasm.AlignStart})
+		w := rasm.Init(&Text{Text: "First\nNext", Wrap: true, Align: rasm.AlignStart})
 
 		w.Direction = gpu.FontRTL
 		w.ParagraphStyle = func(rd *rasm.Renderer, index int) ([4]uint8, float32) {
@@ -350,7 +380,7 @@ func TestText_Draw(t *testing.T) {
 	t.Run("Icon only", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		r := coretest.Frame(rd, 40, 20)
-		n := New("", Opt{Icon: icons.Checkmark()})
+		n := rasm.Init(&Text{Icon: icons.Checkmark()})
 		rasm.Arrange(n, 0, 0, 40, 20, rd)
 		n.Draw(rd)
 
@@ -367,7 +397,7 @@ func TestText_PaintRotated(t *testing.T) {
 		var first *rotEntry
 
 		for range 2 {
-			n := New("", Opt{})
+			n := rasm.Init(&Text{})
 			ctx := rasm.NewContextWithResources(n, nil, &owner)
 			coretest.Frame(ctx.RD, 120, 200)
 			n.PaintRotated(ctx.RD, 20, 10, "Item", [4]uint8{255, 255, 255, 255})
@@ -390,7 +420,7 @@ func TestText_PaintRotated(t *testing.T) {
 	rd := rasm.NewRenderer()
 	r := coretest.Frame(rd, 120, 200)
 	// a bare draw of the rotated text helper: some white ink lands
-	New("", Opt{}).PaintRotated(rd, 20, 10, "Item", [4]uint8{255, 255, 255, 255})
+	rasm.Init(&Text{}).PaintRotated(rd, 20, 10, "Item", [4]uint8{255, 255, 255, 255})
 
 	var lit int
 
@@ -408,7 +438,7 @@ func TestText_PaintRotated(t *testing.T) {
 	)
 
 	for g := range bars {
-		bars[g] = New("", Opt{})
+		bars[g] = rasm.Init(&Text{})
 
 		ctx := rasm.NewContext(bars[g])
 		t.Cleanup(ctx.Free)
@@ -492,7 +522,7 @@ func TestText_UnderlineText(t *testing.T) {
 	r := gpu.NewRaster(80, 24)
 	rd := labelFrame(r)
 
-	line := New("File", Opt{})
+	line := rasm.Init(&Text{Text: "File"})
 	line.drawPadded(rd, image.Rect(0, 0, 80, 24), col, rd.Pad())
 
 	plain := painted(r)
@@ -523,7 +553,7 @@ func TestText_DrawPadded(t *testing.T) {
 		} {
 			r.Clear(0, 0, 200, 40)
 
-			caption := New(tc.s, Opt{Align: tc.align})
+			caption := rasm.Init(&Text{Text: tc.s, Align: tc.align})
 			caption.drawPadded(rd, rasm.Pixels(0, 0, 200, 40), rasm.DefaultTheme().Text, rd.Pad())
 
 			count := 0
@@ -544,7 +574,7 @@ func TestText_DrawPadded(t *testing.T) {
 		rd := labelFrame(gpu.NewRaster(8192, 60))
 
 		line := strings.Repeat("i", 510) + "éXYZ"
-		caption := New(line+"\ni", Opt{})
+		caption := rasm.Init(&Text{Text: line + "\ni"})
 		got := caption.drawPadded(rd, rasm.Pixels(0, 0, 8192, 60), rasm.DefaultTheme().Text, rd.Pad())
 		require.InDelta(t, rd.TextWidth(line, false), got, 0)
 	})
@@ -556,7 +586,7 @@ func TestText_DrawPadded(t *testing.T) {
 		// wide text in a narrow rect: drawn, and narrower than the full text
 		full := "the quick brown fox jumps over the lazy dog"
 		rect := rasm.Pixels(0, 0, 80, 24)
-		caption := New(full, Opt{})
+		caption := rasm.Init(&Text{Text: full})
 		drawn := caption.drawPadded(rd, rect, rasm.DefaultTheme().Text, rd.Pad())
 		require.Less(t, drawn, rd.TextWidth(full, false))
 		require.Greater(t, drawn, float32(10))
@@ -566,7 +596,7 @@ func TestText_DrawPadded(t *testing.T) {
 		r := gpu.NewRaster(40, 20)
 		rd := labelFrame(r)
 
-		caption := New("some long text", Opt{})
+		caption := rasm.Init(&Text{Text: "some long text"})
 		w := caption.drawPadded(rd, rasm.Pixels(0, 0, 6, 20), rasm.DefaultTheme().Text, rd.Pad())
 		require.Greater(t, w, float32(0)) // at least the ellipsis
 	})

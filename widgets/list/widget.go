@@ -17,54 +17,45 @@ import (
 
 // List presents scrollable rows with optional selection marks.
 type List struct {
+	OnChange func(index int)
+	OnRename func(index int, name string)
 	rasm.Base
 	rows.Editable
 	Items       []string // Read-only while mounted; replace rows with SetItems.
 	NoUndo      bool
-	value       float64
+	Value       float64
 	Marks       []byte
 	sparseMarks map[int]bool
 }
 
-// New builds a scrollable, renameable list with value selected.
-func New(items []string, value int, o Opt) *List {
-	widget := &List{}
-
-	rows.BindEditable(&widget.Editable, widget, model{widget})
-
-	o.Apply(widget)
-
-	if o.Rows <= 0 {
-		o.Rows = 5
+// Init binds the list at its final address.
+func (w *List) Init() {
+	if w.Widget() != nil {
+		return
 	}
 
-	widget.SetRows(o.Rows)
-	widget.SetItems(items)
+	rows.BindEditable(&w.Editable, w, model{w})
 
-	if len(o.Icons) > 0 {
-		widget.SetIcons(o.Icons)
+	if w.Rows <= 0 {
+		w.Rows = 5
 	}
 
-	widget.SetValueSilent(float64(value))
-
-	if o.OnChange != nil || o.OnRename != nil {
-		cb, ren := o.OnChange, o.OnRename
-
-		rasm.On(widget, rasm.Handlers{
-			Change: func(rasm.Widget) {
-				if cb != nil {
-					cb(int(widget.value))
-				}
-			},
-			Rename: func(_ rasm.Widget, index int, text string) {
-				if ren != nil {
-					ren(index, text)
-				}
-			},
-		})
-	}
-
-	return widget
+	value := w.Value
+	w.SetItems(w.Items)
+	w.SetIcons(w.ItemIcons)
+	w.SetValueSilent(value)
+	rasm.On(w, rasm.Handlers{
+		Change: func(rasm.Widget) {
+			if w.OnChange != nil {
+				w.OnChange(int(w.Value))
+			}
+		},
+		Rename: func(_ rasm.Widget, index int, text string) {
+			if w.OnRename != nil {
+				w.OnRename(index, text)
+			}
+		},
+	})
 }
 
 // SetItems cancels any rename, replaces the labels and silently clamps the selected index.
@@ -78,7 +69,7 @@ func (w *List) SetItems(items []string) {
 	}
 
 	w.Items = slices.Clone(items)
-	w.value = w.selection(w.value)
+	w.Value = w.selection(w.Value)
 	w.Relayout()
 	w.Invalidate()
 }
@@ -94,25 +85,25 @@ func (w *List) ItemText(i int) string {
 
 // ScalarValue returns the active row index or -1 for no selection.
 func (w *List) ScalarValue() float64 {
-	return w.value
+	return w.Value
 }
 
 // SetValueSilent selects a row without notifying listeners.
 func (w *List) SetValueSilent(value float64) {
-	rasm.StoreScalar(&w.Base, &w.value, w.selection(value), false, w.NoUndo)
+	rasm.StoreScalar(&w.Base, &w.Value, w.selection(value), false, w.NoUndo)
 }
 
 // SetValue notifies listeners when the selected index changes.
 func (w *List) SetValue(value float64) {
-	rasm.StoreScalar(&w.Base, &w.value, w.selection(value), true, w.NoUndo)
+	rasm.StoreScalar(&w.Base, &w.Value, w.selection(value), true, w.NoUndo)
 }
 
 // ClearSelection silently removes the active row without changing multiple-selection marks.
 func (w *List) ClearSelection() {
 	w.Stale()
 
-	if w.value != -1 {
-		w.value = -1
+	if w.Value != -1 {
+		w.Value = -1
 		w.Invalidate()
 	}
 }
@@ -142,7 +133,7 @@ func Editing(w *List) bool {
 
 // ToText returns the label at the current value index.
 func (w *List) ToText() (string, bool) {
-	return w.ItemText(int(w.value)), true
+	return w.ItemText(int(w.Value)), true
 }
 
 // WidgetInfo exposes the rows as an interactive list box.
@@ -187,7 +178,7 @@ func (m model) Text(row int) string {
 }
 
 func (m model) Selected() int {
-	return int(m.List.value)
+	return int(m.List.Value)
 }
 
 func (m model) SelectRow(row int) {

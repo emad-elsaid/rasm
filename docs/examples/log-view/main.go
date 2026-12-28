@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/logview"
@@ -16,7 +17,7 @@ func main() {
 
 func buildLog() *column.Column {
 	// #region log-view
-	logs := logview.New(logview.Opt{Rows: 6})
+	logs := rasm.Init(&logview.LogView{Rows: 6})
 	logs.Append(
 		"Build started",
 		"Compiling widgets",
@@ -26,11 +27,8 @@ func buildLog() *column.Column {
 		"\x1b[32mBuild complete\x1b[0m",
 	)
 
-	filter := search.New("", search.Opt{
-		Placeholder: "Filter build log…",
-		OnChange:    logs.SetFilter,
-	})
-	view := column.New(column.Opt{}, filter, logs)
+	filter := rasm.Init(&search.Search{Placeholder: "Filter build log…", OnChange: logs.SetFilter})
+	view := rasm.Init(&column.Column{Content: []rasm.Widget{filter, logs}})
 	// #endregion log-view
 
 	return view

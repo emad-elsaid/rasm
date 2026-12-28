@@ -4,14 +4,19 @@ package virtuallist
 
 import (
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/disclosure"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -47,10 +52,121 @@ func rows(height func(int) int, measures *int) func(int) rasm.Widget {
 	}
 }
 
+type trackedRow struct {
+	testRow
+	inits          int
+	clear, destroy func()
+}
+
+func (r *trackedRow) Init() {
+	r.inits++
+
+	r.height = 25
+	rasm.InitBase(r)
+}
+
+func (r *trackedRow) ClearEdit() {
+	if r.clear != nil {
+		r.clear()
+	}
+}
+
+func (r *trackedRow) Destroy() {
+	if r.destroy != nil {
+		r.destroy()
+	}
+}
+
+func trackedList(follow bool) *VirtualList {
+	return rasm.Init(&VirtualList{
+		Count: 20,
+		Build: func(i int) rasm.Widget {
+			return &trackedRow{index: i, measures: new(int)}
+		},
+		Estimate:  25,
+		FollowEnd: follow,
+	})
+}
+
+func indices(v *VirtualList) []int {
+	result := make([]int, v.ChildCount())
+	for i := range result {
+		result[i] = rasm.As[*trackedRow](v.Child(i)).index
+	}
+
+	return result
+}
+
+func TestVirtualList_Init(t *testing.T) {
+	t.Run("empty viewport", func(t *testing.T) {
+		var v VirtualList
+
+		v.Init()
+
+		rd := rasm.NewRenderer()
+		_, h := v.Measure(rd)
+		require.InDelta(t, 8*rd.LayoutUnit(), h, 0)
+		rasm.Arrange(&v, 0, 0, 200, h, rd)
+		require.Zero(t, v.ChildCount())
+		require.Same(t, &v.Base, v.OwnerBase())
+
+		v.SetCount(1)
+		require.PanicsWithValue(t, "virtuallist: non-empty list requires Build", func() {
+			rasm.Arrange(&v, 0, 0, 200, h, rd)
+		})
+	})
+
+	t.Run("literal rows are ready before measurement", func(t *testing.T) {
+		measured := 0
+		v := VirtualList{Count: 20, FollowEnd: true, Build: func(i int) rasm.Widget {
+			row := &trackedRow{index: i, measures: &measured}
+			if i%2 == 0 {
+				row.Init()
+			}
+
+			return row
+		}}
+
+		s := coretest.New(&v, 200, 100)
+
+		defer s.Close()
+
+		require.Equal(t, 4, measured)
+		require.Equal(t, []int{16, 17, 18, 19}, indices(&v))
+
+		for _, first := range []int{5, 16} {
+			v.ScrollToItem(first)
+			v.Init()
+			s.Frame()
+			require.Equal(t, first, rasm.As[*trackedRow](v.Child(0)).index)
+
+			for child := range v.Children() {
+				require.Equal(t, 1, rasm.As[*trackedRow](child).inits)
+				require.Equal(t, 25, child.BaseWidget().H)
+			}
+		}
+	})
+}
+
 func TestVirtualList_Arrange(t *testing.T) {
+	t.Run("fills the space assigned by a column", func(t *testing.T) {
+		v := trackedList(false)
+		parent := &column.Column{Items: []flex.Item{flex.Portion(1)}, Content: []rasm.Widget{v}}
+		s := coretest.New(parent, 240, 200)
+
+		defer s.Close()
+
+		require.Equal(t, parent.LayoutRect, v.LayoutRect)
+		require.Equal(t, 8, v.ChildCount())
+		s.Resize(320, 250)
+		s.Frame()
+		require.Equal(t, parent.LayoutRect, v.LayoutRect)
+		require.Equal(t, 10, v.ChildCount())
+	})
+
 	t.Run("a literal row binds before measurement", func(t *testing.T) {
 		row := &text.Text{Text: "first"}
-		v := New(1, func(int) rasm.Widget { return row }, Opt{})
+		v := rasm.Init(&VirtualList{Count: 1, Build: func(int) rasm.Widget { return row }})
 		rd := rasm.NewRenderer()
 		rasm.Arrange(v, 0, 0, 200, 80, rd)
 		require.Same(t, row, v.Child(0))
@@ -58,26 +174,191 @@ func TestVirtualList_Arrange(t *testing.T) {
 		require.InDelta(t, rd.LineHeight(), row.LayoutRect.H(), 0)
 	})
 
-	t.Run("a borrowed row keeps its slot and popup bounds", func(t *testing.T) {
-		v := New(4, rows(func(int) int { return 20 }, new(int)), Opt{})
-		s := coretest.New(v, 300, 100)
+	for _, tc := range []struct {
+		name  string
+		bound bool
+	}{
+		{"wrapped column standalone", false},
+		{"wrapped column in a context", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			built := 0
+			content := strings.Repeat("wrapped text ", 30)
+			v := rasm.Init(&VirtualList{
+				Count: 100,
+				Build: func(int) rasm.Widget {
+					built++
+
+					return rasm.Init(
+						&column.Column{Content: []rasm.Widget{rasm.Init(&text.Text{Text: content, Wrap: true})}},
+					)
+				},
+			})
+
+			rd := rasm.NewRenderer()
+			layout := func() { rasm.Arrange(v, 0, 0, 200, 100, rd) }
+
+			if tc.bound {
+				s := coretest.New(v, 200, 100)
+
+				defer s.Close()
+
+				layout = func() { s.Frame() }
+			}
+
+			layout()
+			require.Equal(t, 1, built)
+			require.Equal(t, 1, v.ChildCount())
+			require.Greater(t, v.ChildBase(0).H, v.H)
+
+			v.ScrollToItem(50)
+			layout()
+			v.ScrollToItem(0)
+			layout()
+
+			require.Equal(t, 3, built)
+			require.Greater(t, v.ChildBase(0).H, v.H)
+			require.Equal(t, v.ChildBase(0).H, v.ChildBase(0).ChildBase(0).H)
+		})
+	}
+
+	for _, tc := range []struct {
+		name     string
+		estimate int
+		nested   bool
+	}{
+		{"configure on remount", 25, false},
+		{"configure with an exact estimate", 100, false},
+		{"configure within a row", 25, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var configured []int
+
+			build := rows(func(int) int { return 100 }, new(int))
+			v := rasm.Init(&VirtualList{
+				Count: 20,
+				Build: func(i int) rasm.Widget {
+					row := build(i)
+					rasm.On(row, rasm.Handlers{
+						Configure: func(rasm.Widget, int, int) { configured = append(configured, i) },
+					})
+
+					if tc.nested {
+						return rasm.Init(&column.Column{Content: []rasm.Widget{row}})
+					}
+
+					return row
+				},
+				Estimate: tc.estimate,
+			})
+			s := coretest.New(v, 200, 100)
+
+			defer s.Close()
+
+			s.Frame()
+			v.ScrollToItem(10)
+			s.Frame()
+			v.ScrollToItem(0)
+			s.Frame()
+			require.Equal(t, []int{0, 10, 0}, configured)
+		})
+	}
+
+	t.Run("shrinking the viewport during an upward scroll", func(t *testing.T) {
+		v := rasm.Init(
+			&VirtualList{Count: 100, Build: rows(func(int) int { return 20 }, new(int)), Estimate: 20},
+		)
+		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
 
+		v.ScrollToItem(10)
 		s.Frame()
+		require.Equal(t, 100, v.H)
+
+		s.ScrollPx(v.X+5, v.Y+5, 0, 80, 0)
+		v.SetCount(101)
+		s.Resize(200, 40)
+		s.Frame()
+		require.Equal(t, 40, v.H)
+		require.Equal(t, 6, rasm.As[*testRow](v.Child(0)).index)
+		require.Equal(t, 2, v.ChildCount())
+	})
+
+	t.Run("only the list can replace or release rows", func(t *testing.T) {
+		v := trackedList(false)
+		s := coretest.New(v, 200, 100)
+
+		defer s.Close()
+
+		row := v.ChildBase(1)
+		other := rasm.Init(&button.Button{Caption: text.Text{Text: "unrelated"}})
+		require.Nil(t, rasm.Replace(v, row, other))
+		require.Nil(t, other.ParentWidget())
+		require.Zero(t, rasm.Init(&column.Column{Content: []rasm.Widget{row}}).ChildCount())
+		row.Free()
+		require.Same(t, v, row.ParentWidget())
+		require.Same(t, row, v.ChildBase(1))
+		require.Equal(t, []int{0, 1, 2, 3}, indices(v))
+	})
+
+	t.Run("borrowed row keeps its slot and popup bounds until it scrolls out", func(t *testing.T) {
+		v := trackedList(false)
+		s := coretest.New(v, 320, 100)
+
+		defer s.Close()
 
 		row := v.ChildBase(0)
-		popup := popoverpanel.New(&v.Base, row)
-		s.Ctx.Popups.Open(popup, v, nil)
-		require.Same(t, popup, row.ParentWidget())
+		next := v.ChildBase(1).LayoutRect
+		panel := rasm.Init(&popoverpanel.PopoverPanel{Owner: &v.Base, Body: row})
+		s.Ctx.Popups.Open(panel, v, nil)
+		require.Same(t, panel, row.ParentWidget())
 
 		bounds := row.LayoutRect
 
-		v.Relayout()
 		s.Frame()
-		require.Same(t, row, v.ChildBase(0))
 		require.Equal(t, bounds, row.LayoutRect)
-		require.Equal(t, 20, v.ChildBase(1).Y)
+		require.Equal(t, next, v.ChildBase(1).LayoutRect)
+		require.Same(t, row, v.ChildBase(0))
+
+		v.ScrollToItem(10)
+		s.Frame()
+		require.Zero(t, s.Ctx.Popups.Len())
+		require.Nil(t, row.Parent())
+		require.Equal(t, []int{10, 11, 12, 13}, indices(v))
+	})
+
+	t.Run("overlap preserves the active edit in both directions", func(t *testing.T) {
+		v := rasm.Init(&VirtualList{
+			Count: 100,
+			Build: func(int) rasm.Widget {
+				return rasm.Init(&textfield.TextField{Text: "old"})
+			},
+		})
+		s := coretest.New(v, 200, 100)
+
+		defer s.Close()
+
+		field := rasm.As[*textfield.TextField](v.Child(2))
+		s.Ctx.FocusNode(field)
+		s.Key("x", "x", 0)
+
+		edit := field.ActiveEdit()
+		require.Equal(t, "x", edit.Text)
+
+		for _, first := range []int{2, 1, 0} {
+			v.ScrollToItem(first)
+			s.Frame()
+			require.Same(t, field, v.Child(2-first))
+			require.Same(t, &field.Base, s.Focus())
+			require.Same(t, edit, field.ActiveEdit())
+		}
+
+		v.ScrollToEnd()
+		s.Frame()
+		require.Nil(t, field.ParentWidget())
+		require.Nil(t, field.ActiveEdit())
+		require.Nil(t, s.Focus())
 	})
 
 	t.Run("fractional rows share edges and keep the bottom anchored", func(t *testing.T) {
@@ -85,9 +366,13 @@ func TestVirtualList_Arrange(t *testing.T) {
 
 		rd.ViewScale = 1.125
 
-		v := New(10, func(int) rasm.Widget {
-			return button.New("row", button.Opt{})
-		}, Opt{FollowEnd: true})
+		v := rasm.Init(&VirtualList{
+			Count: 10,
+			Build: func(int) rasm.Widget {
+				return rasm.Init(&button.Button{Caption: text.Text{Text: "row"}})
+			},
+			FollowEnd: true,
+		})
 		rasm.Arrange(v, 0.25, 0.5, 200, 80, rd)
 		require.Equal(t, 4, v.ChildCount())
 
@@ -102,9 +387,16 @@ func TestVirtualList_Arrange(t *testing.T) {
 	})
 
 	t.Run("expanded disclosure moves following rows", func(t *testing.T) {
-		v := New(10, func(int) rasm.Widget {
-			return disclosure.New("Heading", disclosure.Opt{Collapsed: true}, text.New("Details", text.Opt{}))
-		}, Opt{Height: 100})
+		v := rasm.Init(&VirtualList{
+			Count: 10,
+			Build: func(int) rasm.Widget {
+				return rasm.Init(&disclosure.Disclosure{
+					Title:     "Heading",
+					Collapsed: true,
+					Content:   []rasm.Widget{rasm.Init(&text.Text{Text: "Details"})},
+				})
+			},
+		})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -122,9 +414,12 @@ func TestVirtualList_Arrange(t *testing.T) {
 	})
 
 	t.Run("font size invalidates mounted and offscreen heights", func(t *testing.T) {
-		v := New(100, rows(func(int) int {
-			return 0
-		}, new(int)), Opt{Height: 100})
+		v := rasm.Init(&VirtualList{
+			Count: 100,
+			Build: rows(func(int) int {
+				return 0
+			}, new(int)),
+		})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -152,47 +447,372 @@ func TestVirtualList_Arrange(t *testing.T) {
 		{"underestimate", 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			var measured int
+			var built, measured int
 
-			v := New(1_000_000, rows(func(i int) int {
-				return 20 + i%2*10
-			}, &measured), Opt{Height: 100, Estimate: tc.estimate})
+			v := rasm.Init(&VirtualList{
+				Count: 1_000_000,
+				Build: rows(func(i int) int {
+					built++
+
+					return 20 + i%2*10
+				}, &measured),
+				Estimate: tc.estimate,
+			})
+			rd := rasm.NewRenderer()
+			_, h := v.Measure(rd)
+			require.InDelta(t, 8*rd.LayoutUnit(), h, 0)
+			require.Zero(t, built)
+			require.Zero(t, v.ChildCount())
+
 			s := coretest.New(v, 200, 100)
 
 			defer s.Close()
 
 			s.Frame()
 			require.Equal(t, 4, v.ChildCount())
+			require.Nil(t, v.Child(-1))
+			require.Nil(t, v.Child(4))
+			require.Equal(t, 4, built)
 			require.Equal(t, 4, measured)
 
-			second := v.ChildBase(1)
+			first, second := v.ChildBase(0), v.ChildBase(1)
 			require.Same(t, second, rasm.Hit(v, v.X+5, v.Y+21))
 			require.Same(t, &v.Base, rasm.Hit(v, v.X+v.W-1, v.Y+5))
 			require.Equal(t, 1, s.ScrollPx(v.X+5, v.Y+21, 0, -20, 0))
 			s.Frame()
+			require.Nil(t, first.Parent())
 			require.Same(t, second, v.ChildBase(0))
+			require.Equal(t, 5, built)
+			require.Equal(t, 5, measured)
 
 			v.ScrollToItem(900_000)
 			s.Frame()
 			require.Nil(t, second.Parent())
-			require.Equal(t, 900_000, rasm.As[*testRow](v.Child(0)).index)
+			require.Equal(t, 4, v.ChildCount())
+			require.Same(t, v.ChildBase(0), s.Ctx.HitAt(v.X+5, v.Y+5))
+
+			for i := range v.ChildCount() {
+				require.Equal(t, 900_000+i, rasm.As[*testRow](v.Child(i)).index)
+			}
+
+			require.Equal(t, 9, built)
 			require.Equal(t, 9, measured)
 			v.ScrollToItem(0)
 			s.Frame()
+			require.Equal(t, 13, built)
 			require.Equal(t, 9, measured)
 
 			s.Resize(90, 100)
 			s.Frame()
 			require.Equal(t, 2, v.ChildCount())
+			require.Equal(t, 13, built)
 			require.Equal(t, 11, measured)
 		})
 	}
 }
 
+func TestVirtualList_Destroy(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		clear, scroll bool
+	}{
+		{"Destroy on refresh", false, false},
+		{"Destroy on scroll", false, true},
+		{"ClearEdit on refresh", true, false},
+		{"ClearEdit on scroll", true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var freed []int
+
+			built := 0
+			v := &VirtualList{Count: 2, Estimate: 100}
+
+			v.Build = func(int) rasm.Widget {
+				built++
+
+				id := built
+				row := &trackedRow{measures: new(int)}
+				row.Init()
+
+				row.height = 100
+				row.destroy = func() {
+					freed = append(freed, id)
+					if id == 1 && !tc.clear {
+						v.Free()
+					}
+				}
+
+				return row
+			}
+
+			s := coretest.New(v, 200, 100)
+
+			defer s.Close()
+
+			require.Equal(t, 1, v.ChildCount())
+
+			if tc.clear {
+				row := rasm.As[*trackedRow](v.Child(0))
+
+				row.clear = v.Free
+				require.True(t, s.Ctx.TakeFocus(row))
+			}
+
+			if tc.scroll {
+				require.Equal(t, 1, s.ScrollPx(5, 5, 0, -100, 0))
+			} else {
+				v.Refresh(0)
+			}
+
+			require.NotPanics(t, func() { s.Frame() })
+			require.Nil(t, s.Ctx.Root)
+			require.Nil(t, s.Focus())
+			require.Zero(t, v.ChildCount())
+			require.Equal(t, 2, built)
+			require.Equal(t, []int{1, 2}, freed)
+		})
+	}
+}
+
+func TestVirtualList_Mount(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		follow bool
+		act    func(*VirtualList)
+	}{
+		{"truncate", false, func(v *VirtualList) { v.SetCount(2) }},
+		{"prepend", false, func(v *VirtualList) { v.Prepend(1) }},
+		{"jump back", true, func(v *VirtualList) { v.ScrollToItem(0) }},
+	} {
+		t.Run("clear during "+tc.name, func(t *testing.T) {
+			v := trackedList(tc.follow)
+			s := coretest.New(v, 200, 100)
+
+			defer s.Close()
+
+			rasm.As[*trackedRow](v.Child(3)).destroy = func() { v.SetCount(0) }
+
+			require.NotPanics(t, func() {
+				tc.act(v)
+				s.Frame()
+			})
+			require.Zero(t, v.Count)
+			require.Zero(t, v.ChildCount())
+			require.Zero(t, v.ScrollPos())
+		})
+	}
+
+	t.Run("scroll from cleanup", func(t *testing.T) {
+		v := trackedList(false)
+		s := coretest.New(v, 200, 100)
+
+		defer s.Close()
+
+		rasm.As[*trackedRow](v.Child(3)).destroy = func() { v.ScrollToItem(10) }
+		v.Refresh(3)
+		s.Frame()
+		require.Equal(t, []int{10, 11, 12, 13}, indices(v))
+		require.Equal(t, 250, v.ScrollPos())
+	})
+
+	t.Run("layout from cleanup cannot reenter the mounted range", func(t *testing.T) {
+		v := trackedList(false)
+		s := coretest.New(v, 200, 100)
+
+		defer s.Close()
+
+		rasm.As[*trackedRow](v.Child(1)).destroy = func() {
+			v.ScrollToItem(10)
+			s.Ctx.Layout()
+		}
+		v.Refresh(1)
+		s.Frame()
+		require.Equal(t, []int{10, 11, 12, 13}, indices(v))
+		require.Equal(t, 250, v.ScrollPos())
+		require.False(t, s.Ctx.LayoutDirty)
+	})
+
+	t.Run("layout during prepend cannot mount rows before cleanup finishes", func(t *testing.T) {
+		v := trackedList(false)
+		s := coretest.New(v, 200, 100)
+
+		defer s.Close()
+
+		rasm.As[*trackedRow](v.Child(3)).destroy = func() {
+			s.Ctx.Layout()
+			require.Equal(t, []int{0, 1, 2}, indices(v))
+		}
+		v.Prepend(1)
+		require.Zero(t, v.ChildCount())
+		s.Frame()
+		require.Equal(t, []int{1, 2, 3, 4}, indices(v))
+	})
+
+	t.Run("shrink during refresh preserves the gap until reflow", func(t *testing.T) {
+		v := trackedList(false)
+		s := coretest.New(v, 200, 100)
+
+		defer s.Close()
+
+		third := v.Child(2)
+
+		rasm.As[*trackedRow](v.Child(1)).destroy = func() { v.SetCount(19) }
+		v.Refresh(1)
+		s.Frame()
+		require.Equal(t, []int{0, 1, 2, 3}, indices(v))
+		require.Same(t, third, v.Child(2))
+	})
+
+	for _, phase := range []string{"focus cleanup", "popup cleanup", "nested popup cleanup", "motion cleanup", "mount interrupt"} {
+		t.Run("truncate and refill from "+phase, func(t *testing.T) {
+			v := trackedList(false)
+			s := coretest.New(v, 200, 100)
+
+			defer s.Close()
+
+			row := rasm.As[*trackedRow](v.Child(1))
+			third, fourth := v.Child(2), v.Child(3)
+			refill := func() {
+				v.SetCount(3)
+				v.SetCount(20)
+			}
+
+			switch phase {
+			case "popup cleanup", "nested popup cleanup":
+				popup := &popoverpanel.PopoverPanel{Owner: &v.Base, Body: &row.Base}
+				s.Ctx.Popups.Open(popup, v, nil)
+				require.True(t, row.Borrowed())
+
+				if phase == "nested popup cleanup" {
+					row = rasm.As[*trackedRow](fourth)
+					s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &v.Base, Body: &row.Base}, v, popup)
+					require.True(t, row.Borrowed())
+				}
+
+				fallthrough
+			case "focus cleanup":
+				row.clear = refill
+				require.True(t, s.Ctx.TakeFocus(row))
+			case "motion cleanup":
+				opts := anim.DefaultMotionVars()
+
+				opts.Cleanup = refill
+				anim.Setter(row.SetHeight).To(3).Options(opts).Play(row.AnimationPlayer()).Release()
+			case "mount interrupt":
+				var x int
+
+				opts := anim.DefaultMotionVars()
+
+				opts.Events = anim.EvMotionInterrupt
+				opts.On = func(*anim.Motion, int) { refill() }
+				anim.Value(&x).To(1).Options(opts).Play(s.Ctx.Playback).Release()
+
+				build := v.Build
+
+				v.Build = func(i int) rasm.Widget {
+					next := build(i)
+					if i == 0 {
+						anim.Value(&x).To(2).Play(next.BaseWidget().AnimationPlayer()).Release()
+					}
+
+					return next
+				}
+				v.Refresh(0)
+			}
+
+			v.Refresh(1)
+			s.Frame()
+			require.Equal(t, []int{0, 1, 2, 3}, indices(v))
+			require.Same(t, third, v.Child(2))
+			require.NotSame(t, fourth, v.Child(3))
+		})
+	}
+
+	t.Run("follow append from cleanup", func(t *testing.T) {
+		v := trackedList(true)
+		s := coretest.New(v, 200, 100)
+
+		defer s.Close()
+
+		var built []int
+
+		build := v.Build
+
+		v.Build = func(i int) rasm.Widget {
+			built = append(built, i)
+
+			return build(i)
+		}
+		rasm.As[*trackedRow](v.Child(3)).destroy = func() { v.SetCount(21) }
+		v.Refresh(19)
+		s.Frame()
+		require.Equal(t, []int{17, 18, 19, 20}, indices(v))
+		require.Equal(t, 425, v.ScrollPos())
+		require.Equal(t, []int{19, 20}, built)
+	})
+
+	t.Run("replacements stay detached until cleanup finishes", func(t *testing.T) {
+		v := trackedList(false)
+		s := coretest.New(v, 200, 100)
+
+		defer s.Close()
+
+		var building, destroying []int
+
+		build := v.Build
+
+		v.Build = func(i int) rasm.Widget {
+			if i == 3 {
+				building = indices(v)
+			}
+
+			return build(i)
+		}
+		rasm.As[*trackedRow](v.Child(3)).destroy = func() { destroying = indices(v) }
+		v.Refresh(1)
+		v.Refresh(3)
+		s.Frame()
+		require.Equal(t, []int{0, 1, 2, 3}, building)
+		require.Equal(t, []int{0, 1, 2}, destroying)
+		require.Equal(t, []int{0, 1, 2, 3}, indices(v))
+	})
+
+	t.Run("cached rows stay detached during cleanup", func(t *testing.T) {
+		v := trackedList(false)
+		s := coretest.New(v, 200, 100)
+
+		defer s.Close()
+
+		v.ScrollToEnd()
+		s.Frame()
+
+		var heights []int
+
+		rasm.As[*trackedRow](v.Child(3)).destroy = func() {
+			for child := range v.Children() {
+				heights = append(heights, child.BaseWidget().H)
+			}
+		}
+		v.ScrollToItem(0)
+		s.Frame()
+		require.Equal(t, []int{25, 25, 25}, heights)
+		require.Equal(t, []int{0, 1, 2, 3}, indices(v))
+	})
+
+	t.Run("two new rows cannot share a widget", func(t *testing.T) {
+		row := &trackedRow{measures: new(int)}
+		v := rasm.Init(&VirtualList{Count: 2, Build: func(int) rasm.Widget { return row }})
+
+		require.PanicsWithValue(t, "virtuallist: Build must return a fresh detached widget", func() {
+			rasm.Arrange(v, 0, 0, 200, 100, rasm.NewRenderer())
+		})
+	})
+}
+
 func TestVirtualList_Prepend(t *testing.T) {
 	t.Run("cached heights follow model rows", func(t *testing.T) {
 		for _, origin := range []int{0, math.MinInt + 2} {
-			v := New(6, nil, Opt{})
+			v := rasm.Init(&VirtualList{Count: 6})
 			v.heights.reset(10)
 
 			v.heights.origin = origin
@@ -213,21 +833,24 @@ func TestVirtualList_Prepend(t *testing.T) {
 			top := 0
 			for i, height := range []int{11, 8, 18, 10, 10, 10, 15, 10, 10, 10, 10, 10} {
 				require.InDelta(t, top, v.heights.top(i), 0.001)
-				require.Equal(t, i, v.heights.at(top, v.count))
+				require.Equal(t, i, v.heights.at(top, v.Count))
 
 				top += height
-				require.Equal(t, i, v.heights.at(top-1, v.count))
+				require.Equal(t, i, v.heights.at(top-1, v.Count))
 			}
 
-			require.InDelta(t, top, v.heights.top(v.count), 0.001)
+			require.InDelta(t, top, v.heights.top(v.Count), 0.001)
 		}
 	})
 
 	t.Run("focused row releases its old index", func(t *testing.T) {
 		clicked := -1
-		v := New(100, func(i int) rasm.Widget {
-			return button.New("row", button.Opt{OnClick: func() { clicked = i }})
-		}, Opt{Height: 100})
+		v := rasm.Init(&VirtualList{
+			Count: 100,
+			Build: func(i int) rasm.Widget {
+				return rasm.Init(&button.Button{Caption: text.Text{Text: "row"}, OnClick: func() { clicked = i }})
+			},
+		})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -237,16 +860,20 @@ func TestVirtualList_Prepend(t *testing.T) {
 		old := v.ChildBase(0)
 		require.True(t, s.Ctx.TakeFocus(old))
 		v.Prepend(3)
-		s.Frame()
 		require.Nil(t, old.Parent())
 		require.Nil(t, s.Focus())
+		s.Frame()
 		s.Click(v.X+5, v.Y+5, 0)
 		require.Equal(t, 3, clicked)
 	})
 
 	t.Run("refresh shrink and layout resets keep the inset", func(t *testing.T) {
 		height := 30
-		v := New(100, rows(func(int) int { return height }, new(int)), Opt{Height: 100, Estimate: 20})
+		v := rasm.Init(&VirtualList{
+			Count:    100,
+			Build:    rows(func(int) int { return height }, new(int)),
+			Estimate: 20,
+		})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -276,7 +903,11 @@ func TestVirtualList_Prepend(t *testing.T) {
 	})
 
 	t.Run("follow end", func(t *testing.T) {
-		v := New(20, rows(func(int) int { return 30 }, new(int)), Opt{Height: 100, FollowEnd: true})
+		v := rasm.Init(&VirtualList{
+			Count:     20,
+			Build:     rows(func(int) int { return 30 }, new(int)),
+			FollowEnd: true,
+		})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -288,9 +919,13 @@ func TestVirtualList_Prepend(t *testing.T) {
 		require.Equal(t, v.Y-20, v.ChildBase(0).Y)
 	})
 
-	v := New(100, rows(func(int) int {
-		return 50
-	}, new(int)), Opt{Height: 100, Estimate: 20})
+	v := rasm.Init(&VirtualList{
+		Count: 100,
+		Build: rows(func(int) int {
+			return 50
+		}, new(int)),
+		Estimate: 20,
+	})
 	s := coretest.New(v, 200, 100)
 
 	defer s.Close()
@@ -311,10 +946,82 @@ func TestVirtualList_Prepend(t *testing.T) {
 }
 
 func TestVirtualList_Refresh(t *testing.T) {
+	t.Run("a cleanup callback can request another refresh", func(t *testing.T) {
+		var freed []int
+
+		v := &VirtualList{Count: 20}
+
+		v.Build = func(i int) rasm.Widget {
+			return &trackedRow{measures: new(int), destroy: func() {
+				freed = append(freed, i)
+				if i == 3 {
+					v.Refresh(1)
+				}
+			}}
+		}
+		v.Init()
+
+		s := coretest.New(v, 200, 100)
+
+		defer s.Close()
+
+		first := v.Child(0)
+		v.Refresh(3)
+		s.Frame()
+		require.Equal(t, []int{3, 1}, freed)
+		require.Same(t, first, v.Child(0))
+		require.Equal(t, 4, v.ChildCount())
+	})
+
+	t.Run("only refreshed slots change", func(t *testing.T) {
+		var freed []int
+
+		v := rasm.Init(&VirtualList{
+			Count: 20,
+			Build: func(i int) rasm.Widget {
+				row := &trackedRow{measures: new(int)}
+
+				row.destroy = func() {
+					require.Nil(t, row.ParentWidget())
+
+					freed = append(freed, i)
+				}
+
+				return row
+			},
+		})
+		s := coretest.New(v, 200, 100)
+
+		defer s.Close()
+
+		first, third := v.Child(0), v.Child(2)
+		v.Refresh(1)
+		v.Refresh(3)
+		v.Refresh(1)
+		v.Refresh(10)
+		require.Empty(t, freed)
+
+		s.Frame()
+		require.Equal(t, []int{3, 1}, freed)
+		require.Same(t, first, v.Child(0))
+		require.Same(t, third, v.Child(2))
+		require.Equal(t, 4, v.ChildCount())
+
+		v.SetCount(2)
+		require.Equal(t, []int{3, 1, 3, 2}, freed)
+		v.SetCount(0)
+		require.Equal(t, []int{3, 1, 3, 2, 1, 0}, freed)
+	})
+
 	t.Run("wheel after refresh before layout", func(t *testing.T) {
-		v := New(20, rows(func(int) int {
-			return 150
-		}, new(int)), Opt{Height: 100, Estimate: 25, FollowEnd: true})
+		v := rasm.Init(&VirtualList{
+			Count: 20,
+			Build: rows(func(int) int {
+				return 150
+			}, new(int)),
+			Estimate:  25,
+			FollowEnd: true,
+		})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
@@ -330,13 +1037,18 @@ func TestVirtualList_Refresh(t *testing.T) {
 	})
 
 	last := 25
-	v := New(20, rows(func(i int) int {
-		if i == 19 {
-			return last
-		}
+	v := rasm.Init(&VirtualList{
+		Count: 20,
+		Build: rows(func(i int) int {
+			if i == 19 {
+				return last
+			}
 
-		return 25
-	}, new(int)), Opt{Height: 100, Estimate: 25, FollowEnd: true})
+			return 25
+		}, new(int)),
+		Estimate:  25,
+		FollowEnd: true,
+	})
 	s := coretest.New(v, 200, 100)
 
 	defer s.Close()
@@ -374,29 +1086,69 @@ func TestVirtualList_Refresh(t *testing.T) {
 }
 
 func TestVirtualList_SetCount(t *testing.T) {
+	t.Run("disable following before append", func(t *testing.T) {
+		v := trackedList(true)
+		s := coretest.New(v, 200, 100)
+
+		defer s.Close()
+
+		require.Equal(t, 400, v.ScrollPos())
+
+		v.FollowEnd = false
+		v.SetCount(21)
+		s.Frame()
+		require.Equal(t, 400, v.ScrollPos())
+
+		v.ScrollToEnd()
+		v.SetCount(22)
+		s.Frame()
+		require.Equal(t, 450, v.ScrollPos())
+		v.SetCount(23)
+		s.Frame()
+		require.Equal(t, 450, v.ScrollPos())
+	})
+
 	t.Run("replace history before next layout", func(t *testing.T) {
 		height := 25
-		v := New(10, rows(func(int) int {
-			return height
-		}, new(int)), Opt{Height: 100})
+		v := rasm.Init(&VirtualList{
+			Count: 10,
+			Build: rows(func(int) int {
+				return height
+			}, new(int)),
+		})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()
 
 		s.Frame()
+
+		old := v.ChildBase(0)
+		require.True(t, s.Ctx.TakeFocus(old))
+		v.Refresh(2)
 		v.SetCount(0)
+		require.Zero(t, v.ChildCount())
+		require.Nil(t, old.Parent())
+		require.Nil(t, s.Focus())
 
 		height = 50
 
 		v.SetCount(10)
+		require.Zero(t, v.ChildCount())
 		s.Frame()
 		require.Equal(t, 2, v.ChildCount())
+		require.NotSame(t, old, v.ChildBase(0))
+		require.Equal(t, 50, v.ChildBase(0).H)
 	})
 
 	t.Run("scroll away during streamed edit", func(t *testing.T) {
-		v := New(20, rows(func(int) int {
-			return 150
-		}, new(int)), Opt{Height: 100, Estimate: 25, FollowEnd: true})
+		v := rasm.Init(&VirtualList{
+			Count: 20,
+			Build: rows(func(int) int {
+				return 150
+			}, new(int)),
+			Estimate:  25,
+			FollowEnd: true,
+		})
 		s := coretest.New(v, 200, 100)
 
 		defer s.Close()

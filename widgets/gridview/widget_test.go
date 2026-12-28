@@ -35,7 +35,7 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 
 func TestGridview_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
-	g := New(nil, 0, Opt{})
+	g := rasm.Init(&Gridview{})
 	require.NotNil(t, g)
 	require.InDelta(t, float32(4), g.Tile, 0)
 	require.InDelta(t, float32(2), g.HeightUnits, 0)
@@ -67,7 +67,7 @@ func TestGridview_Measure(t *testing.T) {
 
 func TestGridview_Wheel(t *testing.T) {
 	t.Run("shrink after scrolling", func(t *testing.T) {
-		ctx, g := listRig(t, New(nil, 0, Opt{}), []string{"a", "b", "c", "d", "e", "f"}, 220, 200)
+		ctx, g := listRig(t, rasm.Init(&Gridview{}), []string{"a", "b", "c", "d", "e", "f"}, 220, 200)
 		defer ctx.Free()
 
 		ctx.Wheel(100, 100, -1, 0)
@@ -78,7 +78,7 @@ func TestGridview_Wheel(t *testing.T) {
 	})
 
 	t.Run("GridSelectionHitKeysWheel", func(t *testing.T) {
-		ctx, g := listRig(t, New(nil, 0, Opt{}), []string{"a", "b", "c", "d", "e", "f"}, 220, 200)
+		ctx, g := listRig(t, rasm.Init(&Gridview{}), []string{"a", "b", "c", "d", "e", "f"}, 220, 200)
 		require.Equal(t, 0, int(g.Value))
 
 		var activates []float64
@@ -127,7 +127,7 @@ func TestGridview_Wheel(t *testing.T) {
 			items[i] = "tile"
 		}
 
-		ctx, g := listRig(t, New(nil, 0, Opt{}), items, 220, 200)
+		ctx, g := listRig(t, rasm.Init(&Gridview{}), items, 220, 200)
 		cols := gridCols(g)
 		require.Equal(t, 2, cols)
 		require.Equal(t, 20, gridContentRows(g))
@@ -154,7 +154,7 @@ func TestGridview_DrawTree(t *testing.T) {
 	rd := rasm.NewRenderer()
 	r := coretest.Frame(rd, 220, 200)
 
-	g := New(nil, 0, Opt{})
+	g := rasm.Init(&Gridview{})
 
 	g.Items = []string{"one", "two", "three", "four"}
 
@@ -183,7 +183,7 @@ func TestGridview_DrawTree(t *testing.T) {
 func TestGridview_Colors(t *testing.T) {
 	require.Nil(t, (*Gridview)(nil).Colors())
 
-	grid := New([]GridItem{{Label: "Red"}}, 0, Opt{})
+	grid := rasm.Init(&Gridview{Tiles: []GridItem{{Label: "Red"}}})
 
 	red := [4]float32{1, 0, 0, 1}
 	palette := [][4]float32{red}
@@ -200,28 +200,31 @@ func TestGridview_Colors(t *testing.T) {
 }
 
 func TestGridview_SetTile(t *testing.T) {
-	grid := New(nil, 0, Opt{})
+	grid := rasm.Init(&Gridview{})
 	require.InDelta(t, float32(4), grid.Tile, 0)
 	grid.SetTile(2)
 	require.InDelta(t, float32(2), grid.Tile, 0)
 }
 
-func TestNew(t *testing.T) {
+func TestGridview_Init(t *testing.T) {
 	t.Run("GridKeepsValue", func(t *testing.T) {
-		require.Equal(t, 0, int(New([]GridItem{{Label: "a"}}, -1, Opt{}).Value))
+		require.Equal(t, 0, int(rasm.Init(&Gridview{Tiles: []GridItem{{Label: "a"}}, Value: -1}).Value))
 	})
 
 	t.Run("GridViewMappingAndCallbacks", func(t *testing.T) {
-		root := column.New(column.Opt{})
+		root := rasm.Init(&column.Column{})
 		ctx := coretest.Bind(root)
 		changed, activated := -1, -1
-		gv := New([]GridItem{
-			{Label: "mat", Icon: icons.NodeMaterial()},
-			{Label: "red", Color: &colors.Color{1, 0, 0, 1}},
-		}, 1, Opt{
-			Tile: 3, Rows: 4,
-			OnChange:   func(i int) { changed = i },
-			OnActivate: func(i int) { activated = i },
+		gv := rasm.Init(&Gridview{
+			Tiles: []GridItem{
+				{Label: "mat", Icon: icons.NodeMaterial()},
+				{Label: "red", Color: &colors.Color{1, 0, 0, 1}},
+			},
+			Value:       1,
+			Tile:        3,
+			HeightUnits: 4,
+			OnChange:    func(i int) { changed = i },
+			OnActivate:  func(i int) { activated = i },
 		})
 		root.Add(gv)
 		require.Equal(t, "gridview", gv.Type())
@@ -249,7 +252,7 @@ func TestNew(t *testing.T) {
 }
 
 func TestGridview_TileRect(t *testing.T) {
-	grid := New([]GridItem{{Label: "first"}, {Label: "second"}}, 0, Opt{Tile: 2})
+	grid := rasm.Init(&Gridview{Tiles: []GridItem{{Label: "first"}, {Label: "second"}}, Tile: 2})
 	ctx := rasm.NewContext(grid)
 	t.Cleanup(ctx.Free)
 	ctx.SetScale(2)
@@ -262,18 +265,18 @@ func TestGridview_TileRect(t *testing.T) {
 	require.Equal(t, 1, int(grid.Value))
 }
 
-func TestGridview_Tiles(t *testing.T) {
-	root := column.New(column.Opt{})
+func TestGridview_TileItems(t *testing.T) {
+	root := rasm.Init(&column.Column{})
 	ctx := coretest.Bind(root)
 
-	grid := New([]GridItem{{Label: "x"}}, 0, Opt{})
+	grid := rasm.Init(&Gridview{Tiles: []GridItem{{Label: "x"}}})
 	root.Add(grid)
 	grid.SetTiles([]GridItem{
 		{Label: "p", Icon: icons.NodeMaterial(), Color: &colors.Color{1, 0, 0, 0}},
 		{Label: "q", Color: &colors.Color{0, 0, 0, 0.5}},
 	})
 
-	got := grid.Tiles()
+	got := grid.TileItems()
 	require.Len(t, got, 2)
 	require.Equal(t, "p", got[0].Label)
 	require.Equal(t, icons.NodeMaterial(), got[0].Icon)

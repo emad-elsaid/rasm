@@ -11,12 +11,16 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
+// NaturalHeight lets the content determine the initial height.
+const NaturalHeight = -1
+
 // Scroll provides a vertical viewport for a single child.
 type Scroll struct {
+	Content rasm.Widget
 	rasm.Base
 	rasm.Container
 	Viewport
-	height int
+	Height int
 	probed rasm.Rect
 	lane   float32
 }
@@ -28,26 +32,31 @@ type Viewport struct {
 	dragStart int
 	wheelRem  float32
 	extent    float32
+	lastThumb image.Rectangle
 }
 
-// New is a fixed-height viewport over a taller child.
-func New(child rasm.Widget, o Opt) *Scroll {
-	n := &Scroll{height: o.Height}
-	rasm.InitBase(n, &n.Viewport, n.Component())
-	o.Apply(n)
+// Init binds the scroll at its final address.
+func (n *Scroll) Init() {
+	if n.Widget() != nil {
+		return
+	}
 
-	if o.Height <= 0 {
-		n.HeightUnits = 8
-		if o.Rows != nil {
-			n.HeightUnits = float32(*o.Rows)
+	rasm.InitBase(n, &n.Viewport, n.Component())
+
+	if n.Height <= 0 {
+		switch n.HeightUnits {
+		case 0:
+			n.HeightUnits = 8
+		case NaturalHeight:
+			n.HeightUnits = 0
 		}
 	}
 
-	if child != nil {
-		n.Add(child)
-	}
+	if n.Content != nil {
+		n.Add(n.Content)
 
-	return n
+		n.Content = nil
+	}
 }
 
 // WidgetInfo returns the scroll widget's class metadata.
@@ -82,12 +91,9 @@ func (n *Viewport) SetScroll(px int) {
 
 // SetExtent supplies the total content height for virtual viewports; zero restores child measurement.
 func (n *Viewport) SetExtent(height float32) {
-	owner := n.OwnerBase()
 	if n.extent != height {
 		n.extent = height
-
-		owner.Relayout()
-		owner.Invalidate()
+		n.OwnerBase().Relayout()
 	}
 }
 
@@ -99,8 +105,8 @@ func (n *Scroll) Measure(rd *rasm.Renderer) (width, height float32) {
 		cw = rasm.NaturalW(kid, rd)
 	}
 
-	h := float32(n.height)
-	if n.height <= 0 || n.HeightUnits > 0 {
+	h := float32(n.Height)
+	if n.Height <= 0 || n.HeightUnits > 0 {
 		h = n.HeightUnits * rd.LayoutUnit()
 	}
 
@@ -149,6 +155,23 @@ func (n *Scroll) Arrange(rd *rasm.Renderer) {
 
 	n.Scroll = scalar.Clamp(n.Scroll, 0, n.maxScroll(rd))
 	rasm.Arrange(kid, r.Xmin, r.Ymin-float32(n.Scroll), r.W()-lane, max(r.H(), ch), rd)
+}
+
+// ViewportDamage returns the changed scrollbar lane once layout has settled.
+func (n *Viewport) ViewportDamage() image.Rectangle {
+	owner := n.OwnerBase()
+	thumb := n.thumbBounds(rasm.RendererOf(owner))
+
+	if thumb == n.lastThumb {
+		return image.Rectangle{}
+	}
+
+	lane := n.lastThumb.Union(thumb)
+
+	n.lastThumb = thumb
+	lane.Min.Y, lane.Max.Y = owner.Y, owner.Y+owner.H
+
+	return lane
 }
 
 // Hit routes pointer input to the scrollbar or the visible content.
@@ -233,17 +256,16 @@ func (n *Viewport) DrawTree(rd *rasm.Renderer) {
 	}
 
 	rd.ClipPush(owner.X, owner.Y, owner.W, owner.H)
+	defer rd.ClipPop()
 
 	for _, kid := range owner.ChildBases() {
 		rasm.DrawTree(kid, rd)
 	}
 
-	rd.ClipPop()
-
-	if bw := n.laneWidth(rd); bw > 0 {
-		ty, th := n.thumb(rd)
+	if thumb := n.thumbBounds(rd); !thumb.Empty() {
+		bw := thumb.Dx()
 		track := rasm.Pixels(owner.X+owner.W-bw*3/4, owner.Y, bw/2, owner.H)
-		slider := rasm.Pixels(track.Min.X, int(ty)+1, bw/2, int(th)-2)
+		slider := rasm.Pixels(track.Min.X, thumb.Min.Y+1, bw/2, thumb.Dy()-2)
 		DrawTrack(rd, owner, track, slider)
 	}
 }
@@ -295,6 +317,18 @@ func (n *Viewport) thumb(rd *rasm.Renderer) (top, height float32) {
 	frac := float32(n.Scroll) / float32(max(1, ms))
 
 	return float32(owner.Y) + (float32(owner.H)-th)*frac, th
+}
+
+func (n *Viewport) thumbBounds(rd *rasm.Renderer) image.Rectangle {
+	bw := n.laneWidth(rd)
+	if bw <= 0 {
+		return image.Rectangle{}
+	}
+
+	owner := n.OwnerBase()
+	top, height := n.thumb(rd)
+
+	return rasm.Pixels(owner.X+owner.W-bw, int(top), bw, int(height))
 }
 
 func (n *Viewport) scrollTo(rd *rasm.Renderer, v int) {

@@ -17,10 +17,10 @@ import (
 
 func TestNormalGeom(t *testing.T) {
 	t.Run("NormalMappingRoundTrip", func(t *testing.T) {
-		n := New("", [3]float64{0, 0, 1}, Opt{})
+		n := rasm.Init(&Normal{Direction: [3]float64{0, 0, 1}})
 		require.NotNil(t, n)
 		require.Equal(t, "normal", n.Type())
-		require.InDelta(t, 4, n.HeightUnits, 0)
+		require.InDelta(t, 4, n.Size(), 0)
 
 		n.X, n.Y, n.W, n.H = 20, 20, 100, 100
 
@@ -28,48 +28,39 @@ func TestNormalGeom(t *testing.T) {
 
 		// center points at the viewer
 		require.Equal(t, 1, n.Press(&input.Event{X: int(cx), Y: int(cy)}))
-		require.InDelta(t, 0, n.Color[0], 1e-6)
-		require.InDelta(t, 0, n.Color[1], 1e-6)
-		require.InDelta(t, 1, n.Color[2], 1e-6)
-		require.InDelta(t, 1, n.Color[3], 1e-6)
+		require.Equal(t, [3]float64{0, 0, 1}, n.Direction)
+		require.InDelta(t, 1, n.ColorValue()[3], 1e-6)
 
 		// right edge: +X, z = 0; top edge: +Y
 		require.Equal(t, 1, n.Drag(&input.Event{X: int(cx + r), Y: int(cy)}))
-		require.InDelta(t, 1, n.Color[0], 1e-6)
-		require.InDelta(t, 0, n.Color[1], 1e-6)
-		require.InDelta(t, 0, n.Color[2], 1e-6)
+		require.Equal(t, [3]float64{1, 0, 0}, n.Direction)
 		require.Equal(t, 1, n.Drag(&input.Event{X: int(cx), Y: int(cy - r)}))
-		require.InDelta(t, 0, n.Color[0], 1e-6)
-		require.InDelta(t, 1, n.Color[1], 1e-6)
-		require.InDelta(t, 0, n.Color[2], 1e-6)
+		require.Equal(t, [3]float64{0, 1, 0}, n.Direction)
 
 		// outside the ball clamps to the rim
 		n.Press(&input.Event{X: int(cx + 2*r), Y: int(cy)})
-		require.InDelta(t, 1, n.Color[0], 1e-6)
-		require.InDelta(t, 0, n.Color[2], 1e-6)
+		require.Equal(t, [3]float64{1, 0, 0}, n.Direction)
 
 		// a direction round-trips through the draw-space mapping
 		const nx, ny = 0.25, 0.5
 
 		n.Press(&input.Event{X: int(cx + nx*r), Y: int(cy - ny*r)})
 
-		first := n.Color
+		first := n.ColorValue()
 		require.InDelta(t, nx, first[0], 1e-6)
 		require.InDelta(t, ny, first[1], 1e-6)
 		require.InDelta(t, math.Sqrt(1-nx*nx-ny*ny), first[2], 1e-6)
 		n.Press(&input.Event{X: int(cx + first[0]*r), Y: int(cy - first[1]*r)})
 
-		require.InDelta(t, first[0], n.Color[0], 1e-6)
-		require.InDelta(t, first[1], n.Color[1], 1e-6)
-		require.InDelta(t, first[2], n.Color[2], 1e-6)
+		require.Equal(t, first, n.ColorValue())
 	})
 
 	t.Run("NormalColorKeepsSigns", func(t *testing.T) {
-		n := New("", [3]float64{0, 0, 1}, Opt{})
+		n := rasm.Init(&Normal{Direction: [3]float64{0, 0, 1}})
 		require.NotNil(t, n)
-		n.SetColor([4]float32{-0.5, 1.5, 0.25, 1})
-		require.InDelta(t, -0.5, n.Color[0], 1e-6)
-		require.InDelta(t, 1.5, n.Color[1], 1e-6)
+		n.SetColor([4]float32{-0.5, 1.5, 0.25, 0.75})
+		require.Equal(t, [3]float64{-0.5, 1.5, 0.25}, n.Direction)
+		require.InDelta(t, 0.75, n.ColorValue()[3], 0)
 	})
 }
 
@@ -78,9 +69,88 @@ func TestNormal_Drag(t *testing.T) {
 	center := [3]float64{0, 0, 1}
 	bottom := [3]float64{0, -1, 0}
 
+	t.Run("edit and undo use the live direction and callback", func(t *testing.T) {
+		n := rasm.Init(&Normal{})
+		s := coretest.New(n, 100, 100)
+
+		defer s.Close()
+
+		s.Frame()
+
+		n.Direction = start
+
+		var changes [][3]float64
+
+		n.OnChange = func(v [3]float64) {
+			require.Equal(t, v, n.Direction)
+
+			changes = append(changes, v)
+		}
+
+		s.Click(50, 50, 0)
+		require.Equal(t, center, n.Direction)
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, start, n.Direction)
+		require.Equal(t, [][3]float64{center, start}, changes)
+	})
+
+	t.Run("cancel restores the exact assigned direction", func(t *testing.T) {
+		n := rasm.Init(&Normal{})
+		s := coretest.New(n, 100, 100)
+
+		defer s.Close()
+
+		s.Frame()
+
+		direction := [3]float64{0.6, 0.8, 0}
+
+		n.Direction = direction
+
+		s.Press(50, 50, 0)
+		s.Cancel(0)
+		require.Equal(t, direction, n.Direction)
+		require.False(t, s.Ctx.History.Undo())
+	})
+
+	t.Run("returning to the same color preserves redo", func(t *testing.T) {
+		n := rasm.Init(&Normal{})
+		s := coretest.New(n, 94, 94)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Click(2, 47, 0)
+		require.True(t, s.Ctx.History.Undo())
+
+		direction := [3]float64{0.6, 0.8, 0}
+
+		n.Direction = direction
+
+		before := n.ColorValue()
+
+		var changes [][3]float64
+
+		n.OnChange = func(v [3]float64) {
+			require.Equal(t, n.Direction, v)
+
+			changes = append(changes, v)
+		}
+
+		s.Press(47, 47, 0)
+		s.Release(74, 11, 0)
+		require.Equal(t, before, n.ColorValue())
+		require.Equal(t, [][3]float64{center, direction}, changes)
+
+		undo, redo := s.Ctx.History.Depth()
+		require.Equal(t, [2]int{0, 1}, [2]int{undo, redo})
+		require.Equal(t, direction, n.Direction)
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, start, n.Direction)
+	})
+
 	t.Run("Empty disk", func(t *testing.T) {
 		for _, size := range []int{4, 3} {
-			n := New("", start, Opt{OnChange: func([3]float64) { t.Error("unexpected change") }})
+			n := rasm.Init(&Normal{Direction: start, OnChange: func([3]float64) { t.Error("unexpected change") }})
 			s := coretest.New(n, size, size)
 			s.Frame()
 			s.Click(size/2, size/2, 0)
@@ -92,7 +162,7 @@ func TestNormal_Drag(t *testing.T) {
 	t.Run("Signed undo and cancellation", func(t *testing.T) {
 		var changes [][3]float64
 
-		n := New("", start, Opt{OnChange: func(v [3]float64) { changes = append(changes, v) }})
+		n := rasm.Init(&Normal{Direction: start, OnChange: func(v [3]float64) { changes = append(changes, v) }})
 		s := coretest.New(n, 100, 100)
 
 		defer s.Close()
@@ -125,7 +195,7 @@ func TestNormal_Drag(t *testing.T) {
 	})
 
 	t.Run("Detach ends tracking", func(t *testing.T) {
-		n := New("", start, Opt{})
+		n := rasm.Init(&Normal{Direction: start})
 		s := coretest.New(n, 100, 100)
 		s.Frame()
 		s.Press(50, 50, 0)
@@ -136,7 +206,7 @@ func TestNormal_Drag(t *testing.T) {
 }
 
 func TestNormal_SetValue(t *testing.T) {
-	n := New("", [3]float64{}, Opt{})
+	n := rasm.Init(&Normal{Direction: [3]float64{}})
 	s := coretest.New(n, 100, 100)
 
 	defer s.Close()
@@ -165,7 +235,7 @@ func TestNormal_SetValue(t *testing.T) {
 func TestNormal_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
 	r := coretest.Frame(rd, 160, 160)
-	n := New("", [3]float64{0, 0, 1}, Opt{})
+	n := rasm.Init(&Normal{Direction: [3]float64{0, 0, 1}})
 
 	n.X, n.Y, n.W, n.H = 20, 20, 100, 100
 	n.Draw(rd)
@@ -185,8 +255,10 @@ func TestNormal_Value(t *testing.T) {
 		calls []string
 	)
 
-	ball := New("Direction", [3]float64{0, -2, 0}, Opt{
-		Size: new(5.0),
+	ball := rasm.Init(&Normal{
+		Label:       "Direction",
+		Direction:   [3]float64{0, -2, 0},
+		HeightUnits: 5.0,
 		OnChange: func(v [3]float64) {
 			got = v
 
@@ -203,12 +275,12 @@ func TestNormal_Value(t *testing.T) {
 	require.InDelta(t, 0, v[0], 1e-6)
 	require.InDelta(t, -1, v[1], 1e-6)
 	require.InDelta(t, 0, v[2], 1e-6)
-	require.InDelta(t, -1, ball.Color[1], 1e-6, "the normal class keeps signed components")
+	require.InDelta(t, -1, ball.Direction[1], 1e-6, "the normal class keeps signed components")
 
 	ball.SetValue([3]float64{-1, 0, 0})
 	require.Equal(t, []string{"change"}, calls)
 
-	root := column.New(column.Opt{}, ball)
+	root := rasm.Init(&column.Column{Content: []rasm.Widget{ball}})
 	ctx := coretest.Bind(root)
 
 	defer ctx.Free()
@@ -238,12 +310,23 @@ func TestNormal_Value(t *testing.T) {
 func TestNormal_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
 	u := rd.Unit()
-	normal := New("", [3]float64{0, 0, 1}, Opt{})
+	normal := rasm.Init(&Normal{Direction: [3]float64{0, 0, 1}})
 	require.Equal(t, a11y.RoleGroup, normal.Meta.A11yRole)
 
 	w, h := rasm.Natural(normal, rd)
 	require.InDelta(t, 4*u, w, 0)
 	require.InDelta(t, 4*u, h, 0)
+
+	normal.HeightUnits = 7
+	w, h = normal.Measure(rd)
+	require.InDelta(t, 7*u, w, 0)
+	require.InDelta(t, 7*u, h, 0)
+
+	normal.HeightUnits = 0
+	w, h = normal.Measure(rd)
+	require.InDelta(t, 4*u, w, 0)
+	require.InDelta(t, 4*u, h, 0)
+	require.InDelta(t, 4, normal.Size(), 0)
 }
 
 func lum(r *gpu.Raster, x, y int) int {

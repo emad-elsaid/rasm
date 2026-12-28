@@ -29,7 +29,10 @@ func (h *History) Undo() bool {
 		u := &h.entries[h.pos-1]
 		h.pos--
 
-		undoCapture(u, 1)
+		if u.restore[1] == nil {
+			undoCapture(u, 1)
+		}
+
 		undoApply(u, 0)
 	}
 
@@ -63,6 +66,10 @@ func (h *History) Depth() (undo, redo int) {
 
 // forget drops the history of a departing subtree.
 func (h *History) forget(subtree *Base) {
+	if subtree.borrowedBody() != nil {
+		return // Dismissing a popup returns its only child to the owner.
+	}
+
 	w := 0
 	pos := h.pos
 	newPos := pos
@@ -134,11 +141,11 @@ func (h *History) finishInteraction() {
 		return
 	}
 
-	merge := last.pending && last.kind == UndoText
+	merge := last.pending && last.kind == UndoText && last.restore[0] == nil
 
 	for i := h.pos - 1; i >= 0 && h.entries[i].interaction == h.interaction; i-- {
 		entry := &h.entries[i]
-		if entry.pending && entry.kind == UndoSelection {
+		if entry.pending && entry.restore[0] != nil {
 			// Capture redirects before a later silent selection can change the value.
 			undoCapture(entry, 1)
 		}
@@ -148,7 +155,8 @@ func (h *History) finishInteraction() {
 
 	if merge && h.pos > 1 {
 		prev := &h.entries[h.pos-2]
-		if prev.kind == UndoText && prev.node == last.node && h.interaction-prev.interaction <= 24 {
+		if prev.kind == UndoText && prev.restore[0] == nil && prev.node == last.node &&
+			h.interaction-prev.interaction <= 24 {
 			*last = undoEntry{}
 			h.pos--
 

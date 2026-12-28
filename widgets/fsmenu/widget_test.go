@@ -9,17 +9,19 @@ import (
 
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/filelist"
 	"github.com/stretchr/testify/require"
 )
 
 func TestFsmenu_Key(t *testing.T) {
 	t.Run("Failed save keeps the bookmark in both menus", func(t *testing.T) {
-		menu, other := New(), New()
+		menu, other := rasm.Init(&Fsmenu{}), rasm.Init(&Fsmenu{})
 		f, cat := menu.Places()
 		other.BindPlaces(f, cat)
 
@@ -60,7 +62,7 @@ func TestFsmenu_Key(t *testing.T) {
 		require.FileExists(t, f.BookmarksPath)
 	})
 
-	w := New()
+	w := rasm.Init(&Fsmenu{})
 	f, _ := w.Places()
 	require.NotNil(t, f)
 
@@ -73,7 +75,7 @@ func TestFsmenu_Key(t *testing.T) {
 
 func TestFsmenu_Arrange(t *testing.T) {
 	t.Run("Bulk clear removes mounted places", func(t *testing.T) {
-		menu := New()
+		menu := rasm.Init(&Fsmenu{})
 		f, cat := menu.Places()
 		f.Add(cat, "/tmp", "test", icons.Bookmarks(), false)
 
@@ -84,6 +86,7 @@ func TestFsmenu_Arrange(t *testing.T) {
 		s.Frame()
 		s.Frame()
 		require.Equal(t, 1, menu.ChildCount())
+		require.False(t, rasm.Init(&column.Column{}).Add(menu.Child(0)))
 		f.Clear()
 		s.Frame()
 		require.Zero(t, menu.ChildCount())
@@ -92,7 +95,7 @@ func TestFsmenu_Arrange(t *testing.T) {
 	g := &filelist.FBPlaces{}
 	g.Add(filelist.FBCatBookmarks, "/a", "", icons.Bookmarks(), false)
 
-	menu := New()
+	menu := rasm.Init(&Fsmenu{})
 	menu.BindPlaces(g, filelist.FBCatBookmarks)
 
 	s := coretest.New(menu, 320, 300)
@@ -101,7 +104,7 @@ func TestFsmenu_Arrange(t *testing.T) {
 	s.Frame()
 	require.Equal(t, 1, menu.ChildCount())
 
-	other := New()
+	other := rasm.Init(&Fsmenu{})
 	other.BindPlaces(menu.Places())
 
 	second := coretest.New(other, 320, 300)
@@ -111,7 +114,7 @@ func TestFsmenu_Arrange(t *testing.T) {
 	second.Frame()
 	require.Equal(t, 1, other.ChildCount())
 
-	detached := New()
+	detached := rasm.Init(&Fsmenu{})
 	detached.BindPlaces(menu.Places())
 	detached.Free()
 
@@ -127,7 +130,7 @@ func TestFbPlacesHot(t *testing.T) {
 	g.Add(filelist.FBCatBookmarks, "/a", "", icons.Bookmarks(), false)
 	g.Add(filelist.FBCatBookmarks, "/b", "", icons.Bookmarks(), false)
 
-	n := New()
+	n := rasm.Init(&Fsmenu{})
 	n.BindPlaces(g, filelist.FBCatBookmarks)
 
 	s := coretest.New(n, 320, 300)

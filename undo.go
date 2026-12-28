@@ -11,8 +11,6 @@ const (
 	UndoColor       = 2
 	UndoNumbers     = 3
 	UndoTextReplace = 4 // A discrete replacement that never merges with adjacent typing.
-	undoAction      = 5
-	UndoSelection   = 6 // Consecutive choices share the first and last names.
 )
 
 // undoEntry stores one widget's state before and after an edit.
@@ -21,16 +19,16 @@ type undoEntry struct {
 	kind        int
 	v           [2]float64
 	t           [2]string
+	restore     [2]func()
 	c           [2]colors.Color
 	numbers     *[2][]float64
 	interaction uint
 	pending     bool
-	apply       func(redo bool)
 }
 
-type stringValue interface {
-	Value() string
-	SetValue(value string)
+// A parent can snapshot a child's model value for one interaction.
+type childHistory interface {
+	ChildUndo(child *Base) func()
 }
 
 type scalarValue interface {
@@ -92,13 +90,6 @@ func recordUndoImpl(n *Base, kind int) {
 	recordEdit(undoEntry{node: n, kind: kind})
 }
 
-// RecordUndoAction records a widget-owned edit with fixed undo and redo states.
-func RecordUndoAction(w Widget, apply func(redo bool)) {
-	if n := BaseOf(w); n != nil && apply != nil {
-		recordEdit(undoEntry{node: n, kind: undoAction, apply: apply})
-	}
-}
-
 // RecordUndoPair commits a completed two-value gesture with its original values.
 func RecordUndoPair(w Widget, a, b float64) {
 	n := BaseOf(w)
@@ -125,7 +116,7 @@ func recordEdit(u undoEntry) {
 		return
 	}
 
-	for p := range n.Lineage() {
+	for p := n; p != nil; p = p.logicalParent() {
 		if p.Meta.Flags&ClsPopup != 0 {
 			return // popup internals: the owner records
 		}
@@ -135,7 +126,7 @@ func recordEdit(u undoEntry) {
 		ctx.History.beginInteraction()
 	}
 
-	if kind != undoAction && alreadyRecorded(ctx, n, kind) {
+	if alreadyRecorded(ctx, n, kind) {
 		return
 	}
 
@@ -144,7 +135,7 @@ func recordEdit(u undoEntry) {
 		return
 	}
 
-	u.pending = kind == UndoSelection || kind == UndoText && ctx.History.pos == len(ctx.History.entries)
+	u.pending = u.restore[0] != nil || kind == UndoText && ctx.History.pos == len(ctx.History.entries)
 
 	// drop the redo tail
 	clear(ctx.History.entries[ctx.History.pos:])
@@ -162,18 +153,18 @@ func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
 			break
 		}
 
-		if kind == UndoSelection {
-			if entry.kind != kind || entry.node != n || ctx.History.pos != len(ctx.History.entries) {
+		if entry.node != n {
+			continue
+		}
+
+		if entry.restore[0] != nil {
+			if kind != UndoNumber || entry.kind != kind || ctx.History.pos != len(ctx.History.entries) {
 				return false
 			}
 
 			entry.pending = true
 
 			return true
-		}
-
-		if entry.node != n {
-			continue
 		}
 
 		if entry.kind == kind || entry.kind == UndoTextReplace && kind == UndoText {
@@ -191,18 +182,15 @@ func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
 }
 
 func undoCapture(u *undoEntry, slot int) bool {
-	switch u.kind {
-	case UndoSelection:
-		value, ok := u.node.widget.(stringValue)
-		if !ok {
-			return false
+	if owner, ok := u.node.logicalParent().Widget().(childHistory); ok &&
+		(u.kind == UndoNumber || u.kind == UndoText || u.kind == UndoTextReplace) {
+		u.restore[slot] = owner.ChildUndo(u.node)
+		if u.restore[slot] != nil {
+			return true
 		}
+	}
 
-		if slot == 0 || u.pending {
-			u.t[slot] = value.Value()
-		}
-	case undoAction:
-		return u.apply != nil
+	switch u.kind {
 	case UndoNumber:
 		value, ok := u.node.widget.(scalarValue)
 		if !ok {
@@ -249,13 +237,13 @@ func undoCapture(u *undoEntry, slot int) bool {
 func undoApply(u *undoEntry, slot int) {
 	n := u.node
 
+	if restore := u.restore[slot]; restore != nil {
+		restore()
+
+		return
+	}
+
 	switch u.kind {
-	case UndoSelection:
-		if v, ok := n.widget.(stringValue); ok {
-			v.SetValue(u.t[slot])
-		}
-	case undoAction:
-		u.apply(slot == 1)
 	case UndoNumber:
 		if v, ok := n.widget.(scalarValue); ok {
 			v.SetValue(u.v[slot])

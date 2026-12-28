@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/colorramp"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/curvemapping"
+	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/histogram"
 	"github.com/emad-elsaid/rasm/widgets/idselector"
 	"github.com/emad-elsaid/rasm/widgets/menu"
@@ -20,11 +21,11 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/pathfield"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 )
 
 func section(title string, child rasm.Widget) *column.Column {
-	return column.New(column.Opt{Spacing: new(4)},
-		text.New(title, text.Opt{}), child)
+	return rasm.Init(&column.Column{Spacing: 4, Content: []rasm.Widget{rasm.Init(&text.Text{Text: title}), child}})
 }
 
 func histogramBins() []float64 {
@@ -42,32 +43,52 @@ func histogramBins() []float64 {
 func main() {
 	const W, H = 900, 820
 
-	root := column.New(column.Opt{Padding: 8, Spacing: new(8)},
-		section("Color Ramp", colorramp.New(nil, colorramp.Opt{
-			OnChange: func(stops []colorramp.ColorStop) { fmt.Println("ramp stops", len(stops)) },
-		})),
-		section("Curve Mapping", curvemapping.New(nil, curvemapping.Opt{
-			Channels: []string{"C", "R", "G", "B"},
-			OnChange: func(channel string, points []curvemapping.CurvePoint) {
-				fmt.Println("curve", channel, len(points))
-			},
-		})),
-		row.New(row.Opt{Spacing: new(12)},
-			section("Normal Ball", normal.New("", [3]float64{0, 0, 1}, normal.Opt{})),
-			section("Histogram", histogram.New(histogramBins(), histogram.Opt{Channels: 3})),
-		),
-		section("ID Selector", idselector.New([]string{"Cube", "Sphere", "Suzanne"}, "Cube",
-			idselector.Opt{OnChange: func(name string) { fmt.Println("id", name) }})),
-		section("Path Field", pathfield.New("File", "/home/emad/scene.blend", pathfield.Opt{})),
-	)
+	root := rasm.Init(&column.Column{
+		Padding: 8,
+		Spacing: 8,
+		Content: []rasm.Widget{
+			section(
+				"Color Ramp",
+				rasm.Init(
+					&colorramp.ColorRamp{
+						OnChange: func(stops []colorramp.ColorStop) { fmt.Println("ramp stops", len(stops)) },
+					},
+				),
+			),
+			section("Curve Mapping", rasm.Init(&curvemapping.CurveMapping{
+				Channels: []string{"C", "R", "G", "B"},
+				OnChange: func(channel string, points []curvemapping.CurvePoint) {
+					fmt.Println("curve", channel, len(points))
+				},
+			})),
+			rasm.Init(&row.Row{
+				Spacing: 12,
+				Content: []rasm.Widget{
+					section("Normal Ball", rasm.Init(&normal.Normal{Direction: [3]float64{0, 0, 1}})),
+					section("Histogram", rasm.Init(&histogram.Histogram{Bins: histogramBins(), Channels: 3})),
+				},
+			}),
+			section("ID Selector", rasm.Init(&idselector.IDSelector{
+				Browse:   dropdown.Dropdown{Items: []string{"Cube", "Sphere", "Suzanne"}},
+				Name:     textfield.TextField{Text: "Cube"},
+				OnChange: func(name string) { fmt.Println("id", name) },
+			})),
+			section("Path Field", rasm.Init(&pathfield.PathField{
+				Editor: textfield.TextField{Label: "File", Text: "/home/emad/scene.blend"},
+			})),
+		},
+	})
 
 	ctx := rasm.NewContext(root)
 	ctx.SetAnimations(false)
 	menu.Bind(ctx)
+	writeDemo(ctx, W, H)
+}
 
-	r := gpu.NewRaster(W, H)
+func writeDemo(ctx *rasm.Context, width, height int) {
+	r := gpu.NewRaster(width, height)
 
-	regions, err := ctx.Render(r, W, H, true)
+	regions, err := ctx.Render(r, width, height, true)
 	if err != nil {
 		panic(err)
 	}

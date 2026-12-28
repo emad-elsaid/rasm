@@ -19,34 +19,43 @@ import (
 
 // Checkbox shows a boolean value beside an optional label.
 type Checkbox struct {
+	Label string
 	rasm.Base
-	children rasm.Container
 	tooltip.Support
 	caption text.Text
 	Boolean
 }
 
-// New creates an option box.
-func New(label string, value bool, o Opt) *Checkbox {
-	n := &Checkbox{}
-	rasm.InitBase(n, &n.Boolean, n.children.Component())
-
-	n.caption.InitCaption(&n.children)
-	n.SetTooltip(o.Tooltip)
-	n.Configure(value, o)
-
-	if label != "" {
-		n.SetLabel(label)
+// Init binds the checkbox at its final address.
+func (b *Checkbox) Init() {
+	if b.Widget() != nil {
+		return
 	}
 
-	return n
+	rasm.InitBase(b, &b.Boolean)
+	b.Configure()
+	b.caption.Decorate()
+}
+
+// ChildCount reports the number of inline controls.
+func (*Checkbox) ChildCount() int {
+	return 1
+}
+
+// Child returns the inline control at index i.
+func (b *Checkbox) Child(i int) rasm.Widget {
+	if i == 0 {
+		return &b.caption
+	}
+
+	return nil
 }
 
 // Measure reserves 0.7 units for an unlabeled box.
 func (b *Checkbox) Measure(rd *rasm.Renderer) (width, height float32) {
 	w := 0.7 * rd.LayoutUnit() // the box alone
-	if b.caption.Text != "" {
-		w = rd.LayoutUnit() + text.PlainWidth(rd, b.caption.Text) + rd.LayoutPad()
+	if b.Label != "" {
+		w = rd.LayoutUnit() + text.PlainWidth(rd, b.Label) + rd.LayoutPad()
 	}
 
 	return w, rd.LayoutUnit()
@@ -70,7 +79,7 @@ func (b *Checkbox) Draw(rd *rasm.Renderer) {
 	check := rd.Tween("check", float32(scalar.Btof(b.Value != 0)), rd.Theme.Motion.Selection)
 	DrawOption(rd, &w, &r, st, check)
 	// The checkbox already reserved space for the label.
-	b.caption.Plain(r, b.caption.Text, w.Text, rasm.AlignLeft, 0)
+	b.caption.Plain(r, b.Label, w.Text, rasm.AlignLeft, 0)
 }
 
 // WidgetInfo places the checkbox in the shared toggle drag group.
@@ -84,11 +93,12 @@ func (*Checkbox) WidgetInfo() rasm.Metadata {
 
 // Boolean shares value and input behavior between boolean controls.
 type Boolean struct {
+	OnChange func(bool)
 	rasm.Binding
 	rasm.ChangeHook
 	Value, Defval float64
 	NoUndo        bool
-	defaultSet    bool
+	DefaultSet    bool
 	HTML          bool
 	sweeping      bool
 	lastX, lastY  int
@@ -104,14 +114,14 @@ func (b *Boolean) ScalarValue() float64 {
 func (b *Boolean) SetDefault(value float64) {
 	b.OwnerBase().Stale()
 
-	b.Defval, b.defaultSet = value, true
+	b.Defval, b.DefaultSet = value, true
 }
 
 // SetValueInitial stores a value silently and uses the first assignment as the reset default.
 func (b *Boolean) SetValueInitial(value float64) {
 	b.OwnerBase().Stale()
 
-	if !b.defaultSet {
+	if !b.DefaultSet {
 		b.SetDefault(value)
 	}
 
@@ -128,21 +138,22 @@ func (b *Boolean) SetValue(value float64) {
 	rasm.StoreScalar(b.OwnerBase(), &b.Value, value, true, b.NoUndo)
 }
 
-// Configure sets the initial value, reset target and change callback.
-func (b *Boolean) Configure(value bool, o Opt) {
-	owner := b.OwnerBase()
-	o.Apply(owner)
-	b.SetValueInitial(scalar.Btof(value))
-
-	if o.Default != nil {
-		b.SetDefault(scalar.Btof(*o.Default))
+// Configure captures the reset value and routes changes through the current callback.
+func (b *Boolean) Configure() {
+	if !b.DefaultSet {
+		b.SetDefault(b.Value)
 	}
 
-	if o.OnChange != nil {
-		cb := o.OnChange
+	rasm.On(b.OwnerBase(), rasm.Handlers{Change: func(rasm.Widget) {
+		if b.OnChange != nil {
+			b.OnChange(b.Value != 0)
+		}
+	}})
+}
 
-		rasm.On(owner, rasm.Handlers{Change: func(rasm.Widget) { cb(b.Value != 0) }})
-	}
+// State returns the numeric check state for a boolean.
+func State(checked bool) float64 {
+	return scalar.Btof(checked)
 }
 
 // ToText formats the value as True or False.
@@ -386,10 +397,12 @@ func Sweep(owner *rasm.Base, x0, y0, x, y int, apply func(*rasm.Base) bool) bool
 
 // LabelValue returns the control's label.
 func (b *Checkbox) LabelValue() string {
-	return b.caption.Text
+	return b.Label
 }
 
 // SetLabel sets the control's label.
 func (b *Checkbox) SetLabel(s string) {
-	b.caption.SetText(s)
+	b.Label = s
+	b.Relayout()
+	b.Invalidate()
 }

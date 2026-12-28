@@ -4,6 +4,7 @@
 package main
 
 import (
+	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/curvemapping"
 )
@@ -16,24 +17,27 @@ func main() {
 	}
 
 	// #region editor-curve
-	curve := curvemapping.New([]curvemapping.CurvePoint{
-		{X: 0, Y: 0},
-		{X: 0.35, Y: 0.6},
-		{X: 1, Y: 1},
-	}, curvemapping.Opt{})
+	curve := rasm.Init(&curvemapping.CurveMapping{
+		Initial: []curvemapping.CurvePoint{
+			{X: 0, Y: 0},
+			{X: 0.35, Y: 0.6},
+			{X: 1, Y: 1},
+		},
+	})
 	// #endregion editor-curve
 	example.Show("editor-curve", 440, 340, curve)
 }
 
 func alternate() {
 	// #region editor-curve-alternate
-	curve := curvemapping.New([]curvemapping.CurvePoint{
-		{X: 0, Y: 0},
-		{X: 0.35, Y: 0.6},
-		{X: 1, Y: 1},
-	}, curvemapping.Opt{
-		Channels: []string{"C", "R", "G", "B"},
-		Height:   new(8.0),
+	curve := rasm.Init(&curvemapping.CurveMapping{
+		Initial: []curvemapping.CurvePoint{
+			{X: 0, Y: 0},
+			{X: 0.35, Y: 0.6},
+			{X: 1, Y: 1},
+		},
+		Channels:    []string{"C", "R", "G", "B"},
+		HeightUnits: 8.0,
 	})
 	// #endregion editor-curve-alternate
 	example.Show("editor-curve", 440, 340, curve)

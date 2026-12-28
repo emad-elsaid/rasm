@@ -3,26 +3,207 @@
 package scroll
 
 import (
+	"image"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
 func TestScroll_Arrange(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		lines  int
+		nested bool
+	}{
+		{"shrinking a clip clears the outer scrollbar", 20, true},
+		{"shrinking a clip at unchanged bounds clears the text", 3, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			title := rasm.Init(&text.Text{Text: strings.Repeat("Line\n", tc.lines-1) + "End"})
+
+			var content rasm.Widget = title
+
+			if tc.nested {
+				content = rasm.Init(&Scroll{Content: title, Height: 160})
+			}
+
+			view := rasm.Init(&Scroll{Content: content, Height: 60})
+			view.SetGeometry(rasm.Geom{HasClip: true, Clip: image.Rect(0, 0, 200, 60)})
+
+			ctx, draw := scrollFrames(t, rasm.Init(&column.Column{Content: []rasm.Widget{view}}))
+			draw(true)
+
+			damage := traceDamage(ctx)
+			before := rasm.NodeRect(content)
+
+			view.SetGeometry(rasm.Geom{HasClip: true, Clip: image.Rect(0, 0, 200, 25)})
+
+			title.Text = "End"
+			title.Redraw()
+
+			partial := slices.Clone(draw(false))
+
+			require.Equal(t, before, rasm.NodeRect(content))
+			require.True(t, damage.In(rasm.NodeRect(view)), "damage: %v", damage)
+			require.True(t, slices.Equal(partial, draw(true)))
+		})
+	}
+
+	t.Run("fractional content height moves only the thumb", func(t *testing.T) {
+		title := rasm.Init(&text.Text{Text: "Line"})
+		title.SetGeometry(rasm.Geom{Reqh: 125})
+
+		view := rasm.Init(&Scroll{Content: title, Height: 100})
+		ctx, draw := scrollFrames(t, rasm.Init(&column.Column{Content: []rasm.Widget{view}}))
+		draw(true)
+
+		before := rasm.NodeRect(title)
+		_, height := view.thumb(ctx.RD)
+		require.Equal(t, 80, int(height))
+
+		damage := traceDamage(ctx)
+
+		title.SetGeometry(rasm.Geom{Reqh: 125.25})
+
+		partial := slices.Clone(draw(false))
+
+		_, height = view.thumb(ctx.RD)
+		require.Equal(t, 79, int(height))
+		require.Equal(t, before, rasm.NodeRect(title))
+		require.False(t, damage.Empty())
+		require.False(t, damage.Overlaps(before), "damage: %v", damage)
+		require.True(t, slices.Equal(partial, draw(true)))
+	})
+
+	t.Run("shrinking a clip clears the previous child pixels", func(t *testing.T) {
+		title := rasm.Init(&text.Text{Text: strings.Repeat("Line\n", 9)})
+		view := rasm.Init(&Scroll{Content: title, Height: 60})
+		view.SetGeometry(rasm.Geom{HasClip: true, Clip: image.Rect(0, 0, 200, 60)})
+
+		_, draw := scrollFrames(t, rasm.Init(&column.Column{Content: []rasm.Widget{view}}))
+		draw(true)
+		view.SetGeometry(rasm.Geom{HasClip: true, Clip: image.Rect(0, 0, 200, 25)})
+
+		title.Text = "End"
+		title.Relayout()
+
+		partial := slices.Clone(draw(false))
+		require.True(t, slices.Equal(partial, draw(true)))
+	})
+
+	for _, tc := range []struct {
+		name     string
+		explicit bool
+	}{
+		{"copy requested height", false},
+		{"explicit clip equal to previous bounds", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			title := rasm.Init(&text.Text{Text: strings.Repeat("Line\n", 9), Events: true})
+			view := rasm.Init(&Scroll{Content: title})
+			view.SetGeometry(rasm.Geom{Reqh: 60})
+
+			ctx, draw := scrollFrames(t, rasm.Init(&column.Column{Content: []rasm.Widget{view}}))
+			before := slices.Clone(draw(true)[80*200 : 110*200])
+
+			if tc.explicit {
+				view.SetGeometry(rasm.Geom{Reqh: 60, HasClip: true, Clip: rasm.NodeRect(view)})
+
+				view.Geom.Reqh = 120
+				view.Relayout()
+			} else {
+				g := *view.Geom
+
+				g.Reqh = 120
+				view.SetGeometry(g)
+			}
+
+			after := draw(false)[80*200 : 110*200]
+
+			require.Equal(t, 120, view.H)
+			require.Equal(t, !tc.explicit, ctx.HitAt(8, 90) == &title.Base)
+			require.Equal(t, tc.explicit, slices.Equal(before, after))
+		})
+	}
+
+	t.Run("nested lane probes do not repaint a sibling", func(t *testing.T) {
+		title := rasm.Init(&text.Text{Text: strings.Repeat("Line\n", 16)})
+		inner := rasm.Init(&Scroll{Content: title, Height: 160})
+		outer := rasm.Init(&Scroll{Content: inner, Height: 60})
+		next := rasm.Init(&text.Text{Text: "Unrelated"})
+		ctx, draw := scrollFrames(t, rasm.Init(&column.Column{Spacing: 30, Content: []rasm.Widget{outer, next}}))
+		draw(true)
+
+		damage := traceDamage(ctx)
+
+		inner.Relayout()
+		draw(false)
+		require.True(t, damage.Empty(), "damage: %v", damage)
+
+		title.Text += strings.Repeat("More\n", 24)
+		title.Redraw()
+
+		partial := slices.Clone(draw(false))
+
+		require.False(t, damage.Empty())
+		require.True(t, damage.In(rasm.NodeRect(outer)), "damage: %v", damage)
+		require.True(t, slices.Equal(partial, draw(true)))
+	})
+
+	for _, tc := range []struct {
+		name   string
+		height int
+		lines  int
+	}{
+		{"refresh the thumb when content grows", 100, 17},
+		{"clip a tall child's repaint", 60, 9},
+		{"clear the track when content fits a requested height", 0, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			title := rasm.Init(&text.Text{Text: strings.Repeat("Line\n", 8) + "End"})
+			view := rasm.Init(&Scroll{Content: title, Height: tc.height})
+
+			if tc.height == 0 {
+				view.SetGeometry(rasm.Geom{Reqh: 60})
+			}
+
+			next := rasm.Init(&text.Text{Text: "Unrelated"})
+			ctx, draw := scrollFrames(t, rasm.Init(&column.Column{Spacing: 30, Content: []rasm.Widget{view, next}}))
+			draw(true)
+
+			damage := traceDamage(ctx)
+
+			title.Text = strings.Repeat("Line\n", tc.lines-1) + "End"
+			title.ColorText, title.HasColorText = [4]uint8{255, 0, 0, 255}, true
+
+			title.Redraw()
+
+			partial := slices.Clone(draw(false))
+
+			require.False(t, damage.Empty())
+			require.True(t, damage.In(rasm.NodeRect(view)), "damage: %v", damage)
+			require.False(t, damage.Overlaps(rasm.NodeRect(next)), "damage: %v", damage)
+			require.True(t, slices.Equal(partial, draw(true)))
+		})
+	}
+
 	t.Run("narrower lines need less height", func(t *testing.T) {
-		content := flex.New(flex.Opt{Wrap: flex.Wrap, Gap: new(0)})
+		content := rasm.Init(&flex.Flex{Wrap: flex.Wrap, Spacing: flex.NoGap})
 		for _, size := range [][2]float32{{56, 10}, {40, 40}, {30, 40}} {
-			c := text.New("line", text.Opt{})
+			c := rasm.Init(&text.Text{Text: "line"})
 			c.SetGeometry(rasm.Geom{Reqw: size[0], Reqh: size[1]})
 			content.Add(c)
 		}
 
-		ctx := rasm.NewContext(New(content, Opt{Height: 60}))
+		ctx := rasm.NewContext(rasm.Init(&Scroll{Content: content, Height: 60}))
 		defer ctx.Free()
 
 		ctx.Configure(100, 60)
@@ -30,12 +211,12 @@ func TestScroll_Arrange(t *testing.T) {
 		require.Less(t, content.W, 100)
 	})
 
-	content := flex.New(flex.Opt{Wrap: flex.Wrap, DefaultItem: flex.Item{Basis: new(float32(60))}})
+	content := rasm.Init(&flex.Flex{Wrap: flex.Wrap, DefaultItem: flex.Item{Basis: 60}})
 	for range 5 {
-		content.Add(text.New("Line", text.Opt{}))
+		content.Add(rasm.Init(&text.Text{Text: "Line"}))
 	}
 
-	ctx := rasm.NewContext(New(content, Opt{Height: 40}))
+	ctx := rasm.NewContext(rasm.Init(&Scroll{Content: content, Height: 40}))
 	defer ctx.Free()
 
 	ctx.Configure(100, 40)
@@ -43,10 +224,36 @@ func TestScroll_Arrange(t *testing.T) {
 	require.False(t, ctx.LayoutDirty)
 }
 
+func traceDamage(ctx *rasm.Context) *image.Rectangle {
+	var damage image.Rectangle
+
+	ctx.Trace = &rasm.Trace{Region: func(region image.Rectangle) { damage = damage.Union(region) }}
+
+	return &damage
+}
+
+func scrollFrames(t *testing.T, root rasm.Widget) (*rasm.Context, func(bool) []uint32) {
+	t.Helper()
+
+	ctx := rasm.NewContext(root)
+	t.Cleanup(ctx.Free)
+
+	r := gpu.NewRaster(200, 200)
+
+	return ctx, func(full bool) []uint32 {
+		t.Helper()
+
+		_, err := ctx.Render(r, 200, 200, full)
+		require.NoError(t, err)
+
+		return r.Pixels()
+	}
+}
+
 func TestScroll_Measure(t *testing.T) {
 	rd := rasm.NewRenderer()
-	pixels := New(nil, Opt{Height: 100})
-	rows := New(nil, Opt{Rows: new(2.5)})
+	pixels := rasm.Init(&Scroll{Height: 100})
+	rows := rasm.Init(&Scroll{HeightUnits: 2.5})
 
 	for _, scale := range []float32{1, 1.25, 1.75} {
 		rd.ViewScale = scale
@@ -81,7 +288,7 @@ func (w *wrapProbe) WidgetInfo() rasm.Metadata {
 func newWrapProbe(t *testing.T, h, fullW, fitH, wrapH int) (*Scroll, *rasm.Base) {
 	t.Helper()
 
-	sc := New(nil, Opt{})
+	sc := rasm.Init(&Scroll{})
 
 	sc.HeightUnits = float32(h) / float32(rasm.Unit())
 
@@ -309,10 +516,10 @@ func TestViewport_MaxScroll(t *testing.T) {
 
 	t.Run("ScrollView", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		sc := New(nil, Opt{})
+		sc := rasm.Init(&Scroll{})
 		require.NotNil(t, sc)
 
-		content := New(nil, Opt{}) // a tall page: a nested scroll measures 15 units
+		content := rasm.Init(&Scroll{}) // a tall page: a nested scroll measures 15 units
 
 		content.SetHeight(15)
 		sc.Add(content)

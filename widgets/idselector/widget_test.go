@@ -11,25 +11,319 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
+	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
 	"github.com/stretchr/testify/require"
 )
 
-func TestIDSelector_BrowseChanged(t *testing.T) {
+func TestIDSelector_Init(t *testing.T) {
+	for _, tc := range []struct {
+		name, selected, key, want string
+	}{
+		{"First choice from empty", "", "Home", "A"},
+		{"Reselect after unlink", "B", "End", "B"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var changes []string
+
+			w := rasm.Init(&IDSelector{
+				Browse:   dropdown.Dropdown{Items: []string{"A", "B"}},
+				Name:     textfield.TextField{Text: tc.selected},
+				OnChange: func(name string) { changes = append(changes, name) },
+			})
+			s := coretest.New(w, 320, 100)
+
+			defer s.Close()
+
+			s.Frame()
+
+			if tc.selected != "" {
+				s.Click(w.unlink.X+2, w.unlink.Y+2, 0)
+			}
+
+			require.Empty(t, w.Value())
+
+			pickChoice(s, w, tc.key)
+			require.Zero(t, s.Ctx.Popups.Len())
+			require.Equal(t, tc.want, w.Value())
+			require.Equal(t, []string{tc.want}, changes)
+
+			require.True(t, s.Ctx.History.Undo())
+			require.Empty(t, w.Value())
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, tc.want, w.Value())
+			require.Equal(t, []string{tc.want, "", tc.want}, changes)
+		})
+	}
+
+	t.Run("Late child handlers", func(t *testing.T) {
+		var calls []string
+
+		w := rasm.Init(&IDSelector{
+			Browse:   dropdown.Dropdown{Items: []string{"A", "B"}},
+			Name:     textfield.TextField{Text: "A"},
+			OnChange: func(name string) { calls = append(calls, name) },
+		})
+		s := coretest.New(w, 320, 100)
+
+		defer s.Close()
+
+		w.Browse.OnChange = func(string) { calls = append(calls, "browse") }
+		w.Name.OnChange = func(string) { calls = append(calls, "rename") }
+
+		h := rasm.Handlers{ChangeArgs: func(rasm.Widget, float64, float64) {
+			calls = append(calls, "args")
+		}}
+		rasm.On(&w.Browse, h)
+		rasm.On(&w.Name, h)
+
+		s.Frame()
+		pickChoice(s, w, "End")
+		require.Equal(t, "B", w.Value())
+
+		s.Motion(w.Name.X+2, w.Name.Y+2, 0)
+		s.SetClipboard("Z")
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, []string{"browse", "args", "B", "rename", "args", "Z"}, calls)
+		require.Equal(t, []string{"A", "Z"}, w.Names())
+	})
+}
+
+func selectorSession(initial string) (*IDSelector, *coretest.Session) {
+	w := rasm.Init(&IDSelector{
+		Browse: dropdown.Dropdown{Items: []string{"A", "B"}},
+		Name:   textfield.TextField{Text: initial},
+	})
+
+	return w, coretest.New(w, 320, 100)
+}
+
+func pickChoice(s *coretest.Session, w *IDSelector, key string) {
+	s.Click(w.Browse.X+2, w.Browse.Y+2, 0)
+	s.Key("", key, 0)
+	s.Key("", "Return", 0)
+}
+
+func pasteName(s *coretest.Session, w *IDSelector, name string) {
+	s.Motion(w.Name.X+2, w.Name.Y+2, 0)
+	s.SetClipboard(name)
+	s.Key("", "v", input.Ctrl)
+}
+
+func TestIDSelector_RestoreChildUndo(t *testing.T) {
+	for _, tc := range []struct {
+		name, first, second     string
+		firstItems, secondItems []string
+		live                    bool
+	}{
+		{"Pick then rename", "B", "Z", []string{"A", "B"}, []string{"A", "Z"}, false},
+		{"Rename then pick", "Z", "B", []string{"Z", "B"}, []string{"Z", "B"}, false},
+		{"Live pick then rename", "B", "Bx", []string{"A", "B"}, []string{"A", "Bx"}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, s := selectorSession("A")
+
+			defer s.Close()
+
+			s.Frame()
+
+			if tc.live {
+				w.Name.Live = true
+
+				s.Click(w.Name.X+2, w.Name.Y+2, 0)
+				s.Key("", "a", input.Ctrl)
+				s.Key("B", "B", 0)
+				s.Key("x", "x", 0)
+				s.Key("", "Return", 0)
+			} else {
+				pasteName(s, w, tc.first)
+				pasteName(s, w, tc.second)
+			}
+
+			require.Equal(t, tc.second, w.Value())
+			require.Equal(t, tc.secondItems, w.Names())
+
+			var calls []string
+
+			w.Name.OnChange = func(string) { calls = append(calls, "name") }
+			w.OnChange = func(name string) { calls = append(calls, name) }
+
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, tc.first, w.Value())
+			require.Equal(t, tc.firstItems, w.Names())
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, "A", w.Value())
+			require.Equal(t, []string{"A", "B"}, w.Names())
+
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, tc.first, w.Value())
+			require.Equal(t, tc.firstItems, w.Names())
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, tc.second, w.Value())
+			require.Equal(t, tc.secondItems, w.Names())
+			require.Equal(t, []string{"name", tc.first, "name", "A", "name", tc.first, "name", tc.second}, calls)
+		})
+	}
+
+	t.Run("Borrowed dropdown keeps selector history", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		s.Frame()
+		pickChoice(s, w, "End")
+		require.Equal(t, "B", w.Value())
+		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: &w.Browse.Base}, w, nil)
+		require.True(t, w.Browse.Borrowed())
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "A", w.Value())
+
+		w.SetNames([]string{"B", "A"})
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "B", w.Value())
+		require.True(t, s.Ctx.History.Undo())
+		s.Ctx.Popups.CloseAll()
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "B", w.Value())
+	})
+
+	for _, tc := range []struct {
+		name, initial, first, second, before, after string
+	}{
+		{"Successive picks", "", "Home", "End", "A", "B"},
+		{"Reset after pick", "A", "End", "BackSpace", "B", "A"},
+		{"Reselect after unlink", "A", "End", "Unlink", "", "B"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, s := selectorSession(tc.initial)
+
+			defer s.Close()
+
+			s.Frame()
+			pickChoice(s, w, tc.first)
+
+			switch tc.second {
+			case "BackSpace":
+				s.Motion(w.Browse.X+2, w.Browse.Y+2, 0)
+				s.Key("", "BackSpace", 0)
+			case "Unlink":
+				s.Click(w.unlink.X+2, w.unlink.Y+2, 0)
+				require.Empty(t, w.Value())
+				pickChoice(s, w, "End")
+			default:
+				pickChoice(s, w, tc.second)
+			}
+
+			require.Equal(t, tc.after, w.Value())
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, tc.before, w.Value())
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, tc.after, w.Value())
+		})
+	}
+
+	t.Run("Replay dispatches child before selector", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		s.Frame()
+		pickChoice(s, w, "End")
+		w.SetNames([]string{"B", "A"})
+
+		var calls []string
+
+		w.Browse.OnChange = func(name string) { calls = append(calls, "browse:"+name) }
+		w.OnChange = func(name string) { calls = append(calls, "selector:"+name) }
+		rasm.On(&w.Browse, rasm.Handlers{ChangeArgs: func(_ rasm.Widget, index, _ float64) {
+			calls = append(calls, "args:"+w.Browse.ItemText(int(index)))
+		}})
+		require.True(t, s.Ctx.History.Undo())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"browse:A", "args:A", "selector:A", "browse:B", "args:B", "selector:B"}, calls)
+	})
+
+	t.Run("Replay unlisted names still runs the dropdown hook", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		s.Frame()
+		pickChoice(s, w, "End")
+		w.SetNames([]string{"X"})
+
+		var calls []string
+
+		w.Browse.BeforeChange = func() {
+			calls = append(calls, "before")
+
+			w.SetNames(w.Names())
+		}
+		w.Browse.OnChange = func(string) { calls = append(calls, "browse") }
+		w.OnChange = func(name string) { calls = append(calls, name) }
+
+		require.True(t, s.Ctx.History.Undo())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"before", "browse", "A", "before", "browse", "B"}, calls)
+	})
+}
+
+func TestIDSelector_ChildUndo(t *testing.T) {
+	t.Run("alternating wheel steps keep one entry per selector", func(t *testing.T) {
+		var changes []string
+
+		a := &IDSelector{
+			Browse: dropdown.Dropdown{Items: []string{"A", "B", "C"}},
+			Name:   textfield.TextField{Text: "A"},
+		}
+		b := &IDSelector{
+			Browse: dropdown.Dropdown{Items: []string{"X", "Y", "Z"}},
+			Name:   textfield.TextField{Text: "X"},
+		}
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{a, b}}), 320, 100)
+
+		defer s.Close()
+
+		s.Ctx.History.Limit = 2
+		a.OnChange = func(name string) { changes = append(changes, name) }
+		b.OnChange = a.OnChange
+
+		for _, w := range []*IDSelector{a, b, a, b} {
+			s.Wheel(w.Browse.X+5, w.Browse.Y+5, -1, input.Ctrl)
+		}
+
+		require.Equal(t, []string{"B", "Y", "C", "Z"}, changes)
+
+		depth, _ := s.Ctx.History.Depth()
+		require.Equal(t, 2, depth)
+
+		changes = nil
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"X", "A"}, changes)
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"X", "A", "C", "Z"}, changes)
+	})
+
 	t.Run("wheel steps keep the preceding rename", func(t *testing.T) {
-		n := New([]string{"A", "B", "C"}, "A", Opt{})
+		n := rasm.Init(
+			&IDSelector{
+				Browse: dropdown.Dropdown{Items: []string{"A", "B", "C"}},
+				Name:   textfield.TextField{Text: "A"},
+			},
+		)
 		s := coretest.New(n, 320, 40)
 
 		defer s.Close()
 
-		s.Motion(n.name.X+10, n.name.Y+5, 0)
+		s.Motion(n.Name.X+10, n.Name.Y+5, 0)
 		s.SetClipboard("X")
 		s.Key("", "v", input.Ctrl)
 		require.Equal(t, "X", n.Value())
 
-		s.Wheel(n.browse.X+5, n.browse.Y+5, -1, input.Ctrl)
-		s.Wheel(n.browse.X+5, n.browse.Y+5, -1, input.Ctrl)
+		s.Wheel(n.Browse.X+5, n.Browse.Y+5, -1, input.Ctrl)
+		s.Wheel(n.Browse.X+5, n.Browse.Y+5, -1, input.Ctrl)
 		require.Equal(t, "C", n.Value())
 
 		depth, _ := s.Ctx.History.Depth()
@@ -44,17 +338,23 @@ func TestIDSelector_BrowseChanged(t *testing.T) {
 	t.Run("undo inside change callback", func(t *testing.T) {
 		var n *IDSelector
 
-		n = New([]string{"A", "B"}, "A", Opt{OnChange: func(name string) {
-			if name == "B" {
-				n.Ctx().History.Undo()
-			}
-		}})
+		n = rasm.Init(
+			&IDSelector{
+				Browse: dropdown.Dropdown{Items: []string{"A", "B"}},
+				Name:   textfield.TextField{Text: "A"},
+				OnChange: func(name string) {
+					if name == "B" {
+						n.Ctx().History.Undo()
+					}
+				},
+			},
+		)
 
 		s := coretest.New(n, 320, 40)
 
 		defer s.Close()
 
-		s.Wheel(n.browse.X+5, n.browse.Y+5, -1, input.Ctrl)
+		s.Wheel(n.Browse.X+5, n.Browse.Y+5, -1, input.Ctrl)
 		require.Equal(t, "A", n.Value())
 		require.True(t, s.Ctx.History.Redo())
 		require.Equal(t, "B", n.Value())
@@ -63,7 +363,8 @@ func TestIDSelector_BrowseChanged(t *testing.T) {
 	t.Run("wheel steps share a single entry", func(t *testing.T) {
 		var changes []string
 
-		n := New([]string{"A", "B", "C"}, "A", Opt{
+		n := rasm.Init(&IDSelector{
+			Browse: dropdown.Dropdown{Items: []string{"A", "B", "C"}}, Name: textfield.TextField{Text: "A"},
 			OnChange: func(name string) { changes = append(changes, name) },
 		})
 		s := coretest.New(n, 320, 40)
@@ -73,7 +374,7 @@ func TestIDSelector_BrowseChanged(t *testing.T) {
 		s.Ctx.History.Limit = 1
 
 		for _, delta := range []int{-1, 1, -1, -1} {
-			s.Wheel(n.browse.X+5, n.browse.Y+5, delta, input.Ctrl)
+			s.Wheel(n.Browse.X+5, n.Browse.Y+5, delta, input.Ctrl)
 		}
 
 		require.Equal(t, []string{"B", "A", "B", "C"}, changes)
@@ -96,18 +397,24 @@ func TestIDSelector_BrowseChanged(t *testing.T) {
 			n       *IDSelector
 		)
 
-		n = New([]string{"A", "B", "C"}, "A", Opt{OnChange: func(name string) {
-			changes = append(changes, name)
-			if len(changes) == 1 {
-				n.SetValueSilent("C")
-			}
-		}})
+		n = rasm.Init(
+			&IDSelector{
+				Browse: dropdown.Dropdown{Items: []string{"A", "B", "C"}},
+				Name:   textfield.TextField{Text: "A"},
+				OnChange: func(name string) {
+					changes = append(changes, name)
+					if len(changes) == 1 {
+						n.SetValueSilent("C")
+					}
+				},
+			},
+		)
 
 		s := coretest.New(n, 320, 100)
 
 		defer s.Close()
 
-		s.Click(n.browse.X+5, n.browse.Y+5, 0)
+		s.Click(n.Browse.X+5, n.Browse.Y+5, 0)
 		s.Frame()
 		s.Key("", "Down", 0)
 		s.Key("", "Return", 0)
@@ -121,22 +428,146 @@ func TestIDSelector_BrowseChanged(t *testing.T) {
 		require.Equal(t, "C", n.Value())
 		require.Equal(t, []string{"B", "A", "C"}, changes)
 	})
+	t.Run("Ctrl wheel on borrowed dropdown", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: &w.Browse.Base}, w, nil)
+		s.Frame()
+		s.Wheel(w.Browse.X+2, w.Browse.Y+2, -1, input.Ctrl)
+		require.True(t, w.Browse.Borrowed())
+		require.Equal(t, "B", w.Value())
+		s.Ctx.Popups.CloseAll()
+
+		w.SetNames([]string{"B", "A"})
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "A", w.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "B", w.Value())
+	})
+
+	t.Run("Commit borrowed name", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: &w.Name.Base}, w, nil)
+		s.Frame()
+		s.Click(w.Name.X+2, w.Name.Y+2, 0)
+		s.Key("", "a", input.Ctrl)
+		s.Key("Z", "Z", 0)
+		s.Key("", "Return", 0)
+		require.True(t, w.Name.Borrowed())
+		require.Equal(t, []string{"Z", "B"}, w.Names())
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"A", "B"}, w.Names())
+		s.Ctx.Popups.CloseAll()
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"Z", "B"}, w.Names())
+	})
+
+	t.Run("Disable undo after init", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		w.Browse.NoUndo = true
+
+		s.Frame()
+		pickChoice(s, w, "End")
+		require.Equal(t, "B", w.Value())
+		require.False(t, s.Ctx.History.Undo())
+	})
+
+	t.Run("Enable undo after init", func(t *testing.T) {
+		w := rasm.Init(&IDSelector{
+			Browse: dropdown.Dropdown{Items: []string{"A", "B"}, NoUndo: true},
+			Name:   textfield.TextField{Text: "A"},
+		})
+		s := coretest.New(w, 320, 100)
+
+		defer s.Close()
+
+		w.Browse.NoUndo = false
+
+		s.Frame()
+		pickChoice(s, w, "End")
+		require.Equal(t, "B", w.Value())
+		w.SetNames([]string{"B", "A"})
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "A", w.Value())
+		require.False(t, s.Ctx.History.Undo())
+	})
+
+	t.Run("Detaching during replay drops the child history", func(t *testing.T) {
+		w := &IDSelector{Browse: dropdown.Dropdown{Items: []string{"A", "B"}}}
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{w}})
+		s := coretest.New(root, 320, 100)
+
+		defer s.Close()
+
+		s.Frame()
+		pickChoice(s, w, "Home")
+		pickChoice(s, w, "End")
+		require.Equal(t, "B", w.Value())
+
+		w.Browse.OnChange = func(string) { root.Remove(w) }
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Nil(t, w.Ctx())
+		require.False(t, s.Ctx.History.Undo())
+		require.False(t, s.Ctx.History.Redo())
+	})
+}
+
+func TestIDSelector_SetEnabled(t *testing.T) {
+	t.Run("Disabled name rejects paste", func(t *testing.T) {
+		w := rasm.Init(&IDSelector{
+			Disabled: true,
+			Browse:   dropdown.Dropdown{Items: []string{"A"}, Disabled: true},
+			Name:     textfield.TextField{Text: "A"},
+		})
+		s := coretest.New(w, 320, 40)
+
+		defer s.Close()
+
+		s.Frame()
+		s.SetClipboard("Z")
+		s.Motion(w.Name.X+2, w.Name.Y+2, 0)
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, "A", w.Value())
+		require.False(t, s.Ctx.History.Undo())
+
+		w.SetEnabled(true)
+		require.False(t, w.Browse.Enabled())
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, []string{"Z"}, w.Names())
+	})
 }
 
 func TestIDSelector_SetValue(t *testing.T) {
 	t.Run("browse after editing an unmatched name", func(t *testing.T) {
-		n := New([]string{"A", "B"}, "missing", Opt{})
+		n := rasm.Init(
+			&IDSelector{
+				Browse: dropdown.Dropdown{Items: []string{"A", "B"}},
+				Name:   textfield.TextField{Text: "missing"},
+			},
+		)
 		s := coretest.New(n, 320, 100)
 
 		defer s.Close()
 
-		s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+		s.Click(n.Name.X+n.Name.W/2, n.Name.Y+n.Name.H/2, 0)
 		s.Key("", "End", 0)
 		s.Key("2", "2", 0)
 		s.Key("", "Return", 0)
 		require.Equal(t, "missing2", n.Value())
 
-		s.Click(n.browse.X+n.browse.W/2, n.browse.Y+n.browse.H/2, 0)
+		s.Click(n.Browse.X+n.Browse.W/2, n.Browse.Y+n.Browse.H/2, 0)
 		s.Frame()
 		s.Key("", "Down", 0)
 		s.Key("", "Down", 0)
@@ -145,7 +576,7 @@ func TestIDSelector_SetValue(t *testing.T) {
 
 		require.True(t, s.Ctx.History.Undo())
 		require.Equal(t, "missing2", n.Value())
-		require.Empty(t, idBrowseValue(n.browse))
+		require.Empty(t, n.Browse.ItemText(int(n.Browse.Value)))
 		require.True(t, s.Ctx.History.Undo())
 		require.Equal(t, "missing", n.Value())
 
@@ -153,24 +584,29 @@ func TestIDSelector_SetValue(t *testing.T) {
 		require.Equal(t, "missing2", n.Value())
 		require.True(t, s.Ctx.History.Redo())
 		require.Equal(t, "B", n.Value())
-		require.Equal(t, "B", idBrowseValue(n.browse))
+		require.Equal(t, "B", n.Browse.ItemText(int(n.Browse.Value)))
 		require.Equal(t, []string{"A", "B"}, n.Names())
 	})
 
 	t.Run("undo clearing after browsing from an unmatched name", func(t *testing.T) {
-		n := New([]string{"A", "B"}, "missing", Opt{})
+		n := rasm.Init(
+			&IDSelector{
+				Browse: dropdown.Dropdown{Items: []string{"A", "B"}},
+				Name:   textfield.TextField{Text: "missing"},
+			},
+		)
 		s := coretest.New(n, 320, 100)
 
 		defer s.Close()
 
-		s.Click(n.browse.X+n.browse.W/2, n.browse.Y+n.browse.H/2, 0)
+		s.Click(n.Browse.X+n.Browse.W/2, n.Browse.Y+n.Browse.H/2, 0)
 		s.Frame()
 		s.Key("", "Down", 0)
 		s.Key("", "Down", 0)
 		s.Key("", "Return", 0)
 		require.Equal(t, "B", n.Value())
 
-		s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+		s.Click(n.Name.X+n.Name.W/2, n.Name.Y+n.Name.H/2, 0)
 		s.Key("", "a", input.Ctrl)
 		s.Key("", "BackSpace", 0)
 		s.Key("", "Return", 0)
@@ -180,7 +616,7 @@ func TestIDSelector_SetValue(t *testing.T) {
 		require.Equal(t, "B", n.Value())
 		require.True(t, s.Ctx.History.Undo())
 		require.Equal(t, "missing", n.Value())
-		require.Empty(t, idBrowseValue(n.browse))
+		require.Empty(t, n.Browse.ItemText(int(n.Browse.Value)))
 
 		require.True(t, s.Ctx.History.Redo())
 		require.Equal(t, "B", n.Value())
@@ -190,12 +626,14 @@ func TestIDSelector_SetValue(t *testing.T) {
 	})
 
 	t.Run("undo browsing from an empty name", func(t *testing.T) {
-		n := New([]string{"A", "B"}, "", Opt{})
+		n := rasm.Init(
+			&IDSelector{Browse: dropdown.Dropdown{Items: []string{"A", "B"}}, Name: textfield.TextField{Text: ""}},
+		)
 		s := coretest.New(n, 320, 100)
 
 		defer s.Close()
 
-		s.Click(n.browse.X+n.browse.W/2, n.browse.Y+n.browse.H/2, 0)
+		s.Click(n.Browse.X+n.Browse.W/2, n.Browse.Y+n.Browse.H/2, 0)
 		s.Frame()
 		s.Key("", "Down", 0)
 		s.Key("", "Return", 0)
@@ -206,10 +644,10 @@ func TestIDSelector_SetValue(t *testing.T) {
 
 	var calls []string
 
-	root := column.New(column.Opt{})
-	n := New([]string{"A", "B"}, "", Opt{
+	root := rasm.Init(&column.Column{})
+	n := rasm.Init(&IDSelector{
+		Browse:   dropdown.Dropdown{Items: []string{"A", "B"}},
 		OnChange: func(name string) { calls = append(calls, name) },
-		OnNew:    func(string) { calls = append(calls, "new") },
 	})
 	n.SetValue("A")
 	root.Add(n)
@@ -231,10 +669,13 @@ func TestIDSelector_SetValue(t *testing.T) {
 
 	calls = nil
 
-	n.browse.SetValue(1)
-	n.name.SetValueString("C")
+	n.OnNew = func(string) { calls = append(calls, "new") }
+	n.Browse.OnChange = func(string) { calls = append(calls, "browse") }
+	n.Name.OnChange = func(string) { calls = append(calls, "rename") }
+	n.Browse.SetValue(1)
+	n.Name.SetValueString("C")
 	n.Duplicate()
-	require.Equal(t, []string{"tap", "B", "tap", "C", "tap", "C.001", "new"}, calls)
+	require.Equal(t, []string{"browse", "tap", "B", "rename", "tap", "C", "tap", "C.001", "new"}, calls)
 
 	rasm.On(n, rasm.Handlers{Change: func(w rasm.Widget) { root.Remove(w) }})
 	n.SetValue("A")
@@ -253,16 +694,18 @@ func TestIDSelector_SetValueSilent(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var changes []string
 
-			n := New([]string{"A"}, "A", Opt{
+			n := rasm.Init(&IDSelector{
+				Browse:   dropdown.Dropdown{Items: []string{"A"}},
+				Name:     textfield.TextField{Text: "A"},
 				OnChange: func(name string) { changes = append(changes, name) },
 			})
 			s := coretest.New(n, 320, 40)
 
 			defer s.Close()
 
-			s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+			s.Click(n.Name.X+n.Name.W/2, n.Name.Y+n.Name.H/2, 0)
 			s.Key("x", "x", 0)
-			require.Contains(t, n.name.Edit.Text, "x")
+			require.Contains(t, n.Name.Edit.Text, "x")
 			require.Equal(t, "A", n.Value())
 
 			tc.set(n, "A")
@@ -276,13 +719,28 @@ func TestIDSelector_SetValueSilent(t *testing.T) {
 }
 
 func TestIdSelectorRenamed(t *testing.T) {
+	t.Run("undo rename after restoring only the field", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		pasteName(s, w, "C")
+		w.SetValueSilent("A")
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"A", "B"}, w.Names())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"C", "B"}, w.Names())
+	})
+
 	t.Run("undo rename after silent selection", func(t *testing.T) {
-		n := New([]string{"A", "B"}, "A", Opt{})
+		n := rasm.Init(
+			&IDSelector{Browse: dropdown.Dropdown{Items: []string{"A", "B"}}, Name: textfield.TextField{Text: "A"}},
+		)
 		s := coretest.New(n, 320, 40)
 
 		defer s.Close()
 
-		s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+		s.Click(n.Name.X+n.Name.W/2, n.Name.Y+n.Name.H/2, 0)
 		s.Key("", "a", input.Ctrl)
 		s.Key("C", "C", 0)
 		s.Key("", "Return", 0)
@@ -301,17 +759,23 @@ func TestIdSelectorRenamed(t *testing.T) {
 	t.Run("selection uses one history entry", func(t *testing.T) {
 		var n *IDSelector
 
-		n = New([]string{"A", "B"}, "missing", Opt{OnChange: func(name string) {
-			if name == "missing" {
-				n.SetValueSilent("A")
-			}
-		}})
+		n = rasm.Init(
+			&IDSelector{
+				Browse: dropdown.Dropdown{Items: []string{"A", "B"}},
+				Name:   textfield.TextField{Text: "missing"},
+				OnChange: func(name string) {
+					if name == "missing" {
+						n.SetValueSilent("A")
+					}
+				},
+			},
+		)
 
 		s := coretest.New(n, 320, 40)
 
 		defer s.Close()
 
-		s.Motion(n.name.X+10, n.name.Y+n.name.H/2, 0)
+		s.Motion(n.Name.X+10, n.Name.Y+n.Name.H/2, 0)
 		s.SetClipboard("B")
 		s.Key("", "v", input.Ctrl)
 		require.Equal(t, "B", n.Value())
@@ -326,23 +790,28 @@ func TestIdSelectorRenamed(t *testing.T) {
 	})
 
 	t.Run("consecutive pastes into an inactive field", func(t *testing.T) {
-		n := New([]string{"A", "B"}, "missing", Opt{})
+		n := rasm.Init(
+			&IDSelector{
+				Browse: dropdown.Dropdown{Items: []string{"A", "B"}},
+				Name:   textfield.TextField{Text: "missing"},
+			},
+		)
 		s := coretest.New(n, 320, 40)
 
 		defer s.Close()
 
-		s.Motion(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+		s.Motion(n.Name.X+n.Name.W/2, n.Name.Y+n.Name.H/2, 0)
 		s.SetClipboard("missing2")
 		s.Key("", "v", input.Ctrl)
 		require.Equal(t, "missing2", n.Value())
 
 		s.SetClipboard("B")
 		s.Key("", "v", input.Ctrl)
-		require.Equal(t, "B", idBrowseValue(n.browse))
-		require.Nil(t, n.name.Edit)
+		require.Equal(t, "B", n.Browse.ItemText(int(n.Browse.Value)))
+		require.Nil(t, n.Name.Edit)
 
 		require.True(t, s.Ctx.History.Undo())
-		require.Empty(t, idBrowseValue(n.browse))
+		require.Empty(t, n.Browse.ItemText(int(n.Browse.Value)))
 		require.Equal(t, "missing2", n.Value())
 		require.True(t, s.Ctx.History.Undo())
 		require.Equal(t, "missing", n.Value())
@@ -350,30 +819,35 @@ func TestIdSelectorRenamed(t *testing.T) {
 		require.True(t, s.Ctx.History.Redo())
 		require.Equal(t, "missing2", n.Value())
 		require.True(t, s.Ctx.History.Redo())
-		require.Equal(t, "B", idBrowseValue(n.browse))
+		require.Equal(t, "B", n.Browse.ItemText(int(n.Browse.Value)))
 		require.Equal(t, []string{"A", "B"}, n.Names())
 	})
 
 	t.Run("consecutive commits from unmatched to selected", func(t *testing.T) {
-		n := New([]string{"A", "B"}, "missing", Opt{})
+		n := rasm.Init(
+			&IDSelector{
+				Browse: dropdown.Dropdown{Items: []string{"A", "B"}},
+				Name:   textfield.TextField{Text: "missing"},
+			},
+		)
 		s := coretest.New(n, 320, 40)
 
 		defer s.Close()
 
-		s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+		s.Click(n.Name.X+n.Name.W/2, n.Name.Y+n.Name.H/2, 0)
 		s.Key("", "End", 0)
 		s.Key("2", "2", 0)
 		s.Key("", "Return", 0)
 		require.Equal(t, "missing2", n.Value())
 
-		s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+		s.Click(n.Name.X+n.Name.W/2, n.Name.Y+n.Name.H/2, 0)
 		s.Key("", "a", input.Ctrl)
 		s.Key("B", "B", 0)
 		s.Key("", "Return", 0)
-		require.Equal(t, "B", idBrowseValue(n.browse))
+		require.Equal(t, "B", n.Browse.ItemText(int(n.Browse.Value)))
 
 		require.True(t, s.Ctx.History.Undo())
-		require.Empty(t, idBrowseValue(n.browse))
+		require.Empty(t, n.Browse.ItemText(int(n.Browse.Value)))
 		require.Equal(t, "missing2", n.Value())
 		require.True(t, s.Ctx.History.Undo())
 		require.Equal(t, "missing", n.Value())
@@ -382,59 +856,273 @@ func TestIdSelectorRenamed(t *testing.T) {
 		require.Equal(t, "missing2", n.Value())
 		require.True(t, s.Ctx.History.Redo())
 		require.Equal(t, "B", n.Value())
-		require.Equal(t, "B", idBrowseValue(n.browse))
+		require.Equal(t, "B", n.Browse.ItemText(int(n.Browse.Value)))
 		require.Equal(t, []string{"A", "B"}, n.Names())
 	})
 
 	t.Run("undo matching an existing name", func(t *testing.T) {
 		var changes []string
 
-		n := New([]string{"A", "B"}, "missing", Opt{
+		n := rasm.Init(&IDSelector{
+			Browse: dropdown.Dropdown{Items: []string{"A", "B"}}, Name: textfield.TextField{Text: "missing"},
 			OnChange: func(name string) { changes = append(changes, name) },
 		})
 		s := coretest.New(n, 320, 40)
 
 		defer s.Close()
 
-		s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+		s.Click(n.Name.X+n.Name.W/2, n.Name.Y+n.Name.H/2, 0)
 		s.Key("", "a", input.Ctrl)
 		s.Key("B", "B", 0)
 		s.Key("", "Return", 0)
 		require.Equal(t, "B", n.Value())
-		require.Equal(t, "B", idBrowseValue(n.browse))
+		require.Equal(t, "B", n.Browse.ItemText(int(n.Browse.Value)))
 
 		require.True(t, s.Ctx.History.Undo())
 		require.Equal(t, "missing", n.Value())
 		require.Equal(t, []string{"A", "B"}, n.Names())
-		require.Empty(t, idBrowseValue(n.browse))
+		require.Empty(t, n.Browse.ItemText(int(n.Browse.Value)))
 
 		require.True(t, s.Ctx.History.Redo())
 		require.Equal(t, "B", n.Value())
-		require.Equal(t, "B", idBrowseValue(n.browse))
+		require.Equal(t, "B", n.Browse.ItemText(int(n.Browse.Value)))
 		require.Equal(t, []string{"A", "B"}, n.Names())
 		require.Equal(t, []string{"B", "missing", "B"}, changes)
 	})
 
 	t.Run("unmatched name leaves previous item alone", func(t *testing.T) {
-		n := New([]string{"A", "B"}, "B", Opt{})
+		n := rasm.Init(
+			&IDSelector{Browse: dropdown.Dropdown{Items: []string{"A", "B"}}, Name: textfield.TextField{Text: "B"}},
+		)
 		s := coretest.New(n, 320, 40)
 
 		defer s.Close()
 
 		n.SetValueSilent("missing")
-		s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+		s.Click(n.Name.X+n.Name.W/2, n.Name.Y+n.Name.H/2, 0)
 		s.Key("x", "x", 0)
 		s.Key("", "Return", 0)
 		require.Contains(t, n.Value(), "x")
 		require.Equal(t, []string{"A", "B"}, n.Names())
 
-		n.browse.SetValue(1)
+		n.Browse.SetValue(1)
 		require.Equal(t, "B", n.Value())
 	})
+	t.Run("Explicit change with redraw before delivery", func(t *testing.T) {
+		w, s := selectorSession("B")
+
+		defer s.Close()
+
+		s.Frame()
+
+		w.Name.BeforeChange = s.Ctx.Redraw
+		w.Name.Text = "Z"
+		rasm.Changed(&w.Name)
+		require.Equal(t, []string{"A", "Z"}, w.Names())
+	})
+
+	t.Run("Direct edit during selector notification", func(t *testing.T) {
+		w, s := selectorSession("B")
+
+		defer s.Close()
+
+		s.Frame()
+
+		w.OnChange = func(string) {
+			w.Name.Text = "A"
+			w.Redraw()
+		}
+		pasteName(s, w, "Z")
+		require.Equal(t, "A", w.Browse.ItemText(int(w.Browse.Value)))
+	})
+
+	for _, tc := range []struct {
+		name                   string
+		beforeUndo, beforeRedo []string
+	}{
+		{"Remove source before undo", []string{"B"}, []string{"B"}},
+		{"Remove destination before redo", []string{"A", "B"}, []string{"X", "A"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, s := selectorSession("A")
+
+			defer s.Close()
+
+			s.Frame()
+			pasteName(s, w, "B")
+			require.Equal(t, "B", w.Value())
+			require.Equal(t, []string{"A", "B"}, w.Names())
+
+			w.SetNames(tc.beforeUndo)
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, "A", w.Value())
+			require.Equal(t, tc.beforeUndo, w.Names())
+
+			w.SetNames(tc.beforeRedo)
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, "B", w.Value())
+			require.Equal(t, tc.beforeRedo, w.Names())
+		})
+	}
+
+	t.Run("Rename undo encounters a different item with the old name", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		s.Frame()
+		pasteName(s, w, "Z")
+		require.Equal(t, []string{"Z", "B"}, w.Names())
+
+		w.SetNames([]string{"Z", "B", "A"})
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "A", w.Value())
+		require.Equal(t, []string{"Z", "B", "A"}, w.Names())
+
+		w.SetNames([]string{"B", "A"})
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "Z", w.Value())
+		require.Equal(t, []string{"B", "A"}, w.Names())
+	})
+
+	t.Run("Redo after selecting an unrelated item", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		s.Frame()
+		pasteName(s, w, "B")
+		require.True(t, s.Ctx.History.Undo())
+		w.SetNames([]string{"A", "X"})
+		w.SetValue("X")
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "B", w.Value())
+		require.Equal(t, []string{"A", "X"}, w.Names())
+	})
+
+	for _, handler := range []string{"BeforeChange", "OnChange"} {
+		t.Run("Remove existing destination during "+handler, func(t *testing.T) {
+			w, s := selectorSession("A")
+
+			defer s.Close()
+
+			if handler == "BeforeChange" {
+				w.Name.BeforeChange = func() { w.SetNames([]string{"X", "A"}) }
+			} else {
+				w.Name.OnChange = func(string) { w.SetNames([]string{"X", "A"}) }
+			}
+
+			s.Frame()
+			pasteName(s, w, "B")
+			require.Equal(t, "B", w.Value())
+			require.Equal(t, []string{"X", "A"}, w.Names())
+		})
+	}
+
+	t.Run("Callback refresh during undo", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		s.Frame()
+		pasteName(s, w, "B")
+
+		w.Name.OnChange = func(string) { w.SetNames([]string{"B", "X"}) }
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "A", w.Value())
+		require.Equal(t, []string{"B", "X"}, w.Names())
+	})
+
+	t.Run("Undo paste of existing name after removal", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		s.Frame()
+		pickChoice(s, w, "End")
+		w.SetNames([]string{"X"})
+
+		s.Motion(w.Name.X+2, w.Name.Y+2, 0)
+		s.SetClipboard("X")
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, "X", w.Value())
+
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "B", w.Value())
+		require.Equal(t, []string{"X"}, w.Names())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "X", w.Value())
+		require.Equal(t, []string{"X"}, w.Names())
+	})
+
+	for _, tc := range []struct {
+		name, initial string
+		reorder, want []string
+	}{
+		{"Name overrides initial choice", "A", nil, []string{"A", "Z"}},
+		{"Reordered choices", "", []string{"B", "A"}, []string{"Z", "A"}},
+		{"Removed choice", "", []string{"X"}, []string{"X"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := rasm.Init(&IDSelector{
+				Browse: dropdown.Dropdown{Items: []string{"A", "B"}, Initial: tc.initial},
+				Name:   textfield.TextField{Text: "B"},
+			})
+			s := coretest.New(w, 320, 100)
+
+			defer s.Close()
+
+			if tc.reorder != nil {
+				w.SetNames(tc.reorder)
+			}
+
+			s.Frame()
+			s.Click(w.Name.X+2, w.Name.Y+2, 0)
+			s.Key("", "a", input.Ctrl)
+			s.Key("Z", "Z", 0)
+			s.Key("", "Return", 0)
+			require.Equal(t, "Z", w.Value())
+			require.Equal(t, tc.want, w.Names())
+		})
+	}
+
+	for _, handler := range []string{"BeforeChange", "OnChange"} {
+		t.Run("Rename reorders choices during "+handler, func(t *testing.T) {
+			w, s := selectorSession("B")
+
+			defer s.Close()
+
+			refresh := func() {
+				s.Ctx.Redraw()
+				w.SetNames([]string{"B", "A"})
+			}
+			if handler == "BeforeChange" {
+				w.Name.BeforeChange = refresh
+			} else {
+				w.Name.OnChange = func(string) { refresh() }
+			}
+
+			s.Frame()
+			pasteName(s, w, "Z")
+			require.Equal(t, []string{"Z", "A"}, w.Names())
+
+			w.Name.BeforeChange = w.Redraw
+			w.Name.OnChange = func(string) { w.Redraw() }
+
+			w.SetNames([]string{"X", "Z", "A"})
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, []string{"X", "B", "A"}, w.Names())
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, []string{"X", "Z", "A"}, w.Names())
+		})
+	}
 
 	var changes []string
 
-	n := New([]string{"A"}, "A", Opt{
+	n := rasm.Init(&IDSelector{
+		Browse:   dropdown.Dropdown{Items: []string{"A"}},
+		Name:     textfield.TextField{Text: "A"},
 		OnChange: func(name string) { changes = append(changes, name) },
 	})
 	s := coretest.New(n, 320, 40)
@@ -448,7 +1136,7 @@ func TestIdSelectorRenamed(t *testing.T) {
 			taps++
 		}
 	}
-	s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+	s.Click(n.Name.X+n.Name.W/2, n.Name.Y+n.Name.H/2, 0)
 	s.Key("x", "x", 0)
 	s.Key("", "Return", 0)
 	require.Equal(t, []string{n.Value()}, changes)
@@ -458,34 +1146,39 @@ func TestIdSelectorRenamed(t *testing.T) {
 	require.Equal(t, []string{"A"}, n.Names())
 	require.Equal(t, []string{"A"}, changes[1:])
 	require.Equal(t, 2, taps)
-
-	require.True(t, s.Ctx.History.Redo())
-	require.Equal(t, []string{changes[0]}, n.Names())
-	require.Equal(t, changes[0], n.Value())
-	require.Equal(t, 3, taps)
 }
 
 func TestIDSelector_Value(t *testing.T) {
 	t.Run("detached child update", func(t *testing.T) {
-		n := New([]string{"A", "B"}, "A", Opt{})
-		n.name.SetValueString("B")
+		n := rasm.Init(
+			&IDSelector{Browse: dropdown.Dropdown{Items: []string{"A", "B"}}, Name: textfield.TextField{Text: "A"}},
+		)
+		n.Name.SetValueString("B")
 		require.Equal(t, "B", n.Value())
 		n.Duplicate()
 		require.Equal(t, "B.001", n.Value())
 	})
 
 	t.Run("browse icon without selection", func(t *testing.T) {
-		n := New([]string{"A", "B"}, "A", Opt{Icon: icons.Material()})
+		n := rasm.Init(
+			&IDSelector{
+				Browse: dropdown.Dropdown{
+					Items:     []string{"A", "B"},
+					ItemIcons: []icons.Icon{icons.Material(), icons.Material()},
+				},
+				Name: textfield.TextField{Text: "A"},
+			},
+		)
 		s := coretest.New(n, 320, 40)
 
 		defer s.Close()
 
-		b := n.browse
+		b := &n.Browse
 		selected := s.Frame()
 
 		for _, name := range []string{"", "missing"} {
 			n.SetValueSilent(name)
-			require.Empty(t, idBrowseValue(b))
+			require.Empty(t, b.ItemText(int(b.Value)))
 
 			frame := s.Frame()
 
@@ -503,21 +1196,26 @@ func TestIDSelector_Value(t *testing.T) {
 	)
 
 	unlinked := 0
-	sel := New([]string{"Metal", "Glass"}, "Metal", Opt{
-		Icon:     icons.Material(),
-		FakeUser: true,
+	sel := rasm.Init(&IDSelector{
+		Browse: dropdown.Dropdown{
+			Items:     []string{"Metal", "Glass"},
+			ItemIcons: []icons.Icon{icons.Material(), icons.Material()},
+		},
+		Name:     textfield.TextField{Text: "Metal"},
+		FakeUser: toggle.Toggle{Value: 1},
 		OnChange: func(name string) { changed = name },
 		OnNew:    func(name string) { created = name },
 		OnUnlink: func() { unlinked++ },
 	})
 	checkSelectorControls(t, sel)
 
-	browse := rasm.As[*dropdown.Dropdown](sel.Child(0))
-	name := rasm.As[*textfield.TextField](sel.Child(1))
-	dup, unlink := sel.ChildBase(3), sel.ChildBase(4)
+	browse, name := &sel.Browse, &sel.Name
+	dup, unlink := sel.Child(3), sel.Child(4)
 
-	root := column.New(column.Opt{}, sel)
-	coretest.Bind(root)
+	root := rasm.Init(&column.Column{Content: []rasm.Widget{sel}})
+	ctx := coretest.Bind(root)
+
+	defer ctx.Free()
 
 	// picking from the menu selects the name
 	browse.SetValue(1)
@@ -544,30 +1242,26 @@ func TestIDSelector_Value(t *testing.T) {
 	// unlink clears the name but keeps the items
 	rasm.Click(unlink)
 	require.Empty(t, sel.Value())
-	require.Empty(t, idBrowseValue(browse))
 	require.Equal(t, 1, unlinked)
 	require.Len(t, sel.Names(), 4)
 
-	// An empty selection uses "Data" as the base name.
-	rasm.Click(dup)
-	require.Equal(t, "Data.001", sel.Value())
-	require.Contains(t, sel.Names(), "Data.001")
-	require.Equal(t, "Data.001", created)
-	sel.SetValueSilent("")
-	rasm.Click(dup)
-	require.Equal(t, "Data.002", sel.Value())
-	require.Equal(t, "Data.002", created)
+	t.Run("Empty selection uses Data as the base name", func(t *testing.T) {
+		rasm.Click(dup)
+		require.Equal(t, "Data.001", sel.Value())
+		require.Contains(t, sel.Names(), "Data.001")
+		require.Equal(t, "Data.001", created)
+		sel.SetValueSilent("")
+		rasm.Click(dup)
+		require.Equal(t, "Data.002", sel.Value())
+		require.Equal(t, "Data.002", created)
+	})
 }
 
 func checkSelectorControls(t *testing.T, sel *IDSelector) {
 	t.Helper()
 	require.Equal(t, "idselector", sel.Type())
-	require.Equal(t, 5, sel.ChildCount())
 
-	browse := rasm.As[*dropdown.Dropdown](sel.Child(0))
-	fake := rasm.As[*toggle.Toggle](sel.Child(2))
-	name := sel.ChildBase(1)
-
+	browse, fake, name := &sel.Browse, &sel.FakeUser, &sel.Name
 	require.Equal(t, "dropdown", browse.Type())
 	require.True(t, browse.IconOnly)
 
@@ -576,35 +1270,268 @@ func checkSelectorControls(t *testing.T, sel *IDSelector) {
 	require.Equal(t, "textfield", name.Type())
 	require.Equal(t, "Metal", sel.Value())
 
-	empty := New([]string{"Metal", "Glass"}, "", Opt{})
+	empty := rasm.Init(&IDSelector{Browse: dropdown.Dropdown{Items: []string{"Metal", "Glass"}}})
 
-	require.Empty(t, empty.Value(), "\"\" is upstream's empty selection")
-	require.Empty(t, idBrowseValue(empty.browse))
+	require.Empty(t, empty.Value())
 	require.Equal(t, "toggle", fake.Type())
-	require.True(t, fake.Emboss)
+	require.True(t, fake.Embossed())
 	require.Equal(t, icons.FakeUserOff(), fake.Icon)
 	require.Equal(t, icons.FakeUserOn(), fake.IconOn)
-	require.True(t, sel.FakeUser())
+	require.True(t, sel.IsFakeUser())
+}
+
+func TestIDSelector_Child(t *testing.T) {
+	sel := rasm.Init(&IDSelector{})
+	sel.Init()
+	require.Equal(t, 5, sel.ChildCount())
+	require.Nil(t, sel.Child(-1))
+	require.Nil(t, sel.Child(5))
+
+	for i, child := range []rasm.Widget{&sel.Browse, &sel.Name, &sel.FakeUser, &sel.duplicate, &sel.unlink} {
+		require.Same(t, child, sel.Child(i))
+		require.Same(t, sel, child.BaseWidget().ParentWidget())
+	}
 }
 
 func TestIDSelector_Arrange(t *testing.T) {
-	sel := New([]string{"Metal"}, "Metal", Opt{})
+	sel := rasm.Init(&IDSelector{
+		Browse: dropdown.Dropdown{Items: []string{"Metal"}},
+		Name:   textfield.TextField{Text: "Metal"},
+	})
 	rd := rasm.NewRenderer()
 	rasm.Arrange(sel, 0, 0, 300, 20, rd)
 
-	name := sel.ChildBase(1)
+	name := &sel.Name
 	width := name.W
 
 	rasm.Arrange(sel, 0, 0, 400, 20, rd)
 	require.Equal(t, width+100, name.W)
 	require.Zero(t, name.Corners)
-	require.Equal(t, 400, sel.ChildBase(4).X+sel.ChildBase(4).W)
+	require.Equal(t, 400, sel.unlink.X+sel.unlink.W)
 
-	for i := range sel.ChildCount() - 1 {
-		child := sel.ChildBase(i + 1)
-		prev := sel.ChildBase(i)
+	for i := 1; i < sel.ChildCount(); i++ {
+		child := sel.Child(i).BaseWidget()
+		prev := sel.Child(i - 1).BaseWidget()
 		require.Equal(t, prev.X+prev.W, child.X)
 	}
+}
+
+func TestIDSelector_SetNames(t *testing.T) {
+	t.Run("Rename after adding the edited name", func(t *testing.T) {
+		w, s := selectorSession("B")
+
+		defer s.Close()
+
+		s.Frame()
+
+		w.Name.Text = "Z"
+		w.Redraw()
+		w.SetNames([]string{"B", "Z"})
+		require.Equal(t, "Z", w.Browse.ItemText(int(w.Browse.Value)))
+
+		pasteName(s, w, "Y")
+		require.Equal(t, []string{"B", "Y"}, w.Names())
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"B", "Z"}, w.Names())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, []string{"B", "Y"}, w.Names())
+	})
+
+	for _, action := range []string{"Pick", "Edit"} {
+		t.Run(action+" initial name after direct edit", func(t *testing.T) {
+			w, s := selectorSession("B")
+
+			defer s.Close()
+
+			s.Frame()
+
+			w.Name.Text = "A"
+			w.Redraw()
+			w.SetNames([]string{"B", "A"})
+			require.Equal(t, "A", w.Browse.ItemText(int(w.Browse.Value)))
+
+			refresh := func() { w.SetNames([]string{"B", "C"}) }
+			if action == "Pick" {
+				w.Browse.BeforeChange = refresh
+				pickChoice(s, w, "Home")
+				require.Equal(t, "B", w.Value())
+				require.True(t, s.Ctx.History.Undo())
+				require.Equal(t, "A", w.Value())
+				require.True(t, s.Ctx.History.Redo())
+			} else {
+				w.Name.Text = "B"
+				w.Redraw()
+				s.Frame()
+				refresh()
+				require.False(t, s.Ctx.History.Undo())
+			}
+
+			require.Equal(t, "B", w.Browse.ItemText(int(w.Browse.Value)))
+		})
+	}
+
+	for _, tc := range []struct {
+		name  string
+		items []string
+		undo  bool
+	}{
+		{"Remove previous", []string{"A", "C"}, false},
+		{"Remove pick", []string{"B", "C"}, false},
+		{"Remove both", []string{"X"}, false},
+		{"Remove previous on undo", []string{"B", "C"}, true},
+	} {
+		t.Run("BeforeChange "+tc.name, func(t *testing.T) {
+			w, s := selectorSession("B")
+
+			defer s.Close()
+
+			refresh := func() { w.SetNames(tc.items) }
+			if !tc.undo {
+				w.Browse.BeforeChange = refresh
+			}
+
+			s.Frame()
+			pickChoice(s, w, "Home")
+			require.Equal(t, "A", w.Value())
+
+			w.Browse.BeforeChange = refresh
+
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, "B", w.Value())
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, "A", w.Value())
+			require.Equal(t, tc.items, w.Names())
+		})
+	}
+
+	t.Run("Pick after removal", func(t *testing.T) {
+		w, s := selectorSession("B")
+
+		defer s.Close()
+
+		w.SetNames([]string{"X"})
+		s.Frame()
+		pickChoice(s, w, "Home")
+		require.Equal(t, "X", w.Value())
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "B", w.Value())
+		require.Equal(t, []string{"X"}, w.Names())
+	})
+
+	for _, handler := range []string{"BeforeChange", "OnChange", "ChangeArgs"} {
+		t.Run("Refresh during "+handler, func(t *testing.T) {
+			var calls []string
+
+			w, s := selectorSession("B")
+
+			defer s.Close()
+
+			w.OnChange = func(name string) { calls = append(calls, "selector:"+name) }
+			w.Browse.BeforeChange = func() {
+				calls = append(calls, "before")
+
+				if handler == "BeforeChange" {
+					w.SetNames([]string{"B", "A"})
+				}
+			}
+			w.Browse.OnChange = func(name string) {
+				calls = append(calls, "browse:"+name)
+
+				if handler == "OnChange" {
+					w.SetNames(w.Names())
+				}
+			}
+			rasm.On(&w.Browse, rasm.Handlers{ChangeArgs: func(rasm.Widget, float64, float64) {
+				calls = append(calls, "args")
+
+				if handler == "ChangeArgs" {
+					w.SetNames([]string{"B", "A"})
+				}
+			}})
+			s.Frame()
+			pickChoice(s, w, "Home")
+			require.Equal(t, []string{"before", "browse:A", "args", "selector:A"}, calls)
+			require.Equal(t, "A", w.Value())
+			require.Equal(t, "A", w.Browse.ItemText(int(w.Browse.Value)))
+
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, "B", w.Value())
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, "A", w.Value())
+		})
+	}
+
+	for _, tc := range []struct {
+		name, initial, key, pick string
+		items                    []string
+	}{
+		{"Append after empty selection", "", "Home", "A", []string{"A", "B", "C"}},
+		{"Reorder after picking B", "A", "End", "B", []string{"B", "A"}},
+		{"Remove the initial choice", "B", "Home", "A", []string{"A", "C"}},
+		{"Remove both choices", "B", "Home", "A", []string{"X"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w, s := selectorSession(tc.initial)
+
+			defer s.Close()
+
+			s.Frame()
+			pickChoice(s, w, tc.key)
+			require.Equal(t, tc.pick, w.Value())
+			w.SetNames(tc.items)
+
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, tc.initial, w.Value())
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, tc.pick, w.Value())
+			require.Equal(t, tc.items, w.Names())
+
+			s.Motion(w.Browse.X+2, w.Browse.Y+2, 0)
+			s.Key("", "BackSpace", 0)
+			require.Equal(t, tc.initial, w.Value())
+			require.Equal(t, tc.items, w.Names())
+		})
+	}
+
+	sel := rasm.Init(&IDSelector{
+		Browse: dropdown.Dropdown{Items: []string{"Metal", "Glass"}},
+		Name:   textfield.TextField{Text: "Glass"},
+	})
+	s := coretest.New(sel, 320, 100)
+
+	defer s.Close()
+
+	s.Click(sel.Browse.W/2, sel.Browse.H/2, 0)
+	require.Equal(t, 1, s.Ctx.Popups.Len())
+
+	names := []string{"Wood"}
+	sel.SetNames(names)
+	require.Zero(t, s.Ctx.Popups.Len())
+	require.Empty(t, sel.Browse.ItemText(int(sel.Browse.Value)))
+	require.Equal(t, "Glass", sel.Value())
+
+	names[0] = "Changed"
+
+	sel.Names()[0] = "Edited"
+
+	require.Equal(t, []string{"Wood"}, sel.Browse.Items)
+}
+
+func TestIDSelector_Duplicate(t *testing.T) {
+	t.Run("Reset to empty after adding an item", func(t *testing.T) {
+		w, s := selectorSession("")
+
+		defer s.Close()
+
+		s.Frame()
+		s.Click(w.duplicate.X+2, w.duplicate.Y+2, 0)
+		require.Equal(t, "Data.001", w.Value())
+		s.Motion(w.Browse.X+2, w.Browse.Y+2, 0)
+		s.Key("", "BackSpace", 0)
+		require.Empty(t, w.Value())
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "Data.001", w.Value())
+	})
 }
 
 func TestIDSelector_Names(t *testing.T) {
@@ -612,7 +1539,8 @@ func TestIDSelector_Names(t *testing.T) {
 		t.Run(action+" then extend and reorder names", func(t *testing.T) {
 			var changes []string
 
-			n := New([]string{"A", "B"}, "missing", Opt{
+			n := rasm.Init(&IDSelector{
+				Browse: dropdown.Dropdown{Items: []string{"A", "B"}}, Name: textfield.TextField{Text: "missing"},
 				OnChange: func(name string) { changes = append(changes, name) },
 			})
 			s := coretest.New(n, 320, 100)
@@ -620,12 +1548,12 @@ func TestIDSelector_Names(t *testing.T) {
 			defer s.Close()
 
 			if action == "browse" {
-				s.Click(n.browse.X+n.browse.W/2, n.browse.Y+n.browse.H/2, 0)
+				s.Click(n.Browse.X+n.Browse.W/2, n.Browse.Y+n.Browse.H/2, 0)
 				s.Frame()
 				s.Key("", "Down", 0)
 				s.Key("", "Down", 0)
 			} else {
-				s.Click(n.name.X+n.name.W/2, n.name.Y+n.name.H/2, 0)
+				s.Click(n.Name.X+n.Name.W/2, n.Name.Y+n.Name.H/2, 0)
 				s.Key("", "a", input.Ctrl)
 				s.Key("B", "B", 0)
 			}
@@ -638,59 +1566,47 @@ func TestIDSelector_Names(t *testing.T) {
 			require.True(t, s.Ctx.History.Undo())
 			require.Equal(t, "missing", n.Value())
 			require.Equal(t, names, n.Names())
-			require.Empty(t, idBrowseValue(n.browse))
+			require.Empty(t, n.Browse.ItemText(int(n.Browse.Value)))
 
 			names = []string{"B", "A", "C", "D"}
 			n.SetNames(names)
 			require.True(t, s.Ctx.History.Redo())
 			require.Equal(t, []string{"B", "missing", "B"}, changes)
 			require.Equal(t, "B", n.Value())
-			require.Equal(t, "B", idBrowseValue(n.browse))
+			require.Equal(t, "B", n.Browse.ItemText(int(n.Browse.Value)))
 			require.Equal(t, names, n.Names())
 		})
 	}
 
 	t.Run("empty default", func(t *testing.T) {
-		n := New([]string{"A", "B"}, "", Opt{})
+		n := rasm.Init(
+			&IDSelector{Browse: dropdown.Dropdown{Items: []string{"A", "B"}}, Name: textfield.TextField{Text: ""}},
+		)
 		s := coretest.New(n, 320, 40)
 
 		defer s.Close()
 
-		n.browse.Reset()
+		n.Browse.Reset()
 		require.Empty(t, n.Value())
-		require.Empty(t, idBrowseValue(n.browse))
-	})
-
-	t.Run("reset after replacement", func(t *testing.T) {
-		n := New([]string{"A", "B"}, "B", Opt{})
-		s := coretest.New(n, 320, 40)
-
-		defer s.Close()
-
-		n.SetNames([]string{"B", "A"})
-		n.SetValueSilent("A")
-		n.browse.Reset()
-		require.Equal(t, "B", n.Value())
-
-		n.SetNames([]string{"A"})
-		n.SetValueSilent("A")
-		n.browse.Reset()
-		require.Empty(t, idBrowseValue(n.browse))
-		require.Empty(t, n.Value())
-
-		n.SetNames([]string{"A", "B"})
-		n.browse.Reset()
-		require.Equal(t, "B", n.Value())
+		require.Empty(t, n.Browse.ItemText(int(n.Browse.Value)))
 	})
 
 	var changed string
 
-	sel := New([]string{"Metal", "Plastic"}, "Plastic", Opt{
-		Icon: icons.Material(), FakeUser: true, OnChange: func(name string) { changed = name },
+	sel := rasm.Init(&IDSelector{
+		Browse:   dropdown.Dropdown{Items: []string{"Metal", "Plastic"}},
+		Name:     textfield.TextField{Text: "Plastic"},
+		FakeUser: toggle.Toggle{Value: 1},
 	})
-	coretest.Bind(column.New(column.Opt{}, sel))
+	ctx := coretest.Bind(sel)
 
-	browse := sel.browse
+	defer ctx.Free()
+
+	sel.OnChange = func(name string) { changed = name }
+
+	browse := &sel.Browse
+	browse.SetIcons([]icons.Icon{icons.Material(), icons.Material()})
+	require.Equal(t, 1, int(browse.Value))
 
 	// the value setter selects an item and reports, silent does not
 	sel.SetValue("Metal")
@@ -702,18 +1618,18 @@ func TestIDSelector_Names(t *testing.T) {
 	sel.SetValueSilent("Plastic")
 	require.Empty(t, changed)
 	require.Equal(t, 1, int(browse.Value))
+	sel.SetValueSilent("Metal")
+	browse.Reset()
+	require.Equal(t, "Plastic", sel.Value())
+	require.Equal(t, "Plastic", changed)
 
 	// external item replacement keeps an icon per item
 	sel.SetNames([]string{"Wood", "Stone", "Air"})
-	require.Equal(t, "Plastic", sel.Value())
-	require.Empty(t, idBrowseValue(browse))
 	require.Equal(t, []string{"Wood", "Stone", "Air"}, sel.Names())
 	require.Equal(t, []icons.Icon{icons.Material(), icons.Material(), icons.Material()}, browse.ItemIcons)
 
-	sel.SetNames([]string{"Plastic", "Wood"})
-	require.Equal(t, "Plastic", idBrowseValue(browse))
-	require.Empty(t, changed)
-
 	sel.SetFakeUser(false)
-	require.False(t, sel.FakeUser())
+	require.False(t, sel.IsFakeUser())
+	sel.FakeUser.Reset()
+	require.True(t, sel.IsFakeUser())
 }

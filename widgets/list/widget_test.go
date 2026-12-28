@@ -36,9 +36,9 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
-func TestNew(t *testing.T) {
+func TestList_Init(t *testing.T) {
 	t.Run("Icons", func(t *testing.T) {
-		w := New(nil, 0, Opt{})
+		w := rasm.Init(&List{})
 		items := []icons.Icon{icons.Add(), {}, icons.Remove()}
 		w.SetIcons(items)
 
@@ -54,7 +54,7 @@ func TestNew(t *testing.T) {
 
 	t.Run("ListMeasureRowsAndHeaders", func(t *testing.T) {
 		rd := rasm.NewRenderer()
-		l := New(nil, 0, Opt{})
+		l := rasm.Init(&List{})
 		require.NotNil(t, l)
 
 		w, h := rasm.Natural(l, rd)
@@ -74,7 +74,7 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("ListSelectionKeyboardAndWheel", func(t *testing.T) {
-		ctx, l := listRig(t, New(nil, 0, Opt{}), []string{
+		ctx, l := listRig(t, rasm.Init(&List{}), []string{
 			"Alpha", "Beta", "Gamma", "Delta", "Epsilon",
 			"Zeta", "Eta", "Theta", "Iota", "Kappa",
 		}, 200, 140)
@@ -127,7 +127,7 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("OwnedListProperties", func(t *testing.T) {
-		list := New(nil, 0, Opt{})
+		list := rasm.Init(&List{})
 		require.Equal(t, -1, list.HoveredIndex())
 		require.Equal(t, -1, list.RenameRow)
 		list.SetSelMode(2)
@@ -138,16 +138,16 @@ func TestNew(t *testing.T) {
 	})
 
 	t.Run("bounded selection", func(t *testing.T) {
-		require.InDelta(t, -1, New(nil, 0, Opt{}).ScalarValue(), 0)
-		require.InDelta(t, -1, New([]string{"a", "b"}, -1, Opt{}).ScalarValue(), 0)
-		require.InDelta(t, 0, New([]string{"a"}, 7, Opt{}).ScalarValue(), 0)
+		require.InDelta(t, -1, rasm.Init(&List{}).ScalarValue(), 0)
+		require.InDelta(t, -1, rasm.Init(&List{Items: []string{"a", "b"}, Value: -1}).ScalarValue(), 0)
+		require.InDelta(t, 0, rasm.Init(&List{Items: []string{"a"}, Value: 7}).ScalarValue(), 0)
 	})
 
 	t.Run("A11yScrolledListBounds", func(t *testing.T) {
-		ctx, root := coretest.A11yRig(t, column.New(column.Opt{}))
+		ctx, root := coretest.A11yRig(t, &column.Column{})
 		defer ctx.Free()
 
-		list := New([]string{"R0", "R1", "R2", "R3"}, 1, Opt{})
+		list := rasm.Init(&List{Items: []string{"R0", "R1", "R2", "R3"}, Value: 1})
 
 		list.X, list.Y, list.W = 0, 0, 100
 		list.H = 2*list.RowPad() + 2*list.RowHeight()
@@ -170,7 +170,7 @@ func TestNew(t *testing.T) {
 
 func TestScroll(t *testing.T) {
 	t.Run("ScrollIntoView after replacement", func(t *testing.T) {
-		_, l := listRig(t, New(nil, 0, Opt{Rows: 2}), []string{"a", "b", "c", "d"}, 200, 60)
+		_, l := listRig(t, rasm.Init(&List{Rows: 2}), []string{"a", "b", "c", "d"}, 200, 60)
 		y := l.RowY(0) + l.RowHeight()/2
 		l.SetValue(9)
 		l.ScrollIntoView()
@@ -186,7 +186,7 @@ func TestScroll(t *testing.T) {
 	})
 
 	t.Run("ScrollRowIntoView when replacement fits viewport", func(t *testing.T) {
-		_, l := listRig(t, New(nil, 0, Opt{Rows: 2}), []string{"a", "b", "c", "d"}, 200, 60)
+		_, l := listRig(t, rasm.Init(&List{Rows: 2}), []string{"a", "b", "c", "d"}, 200, 60)
 		y := l.RowY(0) + l.RowHeight()/2
 		l.ScrollRowIntoView(3)
 		require.Equal(t, 2, l.Scroll)
@@ -198,7 +198,7 @@ func TestScroll(t *testing.T) {
 	})
 
 	t.Run("ScrollRowIntoView preserves selection and ignores invalid rows", func(t *testing.T) {
-		_, l := listRig(t, New(nil, 0, Opt{Rows: 2}), []string{"a", "b", "c", "d"}, 200, 60)
+		_, l := listRig(t, rasm.Init(&List{Rows: 2}), []string{"a", "b", "c", "d"}, 200, 60)
 		l.SetValueSilent(0)
 
 		y := l.RowY(0) + l.RowHeight()/2
@@ -217,7 +217,7 @@ func TestScroll(t *testing.T) {
 	t.Run("ListScrollViewFractions", func(t *testing.T) {
 		_, l := listRig(
 			t,
-			New(nil, 0, Opt{}),
+			rasm.Init(&List{}),
 			[]string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"},
 			200,
 			140,
@@ -243,15 +243,17 @@ func TestScroll(t *testing.T) {
 	})
 
 	t.Run("ListViewMappingAndCallbacks", func(t *testing.T) {
-		root := column.New(column.Opt{})
+		root := rasm.Init(&column.Column{})
 		ctx := coretest.Bind(root)
 		changed, renamed := -1, -1
 		name := ""
-		lv := New([]string{"One", "Two"}, 1, Opt{
-			Rows:     3,
-			Icons:    []icons.Icon{icons.File(), icons.FileFolder()},
-			OnChange: func(i int) { changed = i },
-			OnRename: func(i int, text string) { renamed, name = i, text },
+		lv := rasm.Init(&List{
+			Items:     []string{"One", "Two"},
+			Value:     1,
+			Rows:      3,
+			ItemIcons: []icons.Icon{icons.File(), icons.FileFolder()},
+			OnChange:  func(i int) { changed = i },
+			OnRename:  func(i int, text string) { renamed, name = i, text },
 		})
 		root.Add(lv)
 
@@ -269,7 +271,7 @@ func TestScroll(t *testing.T) {
 		require.Equal(t, 1, renamed)
 		require.Equal(t, "Two", name)
 
-		def := New(nil, 0, Opt{})
+		def := rasm.Init(&List{})
 		require.Equal(t, 5, def.Rows)
 	})
 }
@@ -277,9 +279,7 @@ func TestScroll(t *testing.T) {
 func TestList_SetValue(t *testing.T) {
 	var changes []int
 
-	w := New([]string{"A", "B"}, 0, Opt{
-		OnChange: func(i int) { changes = append(changes, i) },
-	})
+	w := rasm.Init(&List{Items: []string{"A", "B"}, OnChange: func(i int) { changes = append(changes, i) }})
 	s := coretest.New(w, 320, 160)
 
 	defer s.Close()
@@ -308,9 +308,7 @@ func TestList_SetValue(t *testing.T) {
 func TestList_ClearSelection(t *testing.T) {
 	var changes []int
 
-	w := New([]string{"A", "B", "C"}, 0, Opt{
-		OnChange: func(i int) { changes = append(changes, i) },
-	})
+	w := rasm.Init(&List{Items: []string{"A", "B", "C"}, OnChange: func(i int) { changes = append(changes, i) }})
 	s := coretest.New(w, 320, 160)
 
 	defer s.Close()
@@ -342,7 +340,7 @@ func TestList_ClearSelection(t *testing.T) {
 }
 
 func TestModel_ResetMarks(t *testing.T) {
-	ctx, l := listRig(t, New(nil, 0, Opt{}), []string{"a", "b", "c", "d", "e"}, 200, 140)
+	ctx, l := listRig(t, rasm.Init(&List{}), []string{"a", "b", "c", "d", "e"}, 200, 140)
 	l.SetSelMode(1)
 
 	ctx.Motion(100, 20, 0)
@@ -370,7 +368,7 @@ func TestModel_ResetMarks(t *testing.T) {
 }
 
 func TestModel_Text(t *testing.T) {
-	ctx, l := listRig(t, New(nil, 0, Opt{}), []string{"Alpha", "Beta"}, 200, 100)
+	ctx, l := listRig(t, rasm.Init(&List{}), []string{"Alpha", "Beta"}, 200, 100)
 
 	var renamed []float64
 
@@ -399,7 +397,7 @@ func TestModel_Text(t *testing.T) {
 }
 
 func TestModel_Mark(t *testing.T) {
-	_, l := listRig(t, New(nil, 0, Opt{}), []string{"one"}, 220, 180)
+	_, l := listRig(t, rasm.Init(&List{}), []string{"one"}, 220, 180)
 
 	const last = math.MaxInt
 
@@ -426,7 +424,7 @@ func TestModel_Mark(t *testing.T) {
 
 func TestList_SetItems(t *testing.T) {
 	t.Run("replacement retires accessibility IDs", func(t *testing.T) {
-		w := New([]string{"Alpha", "Beta"}, 1, Opt{})
+		w := rasm.Init(&List{Items: []string{"Alpha", "Beta"}, Value: 1})
 		s := coretest.New(w, 320, 100)
 
 		defer s.Close()
@@ -454,7 +452,9 @@ func TestList_SetItems(t *testing.T) {
 	t.Run("keeps focus after a completed rename", func(t *testing.T) {
 		var names []string
 
-		w := New([]string{"Alpha", "Beta"}, 1, Opt{
+		w := rasm.Init(&List{
+			Items: []string{"Alpha", "Beta"},
+			Value: 1,
 			OnRename: func(row int, name string) {
 				require.Equal(t, 1, row)
 
@@ -487,7 +487,8 @@ func TestList_SetItems(t *testing.T) {
 		{"duplicate labels on blur", []string{"Alpha", "Alpha"}, true, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			w := New([]string{"Alpha", "Beta"}, 0, Opt{
+			w := rasm.Init(&List{
+				Items:    []string{"Alpha", "Beta"},
 				OnRename: func(int, string) { t.Error("replacement reported a rename") },
 			})
 			s := coretest.New(w, 200, 100)
@@ -522,12 +523,13 @@ func TestList_SetItems(t *testing.T) {
 	}
 
 	t.Run("replacement during focus transfer", func(t *testing.T) {
-		w := New([]string{"Alpha", "Beta"}, 0, Opt{
+		w := rasm.Init(&List{
+			Items:    []string{"Alpha", "Beta"},
 			OnRename: func(int, string) { t.Error("replacement reported a rename") },
 		})
 		items := []string{"Other", "New"}
-		field := textfield.New("", "", textfield.Opt{OnChange: func(string) { w.SetItems(items) }})
-		s := coretest.New(column.New(column.Opt{}, field, w), 240, 240)
+		field := rasm.Init(&textfield.TextField{OnChange: func(string) { w.SetItems(items) }})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{field, w}}), 240, 240)
 
 		defer s.Close()
 
@@ -542,7 +544,9 @@ func TestList_SetItems(t *testing.T) {
 	})
 
 	t.Run("silently clamps selection", func(t *testing.T) {
-		w := New([]string{"A", "B", "C"}, 2, Opt{
+		w := rasm.Init(&List{
+			Items:    []string{"A", "B", "C"},
+			Value:    2,
 			OnChange: func(int) { t.Error("SetItems notified a value change") },
 		})
 		w.SetItems([]string{"A", "B"})
@@ -558,11 +562,15 @@ func TestList_SetItems(t *testing.T) {
 	t.Run("reuse rename index", func(t *testing.T) {
 		var rows []int
 
-		w := New([]string{"A", "B"}, 1, Opt{OnRename: func(row int, name string) {
-			require.Equal(t, "saved", name)
+		w := rasm.Init(&List{
+			Items: []string{"A", "B"},
+			Value: 1,
+			OnRename: func(row int, name string) {
+				require.Equal(t, "saved", name)
 
-			rows = append(rows, row)
-		}})
+				rows = append(rows, row)
+			},
+		})
 		s := coretest.New(w, 120, 72)
 
 		defer s.Close()
@@ -589,8 +597,8 @@ func TestList_SetItems(t *testing.T) {
 	})
 
 	t.Run("copies labels and invalidates ancestor layout", func(t *testing.T) {
-		w := New(nil, 0, Opt{})
-		ctx := rasm.NewContext(column.New(column.Opt{}, w))
+		w := rasm.Init(&List{})
+		ctx := rasm.NewContext(rasm.Init(&column.Column{Content: []rasm.Widget{w}}))
 
 		defer ctx.Free()
 
@@ -609,7 +617,7 @@ func TestList_SetItems(t *testing.T) {
 
 func TestViewItems(t *testing.T) {
 	t.Run("ListViewHeaderClickAndRowIcons", func(t *testing.T) {
-		ctx, l := listRig(t, New(nil, 0, Opt{}), []string{"Alpha", "Beta"}, 220, 140)
+		ctx, l := listRig(t, rasm.Init(&List{}), []string{"Alpha", "Beta"}, 220, 140)
 
 		l.ItemIcons = []icons.Icon{icons.ObjectData(), {}}
 		l.SetHeaders([]string{"Name", "Size"})
@@ -634,10 +642,10 @@ func TestViewItems(t *testing.T) {
 	})
 
 	t.Run("A11yListAndTreeItems", func(t *testing.T) {
-		ctx, root := coretest.A11yRig(t, column.New(column.Opt{}))
+		ctx, root := coretest.A11yRig(t, &column.Column{})
 		defer ctx.Free()
 
-		list := New([]string{"Alpha", "Beta", "Gamma"}, 1, Opt{})
+		list := rasm.Init(&List{Items: []string{"Alpha", "Beta", "Gamma"}, Value: 1})
 
 		list.X, list.Y, list.W = 20, 30, 120
 		list.H = 2*list.RowPad() + 2*list.RowHeight() // exactly two rows in view
@@ -684,7 +692,7 @@ func TestModel_DrawRow(t *testing.T) {
 		rd := rasm.NewRenderer()
 		r := coretest.Frame(rd, 240, 140)
 
-		l := New([]string{"Alpha", "Beta", "Gamma"}, 0, Opt{})
+		l := rasm.Init(&List{Items: []string{"Alpha", "Beta", "Gamma"}})
 
 		ctx := rasm.NewContext(l)
 
@@ -716,7 +724,7 @@ func TestModel_DrawRow(t *testing.T) {
 		rd := rasm.NewRenderer()
 		r := coretest.Frame(rd, 240, 120)
 
-		l := New([]string{"MMMM"}, 0, Opt{})
+		l := rasm.Init(&List{Items: []string{"MMMM"}})
 
 		ctx := rasm.NewContext(l)
 

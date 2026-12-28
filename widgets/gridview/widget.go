@@ -19,6 +19,9 @@ import (
 
 // Gridview lays out selectable previews in scrollable rows of square tiles.
 type Gridview struct {
+	Tiles      []GridItem
+	OnChange   func(index int)
+	OnActivate func(index int)
 	rasm.Base
 	labels rasm.ChildList
 	rasm.ChangeHook
@@ -38,45 +41,40 @@ type GridItem struct {
 	Color *colors.Color
 }
 
-// New builds a preview grid where double-click or Return activates a tile.
-func New(items []GridItem, value int, o Opt) *Gridview {
-	widget := &Gridview{Hot: -1}
-	rasm.InitBase(widget, &widget.labels)
-
-	o.Apply(widget)
-
-	tile, rows := o.Tile, o.Rows
-	if tile <= 0 {
-		tile = 4
+// Init binds the gridview at its final address.
+func (w *Gridview) Init() {
+	if w.Widget() != nil {
+		return
 	}
 
-	if rows <= 0 {
-		rows = 2
+	rasm.InitBase(w, &w.labels)
+
+	w.Hot = -1
+	if w.Tile <= 0 {
+		w.Tile = 4
 	}
 
-	widget.SetTile(float32(tile))
-	widget.SetHeight(float32(rows))
-	widget.SetTiles(items)
-	widget.SetValueSilent(float64(value))
-
-	if o.OnChange != nil || o.OnActivate != nil {
-		cb, act := o.OnChange, o.OnActivate
-
-		rasm.On(widget, rasm.Handlers{
-			Change: func(rasm.Widget) {
-				if cb != nil {
-					cb(int(widget.Value))
-				}
-			},
-			Activate: func(_ rasm.Widget, index int) {
-				if act != nil {
-					act(index)
-				}
-			},
-		})
+	if w.HeightUnits <= 0 {
+		w.HeightUnits = 2
 	}
 
-	return widget
+	value := w.Value
+	w.SetTiles(w.Tiles)
+
+	w.Tiles = nil
+	w.SetValueSilent(value)
+	rasm.On(w, rasm.Handlers{
+		Change: func(rasm.Widget) {
+			if w.OnChange != nil {
+				w.OnChange(int(w.Value))
+			}
+		},
+		Activate: func(_ rasm.Widget, index int) {
+			if w.OnActivate != nil {
+				w.OnActivate(index)
+			}
+		},
+	})
 }
 
 // HoveredIndex returns the hovered tile or -1.
@@ -162,8 +160,8 @@ func (w *Gridview) RowCount() int {
 	return int(w.HeightUnits)
 }
 
-// Tiles returns the tiles with their labels, preview icons or colors.
-func (w *Gridview) Tiles() []GridItem {
+// TileItems returns the tiles with their labels, preview icons or colors.
+func (w *Gridview) TileItems() []GridItem {
 	if w == nil {
 		return nil
 	}

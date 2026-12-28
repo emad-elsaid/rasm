@@ -8,20 +8,22 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
-func TestGraphNode_Accept(t *testing.T) {
-	body, next := text.New("Body", text.Opt{}), text.New("Next", text.Opt{})
-	node, source := New("Node", Opt{Body: body}), New("Source", Opt{Body: next})
+func TestGraphNode_Add(t *testing.T) {
+	body, next := &text.Text{Text: "Body"}, &text.Text{Text: "Next"}
+	node := &GraphNode{Label: "Node", Content: body}
+	source := rasm.Init(&column.Column{Content: []rasm.Widget{next}})
 	s := coretest.New(node, 480, 320)
 
 	defer s.Close()
 
 	s.Frame()
-	s.Ctx.Popups.Open(popoverpanel.New(&node.Base, &body.Base), node, nil)
+	s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &node.Base, Body: &body.Base}, node, nil)
 	require.True(t, body.Borrowed())
 	require.Nil(t, node.Body())
 	require.False(t, node.Add(next))
@@ -32,15 +34,17 @@ func TestGraphNode_Accept(t *testing.T) {
 	require.Equal(t, 2, node.ChildCount())
 }
 
-func TestNew(t *testing.T) {
+func TestGraphNode_Init(t *testing.T) {
 	t.Run("GraphNode", func(t *testing.T) {
-		a := New("Value", Opt{
+		a := rasm.Init(&GraphNode{
+			Label:    "Value",
 			Outputs:  []Socket{{Name: "Value", Type: "float"}},
 			Location: [2]float64{-200, 0},
 			Kind:     "input",
 		})
 		v := 0.5
-		b := New("Math", Opt{
+		b := rasm.Init(&GraphNode{
+			Label:   "Math",
 			Inputs:  []Socket{{Name: "Value", Type: "float", Value: &v}},
 			Outputs: []Socket{{Name: "Value", Type: "float"}},
 			Kind:    "converter",
@@ -76,7 +80,8 @@ func TestNew(t *testing.T) {
 		)
 
 		v := 0.5
-		b := New("Math", Opt{
+		b := rasm.Init(&GraphNode{
+			Label:  "Math",
 			Inputs: []Socket{{Name: "Value", Type: "float", Value: &v}},
 			OnChange: func(_ *GraphNode, kind string, payload any) {
 				what, value = kind, payload

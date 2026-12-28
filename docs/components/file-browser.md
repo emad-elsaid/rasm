@@ -1,15 +1,15 @@
 # File browser {#filebrowser}
 
-Use `filebrowser.New` from `widgets/filebrowser` to browse files inside your app.
+Use `filebrowser.Filebrowser` from `widgets/filebrowser` to browse files inside your app.
 
 ## Attributes
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `directory` | `string` | Initial directory. The browser uses the working directory if this path is empty or invalid. |
-| `File` | `string` | Initial filename or path. A valid parent directory overrides `directory`. |
-| `Mode` | `filebrowser.FBMode` | `filebrowser.FBModeOpen`, `filebrowser.FBModeSave`, or `filebrowser.FBModeDirectory`. |
-| `Multiple` | `bool` | Enables selecting multiple entries. |
+| `Directory` | `string` | Initial directory. The browser uses the working directory if this path is empty or invalid. |
+| `Filename` | `string` | Initial filename or path. A valid parent directory overrides `directory`. |
+| `InitialMode` | `filebrowser.FBMode` | `filebrowser.FBModeOpen`, `filebrowser.FBModeSave`, or `filebrowser.FBModeDirectory`. |
+| `MultiSelect` | `bool` | Enables selecting multiple entries. |
 | `Filters` | `[]string` | `"Label\tpattern ..."` filter entries. |
 | `Button` | `string` | Submit button label. |
 | `OnChange` | `func(string)` | Called when the directory changes. |
@@ -17,7 +17,6 @@ Use `filebrowser.New` from `widgets/filebrowser` to browse files inside your app
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
 
-Construct with `filebrowser.New(dir, filebrowser.Opt{...})`.
 For a modal dialog that opens its own window and pumps it, use
 `filebrowser.FileDialog` from `widgets/filebrowser`.
 

@@ -58,7 +58,7 @@ func TestCaches_Close(t *testing.T) {
 	require.Equal(t, 1, cache.Stats().Decoded)
 
 	a.Free()
-	require.Empty(t, cache.source(path).waiters)
+	require.Nil(t, cache.source(path))
 	require.Same(t, img, b.ImageCache().Get(path, imgFit()))
 	b.Free()
 	require.Equal(t, 1, cache.Stats().Entries)

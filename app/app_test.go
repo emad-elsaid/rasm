@@ -58,8 +58,8 @@ func TestApp_NewWindow(t *testing.T) {
 		owner := app.New()
 		defer owner.Close()
 
-		child := text.New("child", text.Opt{})
-		root := column.New(column.Opt{}, child)
+		child := rasm.Init(&text.Text{Text: "child"})
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{child}})
 		w := owner.NewWindow("first", root)
 
 		for name, unavailable := range map[string]rasm.Widget{
@@ -74,7 +74,7 @@ func TestApp_NewWindow(t *testing.T) {
 		require.Same(t, root.BaseWidget(), w.Ctx.Root)
 	})
 	t.Run("ContextClickWithEventObserver", func(t *testing.T) {
-		value := number.New("Size", 1, number.Opt{})
+		value := rasm.Init(&number.Number{Label: "Size", Value: 1})
 		a := app.New().NewWindow("test", value)
 
 		defer a.Close()
@@ -103,7 +103,7 @@ func TestApp_NewWindow(t *testing.T) {
 			Forget:   func(a11y.Context, a11y.Source) {},
 			Publish:  func(ctx a11y.Context, _ string) { ctx.A11yState().Publisher(nil, a11y.ID{}) },
 		}
-		a := app.New().NewWindowWith("test", [2]int{}, app.Opts{A11yHooks: hooks}, column.New(column.Opt{}))
+		a := app.New().NewWindowWith("test", [2]int{}, app.Opts{A11yHooks: hooks}, rasm.Init(&column.Column{}))
 
 		a.Ctx.A11y.Publisher = func([]a11y.Node, a11y.ID) { published++ }
 
@@ -116,7 +116,7 @@ func TestApp_NewWindow(t *testing.T) {
 	})
 
 	t.Run("NewInstallsAccessibilityHooks", func(t *testing.T) {
-		a := app.New().NewWindow("test", column.New(column.Opt{}))
+		a := app.New().NewWindow("test", rasm.Init(&column.Column{}))
 		ctx := a.Ctx
 		calls := 0
 
@@ -129,7 +129,7 @@ func TestApp_NewWindow(t *testing.T) {
 	})
 
 	t.Run("NewAppUsesDefaults", func(t *testing.T) {
-		a := app.New().NewWindow("Defaults", text.New("hello", text.Opt{}))
+		a := app.New().NewWindow("Defaults", rasm.Init(&text.Text{Text: "hello"}))
 		defer a.Close()
 
 		require.Equal(t, "Defaults", a.Title)
@@ -139,11 +139,11 @@ func TestApp_NewWindow(t *testing.T) {
 	})
 
 	t.Run("AppConstructors", func(t *testing.T) {
-		a := app.New().NewWindow("Default", text.New("hello", text.Opt{}))
+		a := app.New().NewWindow("Default", rasm.Init(&text.Text{Text: "hello"}))
 		require.Equal(t, [2]int{420, 640}, a.Size)
 		a.Close()
 
-		appWith := app.New().NewWindowWith("Custom", [2]int{320, 240}, app.Opts{}, column.New(column.Opt{}))
+		appWith := app.New().NewWindowWith("Custom", [2]int{320, 240}, app.Opts{}, rasm.Init(&column.Column{}))
 		require.Equal(t, [2]int{320, 240}, appWith.Size)
 		appWith.Close()
 	})
@@ -153,7 +153,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 	t.Run("ChildPublishesBeforeWindowFactoryReturns", func(t *testing.T) {
 		calls := 0
 
-		child := rasm.NewContext(text.New("Child", text.Opt{}))
+		child := rasm.NewContext(rasm.Init(&text.Text{Text: "Child"}))
 		defer child.Free()
 
 		child.A11y.Publisher = func([]a11y.Node, a11y.ID) { calls++ }
@@ -168,7 +168,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 			return &testHostWindow{}, nil
 		}
 
-		a := owner.NewWindowWith("Parent", [2]int{}, app.Opts{}, column.New(column.Opt{}))
+		a := owner.NewWindowWith("Parent", [2]int{}, app.Opts{}, rasm.Init(&column.Column{}))
 
 		defer a.App().Close()
 
@@ -194,7 +194,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 
 		a := owner.NewWindowWith("Isolated", [2]int{160, 80}, app.Opts{
 			Images: cache, Theme: &theme,
-		}, column.New(column.Opt{}))
+		}, rasm.Init(&column.Column{}))
 
 		defer a.App().Close()
 
@@ -215,7 +215,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 	})
 	t.Run("AppLifecycleHeadless", func(t *testing.T) {
 		clicks := 0
-		btn := button.New("Go", button.Opt{OnClick: func() { clicks++ }})
+		btn := rasm.Init(&button.Button{Caption: text.Text{Text: "Go"}, OnClick: func() { clicks++ }})
 		a := app.New().NewWindowWith("Test", [2]int{320, 240}, app.Opts{}, btn)
 
 		defer a.App().Close()
@@ -253,8 +253,8 @@ func TestApp_NewWindowWith(t *testing.T) {
 	})
 
 	t.Run("AppOptionsAndHeader", func(t *testing.T) {
-		header := row.New(row.Opt{}, text.New("header", text.Opt{}))
-		a := app.New().NewWindowWith("", [2]int{0, 0}, app.Opts{Header: header}, column.New(column.Opt{}))
+		header := rasm.Init(&row.Row{Content: []rasm.Widget{rasm.Init(&text.Text{Text: "header"})}})
+		a := app.New().NewWindowWith("", [2]int{0, 0}, app.Opts{Header: header}, rasm.Init(&column.Column{}))
 
 		defer a.App().Close()
 
@@ -277,7 +277,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 			}
 
 			clicks := 0
-			btn := button.New("Go", button.Opt{OnClick: func() { clicks++ }})
+			btn := rasm.Init(&button.Button{Caption: text.Text{Text: "Go"}, OnClick: func() { clicks++ }})
 			a := app.New().NewWindowWith("Rasm ui full test", [2]int{240, 160}, app.Opts{}, btn)
 
 			defer a.App().Close()
@@ -309,7 +309,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 			"Host",
 			[2]int{320, 240},
 			app.Opts{A11y: func([]a11y.Node, a11y.ID) {}},
-			column.New(column.Opt{}),
+			rasm.Init(&column.Column{}),
 		)
 		defer a.App().Close()
 
@@ -317,30 +317,34 @@ func TestApp_NewWindowWith(t *testing.T) {
 	})
 
 	t.Run("FeatureImportsBuildEveryFamily", func(t *testing.T) {
-		body := func() rasm.Widget { return text.New("body", text.Opt{}) }
+		body := func() rasm.Widget { return rasm.Init(&text.Text{Text: "body"}) }
 
 		builders := map[string]func() rasm.Widget{
-			"button":    func() rasm.Widget { return button.New("b", button.Opt{}) },
+			"button":    func() rasm.Widget { return rasm.Init(&button.Button{Caption: text.Text{Text: "b"}}) },
 			"text":      body,
-			"number":    func() rasm.Widget { return number.New("n", 1, number.Opt{}) },
-			"textfield": func() rasm.Widget { return textfield.New("t", "v", textfield.Opt{}) },
-			"textarea":  func() rasm.Widget { return textarea.New("v", textarea.Opt{}) },
-			"checkbox":  func() rasm.Widget { return checkbox.New("c", true, checkbox.Opt{}) },
-			"dropdown":  func() rasm.Widget { return dropdown.New("d", []string{"a", "b"}, "a", dropdown.Opt{}) },
-			"progress":  func() rasm.Widget { return progress.New(0.5, progress.Opt{}) },
-			"toggle":    func() rasm.Widget { return toggle.New("t", true, toggle.Opt{}) },
-			"search":    func() rasm.Widget { return search.New("", search.Opt{}) },
-			"hotkey":    func() rasm.Widget { return hotkey.New("h", "", hotkey.Opt{}) },
-			"enum":      func() rasm.Widget { return enum.New("e", []string{"a", "b"}, "a", enum.Opt{}) },
-			"swatch":    func() rasm.Widget { return swatch.New("c", colors.Color{}, swatch.Opt{}) },
-			"meter":     func() rasm.Widget { return meter.New(0.5, meter.Opt{}) },
+			"number":    func() rasm.Widget { return rasm.Init(&number.Number{Label: "n", Value: 1}) },
+			"textfield": func() rasm.Widget { return rasm.Init(&textfield.TextField{Label: "t", Text: "v"}) },
+			"textarea":  func() rasm.Widget { return rasm.Init(&textarea.Textarea{Text: "v"}) },
+			"checkbox":  func() rasm.Widget { return rasm.Init(&checkbox.Checkbox{Label: "c", Value: 1}) },
+			"dropdown": func() rasm.Widget {
+				return rasm.Init(&dropdown.Dropdown{Label: "d", Items: []string{"a", "b"}, Initial: "a"})
+			},
+			"progress": func() rasm.Widget { return rasm.Init(&progress.Progress{Factor: 0.5}) },
+			"toggle":   func() rasm.Widget { return rasm.Init(&toggle.Toggle{Label: "t", Value: 1}) },
+			"search":   func() rasm.Widget { return rasm.Init(&search.Search{}) },
+			"hotkey":   func() rasm.Widget { return rasm.Init(&hotkey.Hotkey{Label: "h"}) },
+			"enum":     func() rasm.Widget { return rasm.Init(&enum.Enum{Label: "e", Items: []string{"a", "b"}, Initial: "a"}) },
+			"swatch":   func() rasm.Widget { return rasm.Init(&swatch.Swatch{Label: "c", Color: colors.Color{}}) },
+			"meter":    func() rasm.Widget { return rasm.Init(&meter.Meter{Value: 0.5}) },
 
 			"menubutton": func() rasm.Widget {
-				return menubutton.New("m", []menu.Item{{Text: "x"}}, menubutton.Opt{})
+				return rasm.Init(&menubutton.Menubutton{Text: "m", Items: []menu.Item{{Text: "x"}}})
 			},
-			"menubar": func() rasm.Widget { return menubar.New(menubar.Opt{}) },
+			"menubar": func() rasm.Widget { return rasm.Init(&menubar.Menubar{}) },
 			"list": func() rasm.Widget {
-				return list.New([]string{"a", "b"}, 0, list.Opt{Icons: []icons.Icon{icons.File(), icons.File()}})
+				return rasm.Init(
+					&list.List{Items: []string{"a", "b"}, ItemIcons: []icons.Icon{icons.File(), icons.File()}},
+				)
 			},
 			"tree": func() rasm.Widget {
 				root := tree.Item(
@@ -349,33 +353,38 @@ func TestApp_NewWindowWith(t *testing.T) {
 					tree.Item("c", tree.NodeOpts{Icon: icons.File()}),
 				)
 
-				return tree.New([]*tree.Node{root}, tree.Opt{})
+				return rasm.Init(&tree.Tree{Roots: []*tree.Node{root}})
 			},
 			"menubar2": func() rasm.Widget {
-				return menubar.New(
-					menubar.Opt{},
-					menubutton.New("File", []menu.Item{{Text: "x"}}, menubutton.Opt{}),
+				return rasm.Init(&menubar.Menubar{
+					Content: []rasm.Widget{
+						rasm.Init(&menubutton.Menubutton{Text: "File", Items: []menu.Item{{Text: "x"}}}),
+					},
+				})
+			},
+			"filebrowser": func() rasm.Widget { return rasm.Init(&filebrowser.Filebrowser{Directory: "/tmp"}) },
+			"colorpicker": func() rasm.Widget { return rasm.Init(&swatch.Swatch{Label: "c", Color: colors.Color{}}) },
+			"popover":     func() rasm.Widget { return rasm.Init(&popover.Popover{Text: "p", Content: []rasm.Widget{body()}}) },
+			"panel":       func() rasm.Widget { return rasm.Init(&panel.Panel{Title: "p", Content: []rasm.Widget{body()}}) },
+			"tabs":        func() rasm.Widget { return rasm.Init(&tabs.Tabs{Tabs: []tabs.Tab{{Title: "a", Page: body()}}}) },
+			"sidetabs": func() rasm.Widget {
+				return rasm.Init(
+					&sidetabs.Sidetabs{Tabs: []sidetabs.SideTab{{Icon: icons.File(), Title: "a", Page: body()}}},
 				)
 			},
-			"filebrowser": func() rasm.Widget { return filebrowser.New("/tmp", filebrowser.Opt{}) },
-			"colorpicker": func() rasm.Widget { return swatch.New("c", colors.Color{}, swatch.Opt{}) },
-			"popover":     func() rasm.Widget { return popover.New("p", popover.Opt{}, body()) },
-			"panel":       func() rasm.Widget { return panel.New("p", panel.Opt{}, body()) },
-			"tabs":        func() rasm.Widget { return tabs.New([]tabs.Tab{{Title: "a", Page: body()}}, tabs.Opt{}) },
-			"sidetabs": func() rasm.Widget {
-				return sidetabs.New([]sidetabs.SideTab{{Icon: icons.File(), Title: "a", Page: body()}}, sidetabs.Opt{})
-			},
 
-			"image":      func() rasm.Widget { return image.New("", image.Opt{}) },
-			"video":      func() rasm.Widget { return video.New(nil, video.Opt{}) },
-			"nodeeditor": func() rasm.Widget { return nodeeditor.New(nodeeditor.Opt{}) },
-			"colorramp":  func() rasm.Widget { return colorramp.New(nil, colorramp.Opt{}) },
-			"histogram":  func() rasm.Widget { return histogram.New([]float64{1, 2}, histogram.Opt{}) },
+			"image":      func() rasm.Widget { return rasm.Init(&image.Image{}) },
+			"video":      func() rasm.Widget { return rasm.Init(&video.Video{}) },
+			"nodeeditor": func() rasm.Widget { return rasm.Init(&nodeeditor.NodeEditor{}) },
+			"colorramp":  func() rasm.Widget { return rasm.Init(&colorramp.ColorRamp{}) },
+			"histogram":  func() rasm.Widget { return rasm.Init(&histogram.Histogram{Bins: []float64{1, 2}}) },
 			"normalball": func() rasm.Widget {
-				return normal.New("n", [3]float64{0, 0, 1}, normal.Opt{})
+				return rasm.Init(&normal.Normal{Label: "n", Direction: [3]float64{0, 0, 1}})
 			},
 			"screen": func() rasm.Widget {
-				return screen.New(screen.Opt{}, area.New("Viewport", body(), area.Opt{}))
+				return rasm.Init(
+					&screen.Screen{Areas: []*area.Area{rasm.Init(&area.Area{EditorName: "Viewport", Body: body()})}},
+				)
 			},
 		}
 		for name, build := range builders {
@@ -546,7 +555,7 @@ func newFakeWindow(w *loopWindow) *app.Window {
 		return w, nil
 	}
 
-	return owner.NewWindowWith("fake", [2]int{100, 100}, app.Opts{}, column.New(column.Opt{}))
+	return owner.NewWindowWith("fake", [2]int{100, 100}, app.Opts{}, rasm.Init(&column.Column{}))
 }
 
 func TestApp_RunFor(t *testing.T) {
@@ -561,8 +570,8 @@ func TestApp_RunFor(t *testing.T) {
 			a := app.New()
 			defer a.Close()
 
-			main := a.NewWindow("Editor", column.New(column.Opt{}))
-			tools := a.NewWindow("Tools", column.New(column.Opt{}))
+			main := a.NewWindow("Editor", rasm.Init(&column.Column{}))
+			tools := a.NewWindow("Tools", rasm.Init(&column.Column{}))
 			tools.Ctx.OnFree(func() {
 				if main.Host != nil && main.Host.IsOpen() {
 					main.Host.After(0, main.Close)
@@ -584,7 +593,7 @@ func TestApp_RunFor(t *testing.T) {
 
 			owner.WindowFactory = func(string, *rasm.Context, int, int) (rasm.HostWindow, error) { return nil, errHost }
 
-			a := owner.NewWindowWith("x", [2]int{100, 100}, app.Opts{}, column.New(column.Opt{}))
+			a := owner.NewWindowWith("x", [2]int{100, 100}, app.Opts{}, rasm.Init(&column.Column{}))
 			require.ErrorIs(t, a.App().Run(), errHost)
 			require.ErrorIs(t, a.App().RunFor(time.Millisecond), errHost)
 
@@ -630,8 +639,8 @@ func TestWindow_Close(t *testing.T) {
 
 	t.Run("AppCloseDuringCleanup", func(t *testing.T) {
 		owner := app.New()
-		sibling := owner.NewWindow("sibling", column.New(column.Opt{}))
-		w := owner.NewWindow("closing", column.New(column.Opt{}))
+		sibling := owner.NewWindow("sibling", rasm.Init(&column.Column{}))
+		w := owner.NewWindow("closing", rasm.Init(&column.Column{}))
 		ctx := w.Ctx
 		cache := rasm.Cache[int](ctx)
 
@@ -639,7 +648,7 @@ func TestWindow_Close(t *testing.T) {
 		ctx.OnFree(func() { require.Same(t, cache, rasm.Cache[int](ctx)) })
 		w.Close()
 		require.Nil(t, sibling.Ctx)
-		require.Nil(t, owner.NewWindow("late", column.New(column.Opt{})))
+		require.Nil(t, owner.NewWindow("late", rasm.Init(&column.Column{})))
 	})
 
 	t.Run("ExternalLoop", func(t *testing.T) {
@@ -704,10 +713,10 @@ func TestApp_Run(t *testing.T) {
 		a := app.New()
 		defer a.Close()
 
-		a.NewWindow("main", column.New(column.Opt{}))
+		a.NewWindow("main", rasm.Init(&column.Column{}))
 
-		tools := a.NewWindow("tools", column.New(column.Opt{}))
-		a.NewWindow("last", column.New(column.Opt{}))
+		tools := a.NewWindow("tools", rasm.Init(&column.Column{}))
+		a.NewWindow("last", rasm.Init(&column.Column{}))
 
 		native := &loopWindow{}
 
@@ -735,11 +744,11 @@ func TestApp_Run(t *testing.T) {
 		a := app.New()
 		defer a.Close()
 
-		first := a.NewWindow("first", column.New(column.Opt{}))
-		second := a.NewWindow("second", column.New(column.Opt{}))
-		a.NewWindow("third", column.New(column.Opt{}))
+		first := a.NewWindow("first", rasm.Init(&column.Column{}))
+		second := a.NewWindow("second", rasm.Init(&column.Column{}))
+		a.NewWindow("third", rasm.Init(&column.Column{}))
 
-		last := a.NewWindow("last", column.New(column.Opt{}))
+		last := a.NewWindow("last", rasm.Init(&column.Column{}))
 
 		a.WindowFactory = func(title string, _ *rasm.Context, _, _ int) (rasm.HostWindow, error) {
 			if title == "third" {
@@ -762,8 +771,8 @@ func TestApp_Run(t *testing.T) {
 		a := app.New()
 		defer a.Close()
 
-		main := a.NewWindow("main", column.New(column.Opt{}))
-		tools := a.NewWindow("tools", column.New(column.Opt{}))
+		main := a.NewWindow("main", rasm.Init(&column.Column{}))
+		tools := a.NewWindow("tools", rasm.Init(&column.Column{}))
 		host := &loopWindow{onRun: tools.Close}
 		tools.Ctx.OnFree(func() {
 			host.open = false
@@ -800,7 +809,7 @@ func TestApp_Run(t *testing.T) {
 
 			return main, nil
 		}
-		a.NewWindow("main", column.New(column.Opt{}))
+		a.NewWindow("main", rasm.Init(&column.Column{}))
 
 		var secondary *app.Window
 
@@ -810,7 +819,7 @@ func TestApp_Run(t *testing.T) {
 			turns++
 			switch turns {
 			case 1:
-				secondary = a.NewWindow("child", column.New(column.Opt{}))
+				secondary = a.NewWindow("child", rasm.Init(&column.Column{}))
 			case 2:
 				require.True(t, child.open)
 
@@ -846,8 +855,8 @@ func TestApp_Run(t *testing.T) {
 			return second, nil
 		}
 
-		editor := a.NewWindow("first", column.New(column.Opt{}))
-		tools := a.NewWindow("second", column.New(column.Opt{}))
+		editor := a.NewWindow("first", rasm.Init(&column.Column{}))
+		tools := a.NewWindow("second", rasm.Init(&column.Column{}))
 
 		first.onRun = func() {
 			require.True(t, second.open)
@@ -943,7 +952,7 @@ func TestWindow_Open(t *testing.T) {
 			return nil, errFirst
 		}
 
-		first := firstOwner.NewWindowWith("first", [2]int{100, 200}, app.Opts{}, column.New(column.Opt{}))
+		first := firstOwner.NewWindowWith("first", [2]int{100, 200}, app.Opts{}, rasm.Init(&column.Column{}))
 
 		defer firstOwner.Close()
 
@@ -957,7 +966,7 @@ func TestWindow_Open(t *testing.T) {
 			return nil, errSecond
 		}
 
-		second := secondOwner.NewWindowWith("second", [2]int{300, 400}, app.Opts{}, column.New(column.Opt{}))
+		second := secondOwner.NewWindowWith("second", [2]int{300, 400}, app.Opts{}, rasm.Init(&column.Column{}))
 
 		defer secondOwner.Close()
 
@@ -978,7 +987,7 @@ func TestWindow_Open(t *testing.T) {
 			return nil, errors.New("stop")
 		}
 
-		a := owner.NewWindowWith("", [2]int{100, 100}, app.Opts{}, column.New(column.Opt{}))
+		a := owner.NewWindowWith("", [2]int{100, 100}, app.Opts{}, rasm.Init(&column.Column{}))
 
 		defer a.App().Close()
 
@@ -1007,7 +1016,7 @@ func TestWindow_Open(t *testing.T) {
 				return nil, tc.factoryErr
 			}
 
-			a := owner.NewWindowWith("test", [2]int{100, 100}, app.Opts{}, column.New(column.Opt{}))
+			a := owner.NewWindowWith("test", [2]int{100, 100}, app.Opts{}, rasm.Init(&column.Column{}))
 			_, count, err := filebrowser.FileDialog(a.Ctx.NewWindow, "open", filebrowser.FBModeOpen, "", "", nil, false)
 			require.ErrorIs(t, err, tc.want)
 			require.Equal(t, -1, count)
@@ -1029,7 +1038,7 @@ func TestWindow_Open(t *testing.T) {
 			return window, nil
 		}
 
-		a := owner.NewWindowWith("test", [2]int{100, 100}, app.Opts{}, column.New(column.Opt{}))
+		a := owner.NewWindowWith("test", [2]int{100, 100}, app.Opts{}, rasm.Init(&column.Column{}))
 		defer owner.Close()
 
 		opened, err := a.Open()
@@ -1049,7 +1058,7 @@ func TestWindow_Open(t *testing.T) {
 
 	if coretest.Live {
 		t.Run("AppWindowThroughHostWindow", func(t *testing.T) {
-			a := app.New().NewWindowWith("Host window", [2]int{160, 120}, app.Opts{}, column.New(column.Opt{}))
+			a := app.New().NewWindowWith("Host window", [2]int{160, 120}, app.Opts{}, rasm.Init(&column.Column{}))
 			defer a.App().Close()
 
 			require.Nil(t, a.Host, "no window until Open")
@@ -1083,7 +1092,7 @@ func TestWindow_Open(t *testing.T) {
 
 		a := owner.NewWindowWith("unpaced", [2]int{100, 100}, app.Opts{
 			DisableVSync: true,
-		}, column.New(column.Opt{}))
+		}, rasm.Init(&column.Column{}))
 
 		defer a.Close()
 
@@ -1110,7 +1119,7 @@ func TestWindow_Open(t *testing.T) {
 			return w, nil
 		}
 
-		a := owner.NewWindowWith("x", [2]int{100, 100}, app.Opts{}, column.New(column.Opt{}))
+		a := owner.NewWindowWith("x", [2]int{100, 100}, app.Opts{}, rasm.Init(&column.Column{}))
 
 		defer a.Close()
 
@@ -1136,7 +1145,7 @@ func TestWindow_Render(t *testing.T) {
 		require.Nil(t, w.RenderRaster(10, 10, true))
 	})
 
-	root := column.New(column.Opt{}).BaseWidget()
+	root := rasm.Init(&column.Column{}).BaseWidget()
 	a := app.New().NewWindow("headless", root)
 
 	defer a.Close()

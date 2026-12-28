@@ -15,7 +15,7 @@ func BenchmarkWidget(b *testing.B) {
 	columns := []Column[string]{{Title: "Name", Text: func(s string) string { return s }}}
 
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New(columns, items, Opt{})
+		return rasm.Init(&Table[string]{Columns: columns, Data: items})
 	})
 }
 
@@ -36,7 +36,7 @@ func BenchmarkTable_SortBy(b *testing.B) {
 		{"Formatted", strconv.Itoa},
 	} {
 		b.Run(tc.name, func(b *testing.B) {
-			w := New([]Column[int]{{Text: tc.text}}, rows, Opt{})
+			w := rasm.Init(&Table[int]{Columns: []Column[int]{{Text: tc.text}}, Data: rows})
 
 			b.ReportAllocs()
 

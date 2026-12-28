@@ -29,6 +29,12 @@ func (w *rowOwner) addRow(child rasm.Widget) bool {
 	return w.rows.Add(child)
 }
 
+type insertDuringBinding struct{ owner *rowOwner }
+
+func (part insertDuringBinding) AttachTo(*rasm.Base) {
+	part.owner.Add(&inlineButton{})
+}
+
 type fixedRows struct {
 	rowOwner
 	title inlineButton
@@ -95,13 +101,20 @@ func (w *paneOwner) Detached(child *rasm.Base) {
 }
 
 func TestChildList_Add(t *testing.T) {
+	t.Run("a component cannot claim the list before its owner finishes binding", func(t *testing.T) {
+		w := &rowOwner{}
+		rasm.InitBase(w, w.Component(), insertDuringBinding{w}, &w.rows)
+		require.Zero(t, w.ChildCount())
+		require.True(t, w.addRow(&inlineButton{}))
+	})
+
 	t.Run("promoted insertion cannot detach an unrepresented child", func(t *testing.T) {
 		w := &fixedRows{}
 		w.Init()
 
-		field := textfield.New("", "draft", textfield.Opt{})
-		source := column.New(column.Opt{}, field)
-		s := coretest.New(column.New(column.Opt{}, source, w), 240, 100)
+		field := rasm.Init(&textfield.TextField{Text: "draft"})
+		source := rasm.Init(&column.Column{Content: []rasm.Widget{field}})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{source, w}}), 240, 100)
 
 		defer s.Close()
 
@@ -126,7 +139,7 @@ func TestChildList_Add(t *testing.T) {
 		require.Same(t, child, w.Child(0))
 		require.True(t, w.rows.Remove(child))
 
-		parent := column.New(column.Opt{}, child)
+		parent := rasm.Init(&column.Column{Content: []rasm.Widget{child}})
 		require.Same(t, parent, child.ParentWidget())
 		require.Equal(t, 1, child.inits)
 	})
@@ -158,7 +171,7 @@ func TestChildList_Add(t *testing.T) {
 		destination := &rowOwner{}
 		destination.Init()
 		require.False(t, destination.rows.Add(child))
-		require.False(t, column.New(column.Opt{}).Add(child))
+		require.False(t, rasm.Init(&column.Column{}).Add(child))
 
 		require.False(t, w.Add(other))
 		require.False(t, w.AddAt(other, 0))
@@ -181,8 +194,8 @@ func TestChildList_Add(t *testing.T) {
 		rejected := newCounterButton()
 		rejected.SetEnabled(false)
 
-		parent := column.New(column.Opt{}, rejected, w)
-		root := column.New(column.Opt{}, parent)
+		parent := rasm.Init(&column.Column{Content: []rasm.Widget{rejected, w}})
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{parent}})
 		s := coretest.New(root, 240, 100)
 
 		defer s.Close()
@@ -201,6 +214,38 @@ func TestChildList_Add(t *testing.T) {
 	})
 }
 
+func TestChildList_Replace(t *testing.T) {
+	w := &paneOwner{}
+	w.Init()
+
+	old, next := &textfield.TextField{Text: "draft"}, newDot()
+	source := rasm.Init(&column.Column{Content: []rasm.Widget{next}})
+
+	require.True(t, w.controls.Add(old))
+
+	s := coretest.New(&column.Column{Content: []rasm.Widget{w, source}}, 240, 100)
+	defer s.Close()
+
+	old.Activate()
+	next.SetEnabled(false)
+	require.False(t, w.controls.Replace(old, next))
+	require.Same(t, source, next.ParentWidget())
+	require.Same(t, &old.Base, s.Focus())
+	require.Same(t, old, w.Child(1))
+
+	next.SetEnabled(true)
+	require.False(t, w.controls.Replace(&w.left, next))
+	require.False(t, w.controls.Replace(old, &w.right))
+	require.True(t, w.controls.Replace(old, next))
+
+	require.Nil(t, s.Focus())
+	require.Nil(t, old.Parent())
+	require.Zero(t, source.ChildCount())
+	require.Same(t, w, next.ParentWidget())
+	require.Equal(t, []rasm.Widget{&w.left, next, &w.right}, slices.Collect(w.Children()))
+	require.Equal(t, []string{"accept", "accept", "accept", "detach while focused", "detached after cleanup"}, w.events)
+}
+
 func TestChildList_Move(t *testing.T) {
 	w := &paneOwner{}
 	w.Init()
@@ -209,8 +254,8 @@ func TestChildList_Move(t *testing.T) {
 
 	defer s.Close()
 
-	field, extra := textfield.New("", "draft", textfield.Opt{}), newDot()
-	previous := column.New(column.Opt{}, field)
+	field, extra := rasm.Init(&textfield.TextField{Text: "draft"}), newDot()
+	previous := rasm.Init(&column.Column{Content: []rasm.Widget{field}})
 	require.True(t, w.controls.Add(field))
 	require.Zero(t, previous.ChildCount())
 	require.True(t, w.controls.AddAt(extra, 0))
@@ -248,7 +293,7 @@ func TestChildList_Remove(t *testing.T) {
 		require.True(t, w.controls.Add(first))
 		require.True(t, w.controls.Add(second))
 
-		root := column.New(column.Opt{}, w)
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{w}})
 		ctx := rasm.NewContext(root)
 
 		defer ctx.Free()
@@ -277,10 +322,10 @@ func TestChildList_Remove(t *testing.T) {
 
 		defer s.Close()
 
-		panel := popoverpanel.New(&w.Base, &body.Base)
+		panel := rasm.Init(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: &body.Base})
 		s.Ctx.Popups.Open(panel, w, nil)
 		require.Same(t, panel, body.ParentWidget())
-		require.False(t, column.New(column.Opt{}).Add(body))
+		require.False(t, rasm.Init(&column.Column{}).Add(body))
 		panel.Remove(body)
 		body.Free()
 		require.Same(t, body, panel.Child(0))

@@ -13,7 +13,7 @@ import (
 
 func BenchmarkWidget(b *testing.B) {
 	coretest.MeasureWidget(b, func() rasm.Widget {
-		return New("package main", Opt{})
+		return rasm.Init(&CodeEditor{Text: "package main"})
 	})
 }
 
@@ -23,7 +23,8 @@ func BenchmarkCodeEditor_Style(b *testing.B) {
 		spans[i] = textarea.TextSpan{Start: 3 * i, End: 3*i + 1, HasFg: true}
 	}
 
-	w := New(strings.Repeat("a\r\n", len(spans)), Opt{
+	w := rasm.Init(&CodeEditor{
+		Text:      strings.Repeat("a\r\n", len(spans)),
 		Highlight: func(string) []textarea.TextSpan { return spans },
 	})
 	w.Fold(0, len(spans)-2)

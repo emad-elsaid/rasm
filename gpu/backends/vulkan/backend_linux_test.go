@@ -363,6 +363,76 @@ func TestBackend_Sink(t *testing.T) {
 		require.Greater(t, parity.CountBright(got), 40, "text drew")
 	})
 
+	t.Run("SnappedTextReusesGlyphs", func(t *testing.T) {
+		back := headlessBackend(t, Config{MaxTextures: 1})
+		defer back.Close()
+
+		draw := func(s gpu.Sink) {
+			s.BeginFrame(192, 64)
+			s.ClearRect(0, 0, 192, 64, [4]float32{0, 0, 0, 1})
+			s.Font("", int(gpu.TextSnap))
+
+			for i, label := range []string{"Hello", "Hello World", "World"} {
+				s.Text(3.75, float32(17+i*20), label, 16, [4]float32{1, 1, 1, 1})
+			}
+
+			require.NoError(t, s.EndFrame())
+		}
+		ref := gpu.NewRaster(192, 64)
+		draw(gpu.NewSoftwareBackend(ref).Sink())
+
+		draw(back.Sink())
+		require.Len(t, back.atlasPages, 1)
+
+		page := back.atlasPages[0]
+
+		draw(back.Sink())
+		require.Zero(t, back.texts.Len())
+		require.Same(t, page.tex, back.atlasPages[0].tex)
+		require.Equal(t, page.gen, back.atlasPages[0].gen)
+
+		got := make([]uint32, 192*64)
+		require.NoError(t, back.ReadFrame(got))
+
+		diff, _ := parity.RGBDiff(got, ref.Pixels())
+		require.LessOrEqual(t, diff, 1)
+	})
+
+	t.Run("ArabicAtlas", func(t *testing.T) {
+		back := headlessBackend(t, Config{MaxTextures: 1})
+		defer back.Close()
+
+		draw := func(s gpu.Sink, flags int) {
+			s.BeginFrame(320, 192)
+			s.ClearRect(0, 0, 320, 192, [4]float32{0, 0, 0, 1})
+			s.Font("", flags)
+
+			for i, label := range []string{"ب بِ بب ببب", "السَّلَامُ عليكم", "ملف 123 main.go", "مرحبا بالعالم"} {
+				s.Text(4, float32(i*46+32), label, 24, [4]float32{1, 1, 1, 1})
+			}
+
+			require.NoError(t, s.EndFrame())
+		}
+
+		for _, flags := range []int{0, int(gpu.TextSnap)} {
+			ref := gpu.NewRaster(320, 192)
+			draw(gpu.NewSoftwareBackend(ref).Sink(), flags)
+			draw(back.Sink(), flags)
+
+			count := back.atlas.Len()
+			require.Positive(t, count)
+			draw(back.Sink(), flags)
+			require.Equal(t, count, back.atlas.Len())
+			require.Zero(t, back.texts.Len())
+
+			got := make([]uint32, 320*192)
+			require.NoError(t, back.ReadFrame(got))
+
+			diff, _ := parity.RGBDiff(got, ref.Pixels())
+			require.LessOrEqual(t, diff, 1)
+		}
+	})
+
 	t.Run("GlyphAtlasParity", func(t *testing.T) {
 		back := headlessBackend(t, Config{})
 		defer back.Close()

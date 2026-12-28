@@ -9,37 +9,59 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
+func TestPathField_SetEnabled(t *testing.T) {
+	t.Run("Disabled editor rejects paste", func(t *testing.T) {
+		w := rasm.Init(&PathField{Editor: textfield.TextField{Text: "/old"}})
+		s := coretest.New(w, 320, 40)
+
+		defer s.Close()
+
+		s.Frame()
+		w.SetEnabled(false)
+		s.SetClipboard("/new")
+		s.Motion(w.Editor.X+2, w.Editor.Y+2, 0)
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, "/old", w.Value())
+		require.False(t, s.Ctx.History.Undo())
+
+		w.SetEnabled(true)
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, "/new", w.Value())
+	})
+}
+
 func TestPathField_Browse(t *testing.T) {
 	var changed []string
 
 	picked := "/tmp/chosen"
-	field := New("Path", "/tmp/start", Opt{
+	field := rasm.Init(&PathField{
+		Editor:    textfield.TextField{Label: "Path", Text: "/tmp/start"},
 		Directory: true,
-		OnBrowse:  func() string { return picked },
-		OnChange:  func(path string) { changed = append(changed, path) },
 	})
 	require.Equal(t, "pathfield", field.Type())
-	require.Equal(t, 2, field.ChildCount())
 
-	text := rasm.As[*textfield.TextField](field.Child(0))
-	browse := rasm.As[*button.Button](field.Child(1))
+	text, browse := &field.Editor, &field.browse
 
 	require.Equal(t, "textfield", text.Type())
 	require.Equal(t, "Path", text.Label)
 	require.Equal(t, "button", browse.Type())
 	require.Equal(t, icons.FileFolder(), browse.Icon)
-	require.True(t, field.Directory())
+	require.True(t, field.IsDirectory())
 	require.Equal(t, "/tmp/start", field.Value())
 
-	root := column.New(column.Opt{}, field)
-	coretest.Bind(root)
-	rasm.Click(browse)
+	s := coretest.New(field, 320, 40)
+
+	defer s.Close()
+
+	field.OnBrowse = func() string { return picked }
+	field.Editor.OnChange = func(path string) { changed = append(changed, path) }
+
+	s.Click(browse.X+browse.W/2, browse.Y+browse.H/2, 0)
 	require.Equal(t, []string{"/tmp/chosen"}, changed)
 	require.Equal(t, "/tmp/chosen", field.Value())
 
@@ -59,17 +81,38 @@ func TestPathField_Browse(t *testing.T) {
 	field.SetValueSilent("/tmp/silent")
 	require.Equal(t, "/tmp/set", changed[len(changed)-1])
 	require.Equal(t, "/tmp/silent", field.Value())
-	require.False(t, New("", "", Opt{}).Directory())
+	require.False(t, rasm.Init(&PathField{}).IsDirectory())
 
 	// An unbound field has no window factory.
-	plain := New("", "/tmp/keep", Opt{Directory: true})
+	plain := rasm.Init(&PathField{Editor: textfield.TextField{Text: "/tmp/keep"}, Directory: true})
 	plain.Browse()
 	require.Equal(t, "/tmp/keep", plain.Value())
 }
 
+func TestPathField_SetValueSilent(t *testing.T) {
+	field := rasm.Init(&PathField{Editor: textfield.TextField{Text: "/old"}})
+	s := coretest.New(field, 320, 40)
+
+	defer s.Close()
+
+	var paths []string
+
+	field.Editor.OnChange = func(path string) { paths = append(paths, path) }
+
+	s.Click(100, 10, 0)
+	s.Key("x", "x", 0)
+	require.Contains(t, field.Editor.Edit.Text, "x")
+
+	field.SetValueSilent("/synced")
+	require.Equal(t, "/synced", field.Editor.Edit.Text)
+	s.Key("", "Return", 0)
+	require.Empty(t, paths)
+	require.False(t, s.Ctx.History.Undo())
+}
+
 func TestPathField_Arrange(t *testing.T) {
-	field := New("Path", "/tmp", Opt{})
-	editor, browse := field.ChildBase(0), field.ChildBase(1)
+	field := rasm.Init(&PathField{Editor: textfield.TextField{Label: "Path", Text: "/tmp"}})
+	editor, browse := &field.Editor, &field.browse
 	rd := rasm.NewRenderer()
 
 	field.Corners = rasm.CnrTL | rasm.CnrTR
@@ -88,16 +131,23 @@ func TestPathField_Arrange(t *testing.T) {
 	require.Equal(t, field.Corners, editor.Corners)
 }
 
-func TestPathField_Detached(t *testing.T) {
-	field := New("Path", "/tmp", Opt{})
-	editor, browse := field.ChildBase(0), field.ChildBase(1)
+func TestPathField_Child(t *testing.T) {
+	field := rasm.Init(&PathField{Editor: textfield.TextField{Label: "Path", Text: "/tmp"}})
 	rd := rasm.NewRenderer()
 	width := rasm.NaturalW(field, rd)
 
-	field.layout.Remove(editor)
+	field.Editor.SetVisible(false)
+	field.Init()
 
 	require.Less(t, rasm.NaturalW(field, rd), width)
-	require.InDelta(t, rasm.NaturalW(browse, rd), rasm.NaturalW(field, rd), 0)
+	require.InDelta(t, rasm.NaturalW(&field.browse, rd), rasm.NaturalW(field, rd), 0)
+	require.Equal(t, 2, field.ChildCount())
+	require.Nil(t, field.Child(-1))
+	require.Same(t, &field.Editor, field.Child(0))
+	require.Same(t, &field.browse, field.Child(1))
+	require.Nil(t, field.Child(2))
+	require.Same(t, field, field.Editor.ParentWidget())
+	require.Same(t, field, field.browse.ParentWidget())
 }
 
 func TestPathField_Value(t *testing.T) {
@@ -107,18 +157,18 @@ func TestPathField_Value(t *testing.T) {
 			field   *PathField
 		)
 
-		field = New("", "/start", Opt{OnChange: func(path string) {
+		field = rasm.Init(&PathField{Editor: textfield.TextField{Text: "/start", OnChange: func(path string) {
 			changes = append(changes, path)
 			if path == "b" {
 				field.SetValue("/b")
 			}
-		}})
+		}}})
 
 		s := coretest.New(field, 320, 40)
 
 		defer s.Close()
 
-		s.Click(field.field.X+10, field.field.Y+field.field.H/2, 0)
+		s.Click(field.Editor.X+10, field.Editor.Y+field.Editor.H/2, 0)
 		s.Key("", "a", input.Ctrl)
 		s.Key("b", "b", 0)
 		s.Key("", "Return", 0)
@@ -134,8 +184,8 @@ func TestPathField_Value(t *testing.T) {
 
 	for title, directory := range map[string]bool{"Open": false, "Select Folder": true} {
 		t.Run(title, func(t *testing.T) {
-			field := New("Path", "/old", Opt{Directory: directory})
-			ctx := rasm.NewContext(column.New(column.Opt{}, field))
+			field := rasm.Init(&PathField{Editor: textfield.TextField{Text: "/old"}})
+			ctx := rasm.NewContext(rasm.Init(&column.Column{Content: []rasm.Widget{field}}))
 
 			defer ctx.Free()
 
@@ -147,6 +197,7 @@ func TestPathField_Value(t *testing.T) {
 				return nil, rasm.ErrNoHost
 			}
 
+			field.Directory = directory
 			field.Browse()
 			require.Equal(t, title, got)
 			require.Equal(t, "/old", field.Value())
@@ -154,8 +205,8 @@ func TestPathField_Value(t *testing.T) {
 	}
 
 	t.Run("PathFieldWithoutWindowFactory", func(t *testing.T) {
-		field := New("Path", "/old", Opt{})
-		ctx := rasm.NewContext(column.New(column.Opt{}, field))
+		field := rasm.Init(&PathField{Editor: textfield.TextField{Text: "/old"}})
+		ctx := rasm.NewContext(rasm.Init(&column.Column{Content: []rasm.Widget{field}}))
 
 		defer ctx.Free()
 

@@ -1,4 +1,4 @@
-# `canvas.New`
+# `canvas.Canvas`
 
 Creates a retained display-list canvas. Use `AddItem` to append an item,
 `SetItem` to replace it by ID, or `PutItem` to update it by index.
@@ -18,7 +18,6 @@ the placement. Canvas rejects pack and grid rules.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `Opt` | `rasm.Opt` | Shared component options, including `Disabled`, and `Hidden`. |
 | `canvas.Item.ID` | `int` | Item identifier used to update or remove the item. |
 | `canvas.Item.Type` | `int` | Item kind, such as `canvas.ItemRect`, `canvas.ItemText`, or `canvas.ItemRoundrect`. |
 | `canvas.Item.Coords` | `[]float32` | Item coordinates in canvas units. |

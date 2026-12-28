@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Tests for the shared foundation: options, containers, dispatch, motion
-// metadata and node replacement.
-
 package rasm_test
 
 import (
@@ -62,28 +59,28 @@ func (*contextMenuTestWidget) ContextItems() []rasm.MenuItem {
 	return []rasm.MenuItem{{Text: "Item", Enabled: 1}}
 }
 
-func TestOpt_Apply(t *testing.T) {
+func TestInit(t *testing.T) {
 	t.Run("LeafDefaults", func(t *testing.T) {
 		for name, w := range map[string]rasm.Widget{
-			"text":      text.New("hi", text.Opt{}),
-			"progress":  progress.New(0.4, progress.Opt{}),
-			"button":    button.New("hi", button.Opt{}),
-			"checkbox":  checkbox.New("x", true, checkbox.Opt{}),
-			"toggle":    toggle.New("x", true, toggle.Opt{}),
-			"decorator": decorator.New(true, decorator.Opt{}),
-			"number":    number.New("x", 2, number.Opt{}),
-			"slider":    slider.New("x", 0.4, slider.Opt{}),
-			"textfield": textfield.New("x", "value", textfield.Opt{}),
-			"search":    search.New("value", search.Opt{}),
-			"hotkey":    hotkey.New("x", "value", hotkey.Opt{}),
-			"textarea":  textarea.New("value", textarea.Opt{}),
-			"dropdown":  dropdown.New("x", []string{"a", "b"}, "b", dropdown.Opt{}),
-			"enum":      enum.New("x", []string{"a", "b"}, "b", enum.Opt{}),
-			"swatch":    swatch.New("x", colors.Color{}, swatch.Opt{}),
-			"meter":     meter.New(0.4, meter.Opt{}),
-			"separator": separator.New(separator.Opt{}),
-			"scrollbar": scrollbar.New(scrollbar.Opt{}),
-			"canvas":    canvas.New(rasm.Opt{}),
+			"text":      rasm.Init(&text.Text{Text: "hi"}),
+			"progress":  rasm.Init(&progress.Progress{Factor: 0.4}),
+			"button":    rasm.Init(&button.Button{Caption: text.Text{Text: "hi"}}),
+			"checkbox":  rasm.Init(&checkbox.Checkbox{Label: "x", Value: 1}),
+			"toggle":    rasm.Init(&toggle.Toggle{Label: "x", Value: 1}),
+			"decorator": rasm.Init(&decorator.Decorator{Value: 1}),
+			"number":    rasm.Init(&number.Number{Label: "x", Value: 2}),
+			"slider":    rasm.Init(&slider.Slider{Label: "x", Value: 0.4}),
+			"textfield": rasm.Init(&textfield.TextField{Label: "x", Text: "value"}),
+			"search":    rasm.Init(&search.Search{Text: "value"}),
+			"hotkey":    rasm.Init(&hotkey.Hotkey{Label: "x", Text: "value"}),
+			"textarea":  rasm.Init(&textarea.Textarea{Text: "value"}),
+			"dropdown":  rasm.Init(&dropdown.Dropdown{Label: "x", Items: []string{"a", "b"}, Initial: "b"}),
+			"enum":      rasm.Init(&enum.Enum{Label: "x", Items: []string{"a", "b"}, Initial: "b"}),
+			"swatch":    rasm.Init(&swatch.Swatch{Label: "x", Color: colors.Color{}}),
+			"meter":     rasm.Init(&meter.Meter{Value: 0.4}),
+			"separator": rasm.Init(&separator.Separator{}),
+			"scrollbar": rasm.Init(&scrollbar.Scrollbar{}),
+			"canvas":    rasm.Init(&canvas.Canvas{}),
 		} {
 			t.Run(name, func(t *testing.T) {
 				n := rasm.BaseOf(w)
@@ -97,16 +94,26 @@ func TestOpt_Apply(t *testing.T) {
 		var changes []bool
 
 		change := func(v bool) { changes = append(changes, v) }
-		opts := rasm.Opt{Disabled: true}
-		key := decorator.New(false, decorator.Opt{
-			Opt: opts, Tooltip: tooltip.Text("Key"), Default: new(true), OnChange: change,
-		})
-		btn := toggle.New("Snap", true, toggle.Opt{
-			Opt: opts, Tooltip: tooltip.Text("Snap"), Default: new(false), OnChange: change,
-		})
-		check := checkbox.New("", true, checkbox.Opt{})
 
-		s := coretest.New(column.New(column.Opt{}, key, btn, check), 120, 100)
+		key := rasm.Init(&decorator.Decorator{
+			Disabled:   true,
+			Tooltip:    tooltip.Text("Key"),
+			Defval:     1,
+			DefaultSet: true,
+			OnChange:   change,
+		})
+		btn := rasm.Init(&toggle.Toggle{
+			Label:      "Snap",
+			Value:      1,
+			Disabled:   true,
+			Tooltip:    tooltip.Text("Snap"),
+			Defval:     0,
+			DefaultSet: true,
+			OnChange:   change,
+		})
+		check := rasm.Init(&checkbox.Checkbox{Value: 1})
+
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{key, btn, check}}), 120, 100)
 		defer s.Close()
 
 		s.Frame()
@@ -128,36 +135,42 @@ func TestOpt_Apply(t *testing.T) {
 	})
 
 	t.Run("LeafOptionsValues", func(t *testing.T) {
-		n := number.New("n", 5, number.Opt{Default: new(0.0), Step: new(0.0)})
+		n := rasm.Init(&number.Number{Label: "n", Value: 5, Defval: 0.0, DefaultSet: true, Step: number.NoStep})
 		require.InDelta(t, 5.0, n.Value, 0)
 		require.Zero(t, n.Defval)
 		require.Zero(t, n.Step)
-		require.Zero(t, separator.New(separator.Opt{Factor: new(0.0)}).Factor)
-		require.Zero(t, checkbox.New("x", true, checkbox.Opt{Default: new(false)}).Defval)
-		require.Equal(t, colors.Color{}, colors.Color(swatch.New("x", colors.Color{}, swatch.Opt{}).Color))
-		require.InDelta(t, 1.0, number.New("x", 2, number.Opt{Integer: true}).Step, 0)
-		require.InDelta(t, 0.1, number.New("x", 2, number.Opt{}).Step, 0)
+		require.Zero(t, rasm.Init(&separator.Separator{Factor: separator.NoSpace}).Factor)
+		require.Zero(t, rasm.Init(&checkbox.Checkbox{Label: "x", Value: 1, Defval: 0, DefaultSet: true}).Defval)
+		require.Equal(
+			t,
+			colors.Color{},
+			colors.Color(rasm.Init(&swatch.Swatch{Label: "x", Color: colors.Color{}}).Color),
+		)
+		require.InDelta(t, 1.0, rasm.Init(&number.Number{Label: "x", Value: 2, Integer: true}).Step, 0)
+		require.InDelta(t, 0.1, rasm.Init(&number.Number{Label: "x", Value: 2}).Step, 0)
 
 		var got float64
 
-		n = number.New("n", 5, number.Opt{OnChange: func(v float64) { got = v }})
+		n = rasm.Init(&number.Number{Label: "n", Value: 5, OnChange: func(v float64) { got = v }})
 		n.Value = 7
 		rasm.Callbacks(n).Change(n.BaseWidget())
 		require.InDelta(t, 7.0, got, 0)
 
 		clicked := false
-		b := button.New("ok", button.Opt{OnClick: func() { clicked = true }})
+		b := rasm.Init(&button.Button{Caption: text.Text{Text: "ok"}, OnClick: func() { clicked = true }})
 		rasm.Callbacks(b).Click()
 		require.True(t, clicked)
 	})
 
 	t.Run("TextAndTextFieldMapping", func(t *testing.T) {
 		col := colors.Color{1, 0.5, 0.25, 1}
-		n := text.New("Hi", text.Opt{
-			Icon:  icons.Checkmark(),
-			Align: rasm.AlignCenter,
-			Color: &col,
-			Bold:  true,
+		n := rasm.Init(&text.Text{
+			Text:         "Hi",
+			Icon:         icons.Checkmark(),
+			Align:        rasm.AlignCenter,
+			HasColorText: true,
+			ColorText:    col.Bytes(),
+			Bold:         true,
 		})
 		require.Equal(t, "text", n.Type())
 		require.Equal(t, "Hi", n.Text)
@@ -167,11 +180,15 @@ func TestOpt_Apply(t *testing.T) {
 		require.True(t, n.HasColorText)
 		require.Equal(t, [4]uint8{255, 128, 64, 255}, n.ColorText)
 		require.NotZero(t, n.Bold)
-		require.Zero(t, text.New("x", text.Opt{}).Align)
+		require.Zero(t, rasm.Init(&text.Text{Text: "x"}).Align)
 
-		tf := textfield.New("Name", "Cube", textfield.Opt{
+		tf := rasm.Init(&textfield.TextField{
+			Label:       "Name",
+			Text:        "Cube",
 			Tooltip:     tooltip.Text("d"),
-			Placeholder: "type", Icon: icons.File(), Live: true,
+			Placeholder: "type",
+			Icon:        icons.File(),
+			Live:        true,
 		})
 		require.Equal(t, "d", tf.TooltipText())
 		require.Equal(t, "textfield", tf.Type())
@@ -181,18 +198,18 @@ func TestOpt_Apply(t *testing.T) {
 		require.Equal(t, icons.File(), tf.Icon)
 		require.NotZero(t, tf.Live)
 
-		sf := search.New("", search.Opt{})
+		sf := rasm.Init(&search.Search{})
 		require.Equal(t, "search", sf.Type())
 		require.Empty(t, sf.Placeholder)
 
-		ta := textarea.New("one\ntwo", textarea.Opt{Rows: 4})
+		ta := rasm.Init(&textarea.Textarea{Text: "one\ntwo", Rows: 4})
 		require.Equal(t, "textarea", ta.Type())
 		require.Equal(t, 4, ta.Rows)
 
 		value := ta.TextValue()
 		require.Equal(t, "one\ntwo", value)
 
-		hk := hotkey.New("Key", "Ctrl K", hotkey.Opt{})
+		hk := rasm.Init(&hotkey.Hotkey{Label: "Key", Text: "Ctrl K"})
 		require.Equal(t, "hotkey", hk.Type())
 		require.Equal(t, "Ctrl K", hk.Text)
 	})
@@ -200,8 +217,11 @@ func TestOpt_Apply(t *testing.T) {
 	t.Run("SwatchAndMeter", func(t *testing.T) {
 		var got colors.Color
 
-		sw := swatch.New("Color", colors.Color{2, -1, 0.5, 2}, swatch.Opt{
-			Picker: "square", NoAlpha: true,
+		sw := rasm.Init(&swatch.Swatch{
+			Label:    "Color",
+			Color:    colors.Color{2, -1, 0.5, 2},
+			Square:   true,
+			NoAlpha:  true,
 			OnChange: func(c colors.Color) { got = c },
 		})
 		require.Equal(t, "swatch", sw.Type())
@@ -212,9 +232,9 @@ func TestOpt_Apply(t *testing.T) {
 		require.InDelta(t, 0.5, sw.Color[2], 1e-6)
 		require.InDelta(t, 1, sw.Color[3], 1e-6)
 		require.NotZero(t, sw.Square)
-		require.Zero(t, sw.Alpha)
+		require.False(t, sw.AlphaEnabled())
 
-		root := column.New(column.Opt{})
+		root := rasm.Init(&column.Column{})
 		root.Add(sw)
 
 		_ = coretest.Bind(root)
@@ -225,9 +245,17 @@ func TestOpt_Apply(t *testing.T) {
 		require.InDelta(t, 0.3, got[2], 1e-6)
 		require.InDelta(t, 1, got[3], 1e-6)
 
-		m := meter.New(3, meter.Opt{
-			Min: new(-10.0), Max: new(10.0),
-			Low: new(-2.0), High: new(4.0), Optimum: new(0.0),
+		m := rasm.Init(&meter.Meter{
+			Value:      3,
+			Vmin:       -10.0,
+			Vmax:       10.0,
+			HasMax:     true,
+			LowLimit:   -2.0,
+			HasLow:     true,
+			HighLimit:  4.0,
+			HasHigh:    true,
+			Target:     0.0,
+			HasOptimum: true,
 		})
 		require.Equal(t, "meter", m.Type())
 		require.InDelta(t, -10, m.Vmin, 1e-9)
@@ -240,13 +268,15 @@ func TestOpt_Apply(t *testing.T) {
 	})
 
 	t.Run("StackMapping", func(t *testing.T) {
-		a, b := text.New("", text.Opt{}).BaseWidget(), text.New("", text.Opt{}).BaseWidget()
-		col := column.New(column.Opt{
-			Disabled: true, Hidden: true,
-			Align:   true,
-			Spacing: new(6),
-			Padding: 4,
-		}, a, b)
+		a, b := rasm.Init(&text.Text{}).BaseWidget(), rasm.Init(&text.Text{}).BaseWidget()
+		col := rasm.Init(&column.Column{
+			Disabled: true,
+			Hidden:   true,
+			Align:    true,
+			Spacing:  6,
+			Padding:  4,
+			Content:  []rasm.Widget{a, b},
+		})
 		require.Equal(t, "column", col.Type())
 		require.Equal(t, 2, col.ChildCount())
 		require.Same(t, a, col.ChildBase(0))
@@ -256,33 +286,38 @@ func TestOpt_Apply(t *testing.T) {
 		require.Equal(t, 6, col.Spacing)
 		require.Equal(t, 4, col.Padding)
 
-		split := split.New(a, b, split.Opt{})
+		split := rasm.Init(&split.Split{Left: a, Right: b})
 		require.InDelta(t, float32(0.4), split.Item(a).Grow, 0)
 		require.InDelta(t, 0.6, split.Item(b).Grow, 1e-6)
 		require.Equal(t, "split", split.Type())
 
-		grid := grid.New(grid.Opt{Columns: new(3)})
+		grid := rasm.Init(&grid.Grid{Columns: 3})
 		require.Equal(t, "grid", grid.Type())
 		require.Equal(t, 3, grid.Columns)
 
-		box := box.New(box.Opt{Events: true, ViewEvents: true})
+		box := rasm.Init(&box.Box{Events: true, ViewEvents: true})
 		require.Equal(t, "box", box.Type())
 		require.NotZero(t, box.EventsEnabled())
 		require.NotZero(t, box.ViewEventsEnabled())
 	})
 
 	t.Run("PanelMapping", func(t *testing.T) {
-		child := text.New("", text.Opt{}).BaseWidget()
-		panel := panel.New("Body", panel.Opt{
-			Icon: icons.MeshData(), Collapsed: true, Category: "Object", Pinned: true,
-		}, child)
+		child := rasm.Init(&text.Text{}).BaseWidget()
+		panel := rasm.Init(&panel.Panel{
+			Title:     "Body",
+			Icon:      icons.MeshData(),
+			Collapsed: true,
+			Category:  "Object",
+			Pinned:    true,
+			Content:   []rasm.Widget{child},
+		})
 		require.Equal(t, "panel", panel.Type())
 		require.Equal(t, "Body", panel.DisplayText())
 		require.True(t, panel.Collapsed)
 		require.True(t, panel.Pinned)
 		require.Equal(t, "Object", panel.Category)
 
-		body := panel.Body
+		body := &panel.Body
 
 		require.NotNil(t, body)
 		require.Same(t, child, body.ChildBase(0))
@@ -294,12 +329,15 @@ func TestOpt_Apply(t *testing.T) {
 	})
 
 	t.Run("TabsMapping", func(t *testing.T) {
-		pageA, pageB := column.New(column.Opt{}), column.New(column.Opt{})
+		pageA, pageB := rasm.Init(&column.Column{}), rasm.Init(&column.Column{})
 
 		var changed int
 
-		tabs := tabs.New([]tabs.Tab{{Title: "A", Page: pageA}, {Title: "B", Page: pageB}},
-			tabs.Opt{Current: 1, OnChange: func(i int) { changed = i }})
+		tabs := rasm.Init(&tabs.Tabs{
+			Tabs:     []tabs.Tab{{Title: "A", Page: pageA}, {Title: "B", Page: pageB}},
+			Current:  1,
+			OnChange: func(i int) { changed = i },
+		})
 		require.Equal(t, []string{"A", "B"}, tabs.Titles())
 		require.Equal(t, 1, tabs.Current)
 		require.Same(t, pageB, tabs.Page())
@@ -315,37 +353,36 @@ func TestOpt_Apply(t *testing.T) {
 
 	t.Run("ContainerDefaults", func(t *testing.T) {
 		for name, node := range map[string]rasm.Widget{
-			"column":     column.New(column.Opt{}),
-			"row":        row.New(row.Opt{}),
-			"box":        box.New(box.Opt{}),
-			"grid":       grid.New(grid.Opt{}),
-			"panel":      panel.New("P", panel.Opt{}),
-			"sidebar":    sidebar.New(sidebar.Opt{}),
-			"scrollview": scroll.New(nil, scroll.Opt{}),
-			"split":      split.New(nil, nil, split.Opt{}),
+			"column":     rasm.Init(&column.Column{}),
+			"row":        rasm.Init(&row.Row{}),
+			"box":        rasm.Init(&box.Box{}),
+			"grid":       rasm.Init(&grid.Grid{}),
+			"panel":      rasm.Init(&panel.Panel{Title: "P"}),
+			"sidebar":    rasm.Init(&sidebar.Sidebar{}),
+			"scrollview": rasm.Init(&scroll.Scroll{}),
+			"split":      rasm.Init(&split.Split{}),
 		} {
 			require.NotNil(t, node, name)
 		}
 	})
 
 	t.Run("SideTabsAndSidebar", func(t *testing.T) {
-		page := column.New(column.Opt{}).BaseWidget()
-		tabs := sidetabs.New(
-			[]sidetabs.SideTab{{Icon: icons.ObjectData(), Title: "Object", Page: page}},
-			sidetabs.Opt{},
+		page := rasm.Init(&column.Column{}).BaseWidget()
+		tabs := rasm.Init(
+			&sidetabs.Sidetabs{Tabs: []sidetabs.SideTab{{Icon: icons.ObjectData(), Title: "Object", Page: page}}},
 		)
 		require.Equal(t, "sidetabs", tabs.Type())
 		require.Same(t, page, tabs.ChildBase(0))
 
-		panel := panel.New("Tool", panel.Opt{Category: "Tool"})
-		sidebar := sidebar.New(sidebar.Opt{}, panel)
+		panel := rasm.Init(&panel.Panel{Title: "Tool", Category: "Tool"})
+		sidebar := rasm.Init(&sidebar.Sidebar{Content: []rasm.Widget{panel}})
 		require.Equal(t, "sidebar", sidebar.Type())
 		require.Same(t, panel, sidebar.Child(0))
 	})
 
 	t.Run("ScrollViewMapping", func(t *testing.T) {
-		child := column.New(column.Opt{}).BaseWidget()
-		view := scroll.New(child, scroll.Opt{Rows: new(3.0)})
+		child := rasm.Init(&column.Column{}).BaseWidget()
+		view := rasm.Init(&scroll.Scroll{Content: child, HeightUnits: 3.0})
 		require.Equal(t, "scroll", view.Type())
 		require.InDelta(t, 3, view.HeightUnits, 0)
 		require.Same(t, child, view.ChildBase(0))
@@ -358,7 +395,7 @@ func TestOpt_Apply(t *testing.T) {
 func TestBind(t *testing.T) {
 	t.Run("BindingCleanup", func(t *testing.T) {
 		ref := func() weak.Pointer[rasm.Context] {
-			ctx := rasm.NewContext(column.New(column.Opt{}))
+			ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 
 			ctx.On = func(rasm.Event) { ctx.Request() }
 			menu.Bind(ctx)
@@ -375,9 +412,9 @@ func TestBind(t *testing.T) {
 	})
 
 	t.Run("DispatchAndBind", func(t *testing.T) {
-		root := column.New(column.Opt{})
+		root := rasm.Init(&column.Column{})
 		ctx := coretest.Bind(root)
-		n := button.New("", button.Opt{}).BaseWidget()
+		n := rasm.Init(&button.Button{}).BaseWidget()
 		root.Add(n)
 
 		var clicks, changes int
@@ -406,7 +443,7 @@ func TestBind(t *testing.T) {
 	})
 
 	t.Run("BindConfiguresContextMenu", func(t *testing.T) {
-		ctx := rasm.NewContext(column.New(column.Opt{}))
+		ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 		defer ctx.Free()
 
 		menu.Bind(ctx)
@@ -424,7 +461,7 @@ func TestBind(t *testing.T) {
 	})
 
 	t.Run("BindComposesWithExistingContextHandler", func(t *testing.T) {
-		ctx := rasm.NewContext(column.New(column.Opt{}))
+		ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 		defer ctx.Free()
 
 		var order []string
@@ -459,7 +496,7 @@ func TestBind(t *testing.T) {
 }
 
 func TestClick(t *testing.T) {
-	n := button.New("", button.Opt{}).BaseWidget()
+	n := rasm.Init(&button.Button{}).BaseWidget()
 	n.SetEnabled(false)
 
 	clicks := 0
@@ -471,9 +508,9 @@ func TestClick(t *testing.T) {
 }
 
 func dispatchTarget() (*rasm.Base, func(rasm.Event)) {
-	root := column.New(column.Opt{})
+	root := rasm.Init(&column.Column{})
 	ctx := coretest.Bind(root)
-	n := text.New("", text.Opt{}).BaseWidget()
+	n := rasm.Init(&text.Text{}).BaseWidget()
 	root.Add(n)
 
 	return n, func(e rasm.Event) { ctx.Deliver(n, e) }
@@ -700,9 +737,9 @@ func TestDispatch(t *testing.T) {
 	})
 
 	t.Run("DispatchChangeTogglePanelShape", func(t *testing.T) {
-		root := column.New(column.Opt{})
+		root := rasm.Init(&column.Column{})
 		ctx := coretest.Bind(root)
-		n := text.New("", text.Opt{}).BaseWidget()
+		n := rasm.Init(&text.Text{}).BaseWidget()
 		root.Add(n)
 
 		got := false
@@ -716,7 +753,7 @@ func TestDispatch(t *testing.T) {
 	})
 
 	t.Run("DispatchShortcut", func(t *testing.T) {
-		s := coretest.New(button.New("Save", button.Opt{}), 100, 40)
+		s := coretest.New(rasm.Init(&button.Button{Caption: text.Text{Text: "Save"}}), 100, 40)
 		defer s.Close()
 
 		var calls []string
@@ -741,9 +778,9 @@ func TestDispatch(t *testing.T) {
 	})
 
 	t.Run("DispatchCallRunsBoundFunction", func(t *testing.T) {
-		root := column.New(column.Opt{})
+		root := rasm.Init(&column.Column{})
 		ctx := coretest.Bind(root)
-		n := text.New("", text.Opt{}).BaseWidget()
+		n := rasm.Init(&text.Text{}).BaseWidget()
 		root.Add(n)
 		rasm.On(n, rasm.Handlers{Click: func() {}})
 
@@ -762,7 +799,7 @@ func TestDispatch(t *testing.T) {
 
 func TestUnbind(t *testing.T) {
 	t.Run("UnbindDuringTapStopsCallable", func(t *testing.T) {
-		ctx := rasm.NewContext(column.New(column.Opt{}))
+		ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 		defer ctx.Free()
 
 		rasm.Bind(ctx)
@@ -773,7 +810,7 @@ func TestUnbind(t *testing.T) {
 
 	t.Run("BindingRemoval", func(t *testing.T) {
 		t.Run("UnbindDisablesSavedDispatcher", func(t *testing.T) {
-			ctx := rasm.NewContext(column.New(column.Opt{}))
+			ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 			defer ctx.Free()
 
 			rasm.Bind(ctx)
@@ -785,7 +822,7 @@ func TestUnbind(t *testing.T) {
 		})
 
 		t.Run("UnbindKeepsCallerReplacedOn", func(t *testing.T) {
-			ctx := rasm.NewContext(column.New(column.Opt{}))
+			ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 			rasm.Bind(ctx)
 
 			called := false
@@ -798,7 +835,7 @@ func TestUnbind(t *testing.T) {
 
 		t.Run("DispatchRacesUnbindSafely", func(t *testing.T) {
 			for range 50 {
-				ctx := rasm.NewContext(column.New(column.Opt{}))
+				ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 				rasm.Bind(ctx)
 
 				deliver := ctx.Deliver
@@ -826,7 +863,7 @@ func TestUnbind(t *testing.T) {
 	})
 
 	t.Run("UnbindStopsDelivery", func(t *testing.T) {
-		root := column.New(column.Opt{}).BaseWidget()
+		root := rasm.Init(&column.Column{}).BaseWidget()
 		ctx := coretest.Bind(root)
 		calls := 0
 
@@ -843,7 +880,7 @@ func TestUnbind(t *testing.T) {
 	})
 
 	t.Run("UnbindKeepsHandlerSetAfterBind", func(t *testing.T) {
-		ctx := rasm.NewContext(column.New(column.Opt{}))
+		ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 		defer ctx.Free()
 
 		menu.Bind(ctx)
@@ -861,7 +898,7 @@ func TestUnbind(t *testing.T) {
 	})
 
 	t.Run("UnbindWithoutHandlerRestoresNil", func(t *testing.T) {
-		ctx := rasm.NewContext(column.New(column.Opt{}))
+		ctx := rasm.NewContext(rasm.Init(&column.Column{}))
 		defer ctx.Free()
 
 		was := ctx.On
@@ -872,7 +909,7 @@ func TestUnbind(t *testing.T) {
 }
 
 func TestAttach(t *testing.T) {
-	n := text.New("", text.Opt{}).BaseWidget()
+	n := rasm.Init(&text.Text{}).BaseWidget()
 	raw, clicks, changes := 0, 0, 0
 
 	n.On = func(e rasm.Event) { raw++ }

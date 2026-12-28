@@ -17,7 +17,7 @@ func pixelAtRow10(r *gpu.Raster, x int) uint32 {
 }
 
 func TestMeter_Low(t *testing.T) {
-	m := New(0, Opt{})
+	m := rasm.Init(&Meter{})
 	require.True(t, m.HasMin)
 	require.True(t, m.HasMax)
 	require.InDelta(t, 0.0, m.Low(), 0)
@@ -28,7 +28,7 @@ func TestMeter_Low(t *testing.T) {
 }
 
 func TestMeter_High(t *testing.T) {
-	m := New(0, Opt{})
+	m := rasm.Init(&Meter{})
 	m.SetBounds(2, 0.5, 3)
 	require.InDelta(t, 1, m.Low(), 0)
 	require.InDelta(t, 1, m.High(), 0)
@@ -42,8 +42,8 @@ func TestMeter_High(t *testing.T) {
 }
 
 func TestMeterRegion(t *testing.T) {
-	m := New(0, Opt{})
-	other := New(0, Opt{})
+	m := rasm.Init(&Meter{})
+	other := rasm.Init(&Meter{})
 
 	m.SetLow(0.2)
 	require.InDelta(t, 0.0, other.Low(), 0)
@@ -87,7 +87,7 @@ func TestMeterRegion(t *testing.T) {
 
 func TestMeter_Draw(t *testing.T) {
 	t.Run("range changes repaint the fill", func(t *testing.T) {
-		m := New(0.5, Opt{})
+		m := rasm.Init(&Meter{Value: 0.5})
 		ctx := rasm.NewContext(m)
 
 		defer ctx.Free()
@@ -117,7 +117,7 @@ func TestMeter_Draw(t *testing.T) {
 
 	rd := rasm.NewRenderer()
 	r := coretest.Frame(rd, 120, 20)
-	m := New(0, Opt{})
+	m := rasm.Init(&Meter{})
 
 	m.X, m.Y, m.W, m.H = 0, 0, 100, 20
 	m.Value = 0.5
