@@ -134,6 +134,57 @@ func (w *childCaptureFixture) ChildUndo(child *Base) func() {
 	return func() { field.Value = value }
 }
 
+func TestCaptureEdit(t *testing.T) {
+	for _, action := range []string{"twice", "repeatedly"} {
+		t.Run("nested edit during retry "+action, func(t *testing.T) {
+			owner := &childCaptureFixture{}
+			InitBase(owner, owner.Component())
+
+			field := newPropFixture()
+			owner.Add(field)
+
+			ctx := NewContext(owner)
+			defer ctx.Free()
+
+			edits := 0
+
+			var edit func()
+
+			edit = func() {
+				owner.capture = nil
+				edits++
+				require.Less(t, edits, 32)
+
+				inputBegin(ctx)
+				field.SetValue(float64(edits))
+				inputEnd(ctx)
+
+				if edits < 2 || action == "repeatedly" {
+					owner.capture = func() { owner.capture = edit }
+				}
+			}
+			owner.capture = edit
+
+			inputBegin(ctx)
+			field.SetValue(99)
+			inputEnd(ctx)
+
+			if action == "repeatedly" {
+				depth, _ := ctx.History.Depth()
+				require.Equal(t, edits, depth)
+
+				return
+			}
+
+			require.Equal(t, 2, edits)
+			require.True(t, ctx.History.Undo())
+			require.InDelta(t, 2, field.Value, 0)
+			require.True(t, ctx.History.Redo())
+			require.InDelta(t, 99, field.Value, 0)
+		})
+	}
+}
+
 func TestRecordEdit(t *testing.T) {
 	t.Run("sibling snapshot edits incoming child", func(t *testing.T) {
 		owner := &childCaptureFixture{}
@@ -307,6 +358,36 @@ func TestRecordEdit(t *testing.T) {
 }
 
 func TestHistory_CaptureChildren(t *testing.T) {
+	t.Run("undo inside reopened scalar snapshot", func(t *testing.T) {
+		owner := &childCaptureFixture{}
+		InitBase(owner, owner.Component())
+
+		field := newPropFixture()
+		owner.Add(field)
+
+		ctx := NewContext(owner)
+		defer ctx.Free()
+
+		inputBegin(ctx)
+		field.SetValue(1)
+		inputEnd(ctx)
+
+		owner.capture = func() {
+			owner.capture = nil
+
+			require.True(t, ctx.History.Undo())
+		}
+
+		ctx.inputEntry(func() int {
+			field.SetValue(2)
+
+			return 1
+		})
+		require.InDelta(t, 0, field.Value, 0)
+		require.True(t, ctx.History.Redo())
+		require.InDelta(t, 2, field.Value, 0)
+	})
+
 	t.Run("fallback redo survives silent change", func(t *testing.T) {
 		owner := &childCaptureFixture{}
 		InitBase(owner, owner.Component())

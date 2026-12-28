@@ -7,6 +7,7 @@ type History struct {
 	inInput     int
 	applying    bool
 	pendingKey  bool
+	dirty       bool
 	interaction uint
 	captureFrom uint
 	revision    uint
@@ -149,7 +150,8 @@ func (h *History) beginInteraction() {
 
 func (h *History) endInput() {
 	h.inInput--
-	if h.inInput == 0 {
+	if h.inInput == 0 && h.dirty {
+		h.dirty = false
 		h.captureChildren(nil, nil)
 		h.finishInteraction()
 	}

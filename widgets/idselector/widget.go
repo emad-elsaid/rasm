@@ -34,6 +34,7 @@ type IDSelector struct {
 	committed string  // Name before either child runs BeforeChange.
 	unlisted  string  // Browser value when its index has no matching item.
 	selection *string // Current name of the item shared by its rename snapshots.
+	renamed   bool    // The last name edit renamed this item rather than selecting another.
 	suspended [5]bool
 }
 
@@ -124,7 +125,7 @@ func (w *IDSelector) InvalidateContent() {
 
 // CoalesceChildText keeps a rewrite with the item being renamed until selection changes.
 func (w *IDSelector) CoalesceChildText(child *rasm.Base) bool {
-	return child == &w.Name.Base && w.selection != nil && *w.selection == w.Name.Text
+	return child == &w.Name.Base && w.renamed && w.selection != nil && *w.selection == w.Name.Text
 }
 
 // ChildUndo captures the selected name and identity for browser and name edits.
@@ -139,6 +140,7 @@ func (w *IDSelector) ChildUndo(child *rasm.Base) func() {
 		name, selection := w.Name.Text, new(w.Name.Text)
 
 		w.selection = selection
+		w.renamed = false
 
 		return func() {
 			w.selection = item
@@ -231,7 +233,7 @@ func (w *IDSelector) SetValueSilent(name string) {
 	}
 
 	// A mismatched item still belongs to the rename awaiting its redo snapshot.
-	if w.selection != nil && *w.selection == w.Name.Text && w.Name.Text != name && !w.Name.Changing() {
+	if !w.renamed && w.Name.Text != name && !w.Name.Changing() {
 		w.selection = nil
 	}
 
@@ -348,6 +350,8 @@ func (w *IDSelector) choiceName(index float64) string {
 }
 
 func (w *IDSelector) restoreChildUndo(child *rasm.Base, name string, selection *string) {
+	defer func() { w.renamed = false }()
+
 	switch child {
 	case &w.Name.Base:
 		w.selection = selection
@@ -415,6 +419,7 @@ func (w *IDSelector) renameItem(previous, name string) {
 		items[oldIndex] = name
 		if w.selection != nil && *w.selection == previous {
 			*w.selection = name
+			w.renamed = true
 		}
 
 		w.SetNames(items)

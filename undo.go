@@ -148,6 +148,7 @@ func recordEdit(u undoEntry) {
 	ctx.History.entries = append(ctx.History.entries, u)
 
 	ctx.History.pos = len(ctx.History.entries)
+	ctx.History.dirty = true
 }
 
 func captureEdit(ctx *Context, u *undoEntry) bool {
@@ -181,8 +182,14 @@ func captureEdit(ctx *Context, u *undoEntry) bool {
 
 	// Resume after any nested interaction started by a snapshot callback.
 	if ctx.History.interaction != interaction {
-		if ctx.History.editedSince(n, interaction) && !captureBaseline() {
-			return false
+		const maxRetries = 8
+
+		for retries := 0; ctx.History.editedSince(n, interaction); retries++ {
+			interaction = ctx.History.interaction
+
+			if retries == maxRetries || !captureBaseline() {
+				return false
+			}
 		}
 
 		ctx.History.beginInteraction()
@@ -206,16 +213,14 @@ func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
 		}
 
 		if entry.restore[0] != nil {
-			if h.pos != len(h.entries) {
+			if h.pos != len(h.entries) || !coalesceChild(owner, entry, kind) {
 				return false
 			}
 
-			if kind != UndoNumber || entry.kind != kind {
-				return entry.pending && coalesceChildText(owner, n, entry.kind, kind)
-			}
-
 			entry.revision = 0
+			entry.hasRedo = false
 			entry.pending = true
+			h.dirty = true
 
 			return true
 		}
@@ -234,16 +239,21 @@ func alreadyRecorded(ctx *Context, n *Base, kind int) bool {
 	return false
 }
 
-func coalesceChildText(owner, child *Base, previous, kind int) bool {
+func coalesceChild(owner *Base, entry *undoEntry, kind int) bool {
+	previous := entry.kind
+	if kind == UndoNumber {
+		return previous == kind
+	}
+
 	if previous != UndoText && previous != UndoTextReplace || kind != UndoText && kind != UndoTextReplace {
 		return false
 	}
 
 	if w, ok := owner.Widget().(interface{ CoalesceChildText(child *Base) bool }); ok {
-		return w.CoalesceChildText(child)
+		return w.CoalesceChildText(entry.node)
 	}
 
-	return previous == UndoText && kind == UndoText
+	return entry.pending && previous == UndoText && kind == UndoText
 }
 
 func undoCapture(u *undoEntry, slot int) bool {

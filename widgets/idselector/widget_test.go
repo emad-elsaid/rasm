@@ -11,6 +11,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/divider"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
@@ -983,6 +984,21 @@ func TestIDSelector_SetValue(t *testing.T) {
 }
 
 func TestIDSelector_SetValueSilent(t *testing.T) {
+	t.Run("select after programmatic rename", func(t *testing.T) {
+		w, s := selectorSession("A")
+
+		defer s.Close()
+
+		pasteName(s, w, "X")
+		w.Name.SetValueString("Z")
+		w.SetValueSilent("B")
+		pasteName(s, w, "Y")
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"Z", "B"}, w.Names())
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, []string{"A", "B"}, w.Names())
+	})
+
 	for _, tc := range []struct {
 		name string
 		set  func(*IDSelector, string)
@@ -1018,6 +1034,78 @@ func TestIDSelector_SetValueSilent(t *testing.T) {
 }
 
 func TestIDSelector_RenameItem(t *testing.T) {
+	for _, tc := range []struct {
+		action, value string
+		want          []string
+		depth         int
+		redirect      bool
+	}{
+		{"rename", "Y", []string{"Y", "B"}, 1, false},
+		{"switch", "Y", []string{"X", "Y"}, 2, false},
+		{"redirect", "B", []string{"X", "B"}, 1, true},
+		{"redirect then rename", "Y", []string{"X", "Y"}, 2, true},
+	} {
+		t.Run("drag then "+tc.action, func(t *testing.T) {
+			w := &IDSelector{
+				Browse: dropdown.Dropdown{Items: []string{"A", "B"}},
+				Name:   textfield.TextField{Text: "A"},
+			}
+			d := &divider.Divider{}
+			s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{w, d}}), 320, 100)
+
+			defer s.Close()
+
+			s.Ctx.History.Limit = 1
+
+			d.OnDrag = func(dx int) {
+				if dx == 10 {
+					w.Name.SetValueString("X")
+
+					if tc.redirect {
+						w.SetValueSilent("B")
+					}
+
+					return
+				}
+
+				if tc.action == "switch" {
+					w.SetValueSilent("B")
+				}
+
+				w.Name.SetValueString("Y")
+			}
+
+			x, y := d.X+2, d.Y+2
+			s.Press(x, y, 0)
+			s.Motion(x+10, y, 0)
+
+			if tc.action != "redirect" {
+				s.Motion(x+20, y, 0)
+			}
+
+			s.Release(x+20, y, 0)
+
+			require.Equal(t, tc.want, w.Names())
+
+			depth, _ := s.Ctx.History.Depth()
+			require.Equal(t, tc.depth, depth)
+
+			var changes []string
+
+			w.OnChange = func(name string) { changes = append(changes, name) }
+
+			require.True(t, s.Ctx.History.Undo())
+			require.Equal(t, []string{"A", "B"}, w.Names())
+			require.True(t, s.Ctx.History.Redo())
+			require.Equal(t, tc.want, w.Names())
+			require.Equal(t, tc.value, w.Value())
+
+			if tc.action == "rename" {
+				require.Equal(t, []string{"A", "Y"}, changes)
+			}
+		})
+	}
+
 	for _, method := range []string{"SetValueString", "FromText"} {
 		t.Run("rename another item after paste via "+method, func(t *testing.T) {
 			w, s := selectorSession("A")
