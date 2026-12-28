@@ -22,6 +22,7 @@ type Split struct {
 	pending      [2]float32
 	dynamic      rasm.ChildList
 	grip         *divider.Divider
+	rejected     *divider.Divider
 }
 
 // CollapseLeft gives the right pane the full width at initialization and reset.
@@ -309,6 +310,10 @@ func (w *Split) hasGrip() bool {
 }
 
 func (w *Split) updateDivider() {
+	if !w.Resizable {
+		w.rejected = nil
+	}
+
 	if !w.ready || w.Resizable == (w.grip != nil) {
 		return
 	}
@@ -319,20 +324,34 @@ func (w *Split) updateDivider() {
 		return
 	}
 
+	w.grip = w.nextDivider()
+	w.DefaultGapUnits = 0.5
+
+	if !w.dynamic.AddAt(w.grip, 0) {
+		w.rejected, w.grip = w.grip, nil
+		w.DefaultGapUnits = 0
+	}
+}
+
+func (w *Split) nextDivider() *divider.Divider {
+	if d := w.rejected; d != nil {
+		w.rejected = nil
+
+		if d.Parent() == nil && d.Ctx() == nil && rasm.InitWidget(d) != nil {
+			d.SetEnabled(w.Enabled())
+
+			return d
+		}
+	}
+
 	var start float32
 
-	w.grip = rasm.Init(&divider.Divider{
+	return rasm.Init(&divider.Divider{
 		Disabled: !w.Enabled(),
 		OnPress:  func() { start = w.Factor() },
 		OnDrag:   func(dx int) { w.resize(start, dx) },
 		OnReset:  w.reset,
 	})
-	w.DefaultGapUnits = 0.5
-
-	if !w.dynamic.AddAt(w.grip, 0) {
-		w.grip = nil
-		w.DefaultGapUnits = 0
-	}
 }
 
 func (w *Split) reset() {
