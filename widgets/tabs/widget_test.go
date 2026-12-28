@@ -171,7 +171,7 @@ func TestTabs_Arrange(t *testing.T) {
 		tabs := New(nil, Opt{})
 		require.NotNil(t, tabs)
 
-		tabs.Items = []string{"One", "Two"}
+		tabs.SetItems([]string{"One", "Two"})
 
 		p1, p2 := labelNode("page one"), labelNode("page two")
 		tabs.Add(p1)
@@ -249,6 +249,19 @@ func TestTabs_Arrange(t *testing.T) {
 }
 
 func TestTabs_Measure(t *testing.T) {
+	t.Run("strip width and cap after rename", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		n := New([]Tab{{Title: "Files", Page: labelNode("I")}}, Opt{})
+
+		w, _ := rasm.Natural(n, rd)
+		require.InDelta(t, rd.TextWidth("Files", false)+2*rd.LayoutUnit()+2, w, 0)
+
+		n.SetItems([]string{"A long tab title that exceeds the strip width limit"})
+
+		w, _ = rasm.Natural(n, rd)
+		require.InDelta(t, 12*rd.LayoutUnit(), w, 0)
+	})
+
 	rd := rasm.NewRenderer()
 	tabs := New(nil, Opt{})
 
@@ -324,7 +337,8 @@ var tabLabels = []string{"Alpha", "Bravo", "Charlie", "Delta", "Echo", "Foxtrot"
 func overflowTabs(rd *rasm.Renderer, w int) *Tabs {
 	t := New(nil, Opt{})
 
-	t.Items = append([]string(nil), tabLabels...)
+	t.SetItems(tabLabels)
+
 	for range tabLabels {
 		t.Add(labelNode("page"))
 	}
@@ -340,7 +354,7 @@ func tabsExtent(rd *rasm.Renderer, t *Tabs) int {
 
 	t.ScrollX = 0
 
-	x, w := tabGeom(rd, t, len(t.Items)-1)
+	x, w := tabGeom(rd, t, len(t.Pages())-1)
 
 	t.ScrollX = off
 
@@ -407,7 +421,61 @@ func TestTabs_Wheel(t *testing.T) {
 	})
 }
 
-func TestTabGeom(t *testing.T) {
+func tabGeom(rd *rasm.Renderer, n *Tabs, i int) (x, w int) {
+	g := measureTabs(rd, n)
+	tab := g.tabs[i]
+
+	return n.X - g.offset(n) + tab.x, tab.width
+}
+
+func TestMeasureTabs(t *testing.T) {
+	t.Run("reserved page followed by control", func(t *testing.T) {
+		n := New(nil, Opt{})
+		n.SetItems([]string{"A"})
+
+		rd := rasm.RendererOf(n)
+		require.Empty(t, measureTabs(rd, n).tabs)
+		n.Add(labelNode("page"))
+		n.AddControl(labelNode("control"))
+		require.Len(t, measureTabs(rd, n).tabs, 1)
+	})
+
+	t.Run("replacement backend", func(t *testing.T) {
+		n := New([]Tab{{Title: "A"}, {Title: "B"}}, Opt{})
+		ctx := rasm.NewContext(n)
+
+		defer ctx.Free()
+
+		rd := rasm.RendererOf(n)
+
+		rd.ViewScale = 1.125
+
+		for i, width := range []int{20, 40} {
+			calls := 0
+			r := gpu.NewRaster(160, 100)
+			r.AttachSink(&gpu.FuncSink{MeasureTextFunc: func(string, int, float32, string) (float32, bool) {
+				calls++
+
+				return float32(width), true
+			}})
+			rd.BeginFrame(r, 160, 100)
+
+			if i == 0 {
+				measureTabs(rd, n)
+			}
+
+			rd.EndFrame()
+
+			var item a11y.Node
+
+			require.True(t, n.A11yItem(0, &item))
+			require.InDelta(t, width+2*rd.Unit(), item.W, 0)
+			require.True(t, n.A11yItem(1, &item))
+			require.InDelta(t, width+2*rd.Unit()+2, item.X, 0)
+			require.Equal(t, 2, calls)
+		}
+	})
+
 	rd := rasm.NewRenderer()
 	n := overflowTabs(rd, 150)
 	tx, tw := tabGeom(rd, n, 3)
@@ -623,6 +691,88 @@ func TestTabs_Draw(t *testing.T) {
 	})
 }
 
+func TestTabs_A11yItem(t *testing.T) {
+	t.Run("interleaved caption reuses page order", func(t *testing.T) {
+		n := New(make([]Tab, 64), Opt{})
+		s := coretest.New(n, 320, 120)
+
+		defer s.Close()
+
+		var item a11y.Node
+
+		walk := func() {
+			for i := range 64 {
+				n.A11yItem(i, &item)
+			}
+		}
+		baseline := testing.AllocsPerRun(5, walk)
+
+		require.True(t, n.Move(n.caption, 1))
+		require.LessOrEqual(t, testing.AllocsPerRun(5, walk), baseline)
+	})
+
+	const count = 64
+
+	pages := make([]Tab, count)
+	for i := range pages {
+		pages[i].Title = "Tab"
+	}
+
+	n := New(pages, Opt{})
+	ctx := rasm.NewContext(n)
+
+	defer ctx.Free()
+
+	rd := rasm.RendererOf(n)
+
+	rd.ViewScale = 1.125
+
+	calls := 0
+	r := gpu.NewRaster(160, 100)
+	r.AttachSink(&gpu.FuncSink{MeasureTextFunc: func(_ string, _ int, _ float32, s string) (float32, bool) {
+		calls++
+
+		return float32(len(s)) + 0.75, true
+	}})
+	rd.BeginFrame(r, 160, 100)
+
+	defer rd.EndFrame()
+
+	var item a11y.Node
+
+	width := 3 + 2*rd.Unit()
+
+	for i := range pages {
+		require.True(t, n.A11yItem(i, &item))
+		require.InDelta(t, i*(width+2), item.X, 0)
+		require.InDelta(t, width, item.W, 0)
+	}
+
+	require.Equal(t, count, calls)
+	rasm.Arrange(n, 0, 0, 160, 100, rd)
+	require.Equal(t, 1, n.A11yDo(count-1, a11y.Click))
+	require.True(t, n.A11yItem(count-1, &item))
+	require.InDelta(t, 160, item.X+item.W, 0)
+	require.Equal(t, count-1, tabsTabAt(rd, n, 159, 5))
+	require.Equal(t, count, calls)
+
+	titles := n.Titles()
+
+	titles[0] = "Longer"
+	n.SetItems(titles)
+	require.True(t, n.A11yItem(0, &item))
+	require.InDelta(t, width+3, item.W, 0)
+	require.Equal(t, 2*count, calls)
+
+	rd.ViewScale = 1.5
+
+	require.True(t, n.A11yItem(0, &item))
+	require.InDelta(t, 6+2*rd.Unit(), item.W, 0)
+	ctx.MeasureReset()
+	require.True(t, n.A11yItem(0, &item))
+	require.Equal(t, 4*count, calls)
+}
+
 func TestTabs_A11yDo(t *testing.T) {
 	t.Run("strip controls are not pages", func(t *testing.T) {
 		n := New([]Tab{{Title: "A"}}, Opt{})
@@ -632,6 +782,8 @@ func TestTabs_A11yDo(t *testing.T) {
 
 		control := labelNode("control")
 		n.AddControl(control)
+		require.False(t, n.A11yItem(1, &a11y.Node{}))
+
 		s.Frame()
 		require.False(t, n.A11yItem(1, &a11y.Node{}))
 		n.SetCurrent(1)
@@ -707,6 +859,9 @@ func TestStrip_SyncPages(t *testing.T) {
 	for _, pages := range [][]Tab{nil, {{Title: "removed"}}} {
 		t.Run("move first untitled page before layout", func(t *testing.T) {
 			n := New(pages, Opt{})
+			rd := rasm.RendererOf(n)
+			require.Len(t, measureTabs(rd, n).tabs, len(pages))
+
 			if len(pages) > 0 {
 				n.Remove(n.CurrentPage())
 			}
@@ -716,6 +871,8 @@ func TestStrip_SyncPages(t *testing.T) {
 			n.Add(b)
 			require.True(t, n.Move(a, -1))
 			require.Same(t, a, n.CurrentPage())
+			require.Equal(t, []string{"", ""}, n.Titles())
+			require.Equal(t, 4*rd.Unit()+2, measureTabs(rd, n).total)
 
 			s := coretest.New(n, 320, 120)
 

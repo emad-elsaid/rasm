@@ -49,6 +49,32 @@ func Scene(s gpu.Sink) error {
 	return s.EndFrame()
 }
 
+// RoundedBoxes exercises fractional coverage, layer order, gradients and scissor changes.
+func RoundedBoxes(r *gpu.Raster) error {
+	r.SetAlpha(true)
+	r.BeginFrame(Width, Height)
+	r.Clear(0, 0, Width, Height)
+	r.RoundRect(2.25, 1.75, 38.5, 23, 8, [4]float32{0.8, 0.4, 0.1, 0.75})
+	r.RoundRect(44, 3, 17, 17, 12, [4]float32{0.4, 0.5, 1, 1})
+
+	box := gpu.WidgetBase{
+		Rect: [4]float32{8, 15, 48, 21}, Rad: 8, Radi: 4, Pixelsize: 1.5,
+		Corners: gpu.CornerTopLeft | gpu.CornerBottomRight,
+		Inner1:  [4]float32{0.3, 0.8, 0.6, 0.7}, Inner2: [4]float32{1, 0.2, 0.2, 0.25},
+		Outline: [4]float32{0.2, 0.3, 1, 0.8}, Emboss: [4]float32{1, 1, 1, 0.45},
+	}
+	r.WidgetBase(&box)
+	r.FillRect(1, 31, 12, 12, [4]float32{0.1, 0.4, 0.8, 0.7})
+	r.SetClip(5, 39, 58, 24)
+
+	box.Rect = [4]float32{1.25, 40.75, 55, 20}
+	box.Corners = gpu.CornerTopRight | gpu.CornerBottomLeft
+	box.ShadeHorizontal = true
+	r.WidgetBase(&box)
+
+	return r.EndFrame()
+}
+
 // Probes returns interior samples outside antialiased edges.
 func Probes() []struct {
 	Name string
