@@ -3531,6 +3531,10 @@ func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
 		ctx.FullDirty = true
 	}
 
+	if ctx.closed {
+		return 0, nil
+	}
+
 	r, w, h := frame.raster, frame.width, frame.height
 
 	ctx.ImageCache().FrameBegin()

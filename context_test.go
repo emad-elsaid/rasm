@@ -747,6 +747,12 @@ func (n *closingFrame) Frame() {
 	n.Ctx().Free()
 }
 
+type modalFrame struct{ touchTestClass }
+
+func (n *modalFrame) Frame() {
+	n.Ctx().BeginModal(InitBase(&Base{}))
+}
+
 type closingDraw struct {
 	Base
 	draw func()
@@ -759,6 +765,27 @@ func (n *closingDraw) Draw(*Renderer) {
 }
 
 func TestContext_RenderFrame(t *testing.T) {
+	t.Run("blocked touch overlay closes before paint", func(t *testing.T) {
+		root := &modalFrame{}
+		ctx := NewContext(InitBase(root))
+
+		root.overlay = InitBase(&freeFixture{free: ctx.Free})
+		require.True(t, ctx.TakeFocus(root))
+		require.True(t, ctx.ShowTouchOverlay())
+
+		r := gpu.NewRaster(100, 40)
+		begins := 0
+
+		r.AttachSink(&gpu.FuncSink{BeginFrameFunc: func(int, int) { begins++ }})
+
+		regions, err := ctx.Render(r, 100, 40, true)
+		require.NoError(t, err)
+		require.True(t, ctx.closed)
+		require.Zero(t, regions)
+		require.Nil(t, cached[ImageCache](&ctx.local))
+		require.Zero(t, begins)
+	})
+
 	t.Run("remount during draw skips children and siblings", func(t *testing.T) {
 		root := InitBase(&Base{})
 		ctx := NewContext(root)
