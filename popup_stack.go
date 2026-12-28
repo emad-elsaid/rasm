@@ -220,34 +220,37 @@ func (s *PopupStack) capturesKeys(through int) bool {
 }
 
 // A popup can dismiss itself and decline the key to let the focused widget handle it.
-func (s *PopupStack) captureKey(e *input.Event) (int, bool) {
+func (s *PopupStack) captureKey(e *input.Event, imeCommit bool) (result int, captured, skipPopup bool) {
 	top := s.At(s.Len() - 1)
-	if top == nil || s.ctx.Modal != nil {
-		return 0, false
+	if imeCommit || top == nil || s.ctx.Modal != nil {
+		return 0, false, false
 	}
 
 	capture := s.capturesKeys(s.Len() - 1)
 	if s.At(s.Len()-1) != top {
-		return 0, true
+		return 0, capture || s.contextMenu != nil, true
 	}
 
 	if !capture {
 		menu := s.contextMenu
 		if menu == nil {
-			return 0, false
+			return 0, false, false
 		}
 
 		if menu.Parent == s.ctx.Focus && (e.Ctrl() || input.KeysymIs(e.Keysym, "Delete")) {
 			s.CloseAfter(s.At(s.Index(menu) - 1))
 
-			return 0, false
+			return 0, false, false
 		}
 	}
 
-	result := s.key(e)
+	result = s.key(e)
+
 	next := s.At(s.Len() - 1)
 
-	return result, result != 0 || s.Index(top) >= 0 || s.captures(next) || s.At(s.Len()-1) != next
+	captured = result != 0 || s.Index(top) >= 0 || s.captures(next)
+
+	return result, captured, s.At(s.Len()-1) != next
 }
 
 func (s *PopupStack) key(e *input.Event) int {

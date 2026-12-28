@@ -1776,7 +1776,7 @@ func (ctx *Context) CancelPress(mods int) {
 }
 
 func (ctx *Context) canFocus(n *Base) bool {
-	return !ctx.PreservesFocus(n) && ctx.canInteract(n)
+	return ctx.canInteract(n) && !ctx.PreservesFocus(n) && ctx.canInteract(n)
 }
 
 func (ctx *Context) canInteract(n *Base) bool {
@@ -3104,10 +3104,9 @@ func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
 
 	e.Text, e.Keysym = chars, keysym
 
-	if !imeCommit {
-		if result, captured := ctx.Popups.captureKey(&e); captured {
-			return result
-		}
+	result, captured, skipPopup := ctx.Popups.captureKey(&e, imeCommit)
+	if captured {
+		return result
 	}
 
 	// Fall back to the node under the pointer if a rebuild removed the hovered widget.
@@ -3144,7 +3143,7 @@ func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
 		return ctx.undoKey(e.Keysym, mods)
 	}
 
-	if len(ctx.Popups.items) > 0 {
+	if !skipPopup && len(ctx.Popups.items) > 0 {
 		return ctx.Popups.key(&e)
 	}
 

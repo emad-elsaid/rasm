@@ -389,6 +389,28 @@ func (b *touchButton) Touch(_ *input.Event, _, phase int) int {
 }
 
 func TestContext_TakeFocus(t *testing.T) {
+	for _, state := range []string{"disabled", "hidden"} {
+		t.Run(state+" popup skips placement", func(t *testing.T) {
+			s := coretest.New(newDot(), 400, 300)
+			defer s.Close()
+
+			target := &popupProbe{}
+			rasm.InitBase(target)
+			s.Ctx.Popups.Open(target, s.Ctx.Root, nil)
+			target.SetEnabled(state != "disabled")
+			target.SetVisible(state != "hidden")
+
+			target.placement = func() *rasm.PopupPlacement {
+				s.Ctx.Popups.CloseAll()
+
+				return nil
+			}
+
+			require.False(t, s.Ctx.TakeFocus(target))
+			require.Equal(t, 1, s.Ctx.Popups.Len())
+		})
+	}
+
 	t.Run("placement dismisses focus target", func(t *testing.T) {
 		s := coretest.New(newDot(), 400, 300)
 		defer s.Close()
@@ -560,6 +582,41 @@ func TestContext_TakeFocus(t *testing.T) {
 }
 
 func TestPopupStack_CaptureKey(t *testing.T) {
+	for _, phase := range []string{"before dispatch", "after decline"} {
+		t.Run("placement preserves editor input "+phase, func(t *testing.T) {
+			editor := textfield.New("", "", textfield.Opt{})
+			s := coretest.New(editor, 400, 300)
+
+			defer s.Close()
+
+			s.Ctx.FocusNode(editor)
+
+			parent := &popupProbe{}
+			rasm.InitBase(parent)
+			s.Ctx.Popups.Open(parent, editor, nil)
+
+			parent.placement = func() *rasm.PopupPlacement {
+				if phase == "after decline" && s.Ctx.Popups.Len() == 2 {
+					return &rasm.PopupPlacement{CaptureKeys: true}
+				}
+
+				parent.placement = nil
+				s.Ctx.Popups.Open(newDot(), parent, parent)
+
+				return nil
+			}
+
+			child := viewport.New(viewport.Opt{OnKey: func(*input.Event) int {
+				s.Ctx.Popups.CloseAfter(parent)
+
+				return 0
+			}})
+			s.Ctx.Popups.Open(child, parent, parent)
+			s.Key("x", "x", 0)
+			require.Equal(t, "x", editor.Edit.Text)
+		})
+	}
+
 	t.Run("replacement misses declined key", func(t *testing.T) {
 		s := coretest.New(newDot(), 400, 300)
 		defer s.Close()
