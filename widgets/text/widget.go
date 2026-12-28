@@ -201,10 +201,12 @@ func (w *Text) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Arrange requests a new natural height when the wrap width changes.
 func (w *Text) Arrange(*rasm.Renderer) {
-	if w.Wrap && w.wrapWidth != w.LayoutRect.W() {
-		w.wrapWidth = w.LayoutRect.W()
+	width := w.LayoutRect.W()
+	if w.Wrap && w.wrapWidth != width {
 		w.Reflow()
 	}
+
+	w.wrapWidth = width
 
 	if w.ChildCount() == 0 {
 		rasm.AllowScrollTranslation(w)

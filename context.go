@@ -181,6 +181,7 @@ func (s *contextAnimation) clear() {
 
 type contextDamage struct {
 	arrangeEpoch *LayoutEpoch
+	clips        map[*Base]image.Rectangle // explicit clips at the last layout
 	Dirty        []image.Rectangle
 	imageMu      sync.Mutex
 	pending      []image.Rectangle
@@ -836,6 +837,23 @@ func (ctx *Context) MeasureReset() {
 	ctx.Request()
 }
 
+// Redraw requests fresh layout and paint for the entire window after property changes.
+func (ctx *Context) Redraw() {
+	if ctx.closed {
+		return
+	}
+
+	for _, root := range []*Base{ctx.Root, ctx.Header(), ctx.touch.layer, ctx.HoverLayer()} {
+		root.redrawTree()
+	}
+
+	for _, popup := range ctx.Popups.items {
+		popup.redrawTree()
+	}
+
+	ctx.MeasureReset()
+}
+
 // ShowTouchOverlay mounts controls supplied by the focused widget without taking its focus.
 func (ctx *Context) ShowTouchOverlay() bool {
 	ctx.HideTouchOverlay()
@@ -1381,7 +1399,6 @@ func (ctx *Context) Layout() {
 
 	w, h := ctx.WinW, ctx.WinH
 	track := ctx.viewport.track(ctx, w, h)
-	thumbMoved := false
 
 	if ctx.Trace != nil {
 		defer ctx.Trace.enter(PhaseLayout)()
@@ -1391,7 +1408,10 @@ func (ctx *Context) Layout() {
 		return
 	}
 
-	for pass := range 4 { // Carry unfinished reflow into the next frame.
+	// Carry outstanding reflow into the next frame.
+	thumbMoved := false
+
+	for pass := range 4 {
 		ctx.retryingLayout = pass > 0
 		ctx.reflow = false
 		thumbMoved = ctx.layoutViewport(w, h, rd) || thumbMoved
@@ -1413,15 +1433,7 @@ func (ctx *Context) Layout() {
 		ctx.damageGrown(ctx.viewport.track(ctx, ctx.WinW, ctx.WinH), 0)
 	}
 
-	for _, r := range []*Base{ctx.Root, ctx.Header(), ctx.touch.layer} {
-		if r != nil {
-			ctx.damageMoved(r, true, false)
-		}
-	}
-
-	for _, p := range ctx.Popups.items {
-		ctx.damageMoved(p, true, false)
-	}
+	ctx.damageLayout(Pixels(0, 0, w, h))
 }
 
 // Reflowing reports whether placement is retrying a measurement in this layout.
@@ -1887,6 +1899,7 @@ func (ctx *Context) detachTrees() {
 
 	ctx.Root = nil
 	ctx.viewport = rootViewport{}
+	ctx.clips = nil
 	ctx.clear()
 }
 
@@ -2056,13 +2069,37 @@ func (ctx *Context) dropLift(subtree *Base) {
 
 // damageForget invalidates the subtree's previous bounds and clears shown from parent to children.
 func (ctx *Context) damageForget(n *Base, inPopup bool) {
+	clip := Pixels(0, 0, ctx.WinW, ctx.WinH)
+	for p := n; p.parent != nil && !ctx.layerRoot(p); p = p.parent {
+		clip = ctx.previousClip(p.parent, clip)
+	}
+
+	ctx.forgetShown(n, inPopup, clip)
+}
+
+func (ctx *Context) previousClip(n *Base, clip image.Rectangle) image.Rectangle {
+	if old, ok := ctx.clips[n]; ok {
+		clip = clip.Intersect(old)
+	}
+
+	if _, ok := n.widget.(clippedViewport); ok {
+		clip = clip.Intersect(n.shown)
+	}
+
+	return clip
+}
+
+func (ctx *Context) forgetShown(n *Base, inPopup bool, clip image.Rectangle) {
+	clip = ctx.previousClip(n, clip)
+	delete(ctx.clips, n)
+
 	if !n.shown.Empty() {
-		ctx.damageGrown(n.shown, damageMargin(n, inPopup))
+		ctx.DirtyRect(n.shown.Inset(-damageMargin(n, inPopup)).Intersect(clip))
 	}
 
 	n.shown = image.Rectangle{}
 	for _, k := range n.ChildBases() {
-		ctx.damageForget(k, inPopup || n.Meta.Flags&ClsPopup != 0)
+		ctx.forgetShown(k, inPopup || n.Meta.Flags&ClsPopup != 0, clip)
 	}
 }
 
@@ -3497,8 +3534,47 @@ func (ctx *Context) scrollViewport(delta int, dy float32, pixels bool) int {
 	return scalar.Btoi(consumed)
 }
 
+type clippedViewport interface {
+	TreeDrawer
+	ViewportDamage() image.Rectangle
+}
+
+func (ctx *Context) recordClip(n *Base, clip image.Rectangle) image.Rectangle {
+	if g := n.Geom; g != nil && g.HasClip {
+		if ctx.clips == nil {
+			ctx.clips = make(map[*Base]image.Rectangle)
+		}
+
+		ctx.clips[n] = g.Clip
+
+		return clip.Intersect(g.Clip)
+	}
+
+	delete(ctx.clips, n)
+
+	return clip
+}
+
+func (ctx *Context) damageLayout(window image.Rectangle) {
+	for n := range ctx.clips {
+		if n.Ctx() != ctx {
+			delete(ctx.clips, n)
+		}
+	}
+
+	for _, r := range []*Base{ctx.Root, ctx.Header(), ctx.touch.layer} {
+		if r != nil {
+			ctx.damageMoved(r, true, false, window, window)
+		}
+	}
+
+	for _, p := range ctx.Popups.items {
+		ctx.damageMoved(p, true, false, window, window)
+	}
+}
+
 // damageMoved marks old and new bounds and computes how far the subtree draws beyond them.
-func (ctx *Context) damageMoved(n *Base, shown bool, inPopup bool) int {
+func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, previous, clip image.Rectangle) int {
 	shown = shown && n.Visible()
 	if ctx.overlay.Node == n && !shown {
 		ctx.dropLift(n)
@@ -3514,22 +3590,37 @@ func (ctx *Context) damageMoved(n *Base, shown bool, inPopup bool) int {
 		now = NodeRect(n)
 	}
 
+	previous = ctx.previousClip(n, previous)
+	clip = ctx.recordClip(n, clip)
+
 	if now != n.shown {
 		m := damageMargin(n, inPopup)
-		ctx.damageGrown(n.shown, m)
-		ctx.damageGrown(now, m)
+		if !n.shown.Empty() {
+			ctx.DirtyRect(n.shown.Inset(-m).Intersect(previous))
+		}
+
+		if !now.Empty() {
+			ctx.DirtyRect(now.Inset(-m).Intersect(clip))
+		}
 
 		n.shown = now
 	}
 
 	reach := damageMargin(n, popup)
 
-	_, drawsTree := n.widget.(TreeDrawer)
+	view, viewport := n.widget.(clippedViewport)
+	if viewport {
+		clip = clip.Intersect(now)
+		ctx.DirtyRect(view.ViewportDamage().Intersect(clip))
+	}
+
 	for _, k := range n.ChildBases() {
-		r := ctx.damageMoved(k, shown, inPopup)
-		if shown && k.Visible() && !drawsTree {
-			reach = max(reach, max(max(n.X-(k.X-r), (k.X+k.W+r)-(n.X+n.W)),
-				max(n.Y-(k.Y-r), (k.Y+k.H+r)-(n.Y+n.H))))
+		r := ctx.damageMoved(k, shown, inPopup, previous, clip)
+		if shown && k.Visible() && !viewport {
+			b := k.Geom.clip(NodeRect(k).Inset(-r))
+			if !b.Empty() {
+				reach = max(reach, n.X-b.Min.X, b.Max.X-(n.X+n.W), n.Y-b.Min.Y, b.Max.Y-(n.Y+n.H))
+			}
 		}
 	}
 
@@ -4436,8 +4527,35 @@ func nodeInPopup(n *Base) bool {
 func invalidateReach(w Widget) {
 	n := BaseOf(w)
 	if ctx := n.Ctx(); ctx != nil {
-		ctx.damageGrown(NodeRect(n), max(damageMargin(n, nodeInPopup(n)), n.Reach))
+		r := ctx.drawingReach(n)
+		if old, ok := ctx.clips[n]; ok {
+			r = r.Intersect(old).Union(n.Geom.clip(r))
+		}
+
+		ctx.DirtyRect(r)
 	}
+}
+
+func (ctx *Context) drawingReach(n *Base) image.Rectangle {
+	r := NodeRect(n)
+	if _, ok := n.widget.(clippedViewport); !ok {
+		r = r.Inset(-max(damageMargin(n, nodeInPopup(n)), n.Reach))
+	}
+
+	for ; n.parent != nil && !ctx.layerRoot(n); n = n.parent {
+		if _, ok := n.parent.widget.(clippedViewport); ok {
+			r = r.Intersect(NodeRect(n.parent))
+		}
+
+		r = n.parent.Geom.clip(r)
+	}
+
+	return r
+}
+
+// Layers draw independently of their anchors' clips.
+func (ctx *Context) layerRoot(n *Base) bool {
+	return n == ctx.touch.layer || n == ctx.HoverLayer() || ctx.Popups.Index(n) >= 0
 }
 
 // Hit returns the topmost interactive widget at (x, y), or nil if none matches.
