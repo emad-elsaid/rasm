@@ -115,7 +115,12 @@ func (w *TextField) SetValueString(s string) {
 		return
 	}
 
-	rasm.RecordUndo(w, rasm.UndoText)
+	kind := rasm.UndoText
+	if w.changing && w.Text != w.dispatched {
+		kind = rasm.UndoTextReplace
+	}
+
+	rasm.RecordUndo(w, kind)
 
 	w.Text = s
 	if w.Edit != nil {

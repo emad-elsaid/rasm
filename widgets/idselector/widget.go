@@ -413,8 +413,6 @@ func (w *IDSelector) renameItem(previous, name string) {
 		}
 
 		w.SetNames(items)
-	} else {
-		w.selection = nil
 	}
 }
 
