@@ -1288,7 +1288,11 @@ func (ctx *Context) Key(chars, keysym string, mods int) int {
 		ctx.pickEscape = false
 	}
 
-	return ctx.inputEntry(func() int { return ctx.inKey(chars, keysym, mods, false) })
+	return ctx.inputEntry(func() int {
+		ctx.dismissTouchForInput()
+
+		return ctx.inKey(chars, keysym, mods, false)
+	})
 }
 
 // HeldKey returns the last pressed key until its release or keyboard focus loss.
@@ -3219,10 +3223,6 @@ func (ctx *Context) undoKey(keysym string, mods int) int {
 }
 
 func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
-	if !imeCommit { // Overlay destruction can redirect the composition.
-		ctx.dismissTouchForInput()
-	}
-
 	ctx.DismissHover()
 
 	if ctx.IME.Composing() && (chars != "" || ctx.Popups.contextMenu == nil && input.KeysymIs(keysym, "Escape")) {

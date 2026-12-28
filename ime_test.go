@@ -48,7 +48,54 @@ func requireInitialImeState(t *testing.T, ctx *rasm.Context, n *textfield.TextFi
 	require.Equal(t, 0, st.Restart)
 }
 
+type imeTouchField struct {
+	textfield.TextField
+	layer *frameProbe
+}
+
+func (f *imeTouchField) TouchOverlay() rasm.Widget {
+	return f.layer
+}
+
 func TestIME_Event(t *testing.T) {
+	for _, mode := range []string{"direct", "composing", "replacement"} {
+		t.Run("platform result dismisses original touch controls/"+mode, func(t *testing.T) {
+			original := newFrameProbe()
+			field := &imeTouchField{layer: original}
+			field.InitFor(field)
+			field.SetLive(true)
+			field.Configure("", "", rasm.Opt{}, func(string) {
+				require.Zero(t, original.frees)
+
+				if mode == "replacement" {
+					field.layer = newFrameProbe()
+					require.True(t, field.Ctx().ShowTouchOverlay())
+				}
+			})
+
+			s := coretest.New(field, 320, 160)
+
+			defer s.Close()
+
+			s.Frame()
+			s.Ctx.FocusNode(field)
+			require.True(t, s.Ctx.ShowTouchOverlay())
+
+			if mode != "direct" {
+				s.Ctx.IME.Event(rasm.ImeCompositionStart, nil)
+			}
+
+			s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Result: "文"})
+			require.Equal(t, 1, original.frees)
+			require.Same(t, &field.Base, s.Focus())
+			require.Equal(t, "文", field.Text)
+
+			if mode == "replacement" {
+				require.Same(t, &field.Base, field.layer.Parent())
+			}
+		})
+	}
+
 	for _, popup := range []string{"explicit", "context", "palette"} {
 		t.Run("composition with "+popup, func(t *testing.T) {
 			field := textfield.New("", "draft", textfield.Opt{})

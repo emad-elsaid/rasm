@@ -46,12 +46,17 @@ func (m *IME) Event(typ int, e *ImeEvent) int {
 		if e != nil && e.Result != "" {
 			// Use the key path so committed text supports undo and live change notifications.
 			was := c.Composing
+			layer := ctx.touch.layer
 
 			c.Composing = false
 
 			ctx.inputEntry(func() int { return ctx.inKey(e.Result, "", 0, was) })
 
 			c.Composing = was
+
+			if layer != nil && ctx.touch.layer == layer {
+				ctx.dismissTouchForInput()
+			}
 		}
 	case ImeCompositionEnd:
 		c.Composing = false
