@@ -71,6 +71,8 @@ The [original port record](docs/history/port.md) is historical; no external chec
 
 Application widgets and built-ins use the same extension model. Implement drawing, input and lifecycle methods on the widget itself. Shared implementations may embed `rasm.Base` for the widget. `TestBase_BaseWidget` checks that `BaseWidget` comes from `rasm.Base`, rejects new widget-package interfaces that take their own widget as a delegate argument, and forbids a separate `widgets/custom` package. Widgets implementing `Frame()` receive an update after layout on first display, resize and explicit `RequestFrame` calls.
 
+Each context tracks the earliest delayed frame by reference. Requests can only advance a deadline. Expiry or removal of the earliest listener triggers a rescan. A detached subtree retains the remaining delay from its virtual clock until mounted again. Frame callbacks follow a tree-order snapshot and check ownership before dispatch. Modal tools handle input only, but their popups receive frames. Borrowed bodies keep their owner's slot in the snapshot unless only the popup receives frames.
+
 ## Package map
 
 `TestFunctionLayout` restricts production structs that embed `rasm.Base` to `widgets/`, `docs/examples/` and `cmd/`. The kernel owns `Base`, `Binding` and the `Component` contract. `InitBase` calls `AttachTo` on each supplied component. Controls own their values, choices, scroll positions and active edit buffers. `widgets/textfield` handles single-line input, including keys and composition for inline renames. Lists, trees and tables share `internal/rows.Viewport` for row layout, selection and scrolling. Lists and trees embed `rows.Editable` to add renaming and marks. Each widget owns its data and row drawing.

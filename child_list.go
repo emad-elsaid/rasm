@@ -281,6 +281,7 @@ func (l *ChildList) detach(child *Base, next *Context, replacement *Base) ([]*Ba
 
 	if ctx != nil && ctx == next {
 		owners = ctx.motionOwners(child)
+		ctx.unmountFrames(child)
 	} else {
 		child.detachA11yLinks(child)
 

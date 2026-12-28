@@ -383,6 +383,176 @@ func TestBase_Relayout(t *testing.T) {
 }
 
 func TestBase_Free(t *testing.T) {
+	t.Run("Detached schedules a retained child's first wall-clock frame", func(t *testing.T) {
+		child := InitBase(new(wakeProbe))
+
+		child.Retained = true
+
+		parent := &detachFixture{
+			detach:   func(*Base) {},
+			detached: func(*Base) { child.RequestFrame(time.Hour) },
+		}
+		InitBase(parent, parent.Component())
+
+		subtree := newTestStack(child)
+		parent.Add(subtree)
+
+		ctx := NewContext(parent)
+		defer ctx.Free()
+
+		host := &virtualTimerHost{now: time.Unix(0, 0)}
+		ctx.SetHost(host)
+		subtree.Free()
+		require.True(t, parent.Add(child))
+		require.Len(t, host.timers, 1)
+		require.InDelta(t, time.Hour, host.timers[0].delay, float64(time.Second))
+	})
+
+	t.Run("freeing the outgoing header preserves its replacement", func(t *testing.T) {
+		ctx := NewContext(newTestStack())
+		defer ctx.Free()
+
+		old := InitBase(new(wakeProbe))
+		next := InitBase(new(wakeProbe))
+
+		ctx.SetHeader(old)
+
+		ctx.Grab = old
+		ctx.unlockPointer = func() bool {
+			old.Free()
+
+			return true
+		}
+
+		ctx.SetHeader(next)
+		require.Nil(t, old.frame)
+		require.Same(t, next, ctx.Header())
+		require.Same(t, ctx, next.Ctx())
+	})
+
+	for _, kind := range []string{"popup", "modal"} {
+		t.Run("Detached cannot open a "+kind+" during Free", func(t *testing.T) {
+			ctx := NewContext(newTestStack())
+			defer ctx.Free()
+
+			parent := &detachFixture{detach: func(*Base) {}}
+			InitBase(parent, parent.Component())
+
+			parent.detached = func(n *Base) {
+				if kind == "popup" {
+					ctx.Popups.Open(n, ctx.Root, nil)
+				} else {
+					ctx.BeginModal(n)
+				}
+			}
+
+			destroyed := 0
+			child := InitBase(&freeFixture{free: func() { destroyed++ }})
+			parent.Add(child)
+			child.Free()
+			require.Equal(t, 1, destroyed)
+			require.Zero(t, ctx.Popups.Len())
+			require.Nil(t, ctx.Modal)
+		})
+	}
+
+	t.Run("Detached cannot remount a freeing tree across clocks", func(t *testing.T) {
+		parent := &detachFixture{detach: func(*Base) {}}
+		InitBase(parent, parent.Component())
+
+		child := InitBase(new(wakeProbe))
+
+		child.Retained = true
+
+		destroyed := 0
+		subtree := &freeFixture{free: func() { destroyed++ }}
+		InitBase(subtree, subtree.Component())
+		subtree.Add(child)
+		parent.Add(subtree)
+
+		sibling := InitBase(new(wakeProbe))
+		src := NewContext(newTestStack(parent, sibling))
+
+		defer src.Free()
+
+		dst := NewContext(newTestStack())
+		defer dst.Free()
+
+		src.SetHost(&virtualTimerHost{now: time.Unix(0, 0)})
+		dst.SetHost(&virtualTimerHost{now: time.Unix(7200, 0)})
+
+		parent.detached = func(n *Base) {
+			n.Free()
+			require.False(t, As[*stackFixture](dst.Root).Add(n))
+		}
+
+		sibling.RequestFrame(4 * time.Hour)
+		child.RequestFrame(time.Hour)
+		subtree.Free()
+		require.Equal(t, 1, destroyed)
+		require.Nil(t, subtree.Parent())
+		require.Zero(t, dst.Root.ChildCount())
+		require.Nil(t, child.Parent())
+		require.Zero(t, dst.nextFrameWake())
+		require.Equal(t, sibling.frame.wakeAt, src.nextFrameWake())
+
+		require.True(t, As[*stackFixture](dst.Root).Add(child))
+		require.Equal(t, time.Hour, dst.nextFrameWake().Sub(dst.Now()))
+	})
+
+	t.Run("Destroy requests a later sibling frame after rejected remount", func(t *testing.T) {
+		parent := &detachFixture{detach: func(*Base) {}}
+		InitBase(parent, parent.Component())
+
+		later := InitBase(new(wakeProbe))
+		first := InitBase(&freeFixture{free: func() { later.RequestFrame(time.Hour) }})
+		subtree := newTestStack(first, later)
+		parent.Add(subtree)
+
+		remaining := InitBase(new(wakeProbe))
+		ctx := NewContext(newTestStack(parent, remaining))
+
+		defer ctx.Free()
+
+		parent.detached = func(n *Base) { require.False(t, As[*stackFixture](ctx.Root).Add(n)) }
+
+		remaining.RequestFrame(2 * time.Hour)
+		subtree.Free()
+		require.Equal(t, remaining.frame.wakeAt, ctx.nextFrameWake())
+	})
+
+	for _, name := range []string{"same context", "other context", "other header"} {
+		t.Run("Detached cannot reattach to "+name, func(t *testing.T) {
+			parent := &detachFixture{detach: func(*Base) {}}
+			InitBase(parent, parent.Component())
+
+			child := InitBase(new(wakeProbe))
+			parent.Add(child)
+
+			ctx := NewContext(newTestStack(parent))
+
+			defer ctx.Free()
+
+			target := ctx
+			if name != "same context" {
+				target = NewContext(newTestStack())
+				defer target.Free()
+			}
+
+			parent.detached = func(n *Base) { require.False(t, As[*stackFixture](target.Root).Add(n)) }
+			if name == "other header" {
+				parent.detached = func(n *Base) { target.SetHeader(n) }
+			}
+
+			sibling := InitBase(new(wakeProbe))
+			As[*stackFixture](target.Root).Add(sibling)
+			sibling.RequestFrame(2 * time.Hour)
+			child.RequestFrame(time.Hour)
+			child.Free()
+			require.Equal(t, sibling.frame.wakeAt, target.nextFrameWake())
+		})
+	}
+
 	t.Run("FreeRecursesIntoRefLessChildren", func(t *testing.T) {
 		freed := 0
 		newFreeFixture := func() *freeFixture {
@@ -435,6 +605,20 @@ func (c *acceptingClass) Accept(child *Base) bool {
 }
 
 func TestContainer_Remove(t *testing.T) {
+	t.Run("cleanup disables playback", func(t *testing.T) {
+		parent := newTestStack(newTestStack())
+		ctx := NewContext(newTestStack(parent))
+
+		defer ctx.Free()
+
+		v := anim.DefaultMotionVars()
+
+		v.Cleanup = func() { ctx.Playback = nil }
+		anim.Setter(parent.SetHeight).To(3).Options(v).Play(parent.AnimationPlayer()).Release()
+		As[*stackFixture](ctx.Root).Remove(parent)
+		require.Nil(t, ctx.Playback)
+	})
+
 	root := newTestStack()
 	a, b, c := newTestStack().BaseWidget(), newTestStack().BaseWidget(), newTestStack().BaseWidget()
 	root.Add(a)
