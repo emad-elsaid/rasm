@@ -700,6 +700,37 @@ func grabStrip(side bool, first, last rasm.Widget) (*tabs.Strip, *rasm.Base) {
 }
 
 func TestSidetabs_Arrange(t *testing.T) {
+	t.Run("nested dismissal shifts a hidden page popup below the original boundary", func(t *testing.T) {
+		strip, owner := grabStrip(true, nil, nil)
+		sibling := text.New("sibling", text.Opt{})
+		s := coretest.New(column.New(column.Opt{}, sibling, owner), 320, 320)
+
+		defer s.Close()
+
+		s.Frame()
+
+		page := strip.CurrentPage()
+		lower := column.New(column.Opt{})
+		replacement := column.New(column.Opt{})
+		middle := &cleanupPopup{close: func() {
+			s.Ctx.Popups.Open(replacement, page, lower)
+			require.Same(t, &replacement.Base, s.Ctx.Popups.At(1))
+		}}
+		top := &cleanupPopup{close: func() {
+			sibling.SetLayoutHidden(true)
+			require.Same(t, &replacement.Base, s.Ctx.Popups.At(0))
+		}}
+
+		s.Ctx.Popups.Open(lower, sibling, nil)
+		s.Ctx.Popups.Open(rasm.InitBase(middle), page, lower)
+		s.Ctx.Popups.Open(rasm.InitBase(top), page, middle)
+		strip.Select(1)
+		s.Ctx.Layout()
+
+		require.Zero(t, s.Ctx.Popups.Len())
+		require.Nil(t, replacement.Ctx())
+	})
+
 	t.Run("nested popup redirects focus above a departing parent", func(t *testing.T) {
 		strip, owner := grabStrip(true, nil, nil)
 		s := coretest.New(owner, 320, 160)
