@@ -931,6 +931,37 @@ func TestContext_Wheel(t *testing.T) {
 }
 
 func TestContext_ContextMenu(t *testing.T) {
+	for _, lookup := range []int{2, 3} {
+		t.Run("remount during hit "+strconv.Itoa(lookup), func(t *testing.T) {
+			ctx, n := hitRemountRig(t)
+			n.SetEvents(true)
+
+			if lookup == 3 {
+				require.True(t, ctx.TakeFocus(n))
+			}
+
+			remount := n.remount
+			hits := 0
+
+			n.remount = func() {
+				hits++
+				if hits == lookup {
+					remount()
+				}
+			}
+
+			var events []Event
+
+			n.On = func(e Event) { events = append(events, e) }
+
+			ctx.ContextMenu(10, 10, 0)
+			require.Equal(t, lookup, hits)
+			require.True(t, ctx.closed)
+			require.NotNil(t, n.Ctx())
+			require.Empty(t, events)
+		})
+	}
+
 	t.Run("ContextClickTargetsHitWidget", func(t *testing.T) {
 		root := newTestStack()
 		ctx := NewContext(root)

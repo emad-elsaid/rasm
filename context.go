@@ -3481,14 +3481,14 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 	}
 
 	under := ctx.HitAt(x, y)
-	if ctx.PreservesFocus(under) {
+	if ctx.closed || ctx.PreservesFocus(under) {
 		return 1
 	}
 
 	if ctx.Focus != nil && (under != ctx.Focus || !under.Has(CapTextInput|CapMultilineInput)) {
 		ctx.EndEdit(true)
 
-		if ctx.Focus != nil || under != ctx.HitAt(x, y) {
+		if ctx.Focus != nil || under != ctx.HitAt(x, y) || ctx.closed {
 			return 1
 		}
 	}
