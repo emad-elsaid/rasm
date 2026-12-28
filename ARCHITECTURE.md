@@ -13,6 +13,7 @@ The [original port record](docs/history/port.md) is historical; no external chec
 - Input handlers receive `*input.Event`. The `input` package owns key names, shortcuts, modifiers, cursor shapes and gesture phases.
 - `events.go` defines the built-in event payloads and routing keys. For events sent to `Base.On` and `Context.On`, `N` is the source widget's base.
 - Text fields use `text.Editor` for live edits, selection, local history and masking. `Context.History` groups committed edits across widgets.
+- `Context.Free` ends input and discards history once. Accessibility and cleanup hooks run before the caller can remount the detached root and header.
 - A composite can implement `ChildUndo` to capture a restore function for a child’s scalar or text edit. Each interaction gets a separate model snapshot, even when a popup borrows the child. Returning `nil` uses the child’s own value and normal undo grouping.
 - `CoalesceChildText(*Base) bool` lets a composite decide whether a text rewrite still targets the item in its pending child snapshot. This query must not mutate the tree or history.
 - `Context.Clipboard` reads from the current host and keeps a local text fallback. `PasteText` distinguishes an empty selection replacement from unavailable data and rejects reads that lose focus. `Context.Popups` owns popup lifetime and input capture. A capturing popup keeps the underlying focus and can dismiss itself without consuming a key.

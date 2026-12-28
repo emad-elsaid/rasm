@@ -29,7 +29,63 @@ func TestTextField_Init(t *testing.T) {
 	require.Equal(t, "new", n.Text)
 }
 
+type undoColumn struct {
+	column.Column
+	remount func()
+}
+
+func (c *undoColumn) Init() {
+	c.InitFor(c)
+}
+
+func (c *undoColumn) ChildUndo(*rasm.Base) func() {
+	c.remount()
+
+	return nil
+}
+
 func TestTextField_TextValue(t *testing.T) {
+	for _, setter := range []string{"SetValueString", "FromText"} {
+		t.Run(setter+" remount during child undo", func(t *testing.T) {
+			w := &TextField{Text: "old"}
+			root := &undoColumn{}
+
+			root.Content = []rasm.Widget{w}
+
+			s := coretest.New(root, 200, 40)
+			defer s.Close()
+
+			var changes []string
+
+			root.remount = func() {
+				s.Close()
+
+				next := coretest.New(root, 200, 40)
+				t.Cleanup(next.Close)
+
+				w.SetTextValue("new session")
+				w.Activate()
+
+				w.OnChange = func(value string) { changes = append(changes, value) }
+			}
+
+			s.Ctx.Bind("ctrl+s", func() {
+				if setter == "SetValueString" {
+					w.SetValueString("stale")
+				} else {
+					w.FromText("stale")
+				}
+			})
+
+			s.Key("", "s", input.Ctrl)
+			require.NotSame(t, s.Ctx, w.Ctx())
+			require.NotNil(t, w.Edit)
+			require.Empty(t, changes)
+			require.Equal(t, "new session", w.Text)
+			require.Equal(t, "new session", w.Edit.Text)
+		})
+	}
+
 	w := rasm.Init(&TextField{})
 
 	var changes []string

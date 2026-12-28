@@ -36,6 +36,11 @@ type Handlers struct {
 	KeyRelease func(Widget, string, int)         // EvKeyRelease: keysym, mods
 }
 
+type handlerBinding struct {
+	Handlers
+	owner *Base
+}
+
 // On merges non-nil callbacks without displacing the widget's raw event handler.
 func On(w Widget, h Handlers) {
 	attach(BaseOf(w), &h)
@@ -64,7 +69,7 @@ func (a *ClickAction) AttachTo(n *Base) {
 	a.bind(n.handler)
 }
 
-func (a *ClickAction) bind(h *Handlers) {
+func (a *ClickAction) bind(h *handlerBinding) {
 	if a != nil && h != nil && h.Click == nil {
 		h.Click = a.invoke
 	}
@@ -82,21 +87,33 @@ func attach(n *Base, h *Handlers) {
 		return
 	}
 
-	if old := n.handler; old != nil && old != h {
-		mergeHandler(old, h)
+	if n.handler != nil {
+		mergeHandler(&n.handler.Handlers, h)
 
 		return
 	}
 
+	binding := &handlerBinding{Handlers: *h, owner: n}
+	n.click.bind(binding)
+
+	n.handler = binding
+
 	prev := n.On
 
-	n.click.bind(h)
-
-	n.handler = h
 	n.On = func(e Event) {
-		dispatch(h, e)
+		owner := binding.owner
 
-		if prev != nil {
+		var ctx *Context
+
+		if _, change := e.(ChangeEvent); change || prev != nil {
+			ctx = owner.Ctx()
+		}
+
+		current := func() bool { return ctx == nil || !ctx.closed && owner.Ctx() == ctx }
+
+		dispatch(&binding.Handlers, e, current)
+
+		if prev != nil && current() {
 			prev(e)
 		}
 	}
@@ -220,7 +237,7 @@ func callbackState(w Widget) (Handlers, *ClickAction) {
 	}
 
 	if n.handler != nil {
-		return *n.handler, nil
+		return n.handler.Handlers, nil
 	}
 
 	return Handlers{}, n.click
@@ -233,9 +250,16 @@ func Bind(ctx *Context) {
 	BindEvent(ctx, BuiltinKind(EvCall), dispatchContext)
 }
 
-// BindEvent enables dispatch and installs the first context handler for kind until Unbind.
+// BindEvent installs the first handler for kind until Unbind and ignores closed contexts.
 func BindEvent(ctx *Context, kind EventKind, handle func(Event)) {
 	if ctx == nil || kind == (EventKind{}) || handle == nil {
+		return
+	}
+
+	ctx.imageMu.Lock()
+	defer ctx.imageMu.Unlock()
+
+	if ctx.closed {
 		return
 	}
 
@@ -283,11 +307,7 @@ func dispatchContext(e Event) {
 }
 
 // dispatch runs the node's typed event through its component callbacks.
-func dispatch(h *Handlers, e Event) {
-	if h == nil {
-		return
-	}
-
+func dispatch(h *Handlers, e Event, current func() bool) {
 	switch ev := e.(type) {
 	case ClickEvent:
 		if h.Click != nil {
@@ -298,11 +318,11 @@ func dispatch(h *Handlers, e Event) {
 			h.Change(ev.N.Widget())
 		}
 
-		if h.ChangeArgs != nil {
+		if h.ChangeArgs != nil && current() {
 			h.ChangeArgs(ev.N.Widget(), ev.A, ev.B)
 		}
 
-		if h.Toggle != nil {
+		if h.Toggle != nil && current() {
 			h.Toggle(ev.A != 0)
 		}
 	case ToggleEvent:

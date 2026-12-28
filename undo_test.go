@@ -19,6 +19,96 @@ func inputEnd(ctx *Context) {
 	ctx.viewsCheck()
 }
 
+type captureFixture struct {
+	propFixture
+	capture func()
+}
+
+func (w *captureFixture) ScalarValue() float64 {
+	if w.capture != nil {
+		w.capture()
+	}
+
+	return w.Value
+}
+
+func (w *captureFixture) SetTextValue(value string) {
+	w.Text = value
+	if w.capture != nil {
+		w.capture()
+	}
+}
+
+func TestStoreScalar(t *testing.T) {
+	field := &captureFixture{}
+	InitBase(field, field.Component())
+
+	ctx := NewContext(field)
+	changes := 0
+
+	field.BeforeChange = func() { changes++ }
+	field.capture = func() {
+		field.capture = nil
+
+		ctx.Free()
+		t.Cleanup(NewContext(field).Free)
+
+		field.Value = 7
+	}
+
+	inputBegin(ctx)
+	StoreScalar(&field.Base, &field.Value, 1, true, false)
+	inputEnd(ctx)
+	require.True(t, ctx.closed)
+	require.InDelta(t, 7, field.Value, 0)
+	require.Zero(t, changes)
+}
+
+func TestUndoApply(t *testing.T) {
+	field := &captureFixture{}
+	InitBase(field, field.Component())
+
+	field.Meta.Caps = CapMultilineInput
+
+	ctx := NewContext(field)
+	defer ctx.Free()
+
+	inputBegin(ctx)
+	field.SetValueString("edited")
+	inputEnd(ctx)
+	require.True(t, ctx.History.Undo())
+	require.Empty(t, field.Text)
+
+	field.capture = func() {
+		ctx.Free()
+
+		next := NewContext(field)
+		t.Cleanup(next.Free)
+		Bind(next)
+
+		next.Tap = func(e Event) {
+			require.NotEqual(t, BuiltinKind(EvChange), e.EventKind())
+		}
+	}
+
+	require.True(t, ctx.History.Redo())
+	require.True(t, ctx.closed)
+	require.Equal(t, "edited", field.Text)
+}
+
+type childUndoFixture struct {
+	stackFixture
+	capture func()
+}
+
+func (w *childUndoFixture) ChildUndo(*Base) func() {
+	if w.capture != nil {
+		w.capture()
+	}
+
+	return nil
+}
+
 type childCaptureFixture struct {
 	stackFixture
 	capture  func()
@@ -326,50 +416,6 @@ func TestHistory_CaptureChildren(t *testing.T) {
 			require.InDelta(t, want, field.Value, 0)
 		})
 	}
-}
-
-func TestHistory_Undo(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		same bool
-		want float64
-	}{
-		{"same gesture", true, 0},
-		{"earlier gesture", false, 1},
-	} {
-		t.Run("synchronous undo after removal with surviving "+tc.name, func(t *testing.T) {
-			older := &childCaptureFixture{}
-			InitBase(older, older.Component())
-
-			owner := &childCaptureFixture{}
-			InitBase(owner, owner.Component())
-
-			first, last := newPropFixture(), newPropFixture()
-			older.Add(first)
-			owner.Add(last)
-
-			ctx := NewContext(newTestStack(older, owner))
-			defer ctx.Free()
-
-			inputBegin(ctx)
-			first.SetValue(1)
-
-			if !tc.same {
-				inputEnd(ctx)
-				inputBegin(ctx)
-			}
-
-			last.SetValue(2)
-
-			owner.capture = func() { owner.Remove(last) }
-
-			undone := ctx.History.Undo()
-			inputEnd(ctx)
-
-			require.Equal(t, tc.same, undone)
-			require.InDelta(t, tc.want, first.Value, 0)
-		})
-	}
 
 	for _, action := range []string{"remounts", "reparents"} {
 		t.Run("sibling snapshot "+action+" the incoming child", func(t *testing.T) {
@@ -467,6 +513,143 @@ func TestHistory_Undo(t *testing.T) {
 			require.False(t, ctx.History.Undo())
 			inputEnd(ctx)
 			require.False(t, ctx.History.Redo())
+		})
+	}
+}
+
+func TestUndoCapture(t *testing.T) {
+	for _, action := range []string{"close", "detach"} {
+		t.Run(action+" before child undo fallback", func(t *testing.T) {
+			root := &childUndoFixture{}
+			InitBase(root, root.Component())
+
+			field := &captureFixture{}
+			InitBase(field, field.Component())
+			root.Add(field)
+
+			ctx := NewContext(root)
+			defer ctx.Free()
+
+			inputBegin(ctx)
+			field.SetValue(1)
+			inputEnd(ctx)
+
+			root.capture = func() {
+				if action == "close" {
+					ctx.Free()
+				} else {
+					root.Remove(field)
+				}
+			}
+			field.capture = func() { t.Error("fallback getter ran after teardown") }
+
+			require.False(t, ctx.History.Undo())
+			require.Nil(t, field.Ctx())
+			require.InDelta(t, 1, field.Value, 0)
+		})
+	}
+}
+
+func TestHistory_Undo(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		same bool
+		want float64
+	}{
+		{"same gesture", true, 0},
+		{"earlier gesture", false, 1},
+	} {
+		t.Run("synchronous undo after removal with surviving "+tc.name, func(t *testing.T) {
+			older := &childCaptureFixture{}
+			InitBase(older, older.Component())
+
+			owner := &childCaptureFixture{}
+			InitBase(owner, owner.Component())
+
+			first, last := newPropFixture(), newPropFixture()
+			older.Add(first)
+			owner.Add(last)
+
+			ctx := NewContext(newTestStack(older, owner))
+			defer ctx.Free()
+
+			inputBegin(ctx)
+			first.SetValue(1)
+
+			if !tc.same {
+				inputEnd(ctx)
+				inputBegin(ctx)
+			}
+
+			last.SetValue(2)
+
+			owner.capture = func() { owner.Remove(last) }
+
+			undone := ctx.History.Undo()
+			inputEnd(ctx)
+
+			require.Equal(t, tc.same, undone)
+			require.InDelta(t, tc.want, first.Value, 0)
+		})
+	}
+
+	t.Run("getter remounts during undo", func(t *testing.T) {
+		field := &captureFixture{}
+		InitBase(field, field.Component())
+
+		ctx := NewContext(field)
+		inputBegin(ctx)
+		field.SetValue(1)
+		inputEnd(ctx)
+
+		field.capture = func() {
+			field.capture = nil
+
+			ctx.Free()
+			t.Cleanup(NewContext(field).Free)
+
+			field.Value = 7
+		}
+
+		undone := ctx.History.Undo()
+		require.True(t, ctx.closed)
+		require.InDelta(t, 7, field.Value, 0)
+		require.False(t, undone)
+	})
+
+	for _, action := range []string{"close", "detach"} {
+		t.Run(action+" during undo capture", func(t *testing.T) {
+			field := &captureFixture{}
+			InitBase(field, field.Component())
+
+			root := newTestStack(field)
+			ctx := NewContext(root)
+
+			defer ctx.Free()
+
+			field.capture = func() {
+				field.capture = nil
+
+				if action == "close" {
+					ctx.Free()
+					t.Cleanup(NewContext(root).Free)
+				} else {
+					root.Remove(field)
+					t.Cleanup(NewContext(field).Free)
+				}
+			}
+
+			inputBegin(ctx)
+			RecordUndo(field, UndoNumber)
+			inputEnd(ctx)
+			require.NotSame(t, ctx, field.Ctx())
+
+			field.Value = 7
+
+			undone := ctx.History.Undo()
+
+			require.InDelta(t, 7, field.Value, 0)
+			require.False(t, undone)
 		})
 	}
 

@@ -33,19 +33,33 @@ func (h *History) Undo() bool {
 
 	h.finishInteraction()
 
+	undone := false
 	group := h.entries[h.pos-1].interaction
+
 	for h.pos > 0 && h.entries[h.pos-1].interaction == group {
-		u := &h.entries[h.pos-1]
+		u := h.entries[h.pos-1]
+		ctx := u.node.Ctx()
 		h.pos--
 
 		if !u.hasRedo {
-			undoCapture(u, 1)
+			undoCapture(&u, 1)
 		}
 
-		undoApply(u, 0)
+		if ctx == nil || ctx.closed || u.node.Ctx() != ctx {
+			continue
+		}
+
+		if h.pos >= len(h.entries) || h.entries[h.pos].node != u.node {
+			continue
+		}
+
+		h.entries[h.pos] = u
+		undoApply(&u, 0)
+
+		undone = true
 	}
 
-	return true
+	return undone
 }
 
 // Redo reapplies one interaction group and reports whether any changes were redone.

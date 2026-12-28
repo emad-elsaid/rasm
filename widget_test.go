@@ -645,7 +645,26 @@ func TestContext_StartHover(t *testing.T) {
 	require.Nil(t, s.Ctx.HoverLayer())
 }
 
+type closingInit struct {
+	rasm.Base
+	ctx *rasm.Context
+}
+
+func (w *closingInit) Init() {
+	rasm.InitBase(w)
+	w.ctx.Free()
+}
+
 func TestContext_BeginModal(t *testing.T) {
+	t.Run("close during tool init", func(t *testing.T) {
+		ctx := rasm.NewContext(newDot())
+		tool := &closingInit{ctx: ctx}
+		ctx.BeginModal(tool)
+		require.Nil(t, ctx.Root)
+		require.Nil(t, ctx.Modal)
+		require.Nil(t, tool.Parent())
+	})
+
 	tool := &inlineButton{}
 	empty := rasm.NewContext(nil)
 	empty.BeginModal(tool)
@@ -669,6 +688,15 @@ func TestContext_BeginModal(t *testing.T) {
 }
 
 func TestContext_SetHeader(t *testing.T) {
+	t.Run("close during header init", func(t *testing.T) {
+		ctx := rasm.NewContext(newDot())
+		header := &closingInit{ctx: ctx}
+		ctx.SetHeader(header)
+		require.Nil(t, ctx.Root)
+		require.Nil(t, ctx.Header())
+		require.Nil(t, header.Ctx())
+	})
+
 	t.Run("a freed replacement preserves the captured header", func(t *testing.T) {
 		s := coretest.New(newDot(), 300, 200)
 		defer s.Close()

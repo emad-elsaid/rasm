@@ -37,6 +37,34 @@ func (c *detachFixture) Detached(child *Base) {
 	c.detached(child)
 }
 
+func TestBase_MoveHandlers(t *testing.T) {
+	src, dst := InitBase(&Base{}), InitBase(&Base{})
+
+	var calls []string
+
+	src.On = func(Event) { calls = append(calls, "raw") }
+	On(src, Handlers{Click: func() { calls = append(calls, "typed") }})
+	dst.MoveHandlers(src)
+	require.Nil(t, src.On)
+
+	e := ClickEvent{N: dst}
+	dst.On(e)
+	require.Equal(t, []string{"typed", "raw"}, calls)
+
+	ctx := NewContext(dst)
+	On(dst, Handlers{Click: func() {
+		ctx.Free()
+		t.Cleanup(NewContext(dst).Free)
+	}})
+
+	calls = nil
+
+	ctx.Deliver(dst, e)
+	require.True(t, ctx.closed)
+	require.NotNil(t, dst.Ctx())
+	require.Empty(t, calls)
+}
+
 type propFixture struct {
 	Base
 	Container

@@ -15,6 +15,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -248,6 +249,385 @@ func TestTabs_Arrange(t *testing.T) {
 		n.W = 3000
 		n.Arrange(rd)
 		require.Zero(t, n.ScrollX)
+	})
+}
+
+type grabPage struct {
+	rasm.Base
+	onForget func()
+}
+
+func (*grabPage) WidgetInfo() rasm.Metadata {
+	return rasm.Metadata{Flags: rasm.ClsInteractive}
+}
+
+func (p *grabPage) ForgetDrag(subtree *rasm.Base) {
+	if subtree == &p.Base {
+		p.onForget()
+	}
+}
+
+type touchPage struct {
+	rasm.Base
+	layer rasm.Widget
+}
+
+func (p *touchPage) TouchOverlay() rasm.Widget {
+	return p.layer
+}
+
+type resizeLayer struct {
+	rasm.Base
+	first *rasm.Base
+}
+
+func (l *resizeLayer) Destroy() {
+	l.first.Ctx().Layout()
+	l.first.SetFontScale(2)
+}
+
+func TestStrip_ArrangePage(t *testing.T) {
+	t.Run("touch cleanup resizes earlier sibling after focus clears", func(t *testing.T) {
+		first := labelNode("first")
+		page := &touchPage{layer: rasm.InitBase(&resizeLayer{first: first})}
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Page: rasm.InitBase(page)}, {}}})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{first, n}}), 320, 240)
+
+		defer s.Close()
+
+		s.Frame()
+
+		height := first.H
+
+		require.True(t, s.Ctx.TakeFocus(page))
+		require.True(t, s.Ctx.ShowTouchOverlay())
+
+		s.Ctx.Focus = nil
+
+		n.Select(1)
+		s.Ctx.Layout()
+		require.Greater(t, first.H, height)
+		require.False(t, s.Ctx.LayoutDirty)
+	})
+
+	t.Run("grab cleanup resizes earlier sibling", func(t *testing.T) {
+		first := labelNode("first")
+		page := &grabPage{onForget: func() {
+			first.Ctx().Layout()
+			first.SetFontScale(2)
+		}}
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Page: rasm.InitBase(page)}, {}}})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{first, n}}), 320, 240)
+
+		defer s.Close()
+
+		s.Frame()
+
+		height := first.H
+
+		s.Press(page.X+5, page.Y+5, 0)
+		require.Same(t, &page.Base, s.Ctx.Grab)
+		require.Nil(t, s.Focus())
+		n.Select(1)
+		s.Ctx.Layout()
+		require.Nil(t, s.Ctx.Grab)
+		require.Greater(t, first.H, height)
+		require.False(t, s.Ctx.LayoutDirty)
+	})
+
+	for want, name := range []string{"grab redirects selection", "grab redirects outer selection"} {
+		t.Run(name, func(t *testing.T) {
+			page := &grabPage{}
+			inner := rasm.Init(&Tabs{Tabs: []Tab{{Page: rasm.InitBase(page)}, {}}})
+			root := inner
+
+			if want == 1 {
+				root = rasm.Init(&Tabs{Tabs: []Tab{{Page: inner}, {}}})
+			}
+
+			page.onForget = func() { root.Select(want) }
+
+			s := coretest.New(root, 320, 160)
+
+			defer s.Close()
+
+			s.Frame()
+			s.Press(page.X+5, page.Y+5, 0)
+			require.Same(t, &page.Base, s.Ctx.Grab)
+			inner.Select(1)
+			s.Ctx.Layout()
+			require.Nil(t, s.Ctx.Grab)
+			require.Equal(t, want, root.Current)
+			require.True(t, root.CurrentPage().Visible())
+			require.False(t, root.Pages()[1-root.Current].Visible())
+		})
+	}
+
+	for _, tc := range []struct {
+		name     string
+		switchTo func(*Strip, int)
+	}{
+		{"Select", (*Strip).Select},
+		{"SetCurrent", (*Strip).SetCurrent},
+		{"SelectTab", (*Strip).SelectTab},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			field := rasm.Init(&textfield.TextField{Text: "A", Live: true})
+			n := rasm.Init(&Tabs{Tabs: []Tab{{Page: field}, {}}})
+			s := coretest.New(n, 320, 160)
+
+			defer s.Close()
+
+			s.Frame()
+			s.Ctx.FocusNode(field)
+			require.Same(t, &field.Base, s.Focus())
+			tc.switchTo(&n.Strip, 1)
+			s.Ctx.Layout()
+			s.Key("z", "z", 0)
+			require.False(t, field.Visible())
+			require.Equal(t, "A", field.Text)
+			require.Nil(t, s.Focus())
+
+			field.SetVisible(false)
+			n.Select(0)
+			s.Frame()
+			require.False(t, field.Visible())
+			field.SetVisible(true)
+			s.Frame()
+			require.True(t, field.Visible())
+			require.Nil(t, s.Focus())
+		})
+	}
+
+	t.Run("commit redirects selection", func(t *testing.T) {
+		var (
+			changes []string
+			n       *Tabs
+		)
+
+		field := rasm.Init(&textfield.TextField{Text: "A", OnChange: func(value string) {
+			changes = append(changes, value)
+
+			n.Select(0)
+		}})
+		page := rasm.Init(&column.Column{Content: []rasm.Widget{field}})
+
+		n = rasm.Init(&Tabs{Tabs: []Tab{{}, {Page: page}, {}}, Current: 1})
+
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.FocusNode(field)
+		s.Ctx.IME.Event(rasm.ImeCompositionStart, nil)
+		s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Composite: "文"})
+		require.True(t, s.Ctx.IME.Composing())
+		require.Empty(t, changes)
+
+		n.Select(2)
+		s.Frame()
+		require.Equal(t, []string{"文"}, changes)
+		require.Nil(t, s.Focus())
+		require.False(t, s.Ctx.IME.Composing())
+		require.Zero(t, n.Current)
+		require.True(t, n.Pages()[0].Visible())
+		require.False(t, page.Visible())
+		require.False(t, n.Pages()[2].Visible())
+	})
+
+	t.Run("commit starts another edit on the reselected page", func(t *testing.T) {
+		var (
+			n *Tabs
+			s *coretest.Session
+		)
+
+		next := rasm.Init(&textfield.TextField{Text: "B"})
+		field := rasm.Init(&textfield.TextField{Text: "A", OnChange: func(string) {
+			n.Select(0)
+			s.Ctx.Layout()
+			s.Ctx.FocusNode(next)
+			s.Key("y", "y", 0)
+			require.Same(t, &next.Base, s.Focus())
+		}})
+		page := rasm.Init(&column.Column{Content: []rasm.Widget{field, next}})
+
+		n = rasm.Init(&Tabs{Tabs: []Tab{{Page: page}, {}}})
+		s = coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.FocusNode(field)
+		s.Key("z", "z", 0)
+		n.Select(1)
+		s.Ctx.Layout()
+
+		require.Equal(t, "z", field.Text)
+		require.True(t, page.Visible())
+		require.Same(t, &next.Base, s.Focus())
+		require.NotNil(t, next.Edit)
+		require.Equal(t, "y", next.Edit.Text)
+	})
+
+	t.Run("commit removes and reuses pages", func(t *testing.T) {
+		var n *Tabs
+
+		reused := labelNode("reused")
+		removed := labelNode("removed")
+		other := rasm.Init(&column.Column{})
+		field := rasm.Init(&textfield.TextField{Text: "A", OnChange: func(string) {
+			n.Remove(removed)
+			other.Add(reused)
+		}})
+
+		n = rasm.Init(&Tabs{Tabs: []Tab{{Page: field}, {Page: other}, {Page: removed}, {Page: reused}}})
+
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.FocusNode(field)
+		s.Key("z", "z", 0)
+		n.Select(1)
+		s.Frame()
+
+		require.Equal(t, "z", field.Text)
+		require.Len(t, n.Pages(), 2)
+		require.Same(t, other, n.Page())
+		require.True(t, reused.Visible())
+		require.Positive(t, reused.W)
+		require.True(t, n.caption.Visible())
+	})
+
+	t.Run("commit moves an earlier page", func(t *testing.T) {
+		var n *Tabs
+
+		a, b := labelNode("A"), labelNode("B")
+		field := rasm.Init(&textfield.TextField{Text: "A", OnChange: func(string) {
+			n.Move(a, 1)
+		}})
+
+		n = rasm.Init(&Tabs{Tabs: []Tab{{Page: a}, {Page: b}, {Page: field}}, Current: 2})
+
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.FocusNode(field)
+		s.Key("z", "z", 0)
+		n.Select(1)
+		s.Ctx.Layout()
+		require.Same(t, a, n.Pages()[1])
+		require.True(t, n.CurrentPage().Visible())
+		require.NotEqual(t, a.Visible(), b.Visible())
+	})
+
+	t.Run("commit focuses a page moved into the selected slot", func(t *testing.T) {
+		var n *Tabs
+
+		next := rasm.Init(&textfield.TextField{Text: "B"})
+		field := rasm.Init(&textfield.TextField{Text: "A", OnChange: func(string) {
+			selected := n.CurrentPage()
+			require.True(t, n.Move(next, 1))
+			require.Same(t, selected, n.CurrentPage())
+			n.SetCurrent(1)
+			n.Ctx().Layout()
+			n.Ctx().FocusNode(next)
+			require.Same(t, &next.Base, n.Ctx().Focus)
+		}})
+
+		n = rasm.Init(&Tabs{Tabs: []Tab{{Page: field}, {}, {Page: next}}})
+
+		s := coretest.New(n, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.FocusNode(field)
+		s.Key("z", "z", 0)
+		n.Select(1)
+		s.Ctx.Layout()
+		require.Same(t, next, n.Page())
+		require.True(t, next.Visible())
+		require.Same(t, &next.Base, s.Focus())
+	})
+
+	t.Run("nested commit redirects outer strip", func(t *testing.T) {
+		var outer *Tabs
+
+		field := rasm.Init(&textfield.TextField{Text: "A", OnChange: func(string) {
+			outer.Select(1)
+		}})
+		inner := rasm.Init(&Tabs{Tabs: []Tab{{Page: field}, {}}})
+
+		outer = rasm.Init(&Tabs{Tabs: []Tab{{Page: inner}, {}}})
+
+		s := coretest.New(outer, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.FocusNode(field)
+		s.Key("z", "z", 0)
+		inner.Select(1)
+		s.Ctx.Layout()
+		require.False(t, inner.Visible())
+		require.True(t, outer.Pages()[1].Visible())
+	})
+
+	for i, name := range []string{"commit resizes earlier sibling", "layout-invisible field commits and resizes earlier sibling"} {
+		t.Run(name, func(t *testing.T) {
+			first := labelNode("first")
+			field := rasm.Init(&textfield.TextField{Text: "A", OnChange: func(string) {
+				first.SetFontScale(2)
+			}})
+			n := rasm.Init(&Tabs{Tabs: []Tab{{Page: field}, {}}})
+			s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{first, n}}), 320, 240)
+
+			defer s.Close()
+
+			s.Frame()
+
+			height := first.H
+
+			s.Ctx.FocusNode(field)
+			s.Key("z", "z", 0)
+			field.SetLayoutVisible(i == 0)
+			require.Same(t, &field.Base, s.Focus())
+			n.Select(1)
+			s.Ctx.Layout()
+			require.Nil(t, s.Focus())
+			require.Equal(t, "z", field.Text)
+			require.Greater(t, first.H, height)
+		})
+	}
+
+	t.Run("cancel touch selection", func(t *testing.T) {
+		field := rasm.Init(&textfield.TextField{Text: "one two", Live: true})
+		page := rasm.Init(&column.Column{Padding: 70, Content: []rasm.Widget{field}})
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Page: page}, {}}})
+		s := coretest.New(n, 400, 300)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(field)
+		require.True(t, s.Ctx.ShowTouchOverlay())
+		s.Frame()
+
+		x, y := float32(20), float32(field.Y-30)
+		s.Touch(1, input.TouchDown, x, y, 0)
+
+		hit := s.Ctx.Grab
+		require.True(t, hit.IsWithin(&field.Base))
+		n.Select(1)
+		s.Frame()
+		require.Nil(t, hit.Ctx())
+		s.Touch(1, input.TouchUp, x, y, 0)
+		require.Empty(t, s.Clipboard())
+		require.Equal(t, "one two", field.Text)
 	})
 }
 
