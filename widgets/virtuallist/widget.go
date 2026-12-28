@@ -28,7 +28,6 @@ type VirtualList struct {
 	heights       heights
 	pending       map[int]bool
 	mounted       rasm.ChildList
-	removing      []*rasm.Base
 	gaps          []int // Missing model indices until the next layout.
 	start         int   // Start of the mounted model range.
 	first         int   // Scroll anchor for the next layout.
@@ -125,12 +124,32 @@ func (v *VirtualList) Refresh(index int) {
 		return
 	}
 
-	if v.pending == nil {
-		v.pending = make(map[int]bool)
+	v.queueRefresh(index)
+	v.requestLayout()
+}
+
+// Detach publishes a gap only after popup cleanup allows the row to leave.
+func (v *VirtualList) Detach(row *rasm.Base) {
+	if row == v.ChildBase(v.ChildCount()-1) {
+		return
 	}
 
-	v.pending[index] = true
-	v.requestLayout()
+	active := 0
+
+	for slot := range v.ChildCount() {
+		child := v.ChildBase(slot)
+		if child == row {
+			i := v.modelIndex(active)
+
+			v.gaps = slices.Insert(v.gaps, i-v.start-active, i)
+
+			return
+		}
+
+		if !child.Detaching() {
+			active++
+		}
+	}
 }
 
 // ScrollToItem aligns index to the top where possible, ignoring invalid indices.
@@ -219,6 +238,14 @@ func (v *VirtualList) Arrange(rd *rasm.Renderer) {
 // Destroy tells an in-progress mount to free its staged rows instead of inserting them.
 func (v *VirtualList) Destroy() {
 	v.discard = true
+}
+
+func (v *VirtualList) queueRefresh(index int) {
+	if v.pending == nil {
+		v.pending = make(map[int]bool)
+	}
+
+	v.pending[index] = true
 }
 
 func (v *VirtualList) requestLayout() {
@@ -455,48 +482,37 @@ func (v *VirtualList) trim(first, last int, refresh map[int]bool) {
 		defer func() { v.arranging = false }()
 	}
 
-	// Only departures still occupying a slot offset the published gaps.
+	// Focus cleanup sees departing rows still linked; motion cleanup sees the gaps.
 	leaving := 0
 
-	for _, row := range v.removing {
-		if v.ChildIndex(row) >= 0 {
-			leaving++
+	if v.discard {
+		for _, row := range v.ChildBases() {
+			if row.Detaching() {
+				leaving++
+			}
 		}
 	}
 
 	for slot := v.ChildCount() - 1; slot >= 0; slot = min(slot, v.ChildCount()) - 1 {
 		row := v.ChildBase(slot)
-		if slices.Contains(v.removing, row) {
+		if row.Detaching() {
 			leaving--
 
 			continue
 		}
 
-		active := slot - leaving
-		i := v.modelIndex(active)
-
-		if row.Detaching() || (i >= first && i < last && !refresh[i]) {
+		i := v.modelIndex(slot - leaving)
+		if i >= first && i < last && !refresh[i] {
 			continue
 		}
 
-		if slot+1 < v.ChildCount() {
-			v.gaps = slices.Insert(v.gaps, i-v.start-active, i)
-		}
-
-		if v.remove(row) {
+		if v.mounted.Remove(row) {
 			row.Free()
+		} else if row.Borrowed() {
+			// A closing popup still owns this slot, even if the model refills.
+			v.queueRefresh(i)
 		}
 	}
-}
-
-// Remove can dismiss a borrowed row's popup before marking the row as detaching.
-func (v *VirtualList) remove(row *rasm.Base) bool {
-	n := len(v.removing)
-
-	v.removing = append(v.removing, row)
-	defer func() { v.removing = slices.Delete(v.removing, n, n+1) }()
-
-	return v.mounted.Remove(row)
 }
 
 // Stable keys grow backward for prepends and forward for appends.
