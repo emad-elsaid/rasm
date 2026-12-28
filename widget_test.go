@@ -812,8 +812,50 @@ func (b *touchButton) Touch(_ *input.Event, _, phase int) int {
 	return 1
 }
 
+type hitCounter struct {
+	column.Column
+	hits int
+}
+
+func (w *hitCounter) Hit(_, _ int) *rasm.Base {
+	w.hits++
+
+	return &w.Base
+}
+
 func TestContext_PreservesFocus(t *testing.T) {
 	for _, action := range []string{"press", "context menu"} {
+		t.Run(action+" without popups", func(t *testing.T) {
+			root := &hitCounter{}
+			root.InitFor(root)
+
+			beforeCommit := 0
+			editor := textfield.New("", "", textfield.Opt{OnChange: func(string) {
+				beforeCommit = root.hits
+			}})
+			root.Add(editor)
+
+			s := coretest.New(root, 400, 300)
+			defer s.Close()
+
+			s.Ctx.FocusNode(editor)
+			s.Key("x", "x", 0)
+
+			root.hits = 0
+
+			if action == "press" {
+				s.Press(20, 20, 0)
+				require.Equal(t, 1, beforeCommit)
+				require.Equal(t, 2, root.hits)
+			} else {
+				s.Ctx.ContextMenu(20, 20, 0)
+				require.Equal(t, 2, beforeCommit)
+				require.Equal(t, 4, root.hits)
+			}
+
+			require.Equal(t, "x", editor.Text)
+		})
+
 		t.Run(action+" dismisses popup during placement", func(t *testing.T) {
 			editor := textfield.New("", "", textfield.Opt{})
 			s := coretest.New(editor, 400, 300)

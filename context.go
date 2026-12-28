@@ -2886,8 +2886,10 @@ func (ctx *Context) preparePressFocus(target *Base, x, y, button int) bool {
 		return true
 	}
 
+	hadPopups := ctx.Popups.Len() > 0
 	preserve := ctx.PreservesFocus(target)
-	if target != ctx.pressTarget(x, y, button) {
+
+	if hadPopups && target != ctx.pressTarget(x, y, button) {
 		return false
 	}
 
@@ -3150,7 +3152,9 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 	}
 
 	under := ctx.HitAt(x, y)
-	if ctx.PreservesFocus(under) || under != ctx.HitAt(x, y) {
+	hadPopups := ctx.Popups.Len() > 0
+
+	if ctx.PreservesFocus(under) || hadPopups && under != ctx.HitAt(x, y) {
 		return 1
 	}
 
