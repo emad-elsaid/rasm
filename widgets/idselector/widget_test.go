@@ -626,17 +626,22 @@ func TestIdSelectorRenamed(t *testing.T) {
 
 			defer s.Close()
 
+			refresh := func() {
+				s.Ctx.Redraw()
+				SetIDSelectorItems(w, []string{"B", "A"})
+			}
 			if handler == "BeforeChange" {
-				w.Name.BeforeChange = func() { SetIDSelectorItems(w, []string{"B", "A"}) }
+				w.Name.BeforeChange = refresh
 			} else {
-				w.Name.OnChange = func(string) { SetIDSelectorItems(w, []string{"B", "A"}) }
+				w.Name.OnChange = func(string) { refresh() }
 			}
 
 			s.Frame()
 			pasteName(s, w, "Z")
 			require.Equal(t, []string{"Z", "A"}, Items(w))
 
-			w.Name.BeforeChange, w.Name.OnChange = nil, nil
+			w.Name.BeforeChange = w.Redraw
+			w.Name.OnChange = func(string) { w.Redraw() }
 
 			SetIDSelectorItems(w, []string{"X", "Z", "A"})
 			require.True(t, s.Ctx.History.Undo())
@@ -813,9 +818,7 @@ func TestSetIDSelectorItems(t *testing.T) {
 
 		w.Name.Text = "Z"
 		w.Redraw()
-		s.Frame()
 		SetIDSelectorItems(w, []string{"B", "Z"})
-		s.Frame()
 		require.Equal(t, "Z", w.Browse.ItemText(int(w.Browse.Value)))
 
 		pasteName(s, w, "Y")
@@ -836,9 +839,7 @@ func TestSetIDSelectorItems(t *testing.T) {
 
 			w.Name.Text = "A"
 			w.Redraw()
-			s.Frame()
 			SetIDSelectorItems(w, []string{"B", "A"})
-			s.Frame()
 			require.Equal(t, "A", w.Browse.ItemText(int(w.Browse.Value)))
 
 			refresh := func() { SetIDSelectorItems(w, []string{"B", "C"}) }
