@@ -98,7 +98,7 @@ func (b *Toggle) Draw(rd *rasm.Renderer) {
 	}
 
 	b.Label.Inset = float32(r.Min.X - b.X)
-	b.Label.Align, b.Label.Padding = rasm.AlignCenter, rd.Pad()
+	b.Label.Align = rasm.AlignCenter
 	b.Label.SetThemeColor(w.Text)
 }
 
@@ -112,14 +112,23 @@ func (*Toggle) Metadata() rasm.Metadata {
 }
 
 // Layout uses the label for text sizing unless an image replaces it.
-func (b *Toggle) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&b.Label)
-
+func (b *Toggle) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	if b.Switch {
-		return 2*rd.LayoutUnit() + b.Label.Width(rd, b.Label.String), rd.LayoutUnit()
+		width, height = 2*rd.LayoutUnit()+b.Label.Width(rd, b.Label.String), rd.LayoutUnit()
+	} else {
+		width, height = button.Measure(rd, &b.Label, b.Icon)
 	}
 
-	return button.Measure(rd, &b.Label, b.Icon)
+	if !rd.Probing() && !b.Label.Borrowed() {
+		cw, ch := c.Clamp(width, height)
+		pad := rd.LayoutPad()
+
+		b.Label.FontScale = b.FontScale
+		rasm.Layout(&b.Label, rd, rasm.Tight(max(0, cw-2*pad), ch))
+		rd.Position(&b.Label, pad, 0)
+	}
+
+	return width, height
 }
 
 // SetIconOn selects the active icon, or the zero value to reuse the normal icon.
@@ -144,6 +153,6 @@ func (b *Toggle) drawSwitch(rd *rasm.Renderer, r image.Rectangle, w theme.WCol, 
 	r.Min.X += scalar.IRound(1.6 * u)
 
 	b.Label.Inset = float32(r.Min.X - b.X)
-	b.Label.Align, b.Label.Padding = rasm.AlignLeft, rd.Pad()
+	b.Label.Align = rasm.AlignLeft
 	b.Label.SetThemeColor(w.Text)
 }

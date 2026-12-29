@@ -87,8 +87,6 @@ func (w *WaveformMonitor) SetImage(frame image.Image) {
 
 // Layout reserves sixteen by nine layout units.
 func (w *WaveformMonitor) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&w.caption)
-
 	return 16 * rd.LayoutUnit(), 9 * rd.LayoutUnit()
 }
 

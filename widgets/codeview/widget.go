@@ -127,7 +127,6 @@ func (w *Codeview) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 
 // Placed anchors the copy button and clamps offsets after resizing.
 func (w *Codeview) Placed(rd *rasm.Renderer) {
-	rd.FillParent(&w.caption)
 	w.measureLines(rd)
 
 	if child := w.ChildBase(0); child != nil && child.Parent() == &w.Base {

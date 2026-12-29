@@ -104,10 +104,10 @@ func (w *Viewport) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 }
 
 // Placed recycles labels for the visible rows.
-func (w *Viewport) Placed(rd *rasm.Renderer) {
+func (w *Viewport) Placed(*rasm.Renderer) {
 	count := 2 + max(0, w.base.H)/w.RowHeight()
 
-	text.Recycle(rd, &w.labels, count)
+	text.Recycle(&w.labels, count)
 }
 
 // Columns computes boundaries for up to 16 columns, giving the first extra width.

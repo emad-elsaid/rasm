@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
@@ -694,6 +695,36 @@ func TestNumber_MultiDrag(t *testing.T) {
 }
 
 func TestNumber_DrawTree(t *testing.T) {
+	t.Run("label color invalidates its painted row", func(t *testing.T) {
+		w := rasm.Init(&Number{Label: text.Text{String: "Count"}, Value: 3})
+		ctx := coretest.Bind(w)
+
+		defer ctx.Free()
+
+		frame := gpu.NewRaster(200, 32)
+		_, err := ctx.Render(frame, 200, 32, true)
+		require.NoError(t, err)
+
+		before := append([]uint32(nil), frame.Pixels()...)
+
+		w.Label.SetColor(colors.Color{1, 0, 0, 1})
+
+		_, err = ctx.Render(frame, 200, 32, false)
+		require.NoError(t, err)
+		require.NotEqual(t, before, frame.Pixels())
+
+		w.Label.SetGeometry(rasm.Geom{HasClip: true, Clip: rasm.Pixels(100, 0, 100, 32)})
+
+		_, err = ctx.Render(frame, 200, 32, false)
+		require.NoError(t, err)
+
+		full := gpu.NewRaster(200, 32)
+
+		_, err = ctx.Render(full, 200, 32, true)
+		require.NoError(t, err)
+		require.Equal(t, full.Pixels(), frame.Pixels())
+	})
+
 	t.Run("Label survives editing", func(t *testing.T) {
 		w := rasm.Init(&Number{Label: text.Text{String: "Count"}, Value: 3, Integer: true})
 		s := coretest.New(w, 200, 32)

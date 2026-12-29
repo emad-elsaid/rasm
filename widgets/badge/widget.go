@@ -22,8 +22,14 @@ type Badge struct {
 
 // Init binds the badge at its final address.
 func (n *Badge) Init() {
+	if n.Widget() != nil {
+		return
+	}
+
 	rasm.InitBase(n)
 	n.Text.Meta.SetDecorative()
+
+	n.Align = rasm.AlignCenter
 }
 
 // ChildCount reports the number of inline controls.
@@ -52,17 +58,22 @@ func (*Badge) Metadata() rasm.Metadata {
 }
 
 // Layout reserves space for the text and both rounded ends.
-func (n *Badge) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&n.Text)
-
-	n.Align, n.Padding = rasm.AlignCenter, rd.Pad()
-	rasm.AllowScrollTranslation(n)
-
-	h := max(rd.LayoutUnit(), rd.LineHeight())
+func (n *Badge) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	pad := rd.LayoutPad()
-	w := n.Width(rd, n.TextValue()) + 2*pad
 
-	return max(w, h), h
+	height = max(rd.LayoutUnit(), rd.LineHeight())
+	width = max(n.Width(rd, n.TextValue())+2*pad, height)
+
+	if !rd.Probing() && !n.Text.Borrowed() {
+		cw, ch := c.Clamp(width, height)
+
+		n.Text.FontScale = n.FontScale
+		rasm.Layout(&n.Text, rd, rasm.Tight(max(0, cw-2*pad), ch))
+		rd.Position(&n.Text, pad, 0)
+		rasm.AllowScrollTranslation(n)
+	}
+
+	return width, height
 }
 
 // Draw paints the pill and its centered text, dimming both when disabled.

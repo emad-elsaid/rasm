@@ -132,12 +132,8 @@ func (n *Sidebar) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height f
 	return flex.Measure(rd, c.MaxWidth, n.panelLayout(rd), n.panels(false)...)
 }
 
-// Placed fits the caption and panels to the sidebar.
+// Placed fits the panels to the sidebar.
 func (n *Sidebar) Placed(rd *rasm.Renderer) {
-	if n.caption.Parent() == &n.Base {
-		rd.FillParent(&n.caption)
-	}
-
 	flex.Arrange(rd, n.LayoutRect, n.panelLayout(rd), n.panels(true)...)
 }
 

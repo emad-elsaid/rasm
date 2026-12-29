@@ -12,6 +12,7 @@ import (
 // PopupStack owns the open popups of one context in stacking order.
 type PopupStack struct {
 	items         []*Base
+	unplaced      []*Base
 	ctx           *Context
 	contextTarget *Base
 	contextMenu   *Base
@@ -27,12 +28,8 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 		return
 	}
 
-	if parentPopup == nil { // opened from inside a popup: nest under it
-		for nd := owner; nd != nil && parentPopup == nil; nd = nd.parent {
-			if s.Index(nd) >= 0 {
-				parentPopup = nd
-			}
-		}
+	if parentPopup == nil {
+		parentPopup = s.containing(owner)
 	}
 
 	s.CloseAfter(parentPopup)
@@ -44,8 +41,12 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 	if body != nil {
 		// A borrowed slot is read-only and preserves the owner's layout rules.
 		popup.list = &ChildList{nodes: []*Base{body}}
+		if body.unplacedLeaf() {
+			s.unplaced = append(s.unplaced, body)
+		}
+
 		body.parent = popup
-		body.placement = absoluteBounds
+		body.relative = false
 
 		owner.Relayout()
 		popup.ResetMeasurement()
@@ -234,9 +235,16 @@ func (s *PopupStack) closeTo(keep int, suppressed *Base) {
 
 		if body := p.borrowedBody(); body != nil {
 			p.list = nil
+
+			if i := slices.Index(s.unplaced, body); i >= 0 {
+				s.unplaced = slices.Delete(s.unplaced, i, i+1)
+				body.LayoutRect = Rect{}
+				body.X, body.Y, body.W, body.H = 0, 0, 0, 0
+			}
+
 			if body.parent == p {
 				body.parent = owner
-				body.placement = absoluteBounds
+				body.relative = false
 				body.Relayout()
 			}
 

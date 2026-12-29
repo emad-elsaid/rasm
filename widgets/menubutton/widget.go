@@ -35,6 +35,8 @@ func (n *Menubutton) Init() {
 
 	rasm.InitBase(n)
 	n.Text.Meta.SetDecorative()
+
+	n.Align = rasm.AlignCenter
 	n.SetMenuItems(n.Items)
 }
 
@@ -103,12 +105,20 @@ func (n *Menubutton) Key(e *input.Event) int {
 }
 
 // Layout adds horizontal padding to the icon and text width.
-func (n *Menubutton) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&n.Text)
-
+func (n *Menubutton) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	width = n.Width(rd, n.String) + image.IconWidth(rd, n.Icon, n.String) + 2*rd.LayoutPad() + 0.4*rd.LayoutUnit()
+	height = rd.LayoutUnit()
 
-	return width, rd.LayoutUnit()
+	if !rd.Probing() && !n.Text.Borrowed() {
+		cw, ch := c.Clamp(width, height)
+		pad := rd.LayoutPad()
+
+		n.Text.FontScale = n.FontScale
+		rasm.Layout(&n.Text, rd, rasm.Tight(max(0, cw-2*pad), ch))
+		rd.Position(&n.Text, pad, 0)
+	}
+
+	return width, height
 }
 
 // Draw highlights the label while hovered or open.
@@ -135,7 +145,6 @@ func (n *Menubutton) Draw(rd *rasm.Renderer) {
 
 	r = image.DrawIcon(rd, r, n.Icon, n.String, w.Text, rasm.AlphaOr(n, 1, 0.5))
 	n.Inset = float32(r.Min.X - n.X)
-	n.Align, n.Padding = rasm.AlignCenter, rd.Pad()
 	n.SetThemeColor(w.Text)
 }
 

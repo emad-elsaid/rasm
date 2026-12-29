@@ -294,8 +294,6 @@ func (n *Panel) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, heigh
 
 // Placed positions the header controls and body within the panel.
 func (n *Panel) Placed(rd *rasm.Renderer) {
-	rd.FillParent(&n.Title)
-
 	r := n.LayoutRect
 	u := rd.LayoutUnit()
 	hh := 1.25 * u

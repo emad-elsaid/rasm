@@ -66,8 +66,15 @@ func (*Fireball) Metadata() rasm.Metadata {
 }
 
 // Layout reserves a 320 by 240 pixel preview.
-func (f *Fireball) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&f.message)
+func (f *Fireball) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+	if !rd.Probing() && !f.message.Borrowed() {
+		w, h := c.Clamp(320, 240)
+		pad := rd.LayoutPad()
+
+		f.message.FontScale = f.FontScale
+		rasm.Layout(&f.message, rd, rasm.Tight(max(0, w-2*pad), h))
+		rd.Position(&f.message, pad, 0)
+	}
 
 	return 320, 240
 }
@@ -93,7 +100,7 @@ func (f *Fireball) Draw(rd *rasm.Renderer) {
 		"uHue":        (f.hue - 30) / 360,
 	}, f.shade)
 	if err != nil {
-		f.message.String, f.message.Padding = err.Error(), rd.Pad()
+		f.message.String = err.Error()
 		f.message.SetThemeColor([4]uint8{255, 160, 120, 255})
 
 		return

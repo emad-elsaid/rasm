@@ -50,7 +50,7 @@ type Base struct {
 	Events, ViewEvents       bool // Forward input and view changes.
 	arrange, configured      bool
 	children                 childMode
-	placement                placementMode
+	relative                 bool
 	freed, fixed             bool
 	managed                  bool
 	translatable             bool
@@ -71,14 +71,6 @@ type Base struct {
 }
 
 type childMode uint8
-
-type placementMode uint8
-
-const (
-	absoluteBounds placementMode = iota
-	relativeBounds
-	fillBounds
-)
 
 const (
 	ordinaryChildren childMode = iota
@@ -474,16 +466,20 @@ func (n *Base) Invalidate() {
 		}
 	}
 
-	if ctx != nil {
-		if ctx.dragging && ctx.Grab != nil && n.IsWithin(ctx.Grab) {
-			n = ctx.Grab
-			if ctx.overlay.Node == n {
-				ctx.DirtyRect(ctx.overlay.Bounds)
-			}
-		}
-
-		ctx.damageGrown(NodeRect(n), damageMargin(n, nodeInPopup(n)))
+	if ctx == nil {
+		return
 	}
+
+	n = ctx.paintOwner(n)
+
+	if ctx.dragging && ctx.Grab != nil && n.IsWithin(ctx.Grab) {
+		n = ctx.Grab
+		if ctx.overlay.Node == n {
+			ctx.DirtyRect(ctx.overlay.Bounds)
+		}
+	}
+
+	ctx.damageGrown(NodeRect(n), damageMargin(n, nodeInPopup(n)))
 }
 
 // Redraw requests fresh layout and paint for the widget and its descendants.
@@ -918,6 +914,10 @@ func (n *Base) initChild(i int) {
 	}
 }
 
+func (n *Base) unplacedLeaf() bool {
+	return n.LayoutRect == (Rect{}) && !n.relative && n.layoutGen == nil && n.ChildCount() == 0
+}
+
 func (n *Base) logicalParent() *Base {
 	if n.Borrowed() {
 		return n.parent.parent
@@ -948,6 +948,10 @@ func (n *Base) ordinaryList() *ChildList {
 }
 
 func (n *Base) staleDamage() {
+	if n.unplacedLeaf() {
+		n.Invalidate()
+	}
+
 	for ; n != nil && n.damageReady; n = n.parent {
 		n.damageReady = false
 	}
@@ -1044,7 +1048,7 @@ func (n *Base) freeChildren(hooks *a11y.Hooks) {
 		c := n.ChildBase(i)
 		if !c.fixed {
 			c.parent = nil
-			c.placement = absoluteBounds
+			c.relative = false
 
 			if c.Retained {
 				c.detachA11yLinks(c)

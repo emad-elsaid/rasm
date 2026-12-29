@@ -112,11 +112,8 @@ func (w *Slider) Drag(e *input.Event) int {
 	return 1
 }
 
-// Layout fits the captions to the control.
+// Layout measures the label and formatted value.
 func (w *Slider) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&w.Label)
-	rd.FillParent(&w.valueCaption)
-
 	return w.Measure(rd)
 }
 

@@ -284,9 +284,6 @@ func (w *Dial) Cancel() {
 
 // Layout reserves a round face above the caption.
 func (w *Dial) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&w.Label)
-	rd.FillParent(&w.valueCaption)
-
 	return 5 * rd.LayoutUnit(), 6 * rd.LayoutUnit()
 }
 

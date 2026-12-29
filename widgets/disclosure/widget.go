@@ -4,8 +4,6 @@
 package disclosure
 
 import (
-	"image"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
@@ -87,27 +85,37 @@ func (w *Disclosure) SetCollapsed(on bool) {
 
 // Layout reserves one heading row plus the visible body.
 func (w *Disclosure) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
-	rd.FillParent(&w.Title)
+	u := rd.LayoutUnit()
 
-	headerWidth := rd.LayoutUnit() + 2*rd.LayoutPad() + w.Title.Width(rd, w.Title.String)
-	if !w.showsBody() {
-		return headerWidth, rd.LayoutUnit()
+	width, height = u+2*rd.LayoutPad()+w.Title.Width(rd, w.Title.String), u
+
+	if w.showsBody() {
+		if rd.Probing() {
+			bw, bh := rasm.NaturalAtWidth(&w.Body, rd, c.MaxWidth)
+
+			return max(width, bw), u + bh
+		}
+
+		body := c
+
+		body.MinHeight = max(0, c.MinHeight-u)
+		body.MaxHeight = max(0, c.MaxHeight-u)
+		body.MinWidth = max(c.MinWidth, min(c.MaxWidth, width))
+		width, height = rasm.Layout(&w.Body, rd, body)
+		rd.Position(&w.Body, 0, u)
+
+		height += u
 	}
 
-	if rd.Probing() {
-		bw, bh := rasm.NaturalAtWidth(&w.Body, rd, c.MaxWidth)
+	if !rd.Probing() && !w.Title.Borrowed() {
+		cw, ch := c.Clamp(width, height)
 
-		return max(headerWidth, bw), rd.LayoutUnit() + bh
+		w.Title.FontScale = w.FontScale
+		rasm.Layout(&w.Title, rd, rasm.Tight(max(0, cw-u), min(u, ch)))
+		rd.Position(&w.Title, u, 0)
 	}
 
-	c.MinHeight = max(0, c.MinHeight-rd.LayoutUnit())
-	c.MaxHeight = max(0, c.MaxHeight-rd.LayoutUnit())
-	c.MinWidth = max(c.MinWidth, min(c.MaxWidth, headerWidth))
-
-	bw, bh := rasm.Layout(&w.Body, rd, c)
-	rd.Position(&w.Body, 0, rd.LayoutUnit())
-
-	return bw, rd.LayoutUnit() + bh
+	return width, height
 }
 
 // Hit routes only heading clicks to the disclosure.
@@ -192,8 +200,7 @@ func (w *Disclosure) DrawTree(rd *rasm.Renderer) {
 		rd.Icon(icon, arrow, y+u/2, &col, .8, 0)
 	}
 
-	r := image.Rect(w.X, w.Y, w.X+w.W, w.Y+rd.Unit())
-	w.Title.PaintAt(rd, x+u, rd.TextBaseline(r), w.Title.String, col, false)
+	rasm.DrawTree(&w.Title, rd)
 	rd.ClipPop()
 
 	if w.showsBody() {

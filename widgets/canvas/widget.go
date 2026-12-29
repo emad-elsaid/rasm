@@ -586,8 +586,6 @@ func (n *Canvas) Placed(rd *rasm.Renderer) {
 	r := n.LayoutRect
 	for _, c := range n.ChildBases() {
 		if c == &n.caption.Base {
-			rd.FillParent(&n.caption)
-
 			continue
 		}
 

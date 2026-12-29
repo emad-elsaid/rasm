@@ -143,7 +143,7 @@ func Arrange(widget Widget, x, y, w, h float32, rd *Renderer) {
 
 	n := BaseOf(widget)
 
-	n.placement = absoluteBounds
+	n.relative = false
 	Layout(n, rd, Tight(w, h))
 	publish(n, x, y, rd)
 }
@@ -211,16 +211,8 @@ func publish(n *Base, x, y float32, rd *Renderer) {
 	}
 
 	for _, k := range n.ChildBases() {
-		switch k.placement {
-		case absoluteBounds:
-		case fillBounds:
-			k.FontScale = n.FontScale
-			Layout(k, rd, Tight(float32(n.W), float32(n.H)))
-			publish(k, float32(n.X), float32(n.Y), rd)
-		case relativeBounds:
-			if k.Visible() {
-				publish(k, n.LayoutRect.Xmin+k.localX, n.LayoutRect.Ymin+k.localY, rd)
-			}
+		if k.relative && k.Visible() {
+			publish(k, n.LayoutRect.Xmin+k.localX, n.LayoutRect.Ymin+k.localY, rd)
 		}
 	}
 }

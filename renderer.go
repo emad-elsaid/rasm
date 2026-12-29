@@ -980,16 +980,7 @@ func (rd *Renderer) Position(widget Widget, x, y float32) {
 		n := BaseOf(widget)
 
 		n.localX, n.localY = x, y
-		n.placement = relativeBounds
-	}
-}
-
-// FillParent gives a decoration its parent's font scale and snapped bounds.
-func (rd *Renderer) FillParent(widget Widget) {
-	if !rd.probing {
-		if n := BaseOf(widget); !n.Borrowed() {
-			n.placement = fillBounds
-		}
+		n.relative = true
 	}
 }
 

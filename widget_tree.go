@@ -7,7 +7,7 @@ func DrawTree(widget Widget, rd *Renderer) {
 	drawNode(widget, rd, nil)
 }
 
-// DrawFragment paints a single fragment in the widget's normal draw scope without traversing its children.
+// DrawFragment paints in the caller's coordinates and scale with the widget's clip and trace.
 func DrawFragment(widget Widget, rd *Renderer, paint func()) {
 	drawNode(widget, rd, paint)
 }
@@ -79,7 +79,7 @@ func drawLift(rd *Renderer) *Base {
 
 func drawTreeIn(n *Base, rd *Renderer, paint func()) {
 	c, tree := n.widget.(TreeDrawer)
-	if !tree && !drawLift(rd).IsWithin(n) {
+	if paint == nil && !tree && !drawLift(rd).IsWithin(n) {
 		margin := max(classMargin(n), n.Reach)
 		rect := Pixels(n.X-margin, n.Y-margin, n.W+2*margin, n.H+2*margin)
 
@@ -92,10 +92,11 @@ func drawTreeIn(n *Base, rd *Renderer, paint func()) {
 	scale := rd.TextScale
 
 	rd.painting = n
-	rd.TextScale = 1
-
-	if n.FontScale > 0 {
-		rd.TextScale = n.FontScale
+	if paint == nil {
+		rd.TextScale = 1
+		if n.FontScale > 0 {
+			rd.TextScale = n.FontScale
+		}
 	}
 
 	defer func() {

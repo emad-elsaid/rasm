@@ -78,6 +78,29 @@ func TestFrame_DrawTree(t *testing.T) {
 }
 
 func TestFrame_Layout(t *testing.T) {
+	t.Run("hiding the heading repaints the frame", func(t *testing.T) {
+		f := rasm.Init(&Frame{String: "Title"})
+		ctx := rasm.NewContext(f)
+
+		defer ctx.Free()
+
+		frame := gpu.NewRaster(160, 80)
+		_, err := ctx.Render(frame, 160, 80, true)
+		require.NoError(t, err)
+
+		f.Text.SetLayoutVisible(false)
+		f.Relayout()
+
+		_, err = ctx.Render(frame, 160, 80, false)
+		require.NoError(t, err)
+
+		full := gpu.NewRaster(160, 80)
+
+		_, err = ctx.Render(full, 160, 80, true)
+		require.NoError(t, err)
+		require.Equal(t, full.Pixels(), frame.Pixels())
+	})
+
 	t.Run("loose grid uses its chosen width for wrapping", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		label := &text.Text{String: "one two three four five six", Wrap: true}

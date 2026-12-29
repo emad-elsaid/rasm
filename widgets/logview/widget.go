@@ -146,8 +146,6 @@ func (w *LogView) Line(i int) (string, bool) {
 
 // Layout requests the configured row count.
 func (w *LogView) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&w.caption)
-
 	return 20 * rd.LayoutUnit(), float32(w.Rows) * rd.LayoutUnit()
 }
 

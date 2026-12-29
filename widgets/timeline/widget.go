@@ -202,8 +202,6 @@ func (w *Timeline) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 
 // Placed positions child widgets within the visible portion of their events.
 func (w *Timeline) Placed(rd *rasm.Renderer) {
-	rd.FillParent(&w.caption)
-
 	w.header = 0
 	for _, track := range w.Tracks {
 		if track.Label != "" {

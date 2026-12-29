@@ -385,6 +385,30 @@ func TestText_Draw(t *testing.T) {
 }
 
 func TestText_Paint(t *testing.T) {
+	t.Run("fragment uses the caller's scale and clip without placement", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		frame := coretest.Frame(rd, 220, 80)
+		box := image.Rect(60, 20, 200, 60)
+
+		rd.ClipPush(60, 20, 140, 40)
+
+		defer rd.ClipPop()
+
+		w := rasm.Init(&Text{String: "Label"})
+
+		rd.TextScale = 1.5
+		w.Paint(rd, box, w.String, rd.Theme.Text, rasm.AlignLeft, 0)
+		require.Positive(t, painted(frame))
+
+		got := append([]uint32(nil), frame.Pixels()...)
+		clear(frame.Pixels())
+
+		w.FontScale = 1.5
+		rasm.Arrange(w, 60, 20, 140, 40, rd)
+		rasm.DrawTree(w, rd)
+		require.Equal(t, got, frame.Pixels())
+	})
+
 	w := rasm.Init(&Text{})
 	ctx := coretest.Bind(w)
 

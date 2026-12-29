@@ -54,8 +54,8 @@ func (w *Text) Init() {
 	rasm.InitBase(w)
 }
 
-// Recycle fits a bounded set of caption children to the current viewport.
-func Recycle(rd *rasm.Renderer, labels *rasm.ChildList, count int) {
+// Recycle keeps one text child per visible slot.
+func Recycle(labels *rasm.ChildList, count int) {
 	for i := labels.ChildCount() - 1; i >= max(0, count); i-- {
 		child := labels.ChildBase(i)
 		if labels.Remove(child) {
@@ -63,18 +63,13 @@ func Recycle(rd *rasm.Renderer, labels *rasm.ChildList, count int) {
 		}
 	}
 
-	for i := range count {
-		label := rasm.As[*Text](labels.Child(i))
-		if label == nil {
-			label = &Text{}
-			if !labels.Add(label) {
-				return
-			}
-
-			label.Meta.SetDecorative()
+	for labels.ChildCount() < count {
+		label := &Text{}
+		if !labels.Add(label) {
+			return
 		}
 
-		rd.FillParent(label)
+		label.Meta.SetDecorative()
 	}
 }
 

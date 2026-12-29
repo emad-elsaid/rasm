@@ -35,6 +35,8 @@ func (w *Hotkey) Init() {
 
 	rasm.InitBase(w)
 	w.caption.Meta.SetDecorative()
+
+	w.caption.Align = rasm.AlignCenter
 	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
 		if w.OnChange != nil {
 			w.OnChange(w.Text)
@@ -224,10 +226,18 @@ func (w *Hotkey) Key(e *input.Event) int {
 }
 
 // Layout reserves six widget units by one.
-func (w *Hotkey) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&w.caption)
+func (w *Hotkey) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+	width, height = 6*rd.LayoutUnit(), rd.LayoutUnit()
+	if !rd.Probing() && !w.caption.Borrowed() {
+		cw, ch := c.Clamp(width, height)
+		pad := rd.LayoutPad()
 
-	return 6 * rd.LayoutUnit(), rd.LayoutUnit()
+		w.caption.FontScale = w.FontScale
+		rasm.Layout(&w.caption, rd, rasm.Tight(max(0, cw-2*pad), ch))
+		rd.Position(&w.caption, pad, 0)
+	}
+
+	return width, height
 }
 
 // Draw displays the shortcut or the capture prompt.
@@ -259,7 +269,6 @@ func (w *Hotkey) Draw(rd *rasm.Renderer) {
 	}
 
 	w.caption.String = v
-	w.caption.Align, w.caption.Padding = rasm.AlignCenter, rd.Pad()
 	w.caption.SetThemeColor(colors.Text)
 }
 

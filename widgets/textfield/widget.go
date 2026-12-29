@@ -365,10 +365,18 @@ func (w *TextField) CursorAt(x, y int) int {
 }
 
 // Layout reserves seven widget units by one.
-func (w *TextField) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&w.caption)
+func (w *TextField) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+	width, height = 7*rd.LayoutUnit(), rd.LayoutUnit()
+	if !rd.Probing() && !w.caption.Borrowed() {
+		cw, ch := c.Clamp(width, height)
+		left := float32(w.inset(rd))
 
-	return 7 * rd.LayoutUnit(), rd.LayoutUnit()
+		w.caption.FontScale = w.FontScale
+		rasm.Layout(&w.caption, rd, rasm.Tight(max(0, cw-left), ch))
+		rd.Position(&w.caption, left, 0)
+	}
+
+	return width, height
 }
 
 // DrawEdit draws the field's visible text, selection, IME composition and caret.
@@ -451,7 +459,6 @@ func nodeMaskString(m rune) string {
 // Draw paints the field and its optionally masked text.
 func (w *TextField) Draw(rd *rasm.Renderer) {
 	r := rasm.NodeRect(w)
-	inset := w.inset(rd)
 	editing := w.Edit != nil
 	st := rasm.StateOf(w)
 
@@ -470,13 +477,11 @@ func (w *TextField) Draw(rd *rasm.Renderer) {
 			float32(r.Min.Y)+float32(r.Dy())*0.5, &ic, 1.0, 0)
 	}
 
-	tr := r
-
-	tr.Min.X += inset
-
 	if editing {
+		r.Min.X += w.inset(rd)
+
 		w.caption.String = ""
-		DrawEdit(w.Edit, rd, &tr, colors.Text)
+		DrawEdit(w.Edit, rd, &r, colors.Text)
 
 		return
 	}
@@ -497,7 +502,6 @@ func (w *TextField) Draw(rd *rasm.Renderer) {
 		shown = w.Label + ": " + shown
 	}
 
-	w.caption.Inset = float32(inset)
 	w.caption.String, w.caption.Padding = shown, rd.Pad()
 	w.caption.SetThemeColor(tc)
 }

@@ -3958,7 +3958,7 @@ func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, previous, clip ima
 			return 0
 		}
 
-		if shown && k.Visible() && !viewport {
+		if shown && k.Visible() && !viewport && !k.unplacedLeaf() {
 			b := k.Geom.clip(NodeRect(k).Inset(-r))
 			if !b.Empty() {
 				reach = max(reach, n.X-b.Min.X, b.Max.X-(n.X+n.W), n.Y-b.Min.Y, b.Max.Y-(n.Y+n.H))
@@ -4922,7 +4922,18 @@ func invalidateReach(w Widget) {
 	}
 }
 
+// Unplaced fragments paint in their owner's bounds.
+func (ctx *Context) paintOwner(n *Base) *Base {
+	if n.parent != nil && n.unplacedLeaf() && !ctx.layerRoot(n) {
+		return n.parent
+	}
+
+	return n
+}
+
 func (ctx *Context) drawingReach(n *Base) image.Rectangle {
+	n = ctx.paintOwner(n)
+
 	r := NodeRect(n)
 	if _, ok := n.widget.(clippedViewport); !ok {
 		r = r.Inset(-max(damageMargin(n, nodeInPopup(n)), n.Reach))

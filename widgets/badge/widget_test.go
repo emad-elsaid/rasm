@@ -39,6 +39,22 @@ func TestBadge_SetBackgroundColor(t *testing.T) {
 	require.Equal(t, rgb(rd.Theme.Progress.Item), coretest.Pixel(r, 20, 10))
 }
 
+func TestBadge_Layout(t *testing.T) {
+	b := rasm.Init(&badge.Badge{String: "Ready"})
+	rd := rasm.NewRenderer()
+	coretest.Frame(rd, 200, 80)
+	b.SetTextAlign(rasm.AlignRight)
+	rasm.NaturalAtWidth(b, rd, 120)
+	require.Equal(t, rasm.AlignRight, b.Align)
+	require.Zero(t, b.Padding)
+
+	rasm.Arrange(b, 10, 5, 120, 32, rd)
+
+	pad := rd.LayoutPad()
+	require.Equal(t, rasm.R(10+pad, 5, 120-2*pad, 32), b.Text.LayoutRect)
+	require.Equal(t, rasm.AlignRight, b.Align)
+}
+
 func TestBadge_Draw(t *testing.T) {
 	t.Run("BadgeRendersThroughUI", func(t *testing.T) {
 		accent := colors.Color{0.18, 0.55, 0.32, 1}

@@ -165,9 +165,6 @@ func (n *GraphNode) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height
 // Placed positions the body after the output sockets and before the inputs.
 func (n *GraphNode) Placed(rd *rasm.Renderer) {
 	editor := rasm.As[view](n.ParentWidget())
-	rd.FillParent(&n.Label)
-	rd.FillParent(&n.SocketLabel)
-
 	body := n.Body()
 
 	if body == nil || !body.Visible() || n.Collapsed || editor == nil {

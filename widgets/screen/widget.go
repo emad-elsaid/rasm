@@ -463,10 +463,6 @@ func (screen *Screen) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, heig
 func (screen *Screen) Placed(rd *rasm.Renderer) {
 	rasm.Arrange(screen.dragTip, float32(screen.X), float32(screen.Y), float32(screen.W), float32(screen.H), rd)
 
-	for _, child := range screen.dragTip.ChildBases() {
-		rd.FillParent(child)
-	}
-
 	if screen.ChildCount() == 0 || screen.W < 2 || screen.H < 2 {
 		return
 	}

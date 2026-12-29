@@ -94,8 +94,8 @@ func (n *Enum) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height floa
 }
 
 // Placed recycles a caption for each item and the label.
-func (n *Enum) Placed(rd *rasm.Renderer) {
-	text.Recycle(rd, &n.labels, len(n.Items)+1)
+func (n *Enum) Placed(*rasm.Renderer) {
+	text.Recycle(&n.labels, len(n.Items)+1)
 }
 
 // PointerMove updates the hovered segment and invalidates on change.

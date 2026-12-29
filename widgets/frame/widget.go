@@ -708,8 +708,6 @@ func (w *Frame) Placed(rd *rasm.Renderer) {
 
 	for _, c := range w.ChildBases() {
 		if c == &w.Text.Base {
-			rd.FillParent(&w.Text)
-
 			continue
 		}
 

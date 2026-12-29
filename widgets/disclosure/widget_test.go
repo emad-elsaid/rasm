@@ -50,6 +50,20 @@ func TestDisclosure_Init(t *testing.T) {
 	})
 }
 
+func TestDisclosure_Layout(t *testing.T) {
+	w := rasm.Init(&Disclosure{Title: text.Text{String: "More"}})
+	rd := rasm.NewRenderer()
+	coretest.Frame(rd, 240, 120)
+
+	for _, collapsed := range []bool{false, true} {
+		w.SetCollapsed(collapsed)
+		rasm.Arrange(w, 10, 5, 200, 90, rd)
+
+		u := rd.LayoutUnit()
+		require.Equal(t, rasm.R(10+u, 5, 200-u, u), w.Title.LayoutRect)
+	}
+}
+
 func TestDisclosure_Key(t *testing.T) {
 	body := rasm.Init(&text.Text{String: "details"})
 	w := rasm.Init(&Disclosure{Title: text.Text{String: "More"}, Content: []rasm.Widget{body}})

@@ -1095,8 +1095,6 @@ func drawNode(rd *rasm.Renderer, editor *NodeEditor, node *graphnode.GraphNode, 
 	prev := rd.TextScale
 
 	rd.TextScale = editor.data.zoom
-	node.Label.FontScale = rd.TextScale
-	node.SocketLabel.FontScale = rd.TextScale
 	// Draw the collapse arrow before the title.
 	tc := [4]uint8{230, 230, 230, 255}
 	arrowX, arrowY, size := nodeChevron(node, x, y, s)

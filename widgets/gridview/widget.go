@@ -292,12 +292,12 @@ func (w *Gridview) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 }
 
 // Placed clamps the scroll offset and recycles the visible labels.
-func (w *Gridview) Placed(rd *rasm.Renderer) {
+func (w *Gridview) Placed(*rasm.Renderer) {
 	w.Scroll = scalar.Clamp(w.Scroll, 0, max(0, gridContentRows(w)-gridVisibleRows(w)))
 
 	count := (gridVisibleRows(w) + 1) * gridCols(w)
 
-	text.Recycle(rd, &w.labels, min(len(w.Items), count))
+	text.Recycle(&w.labels, min(len(w.Items), count))
 }
 
 // PointerMove invalidates the grid when the hovered tile changes.

@@ -749,11 +749,8 @@ func (w *Field) Measure(rd *rasm.Renderer) (width, height float32) {
 	return max(tw+2*rd.LayoutUnit(), 5*rd.LayoutUnit()), rd.LayoutUnit()
 }
 
-// Layout fits the captions to the control.
+// Layout measures the label and formatted value.
 func (w *Number) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&w.Label)
-	rd.FillParent(&w.valueCaption)
-
 	return w.Measure(rd)
 }
 

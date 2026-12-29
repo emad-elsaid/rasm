@@ -280,9 +280,6 @@ func (w *RangeSlider) ForgetDrag(subtree *rasm.Base) {
 
 // Layout reserves a caption row above the track.
 func (w *RangeSlider) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&w.Label)
-	rd.FillParent(&w.valueCaption)
-
 	return 10 * rd.LayoutUnit(), 2 * rd.LayoutUnit()
 }
 

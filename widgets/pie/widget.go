@@ -332,8 +332,6 @@ func (n *Pie) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float
 
 // Placed clamps the menu center to leave room for radial items.
 func (n *Pie) Placed(rd *rasm.Renderer) {
-	rd.FillParent(&n.caption)
-
 	b := n.LayoutRect
 	r := pieRadius(rd)
 	uu := rd.LayoutUnit()

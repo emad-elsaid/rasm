@@ -125,7 +125,7 @@ func canTranslate(n *Base, scale float32) bool {
 	}
 
 	for _, child := range n.ChildBases() {
-		if !canTranslate(child, scale) {
+		if !child.unplacedLeaf() && !canTranslate(child, scale) {
 			return false
 		}
 	}
@@ -146,7 +146,9 @@ func translateLayout(ctx *Context, n *Base, dy int) {
 	}
 
 	for _, child := range n.ChildBases() {
-		translateLayout(ctx, child, dy)
+		if !child.unplacedLeaf() {
+			translateLayout(ctx, child, dy)
+		}
 	}
 }
 

@@ -75,8 +75,6 @@ func (*Popover) Metadata() rasm.Metadata {
 
 // Layout reserves at least two units of width for the button.
 func (n *Popover) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&n.Text)
-
 	unit := rd.LayoutUnit()
 
 	return max(n.Width(rd, n.String)+image.IconWidth(rd, n.Icon, n.String)+2*unit, 2*unit), unit

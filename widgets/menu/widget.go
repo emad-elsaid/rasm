@@ -504,8 +504,6 @@ func (n *Menu) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height floa
 
 // Placed updates scrolling and reveals the highlighted item.
 func (n *Menu) Placed(rd *rasm.Renderer) {
-	rd.FillParent(&n.caption)
-
 	n.unit = rd.LayoutUnit()
 	n.offsets = n.offsets[:0]
 	n.scroll = min(n.scroll, n.scrollLimit())
