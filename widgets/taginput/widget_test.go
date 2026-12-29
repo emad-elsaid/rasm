@@ -35,7 +35,14 @@ func TestTagInput_Init(t *testing.T) {
 
 			panel := &popoverpanel.PopoverPanel{Owner: body.Parent(), Body: body}
 			s.Ctx.Popups.Open(panel, panel.Owner, nil)
-			require.Same(t, &panel.Base, body.Parent())
+
+			if part == "chip" {
+				require.Same(t, &panel.Base, body.Parent())
+			} else {
+				require.Same(t, &w.editor.Base, body.Parent())
+				require.Zero(t, s.Ctx.Popups.Len())
+			}
+
 			w.SetEnabled(true)
 			s.Ctx.Popups.CloseAll()
 			s.Frame()

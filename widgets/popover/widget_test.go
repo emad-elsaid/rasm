@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
@@ -113,6 +114,10 @@ func TestPopover_Press(t *testing.T) {
 		require.Same(t, p.BaseWidget(), ctx.Popups.Owner(0))
 		require.Same(t, pop, body.Parent(), "the body moves into the panel")
 		require.Zero(t, pop.Meta.Flags&rasm.ClsPopup^rasm.ClsPopup)
+
+		ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &p.Base, Body: &p.Text.Base}, p, nil)
+		require.Same(t, &p.Base, p.Text.Parent())
+		require.Same(t, pop, ctx.Popups.At(0), "rejecting the caption keeps the body open")
 
 		// the panel measures around the body with its padding
 		pw, _ := rasm.Natural(pop, rd)

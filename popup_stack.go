@@ -161,13 +161,20 @@ func (s *PopupStack) validateOpen(popup, owner *Base) (*Base, bool) {
 
 	ctx := s.ctx
 	body := provider.BorrowedBody(owner)
+	valid := func() bool {
+		return !ctx.closed && owner.Ctx() == ctx && !popup.freed && popup.parent == nil && popup.ctxRoot == nil &&
+			body.parent == owner && !body.Detaching() && !body.freed
+	}
 
-	if ctx.closed || owner.Ctx() != ctx {
+	if body == nil || !valid() {
 		return nil, false
 	}
 
-	if body == nil || body.parent != owner || body.Detaching() || body.freed {
-		return nil, false
+	if body.fixed {
+		lender, ok := owner.widget.(interface{ PopupBody() *Base })
+		if !ok || lender.PopupBody() != body || !valid() {
+			return nil, false
+		}
 	}
 
 	return body, popup.ChildCount() == 0 && owner.ChildIndex(body) >= 0

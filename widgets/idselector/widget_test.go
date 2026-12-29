@@ -486,16 +486,16 @@ func TestIDSelector_RestoreChildUndo(t *testing.T) {
 		require.Equal(t, []string{"A", "X"}, w.Names())
 	})
 
-	t.Run("Borrowed dropdown keeps selector history", func(t *testing.T) {
-		w, s := selectorSession("A")
+	t.Run("Moving the selector into a popup keeps its history", func(t *testing.T) {
+		w, s := popupSelectorSession()
 
 		defer s.Close()
 
 		s.Frame()
 		pickChoice(s, w, "End")
 		require.Equal(t, "B", w.Value())
-		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: &w.Browse.Base}, w, nil)
-		require.Same(t, s.Ctx.Popups.At(0), w.Browse.Parent())
+		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: w.Parent(), Body: &w.Base}, w.Parent(), nil)
+		require.Same(t, s.Ctx.Popups.At(0), w.Parent())
 		require.True(t, s.Ctx.History.Undo())
 		require.Equal(t, "A", w.Value())
 
@@ -1110,16 +1110,16 @@ func TestIDSelector_ChildUndo(t *testing.T) {
 		require.Equal(t, "C", n.Value())
 		require.Equal(t, []string{"B", "A", "C"}, changes)
 	})
-	t.Run("Ctrl wheel on borrowed dropdown", func(t *testing.T) {
-		w, s := selectorSession("A")
+	t.Run("Ctrl wheel on dropdown in popup", func(t *testing.T) {
+		w, s := popupSelectorSession()
 
 		defer s.Close()
 
 		s.Frame()
-		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: &w.Browse.Base}, w, nil)
+		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: w.Parent(), Body: &w.Base}, w.Parent(), nil)
 		s.Frame()
 		s.Wheel(w.Browse.X+2, w.Browse.Y+2, -1, input.Ctrl)
-		require.Same(t, s.Ctx.Popups.At(0), w.Browse.Parent())
+		require.Same(t, s.Ctx.Popups.At(0), w.Parent())
 		require.Equal(t, "B", w.Value())
 		s.Ctx.Popups.CloseAll()
 
@@ -1130,19 +1130,19 @@ func TestIDSelector_ChildUndo(t *testing.T) {
 		require.Equal(t, "B", w.Value())
 	})
 
-	t.Run("Commit borrowed name", func(t *testing.T) {
-		w, s := selectorSession("A")
+	t.Run("Commit name in popup", func(t *testing.T) {
+		w, s := popupSelectorSession()
 
 		defer s.Close()
 
 		s.Frame()
-		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: &w.Name.Base}, w, nil)
+		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: w.Parent(), Body: &w.Base}, w.Parent(), nil)
 		s.Frame()
 		s.Click(w.Name.X+2, w.Name.Y+2, 0)
 		s.Key("", "a", input.Ctrl)
 		s.Key("Z", "Z", 0)
 		s.Key("", "Return", 0)
-		require.Same(t, s.Ctx.Popups.At(0), w.Name.Parent())
+		require.Same(t, s.Ctx.Popups.At(0), w.Parent())
 		require.Equal(t, []string{"Z", "B"}, w.Names())
 
 		require.True(t, s.Ctx.History.Undo())
@@ -2476,6 +2476,15 @@ func selectorSession(initial string) (*IDSelector, *coretest.Session) {
 	})
 
 	return w, coretest.New(w, 320, 100)
+}
+
+func popupSelectorSession() (*IDSelector, *coretest.Session) {
+	w := &IDSelector{
+		Browse: dropdown.Dropdown{Items: []string{"A", "B"}},
+		Name:   textfield.TextField{Text: "A"},
+	}
+
+	return w, coretest.New(&column.Column{Content: []rasm.Widget{w}}, 320, 120)
 }
 
 func pickChoice(s *coretest.Session, w *IDSelector, key string) {

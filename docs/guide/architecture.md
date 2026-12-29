@@ -169,12 +169,16 @@ Ordinary containers can move children between them. `Add` and `AddAt` initialize
 unbound children and return false for live roots and headers. Use `Move` to
 reorder children and `Remove` to detach one.
 
+Use fixed fields directly during layout and drawing. A popup can borrow a
+dynamic child. To lend a fixed child, implement `PopupBody() *rasm.Base` on
+the owner and return that child's base. For example, `Popover` lends its body
+and keeps its caption.
+
 `ChildCount()`, `Child(i)`, `ChildBase(i)` and `ChildIndex` keep the logical
-order while a popup borrows a child. For drawing and layout, use `Children()`
-or `ChildBases()`. They skip borrowed slots, so only the popup visits the body.
-`ChildBases()` preserves the original indices of the other children.
-When using a saved child pointer, check `child.Parent() == &w.Base` before
-placing or drawing it.
+order while a popup borrows a child. Use `Children()` or `ChildBases()` to
+visit the children that remain with the owner. `ChildBases()` preserves their
+original indices. If you saved a pointer to a child that a popup can borrow,
+check `child.Parent() == &w.Base` before placing or drawing it.
 
 `rasm.Base` manages tree links, geometry, layout invalidation, input routing,
 and lifecycle. A setting belongs on `Base` only if it makes sense for every

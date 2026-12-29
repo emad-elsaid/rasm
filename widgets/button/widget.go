@@ -222,10 +222,8 @@ func (b *Button) Placed(rd *rasm.Renderer) {
 		}
 	}
 
-	if b.Text.Parent() == &b.Base {
-		b.Padding = rd.Pad()
-		rasm.Arrange(&b.Text, float32(r.Min.X), float32(r.Min.Y), float32(max(0, r.Dx())), float32(r.Dy()), rd)
-	}
+	b.Padding = rd.Pad()
+	rasm.Arrange(&b.Text, float32(r.Min.X), float32(r.Min.Y), float32(max(0, r.Dx())), float32(r.Dy()), rd)
 }
 
 func (b *Button) click() {

@@ -228,13 +228,12 @@ func (w *Hotkey) Key(e *input.Event) int {
 // Layout reserves six widget units by one.
 func (w *Hotkey) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	width, height = 6*rd.LayoutUnit(), max(rd.LayoutUnit(), rd.LineHeight())
-	for _, caption := range w.ChildBases() {
-		cw, ch := c.Clamp(width, height)
-		pad := rd.LayoutPad()
 
-		rasm.Layout(caption, rd, rasm.Tight(max(0, cw-2*pad), ch))
-		rd.Position(caption, pad, 0)
-	}
+	cw, ch := c.Clamp(width, height)
+	pad := rd.LayoutPad()
+
+	rasm.Layout(&w.caption, rd, rasm.Tight(max(0, cw-2*pad), ch))
+	rd.Position(&w.caption, pad, 0)
 
 	return width, height
 }

@@ -68,13 +68,11 @@ func (*Fireball) Metadata() rasm.Metadata {
 
 // Layout reserves a 320 by 240 pixel preview.
 func (f *Fireball) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
-	for _, message := range f.ChildBases() {
-		w, h := c.Clamp(320, 240)
-		pad := rd.LayoutPad()
+	w, h := c.Clamp(320, 240)
+	pad := rd.LayoutPad()
 
-		rasm.Layout(message, rd, rasm.Tight(max(0, w-2*pad), h))
-		rd.Position(message, pad, 0)
-	}
+	rasm.Layout(&f.message, rd, rasm.Tight(max(0, w-2*pad), h))
+	rd.Position(&f.message, pad, 0)
 
 	return 320, 240
 }

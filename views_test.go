@@ -116,7 +116,7 @@ func TestPopupStack_At(t *testing.T) {
 }
 
 func TestPopupStack_Open(t *testing.T) {
-	for _, action := range []string{"close context", "detach anchor"} {
+	for _, action := range []string{"close context", "detach anchor", "free popup"} {
 		t.Run(action+" during second body lookup", func(t *testing.T) {
 			body := newTestRow()
 			owner := newTestStack(body)
@@ -125,18 +125,22 @@ func TestPopupStack_Open(t *testing.T) {
 
 			defer ctx.Free()
 
-			invalidate := ctx.Free
-			if action == "detach anchor" {
-				invalidate = func() { root.Remove(owner) }
-			}
-
 			popup := newBorrowedPanel()
 			calls := 0
 
 			As[*borrowedPanel](popup).onBorrow = func() {
 				calls++
-				if calls == 2 {
-					invalidate()
+				if calls != 2 {
+					return
+				}
+
+				switch action {
+				case "close context":
+					ctx.Free()
+				case "detach anchor":
+					root.Remove(owner)
+				case "free popup":
+					popup.Free()
 				}
 			}
 

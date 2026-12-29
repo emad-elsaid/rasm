@@ -1527,7 +1527,7 @@ func TestStrip_PageCount(t *testing.T) {
 		require.Empty(t, n.Pages())
 	})
 
-	t.Run("borrowed caption", func(t *testing.T) {
+	t.Run("caption stays with the strip as pages change", func(t *testing.T) {
 		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}, {Title: "B"}}})
 		s := coretest.New(n, 320, 160)
 
@@ -1535,17 +1535,15 @@ func TestStrip_PageCount(t *testing.T) {
 
 		panel := rasm.Init(&popoverpanel.PopoverPanel{Owner: &n.Base, Body: &n.caption.Base})
 		s.Ctx.Popups.Open(panel, n, nil)
-		require.Same(t, panel, n.caption.ParentWidget())
+		require.Zero(t, s.Ctx.Popups.Len())
+		require.Same(t, n, n.caption.ParentWidget())
 		require.Equal(t, 2, n.PageCount())
 		require.Len(t, n.Pages(), 2)
 
 		require.True(t, n.Add(labelNode("C")))
 		s.Frame()
-		require.Same(t, panel, n.caption.ParentWidget())
+		require.Same(t, n, n.caption.ParentWidget())
 		require.Equal(t, 3, n.PageCount())
-
-		s.Ctx.Popups.CloseAll()
-		s.Frame()
 		require.Same(t, &n.caption, n.Child(3))
 		require.False(t, rasm.Init(&column.Column{}).Add(&n.caption))
 	})

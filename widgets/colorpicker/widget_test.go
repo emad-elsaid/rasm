@@ -308,7 +308,7 @@ func TestColorPicker_SetRGB(t *testing.T) {
 
 func TestColorPicker_Layout(t *testing.T) {
 	for i, name := range []string{"area", "strip", "tabs", "hue", "saturation", "value", "alpha", "hex", "dropper"} {
-		t.Run("Borrowed "+name+" keeps popup bounds", func(t *testing.T) {
+		t.Run(name+" keeps its bounds after a popup request", func(t *testing.T) {
 			sw := &swatch.Swatch{Color: colors.Color{1, 0, 0, 1}}
 			s := coretest.New(&column.Column{Content: []rasm.Widget{sw}}, 400, 460)
 
@@ -316,11 +316,18 @@ func TestColorPicker_Layout(t *testing.T) {
 
 			p := openPicker(t, s.Ctx, sw)
 			child := p.ChildBase(i)
+			want := child.LayoutRect
 			panel := &popoverpanel.PopoverPanel{Owner: &p.Base, Body: child}
 			s.Ctx.Popups.Open(panel, p, nil)
-			require.Same(t, panel, child.ParentWidget())
 
-			want := child.LayoutRect
+			if child == &p.AlphaSlider.Base {
+				require.Same(t, panel, child.ParentWidget())
+
+				want = child.LayoutRect
+			} else {
+				require.Same(t, p, child.ParentWidget())
+				require.Equal(t, 1, s.Ctx.Popups.Len())
+			}
 
 			p.Relayout()
 			s.Frame()

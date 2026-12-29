@@ -63,6 +63,11 @@ func Body(popover *Popover) *column.Column {
 	return &popover.body
 }
 
+// PopupBody identifies the only fixed child a panel can borrow.
+func (n *Popover) PopupBody() *rasm.Base {
+	return &n.body.Base
+}
+
 // Metadata marks the button as a popup owner.
 func (*Popover) Metadata() rasm.Metadata {
 	return rasm.Metadata{

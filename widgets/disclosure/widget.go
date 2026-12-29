@@ -91,7 +91,7 @@ func (w *Disclosure) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, heigh
 
 	var tw, th float32
 
-	if w.Title.Parent() == &w.Base && w.Title.Visible() {
+	if w.Title.Visible() {
 		tw, th = rasm.NaturalAtWidth(&w.Title, rd, max(0, c.MaxWidth-u))
 	}
 
@@ -99,7 +99,7 @@ func (w *Disclosure) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, heigh
 
 	width, height = u+2*rd.LayoutPad()+tw, header
 
-	if w.showsBody() {
+	if !w.Collapsed {
 		if c.MinWidth != c.MaxWidth {
 			bw, bh := rasm.NaturalAtWidth(&w.Body, rd, c.MaxWidth)
 
@@ -116,12 +116,10 @@ func (w *Disclosure) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, heigh
 		height += header
 	}
 
-	if w.Title.Parent() == &w.Base {
-		cw, ch := c.Clamp(width, height)
+	cw, ch := c.Clamp(width, height)
 
-		rasm.Layout(&w.Title, rd, rasm.Tight(max(0, cw-u), min(header, ch)))
-		rd.Position(&w.Title, u, 0)
-	}
+	rasm.Layout(&w.Title, rd, rasm.Tight(max(0, cw-u), min(header, ch)))
+	rd.Position(&w.Title, u, 0)
 
 	return width, height
 }
@@ -132,7 +130,7 @@ func (w *Disclosure) Hit(x, y int) *rasm.Base {
 		return &w.Base
 	}
 
-	if !w.showsBody() {
+	if w.Collapsed {
 		return nil
 	}
 
@@ -212,19 +210,15 @@ func (w *Disclosure) DrawTree(rd *rasm.Renderer) {
 	rasm.DrawTree(&w.Title, rd)
 	rd.ClipPop()
 
-	if w.showsBody() {
+	if !w.Collapsed {
 		rasm.DrawTree(&w.Body, rd)
 	}
 }
 
 func (w *Disclosure) headingHeight() int {
-	if w.Title.Parent() == &w.Base && w.Title.Visible() {
+	if w.Title.Visible() {
 		return w.Title.H
 	}
 
 	return rasm.RendererOf(w).Unit()
-}
-
-func (w *Disclosure) showsBody() bool {
-	return !w.Collapsed && w.Body.Parent() == &w.Base
 }

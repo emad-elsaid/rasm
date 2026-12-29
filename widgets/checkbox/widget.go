@@ -88,10 +88,6 @@ func (b *Checkbox) Placed(rd *rasm.Renderer) {
 
 // PlaceLabel positions the label after a checkbox or radio indicator.
 func PlaceLabel(rd *rasm.Renderer, p *rasm.Base, label *text.Text, pad int) {
-	if label.Parent() != p {
-		return
-	}
-
 	_, x := optionRect(rd, rasm.NodeRect(p))
 	width := max(0, p.X+p.W-x-pad)
 

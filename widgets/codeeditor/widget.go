@@ -253,10 +253,6 @@ func (w *CodeEditor) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, 
 func (w *CodeEditor) Placed(rd *rasm.Renderer) {
 	w.Textarea.Placed(rd)
 
-	if w.hint.Parent() != &w.Base {
-		return
-	}
-
 	rasm.Arrange(&w.hint, float32(w.X), float32(w.Y+w.H-rd.Unit()), float32(w.W), float32(rd.Unit()), rd)
 }
 

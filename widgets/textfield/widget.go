@@ -371,13 +371,12 @@ func (w *TextField) CursorAt(x, y int) int {
 // Layout reserves seven widget units by one.
 func (w *TextField) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	width, height = 7*rd.LayoutUnit(), max(rd.LayoutUnit(), rd.LineHeight())
-	for _, caption := range w.ChildBases() {
-		cw, ch := c.Clamp(width, height)
-		left := float32(w.inset(rd))
 
-		rasm.Layout(caption, rd, rasm.Tight(max(0, cw-left), ch))
-		rd.Position(caption, left, 0)
-	}
+	cw, ch := c.Clamp(width, height)
+	left := float32(w.inset(rd))
+
+	rasm.Layout(&w.caption, rd, rasm.Tight(max(0, cw-left), ch))
+	rd.Position(&w.caption, left, 0)
 
 	return width, height
 }

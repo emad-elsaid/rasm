@@ -69,9 +69,10 @@ type overlappingButtons struct {
 type fixedSidebar struct {
 	column.Column
 
-	title inlineButton
-	pair  overlappingButtons
-	inits int
+	title       inlineButton
+	pair        overlappingButtons
+	inits       int
+	onPopupBody func()
 }
 
 type missingInit struct{ column.Column }
@@ -119,6 +120,29 @@ func (d *dot) Draw(rd *rasm.Renderer) {
 }
 
 func TestBase_Children(t *testing.T) {
+	t.Run("a panel mounted during body lookup cannot take the child", func(t *testing.T) {
+		w := &fixedSidebar{}
+		root := &column.Column{Content: []rasm.Widget{w}}
+		s := coretest.New(root, 480, 320)
+
+		defer s.Close()
+
+		panel := &popoverpanel.PopoverPanel{Owner: &w.Base, Body: &w.title.Base}
+		calls := 0
+
+		w.onPopupBody = func() {
+			calls++
+			if calls == 2 {
+				require.True(t, root.Add(panel))
+			}
+		}
+
+		s.Ctx.Popups.Open(panel, w, nil)
+		require.Zero(t, s.Ctx.Popups.Len())
+		require.Same(t, root, panel.ParentWidget())
+		require.Same(t, w, w.title.ParentWidget())
+	})
+
 	for _, kind := range []string{"fixed", "dynamic"} {
 		t.Run("borrowed "+kind, func(t *testing.T) {
 			w := &fixedSidebar{}
@@ -2481,6 +2505,14 @@ func (p *overlappingButtons) Placed(rd *rasm.Renderer) {
 func (s *fixedSidebar) Init() {
 	s.inits++
 	s.InitFor(s)
+}
+
+func (s *fixedSidebar) PopupBody() *rasm.Base {
+	if s.onPopupBody != nil {
+		s.onPopupBody()
+	}
+
+	return &s.title.Base
 }
 
 func (*fixedSidebar) ChildCount() int {

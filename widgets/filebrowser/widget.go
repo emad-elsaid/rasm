@@ -417,7 +417,7 @@ func fbArrangeHeader(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	size := fbBarScale * u
 	square := flex.Item{Basis: size}
 
-	nav := f.controls(&f.BPrev.Base, &f.BNext.Base, &f.BParent.Base, &f.BRefresh.Base)
+	nav := visibleControls(&f.BPrev.Base, &f.BNext.Base, &f.BParent.Base, &f.BRefresh.Base)
 	flex.Arrange(rd, r, flex.Layouter{Align: true, DefaultItem: square}, nav...)
 
 	for _, child := range nav {
@@ -427,7 +427,7 @@ func fbArrangeHeader(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	}
 
 	searchW := min(fbSearchMaxW*u, max(fbSearchMinW*u, w/5))
-	trailing := f.controls(&f.SearchF.Base, &f.BHidden.Base)
+	trailing := visibleControls(&f.SearchF.Base, &f.BHidden.Base)
 	flex.Arrange(
 		rd,
 		r,
@@ -450,7 +450,7 @@ func fbArrangeHeader(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 		rd,
 		r,
 		flex.Layouter{GapUnits: fbSpace, Items: []flex.Item{square, path}},
-		f.controls(&f.BNewDir.Base, &f.Path.Base)...,
+		visibleControls(&f.BNewDir.Base, &f.Path.Base)...,
 	)
 }
 
@@ -471,15 +471,9 @@ func fbArrangeExec(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	filter := flex.Item{MinWidth: minW, MaxWidth: max(minW, w/3)}
 	o := flex.Layouter{GapUnits: fbSpace, Justify: flex.End, Items: []flex.Item{name, filter, buttonItem, buttonItem}}
 
-	if f.Fname.Parent() == &f.Self.Base {
-		f.Fname.SetLayoutVisible(f.Mode != FBModeDirectory)
-	}
-
-	if f.FilterDD.Parent() == &f.Self.Base {
-		f.FilterDD.SetLayoutVisible(len(f.FilterDD.Items) > 0)
-	}
-
-	flex.Arrange(rd, r, o, f.controls(&f.Fname.Base, &f.FilterDD.Base, &f.BCancel.Base, &f.BExec.Base)...)
+	f.Fname.SetLayoutVisible(f.Mode != FBModeDirectory)
+	f.FilterDD.SetLayoutVisible(len(f.FilterDD.Items) > 0)
+	flex.Arrange(rd, r, o, visibleControls(&f.Fname.Base, &f.FilterDD.Base, &f.BCancel.Base, &f.BExec.Base)...)
 }
 
 // Draw paints the region backgrounds outside the file list.
@@ -514,18 +508,14 @@ func (w *Filebrowser) Placed(rd *rasm.Renderer) {
 	}
 
 	f.RSide = rasm.R(r.Xmin, r.Ymin, sideW, r.H())
-	if f.Side.Parent() == &w.Base {
-		fbArrangeShown(rd, &f.Side, sideW > 0, r.Xmin, r.Ymin, sideW, r.H())
-	}
+	fbArrangeShown(rd, &f.Side, sideW > 0, r.Xmin, r.Ymin, sideW, r.H())
 
 	mx, mw := r.Xmin+sideW, r.W()-sideW
 	fbArrangeHeader(rd, f, mx, r.Ymin, mw)
 
 	fbArrangeExec(rd, f, mx, r.Ymax-f.RHeader.H(), mw)
 
-	if f.listing.Parent() == &w.Base {
-		rasm.Arrange(&f.listing, mx, f.RHeader.Ymax, mw, max(0, f.RExec.Ymin-f.RHeader.Ymax), rd)
-	}
+	rasm.Arrange(&f.listing, mx, f.RHeader.Ymax, mw, max(0, f.RExec.Ymin-f.RHeader.Ymax), rd)
 }
 
 // -- the node ----------------------------------------------------------
@@ -913,9 +903,9 @@ func (f *dialog) Submit() {
 	f.fbChoose([]string{p})
 }
 
-func (f *dialog) controls(children ...*rasm.Base) []*rasm.Base {
+func visibleControls(children ...*rasm.Base) []*rasm.Base {
 	for i, child := range children {
-		if child.Parent() != &f.Self.Base || !child.Visible() {
+		if !child.Visible() {
 			children[i] = nil
 		}
 	}

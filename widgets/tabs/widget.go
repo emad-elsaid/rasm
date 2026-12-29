@@ -425,10 +425,6 @@ func drawTabs(rd *rasm.Renderer, n *Tabs, off, th int, rad float32) {
 		rd.RoundBox(float32(left)+x, y, width, float32(th), rad, corners, colors.RGBA(rd.Theme.PanelBack))
 	}
 
-	if n.caption.Parent() != &n.Base {
-		return
-	}
-
 	for i, tab := range tabs {
 		pos, w := left+tab.x, tab.width
 		style := rd.Theme.Tab

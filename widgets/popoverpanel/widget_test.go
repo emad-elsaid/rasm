@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/area"
+	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/codeview"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
@@ -136,27 +137,47 @@ func TestPopoverPanel_BorrowedBody(t *testing.T) {
 	defer browser.Free()
 
 	for name, body := range map[string]*rasm.Base{
-		"area":        rasm.Init(&area.Area{EditorName: "Editor", Body: rasm.Init(&text.Text{String: "Body"})}).ChildBase(0),
+		"badge":       rasm.Init(&badge.Badge{String: "Ready"}).ChildBase(0),
 		"button":      rasm.Init(&button.Button{String: "Go"}).ChildBase(0),
 		"picker":      &picker.Area.Base,
 		"value strip": &picker.Strip.Base,
 		"browser":     browser.ChildBase(0),
 		"file list":   &browser.List().Base,
-		"markdown":    rasm.Init(&markdown.Markdown{Source: "Body"}).ChildBase(0),
-		"preview":     preview.ChildBase(0),
-		"split":       &panes.Divider().Base,
-		"sidetabs":    strip.ChildBase(1),
-		"frame":       packed.ChildBase(0),
-		"nodeeditor":  rasm.Init(&nodeeditor.NodeEditor{Nodes: []*graphnode.GraphNode{node}}).ChildBase(0),
-		"screen":      rasm.Init(&screen.Screen{Areas: []*area.Area{region}}).ChildBase(0),
-		"scroll":      rasm.Init(&scroll.Scroll{Content: rasm.Init(&text.Text{String: "Body"}), Height: 160}).ChildBase(0),
-		"sidebar":     rasm.Init(&sidebar.Sidebar{Content: []rasm.Widget{rasm.Init(&text.Text{String: "Body"})}}).ChildBase(0),
-		"timeline":    tracks.ChildBase(1),
 		"caption":     tracks.ChildBase(0),
-		"panel":       rasm.Init(&panel.Panel{Title: text.Text{String: "Title"}, Content: []rasm.Widget{rasm.Init(&text.Text{String: "Body"})}}).ChildBase(0),
-		"disclosure":  rasm.Init(&disclosure.Disclosure{Title: text.Text{String: "Title"}, Content: []rasm.Widget{rasm.Init(&text.Text{String: "Body"})}}).ChildBase(0),
+		"panel":       rasm.Init(&panel.Panel{Title: text.Text{String: "Title"}}).ChildBase(0),
+		"disclosure":  rasm.Init(&disclosure.Disclosure{Title: text.Text{String: "Title"}}).ChildBase(0),
 		"codeview":    rasm.Init(&codeview.Codeview{Source: "value"}).ChildBase(0),
-		"tooltip":     rasm.Init(&tooltip.Tooltip{Content: rasm.Init(&text.Text{String: "Body"})}).ChildBase(0),
+	} {
+		t.Run("fixed "+name, func(t *testing.T) {
+			owner := body.Parent()
+			s := coretest.New(owner, 480, 320)
+
+			defer s.Close()
+
+			s.Frame()
+
+			original := body.LayoutRect
+			s.Ctx.Popups.Open(&PopoverPanel{Owner: owner, Body: body}, owner, nil)
+			s.Frame()
+			require.Zero(t, s.Ctx.Popups.Len())
+			require.Same(t, owner, body.Parent())
+			require.Equal(t, original, body.LayoutRect)
+		})
+	}
+
+	for name, body := range map[string]*rasm.Base{
+		"area":       rasm.Init(&area.Area{EditorName: "Editor", Body: rasm.Init(&text.Text{String: "Body"})}).ChildBase(0),
+		"markdown":   rasm.Init(&markdown.Markdown{Source: "Body"}).ChildBase(0),
+		"preview":    preview.ChildBase(0),
+		"split":      &panes.Divider().Base,
+		"sidetabs":   strip.ChildBase(1),
+		"frame":      packed.ChildBase(0),
+		"nodeeditor": rasm.Init(&nodeeditor.NodeEditor{Nodes: []*graphnode.GraphNode{node}}).ChildBase(0),
+		"screen":     rasm.Init(&screen.Screen{Areas: []*area.Area{region}}).ChildBase(0),
+		"scroll":     rasm.Init(&scroll.Scroll{Content: rasm.Init(&text.Text{String: "Body"}), Height: 160}).ChildBase(0),
+		"sidebar":    rasm.Init(&sidebar.Sidebar{Content: []rasm.Widget{rasm.Init(&text.Text{String: "Body"})}}).ChildBase(0),
+		"timeline":   tracks.ChildBase(1),
+		"tooltip":    rasm.Init(&tooltip.Tooltip{Content: rasm.Init(&text.Text{String: "Body"})}).ChildBase(0),
 	} {
 		t.Run(name, func(t *testing.T) {
 			owner := body.Parent()

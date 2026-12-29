@@ -121,13 +121,11 @@ func (b *Toggle) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height fl
 		width, height = button.Measure(rd, &b.Label, b.Icon)
 	}
 
-	for _, caption := range b.ChildBases() {
-		cw, ch := c.Clamp(width, height)
-		pad := rd.LayoutPad()
+	cw, ch := c.Clamp(width, height)
+	pad := rd.LayoutPad()
 
-		rasm.Layout(caption, rd, rasm.Tight(max(0, cw-2*pad), ch))
-		rd.Position(caption, pad, 0)
-	}
+	rasm.Layout(&b.Label, rd, rasm.Tight(max(0, cw-2*pad), ch))
+	rd.Position(&b.Label, pad, 0)
 
 	return width, height
 }

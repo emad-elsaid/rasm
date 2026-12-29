@@ -581,6 +581,37 @@ func TestHistory_CaptureChildren(t *testing.T) {
 }
 
 func TestUndoCapture(t *testing.T) {
+	t.Run("a borrowed child keeps its owner's history across dismissal", func(t *testing.T) {
+		owner := &childCaptureFixture{}
+		InitBase(owner, owner.Component())
+
+		field := newPropFixture()
+		owner.Add(field)
+
+		ctx := NewContext(owner)
+		defer ctx.Free()
+
+		popup := newBorrowedPanel()
+		ctx.Popups.Open(popup, owner, nil)
+		require.Same(t, popup, field.Parent())
+
+		var captured []float64
+
+		owner.capture = func() { captured = append(captured, field.Value) }
+
+		inputBegin(ctx)
+		field.SetValue(7)
+		inputEnd(ctx)
+		require.True(t, ctx.History.Undo())
+		require.Equal(t, []float64{0, 7}, captured)
+		require.Zero(t, field.Value)
+
+		ctx.Popups.CloseAll()
+		require.Same(t, owner, field.ParentWidget())
+		require.True(t, ctx.History.Redo())
+		require.InDelta(t, 7, field.Value, 0)
+	})
+
 	t.Run("plain child keeps its own redo value", func(t *testing.T) {
 		root := &childUndoFixture{}
 		InitBase(root, root.Component())
