@@ -80,8 +80,8 @@ func TestPopoverPanel_BorrowedBody(t *testing.T) {
 		s.Ctx.Popups.Open(popup, owner, nil)
 		s.Resize(100, 300)
 		s.Frame()
-		require.Equal(t, 100, popup.Box().W)
-		require.Equal(t, label.Box().H, body.Box().H)
+		require.Equal(t, 100, popup.W)
+		require.Equal(t, label.H, body.H)
 	})
 
 	t.Run("motion cleanup cannot borrow during context shutdown", func(t *testing.T) {
@@ -156,12 +156,12 @@ func TestPopoverPanel_BorrowedBody(t *testing.T) {
 
 			s.Frame()
 
-			original := body.Box().LayoutRect
+			original := body.LayoutRect
 			s.Ctx.Popups.Open(&PopoverPanel{Owner: owner, Body: body}, owner, nil)
 			s.Frame()
 			require.Zero(t, s.Ctx.Popups.Len())
 			require.Same(t, owner, body.Parent())
-			require.Equal(t, original, body.Box().LayoutRect)
+			require.Equal(t, original, body.LayoutRect)
 		})
 	}
 
@@ -188,16 +188,16 @@ func TestPopoverPanel_BorrowedBody(t *testing.T) {
 
 			s.Frame()
 
-			original := body.Box().LayoutRect
+			original := body.LayoutRect
 			popup := rasm.Init(&PopoverPanel{Owner: owner, Body: body})
 
 			popup.Placement().AtX, popup.Placement().AtY = 32, 48
 			s.Ctx.Popups.Open(popup, owner, nil)
 			require.Same(t, &popup.Base, body.Parent())
 
-			bounds := body.Box().LayoutRect
+			bounds := body.LayoutRect
 			require.NotEqual(t, original, bounds)
-			require.False(t, rasm.Hit(owner, body.Box().X+1, body.Box().Y+1).IsWithin(body))
+			require.False(t, rasm.Hit(owner, body.X+1, body.Y+1).IsWithin(body))
 
 			var frame, draws []*rasm.Base
 
@@ -209,7 +209,7 @@ func TestPopoverPanel_BorrowedBody(t *testing.T) {
 
 			owner.Relayout()
 			s.Frame()
-			require.Equal(t, bounds, body.Box().LayoutRect)
+			require.Equal(t, bounds, body.LayoutRect)
 			require.NotEmpty(t, draws)
 
 			frame, draws = draws, nil
@@ -222,7 +222,7 @@ func TestPopoverPanel_BorrowedBody(t *testing.T) {
 			s.Ctx.Popups.CloseAll()
 			s.Frame()
 			require.Same(t, owner, body.Parent())
-			require.Equal(t, original, body.Box().LayoutRect)
+			require.Equal(t, original, body.LayoutRect)
 		})
 	}
 }
@@ -278,12 +278,12 @@ func TestPopoverPanel_Init(t *testing.T) {
 	t.Run("opening invalidates the empty panel measurement", func(t *testing.T) {
 		popup := rasm.Init(&PopoverPanel{Owner: &owner.Base, Body: &body.Base})
 		rd := rasm.RendererOf(owner)
-		_, empty := rasm.Layout(popup, rd, rasm.Loose(0)).Preferred()
+		_, empty := rasm.Natural(popup, rd)
 		stack.Open(popup, owner, nil)
 
 		defer stack.CloseAll()
 
-		_, height := rasm.Layout(popup, rd, rasm.Loose(0)).Preferred()
+		_, height := rasm.Natural(popup, rd)
 		require.Greater(t, height, empty)
 	})
 
@@ -485,13 +485,13 @@ func TestPopoverPanel_Init(t *testing.T) {
 
 		s.Frame()
 
-		want := child.Box().LayoutRect
+		want := child.LayoutRect
 
 		for _, op := range []string{"Move", "AddAt"} {
 			t.Run(op, func(t *testing.T) {
 				stack.Open(rasm.Init(&PopoverPanel{Owner: &source.Base, Body: &child.Base}), source, nil)
 				s.Frame()
-				require.NotEqual(t, want, child.Box().LayoutRect)
+				require.NotEqual(t, want, child.LayoutRect)
 
 				if op == "Move" {
 					require.True(t, source.Move(child, 0))
@@ -501,7 +501,7 @@ func TestPopoverPanel_Init(t *testing.T) {
 
 				require.Zero(t, stack.Len())
 				s.Frame()
-				require.Equal(t, want, child.Box().LayoutRect)
+				require.Equal(t, want, child.LayoutRect)
 			})
 		}
 	})

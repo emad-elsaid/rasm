@@ -68,18 +68,19 @@ func (n *Badge) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height flo
 
 	cw, ch := c.Clamp(width, height)
 
-	rd.Place(rasm.Layout(&n.Text, rd, rasm.Tight(max(0, cw-2*pad), ch)), pad, 0)
+	rasm.Layout(&n.Text, rd, rasm.Tight(max(0, cw-2*pad), ch))
+	rd.Position(&n.Text, pad, 0)
 
 	return width, height
 }
 
 // Draw paints the pill and its centered text, dimming both when disabled.
 func (n *Badge) Draw(rd *rasm.Renderer) {
-	if rd.Bounds.W <= 0 || rd.Bounds.H <= 0 {
+	if n.W <= 0 || n.H <= 0 {
 		return
 	}
 
-	r := rd.Bounds.Pixels()
+	r := rasm.Pixels(n.X, n.Y, n.W, n.H)
 	if !rd.ClipVisible(r) {
 		return
 	}
@@ -94,6 +95,6 @@ func (n *Badge) Draw(rd *rasm.Renderer) {
 		bg[3] *= 0.5
 	}
 
-	rad := float32(rd.Bounds.H) * 0.5
+	rad := float32(n.H) * 0.5
 	rd.RoundBox(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rad, rasm.CnrAll, bg)
 }

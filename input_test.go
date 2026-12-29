@@ -239,7 +239,7 @@ func TestContext_Press(t *testing.T) {
 		ctx, _, w := inputRig(t)
 		pop := newTestStack().BaseWidget()
 
-		pop.geometry().X, pop.geometry().Y, pop.geometry().W, pop.geometry().H = 100, 100, 60, 40
+		pop.X, pop.Y, pop.W, pop.H = 100, 100, 60, 40
 		ctx.Popups.Open(pop, w.Base, nil)
 		require.Equal(t, 1, ctx.Popups.Len())
 
@@ -256,7 +256,7 @@ func TestContext_Press(t *testing.T) {
 		}
 		editor := InitBase(cls)
 
-		editor.geometry().X, editor.geometry().Y, editor.geometry().W, editor.geometry().H = 0, 40, 300, 100
+		editor.X, editor.Y, editor.W, editor.H = 0, 40, 300, 100
 		root.Add(editor)
 
 		require.Equal(t, 1, ctx.ContextMenu(50, 60, 0))
@@ -300,8 +300,8 @@ func TestContext_Motion(t *testing.T) {
 			old.SetEvents(true)
 			next.SetEvents(true)
 
-			old.geometry().W, old.geometry().H = 40, 40
-			next.geometry().X, next.geometry().W, next.geometry().H = 50, 40, 40
+			old.W, old.H = 40, 40
+			next.X, next.W, next.H = 50, 40, 40
 
 			ctx.Motion(10, 10, 0)
 			require.Same(t, old, ctx.Hover)
@@ -361,7 +361,7 @@ func TestContext_Motion(t *testing.T) {
 		root := InitBase(provider)
 
 		root.Meta.Flags = ClsInteractive
-		root.geometry().W, root.geometry().H = 40, 40
+		root.W, root.H = 40, 40
 
 		ctx := NewContext(root)
 
@@ -403,7 +403,7 @@ func TestContext_Motion(t *testing.T) {
 		ctx := NewContext(root)
 
 		ctx.WinW, ctx.WinH = 300, 200
-		root.geometry().X, root.geometry().Y, root.geometry().W, root.geometry().H = 0, 0, 300, 200
+		root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 
 		set := -1
 
@@ -420,7 +420,7 @@ func TestContext_Motion(t *testing.T) {
 		}
 		w := InitBase(cls)
 
-		w.geometry().X, w.geometry().Y, w.geometry().W, w.geometry().H = 10, 10, 50, 30
+		w.X, w.Y, w.W, w.H = 10, 10, 50, 30
 		root.Add(w)
 
 		_ = log
@@ -439,7 +439,7 @@ func TestContext_Key(t *testing.T) {
 		child := InitBase(&closingKey{})
 
 		child.Meta.Flags = ClsInteractive
-		child.geometry().W, child.geometry().H = 40, 40
+		child.W, child.H = 40, 40
 		parent.Add(child)
 
 		ctx.Motion(20, 20, 0)
@@ -574,7 +574,7 @@ func TestContext_DropFiles(t *testing.T) {
 	ctx.Configure(100, 100)
 
 	child.Meta.Flags = ClsInteractive
-	child.geometry().W, child.geometry().H = 40, 40
+	child.W, child.H = 40, 40
 
 	require.False(t, ctx.DropFiles(20, 20, []string{"file"}))
 	require.NotSame(t, ctx, child.Ctx())
@@ -601,7 +601,7 @@ func TestContext_InGesture(t *testing.T) {
 			child := InitBase(probe)
 
 			child.Meta.Flags = ClsInteractive
-			child.geometry().W, child.geometry().H = 90, 90
+			child.W, child.H = 90, 90
 			parent.Add(child)
 
 			if closer == "raw" {
@@ -659,7 +659,7 @@ func TestContext_Wheel(t *testing.T) {
 			}})
 
 			child.Meta.Flags = ClsInteractive
-			child.geometry().W, child.geometry().H = 40, 40
+			child.W, child.H = 40, 40
 			parent.Add(child)
 
 			want := 1
@@ -702,8 +702,8 @@ func TestContext_Wheel(t *testing.T) {
 		t.Cleanup(ctx.Free)
 		ctx.Configure(300, 200)
 
-		parent.geometry().W, parent.geometry().H = 300, 200
-		child.geometry().W, child.geometry().H = 100, 100
+		parent.W, parent.H = 300, 200
+		child.W, child.H = 100, 100
 
 		ctx.Scroll(10, 10, 0.5, -0.25, 0)
 
@@ -731,7 +731,7 @@ func TestContext_Wheel(t *testing.T) {
 		ctx := NewContext(root)
 
 		ctx.WinW, ctx.WinH = 300, 200
-		root.geometry().X, root.geometry().Y, root.geometry().W, root.geometry().H = 0, 0, 300, 200
+		root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 
 		childWheel := 0
 		childHandled := false
@@ -749,7 +749,7 @@ func TestContext_Wheel(t *testing.T) {
 		}
 		w := InitBase(cls)
 
-		w.geometry().X, w.geometry().Y, w.geometry().W, w.geometry().H = 10, 10, 50, 30
+		w.X, w.Y, w.W, w.H = 10, 10, 50, 30
 		root.Add(w)
 
 		ctx.Wheel(20, 20, 2, 0)
@@ -769,7 +769,7 @@ func TestContext_Wheel(t *testing.T) {
 		ctx := NewContext(root)
 		t.Cleanup(ctx.Free)
 
-		root.geometry().W, root.geometry().H = 300, 200
+		root.W, root.H = 300, 200
 
 		viewer := newScrollTestWidget()
 
@@ -784,7 +784,7 @@ func TestContext_Wheel(t *testing.T) {
 			},
 		)
 
-		n.geometry().W, n.geometry().H = 40, 20
+		n.W, n.H = 40, 20
 		root.Add(n)
 		ctx.Configure(300, 200)
 		root.Add(viewer)
@@ -802,7 +802,7 @@ func TestContext_Wheel(t *testing.T) {
 
 		views = 0
 
-		require.Equal(t, 1, ctx.ScrollPx(n.Box().X+5, n.Box().Y+5, 0, float32(2*Unit()), 0))
+		require.Equal(t, 1, ctx.ScrollPx(n.X+5, n.Y+5, 0, float32(2*Unit()), 0))
 		require.Positive(t, views, "a view change inside the handler reaches the host")
 	})
 
@@ -816,7 +816,7 @@ func TestContext_Wheel(t *testing.T) {
 			return 1
 		}})
 
-		view.geometry().X, view.geometry().Y, view.geometry().W, view.geometry().H = 100, 50, 100, 100
+		view.X, view.Y, view.W, view.H = 100, 50, 100, 100
 		root.Add(view)
 
 		ctx.Wheel(150, 100, 1, 0) // no interactive node: the container scrolls
@@ -872,7 +872,7 @@ func TestContext_ContextMenu(t *testing.T) {
 		ctx := NewContext(root)
 
 		ctx.WinW, ctx.WinH = 300, 200
-		root.geometry().X, root.geometry().Y, root.geometry().W, root.geometry().H = 0, 0, 300, 200
+		root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 
 		var click PointerEvent
 
@@ -888,7 +888,7 @@ func TestContext_ContextMenu(t *testing.T) {
 		cls := &menuItemsTestClass{Meta: Metadata{Name: "menu-items", Flags: ClsInteractive}}
 		w := InitBase(cls)
 
-		w.geometry().X, w.geometry().Y, w.geometry().W, w.geometry().H = 10, 10, 50, 30
+		w.X, w.Y, w.W, w.H = 10, 10, 50, 30
 		root.Add(w)
 
 		ctx.ContextMenu(20, 21, input.Shift)
@@ -909,11 +909,11 @@ func TestContext_ContextMenu(t *testing.T) {
 
 		for _, ctx := range []*Context{first, second} {
 			ctx.WinW, ctx.WinH = 100, 100
-			ctx.Root.geometry().X, ctx.Root.geometry().Y, ctx.Root.geometry().W, ctx.Root.geometry().H = 0, 0, 100, 100
+			ctx.Root.X, ctx.Root.Y, ctx.Root.W, ctx.Root.H = 0, 0, 100, 100
 
 			node := InitBase(&menuItemTestClass{Meta: Metadata{Name: "menu-items", Flags: ClsInteractive}})
 
-			node.geometry().X, node.geometry().Y, node.geometry().W, node.geometry().H = 0, 0, 100, 100
+			node.X, node.Y, node.W, node.H = 0, 0, 100, 100
 			As[*stackFixture](ctx.Root).Add(node)
 			ctx.ContextMenu(10, 10, 0)
 		}
@@ -937,7 +937,7 @@ func TestContext_Scroll(t *testing.T) {
 	}
 	owner := InitBase(cls)
 
-	owner.geometry().X, owner.geometry().Y, owner.geometry().W, owner.geometry().H = 10, 10, 50, 30
+	owner.X, owner.Y, owner.W, owner.H = 10, 10, 50, 30
 	root.Add(owner)
 
 	// dx > 0 is right: the wheel step is left (-1), with Shift
@@ -989,7 +989,7 @@ func TestRawEvent(t *testing.T) {
 	ctx := NewContext(root)
 
 	ctx.WinW, ctx.WinH = 200, 150
-	root.geometry().X, root.geometry().Y, root.geometry().W, root.geometry().H = 0, 0, 200, 150
+	root.X, root.Y, root.W, root.H = 0, 0, 200, 150
 	root.SetEvents(true)
 
 	var (
@@ -1039,7 +1039,7 @@ func TestContext_CloseInput(t *testing.T) {
 
 func TestContext_ExtraButton(t *testing.T) {
 	ctx, n := pointerRig(t)
-	x, y := n.Box().X+10, n.Box().Y+10
+	x, y := n.X+10, n.Y+10
 
 	require.Equal(t, 1, ctx.Press(x, y, 0))
 
@@ -1102,7 +1102,7 @@ func TestContext_EndPress(t *testing.T) {
 	InitBase(pop)
 	ctx.Popups.Open(pop, owner.Base, nil)
 
-	pop.geometry().X, pop.geometry().Y, pop.geometry().W, pop.geometry().H = 100, 100, 60, 40
+	pop.X, pop.Y, pop.W, pop.H = 100, 100, 60, 40
 
 	ctx.Motion(110, 110, 0)
 	ctx.Release(110, 110, 0)
@@ -1113,7 +1113,7 @@ func TestContext_EndPress(t *testing.T) {
 
 func TestContext_DispatchPress(t *testing.T) {
 	ctx, n := pointerRig(t)
-	x, y := n.Box().X+10, n.Box().Y+10
+	x, y := n.X+10, n.Y+10
 	ctx.Press(x, y, 0)
 	ctx.Release(x, y, 0)
 	ctx.Press(x, y, 0)
@@ -1130,7 +1130,7 @@ func TestContext_DispatchPress(t *testing.T) {
 
 func TestContext_KeyRelease(t *testing.T) {
 	ctx, n := pointerRig(t)
-	x, y := n.Box().X+5, n.Box().Y+5
+	x, y := n.X+5, n.Y+5
 	ctx.Press(x, y, 0)
 
 	require.Equal(t, 1, ctx.Key("a", "a", input.Shift))
@@ -1172,7 +1172,7 @@ func TestContext_KeyRelease(t *testing.T) {
 
 func TestContext_InWheel(t *testing.T) {
 	ctx, n := pointerRig(t)
-	x, y := n.Box().X+5, n.Box().Y+5
+	x, y := n.X+5, n.Y+5
 	require.Equal(t, 1, ctx.Wheel(x, y, -1, 0))
 
 	wh := n.wheels
@@ -1182,7 +1182,7 @@ func TestContext_InWheel(t *testing.T) {
 
 func TestBase_SetCursor(t *testing.T) {
 	ctx, n := pointerRig(t)
-	ctx.Motion(n.Box().X+5, n.Box().Y+5, 0)
+	ctx.Motion(n.X+5, n.Y+5, 0)
 	require.Same(t, &n.Base, ctx.Hover)
 	n.SetCursor(input.CursorHand)
 	require.Equal(t, input.CursorHand, ctx.Cursor)
@@ -1204,7 +1204,7 @@ func TestContext_TouchRaw(t *testing.T) {
 	ctx.Configure(300, 200)
 	t.Cleanup(ctx.Free)
 
-	n.geometry().W, n.geometry().H = 100, 100
+	n.W, n.H = 100, 100
 
 	require.Equal(t, 1, ctx.Touch(7, input.TouchDown, 20, 20, time.Second, 0))
 	require.Same(t, &n.Base, ctx.Focus)
@@ -1247,7 +1247,7 @@ func newHotChild(name string, x, y, w, h int) *hotWidget {
 		log:  log,
 	})
 
-	n.geometry().X, n.geometry().Y, n.geometry().W, n.geometry().H = x, y, w, h
+	n.X, n.Y, n.W, n.H = x, y, w, h
 
 	return &hotWidget{n, log}
 }
@@ -1261,7 +1261,7 @@ func inputRig(t *testing.T) (*Context, *stackFixture, *hotWidget) {
 	ctx := NewContext(root)
 
 	ctx.WinW, ctx.WinH = 300, 200
-	root.geometry().X, root.geometry().Y, root.geometry().W, root.geometry().H = 0, 0, 300, 200
+	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 
 	w := newHotChild("hot", 10, 10, 50, 30)
 	root.Add(w.Base)
@@ -1437,7 +1437,7 @@ func pointerRig(t *testing.T) (*Context, *pointerProbe) {
 	ctx.Configure(300, 200)
 	t.Cleanup(ctx.Free)
 
-	n.geometry().X, n.geometry().Y, n.geometry().W, n.geometry().H = 5, 5, 100, 100
+	n.X, n.Y, n.W, n.H = 5, 5, 100, 100
 
 	return ctx, n
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
@@ -23,13 +24,13 @@ type Sidetabs struct {
 	rasm.Base
 	tabs.Strip
 
-	Tabs      []SideTab
-	Scroll    int
-	ItemIcons []icons.Icon
-	Groups    []string
-	buttons   []*rasm.Base
-	pending   []*rasm.Base // Page order before layout, with nil slots for new buttons.
-	offset    int
+	Tabs        []SideTab
+	Scroll      int
+	ItemIcons   []icons.Icon
+	Groups      []string
+	buttons     []*rasm.Base
+	pending     []*rasm.Base // Page order before layout, with nil slots for new buttons.
+	buttonItems []flex.Item
 }
 
 // SideTab defines one page; an empty Group starts a new tab group.
@@ -47,7 +48,7 @@ func (n *Sidetabs) Init() {
 	}
 
 	rasm.InitBase(n, n.Component())
-	n.InitFor(&n.Base, func(i int) { sideReveal(n, i) }, n.reorder, n.moveStrip)
+	n.InitFor(&n.Base, func(i int) { sideReveal(n, i) }, n.reorder)
 
 	pages, current := n.Tabs, n.Current
 
@@ -90,6 +91,7 @@ func (n *Sidetabs) Init() {
 	n.Configure(current, func(page *rasm.Base) string { return byPage[page].Title })
 
 	n.pending = nil
+	n.buttonItems = make([]flex.Item, len(attached))
 
 	for i := range attached {
 		n.buttons = append(n.buttons, n.addButton(i))
@@ -122,13 +124,15 @@ func (n *Sidetabs) Detached(child *rasm.Base) {
 		}
 
 		n.buttons = slices.Delete(n.buttons, i, i+1)
+		n.buttonItems = slices.Delete(n.buttonItems, i, i+1)
 	}
 }
 
 // SetScroll sets the vertical strip offset in pixels.
 func (n *Sidetabs) SetScroll(px int) {
-	n.SetStrip(&n.Scroll, px)
+	n.Scroll = px
 	n.Relayout()
+	n.Invalidate()
 }
 
 // SetIcons copies the icons in page order.
@@ -167,7 +171,7 @@ func (*Sidetabs) Metadata() rasm.Metadata {
 }
 
 func sideBarW(n *Sidetabs) int {
-	return scalar.IRound(n.Box().LayoutRect.Xmin+1.4*rasm.RendererOf(n).LayoutUnit()) - n.Box().X
+	return scalar.IRound(n.LayoutRect.Xmin+1.4*rasm.RendererOf(n).LayoutUnit()) - n.X
 }
 
 func sideTabH(n *Sidetabs) int {
@@ -181,15 +185,13 @@ func sideGroupStart(n *Sidetabs, i int) bool {
 }
 
 func sideTabY(n *Sidetabs, i int) int {
-	return n.buttons[i].Box().Y + n.offset
+	return n.buttons[i].LayoutRect.Snap().Min.Y
 }
 
 func sideTotal(n *Sidetabs) int {
 	for _, b := range slices.Backward(n.buttons) {
 		if b.Parent() == &n.Base {
-			return n.offset + scalar.IRound(
-				b.Box().LayoutRect.Ymax-n.Box().LayoutRect.Ymin+rasm.RendererOf(n).LayoutUnit()/2,
-			)
+			return scalar.IRound(b.LayoutRect.Ymax - n.LayoutRect.Ymin + rasm.RendererOf(n).LayoutUnit()/2)
 		}
 	}
 
@@ -197,11 +199,11 @@ func sideTotal(n *Sidetabs) int {
 }
 
 func sideOff(n *Sidetabs) int {
-	return tabs.Offset(n.DisplayOffset(n.Scroll), sideTotal(n), n.Box().H)
+	return tabs.Offset(n.DisplayOffset(n.Scroll), sideTotal(n), n.H)
 }
 
 func sideOverflow(n *Sidetabs) bool {
-	return sideTotal(n) > n.Box().H
+	return sideTotal(n) > n.H
 }
 
 func sideChevronH(n *Sidetabs) int {
@@ -209,30 +211,30 @@ func sideChevronH(n *Sidetabs) int {
 }
 
 func sideReveal(n *Sidetabs, i int) {
-	if n.Box().H <= 0 || !n.activeButton(i) {
+	if n.H <= 0 || !n.activeButton(i) {
 		return
 	}
 
-	p := sideTabY(n, i) - n.Box().Y
+	p := sideTabY(n, i) - n.Y
 	n.SetStrip(
 		&n.Scroll,
-		n.StripReveal(sideOff(n), sideTotal(n), n.Box().H, p, sideTabH(n), sideChevronH(n)),
+		n.StripReveal(sideOff(n), sideTotal(n), n.H, p, sideTabH(n), sideChevronH(n)),
 	)
 }
 
 func sideScrollBy(n *Sidetabs, d int) {
-	n.SetStrip(&n.Scroll, tabs.Offset(sideOff(n)+d, sideTotal(n), n.Box().H))
+	n.SetStrip(&n.Scroll, tabs.Offset(sideOff(n)+d, sideTotal(n), n.H))
 }
 
 func sideChevron(n *Sidetabs, x, y int) int {
-	if x < n.Box().X || x >= n.Box().X+sideBarW(n) {
+	if x < n.X || x >= n.X+sideBarW(n) {
 		return 0
 	}
 
 	total := sideTotal(n)
-	off := tabs.Offset(n.DisplayOffset(n.Scroll), total, n.Box().H)
+	off := tabs.Offset(n.DisplayOffset(n.Scroll), total, n.H)
 
-	return tabs.Chevron(y-n.Box().Y, off, total, n.Box().H, sideChevronH(n))
+	return tabs.Chevron(y-n.Y, off, total, n.H, sideChevronH(n))
 }
 
 func sideMetrics(rd *rasm.Renderer) (size, gap float32) {
@@ -242,46 +244,31 @@ func sideMetrics(rd *rasm.Renderer) (size, gap float32) {
 // Layout combines the current page size with the full grouped strip.
 func (n *Sidetabs) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	size, gap := sideMetrics(rd)
-	page, count, order := n.PageLayout()
 
 	var pw, ph float32
 
-	if page != nil {
-		pw, ph = rasm.Layout(page, rd, rasm.Loose(max(0, limits.MaxWidth-size))).Preferred()
+	if page := n.CurrentPage(); page != nil {
+		pw, ph = rasm.NaturalAtWidth(page, rd, max(0, limits.MaxWidth-size))
 	}
 
-	if count > 0 {
+	if count := n.PageCount(); count > 0 {
 		height = 2*gap + float32(count)*size
-		for i := 1; i < count; i++ {
-			index := i
-			if order != nil {
-				index = order[i]
-			}
-
-			if index >= 0 && index < len(n.Groups) && len(n.Groups[index]) > 0 && n.Groups[index][0] == '1' {
+		for i := range count {
+			if sideGroupStart(n, i) {
 				height += gap
 			}
 		}
 	}
 
-	width, height = size+pw, max(ph, height)
-
-	cw, ch := limits.Clamp(width, height)
-
-	if page != nil {
-		rd.Place(rasm.Layout(page, rd, rasm.Tight(max(0, cw-size), ch)), size, 0)
-	}
-
-	return width, height
+	return size + pw, max(ph, height)
 }
 
 // Placed positions the current page to the right of the icon strip.
 func (n *Sidetabs) Placed(rd *rasm.Renderer) {
 	titles := n.syncButtons()
 
-	r := n.Box().LayoutRect
-	bw, gap := sideMetrics(rd)
-	y := r.Ymin + gap
+	r := n.LayoutRect
+	bw, _ := sideMetrics(rd)
 
 	for i, child := range n.activeButtons {
 		child.SetLayoutVisible(true)
@@ -296,27 +283,24 @@ func (n *Sidetabs) Placed(rd *rasm.Renderer) {
 		if title := titles[i]; b.TooltipText() != title {
 			b.SetTooltip(tooltip.Text(title))
 		}
-
-		if sideGroupStart(n, i) {
-			y += gap
-		}
-
-		rasm.Layout(child, rd, rasm.Tight(bw, bw)).At(rd, r.Xmin, y)
-
-		y += bw
 	}
 
-	n.offset = 0
+	flex.Arrange(rd, rasm.R(r.Xmin, r.Ymin, bw, r.H()), n.stripLayout(rd), n.stripButtons()...)
 
-	n.SyncReveal(&n.Scroll, sideTotal(n), n.Box().H)
-	n.SyncPage()
+	if off := tabs.Offset(n.Scroll, sideTotal(n), n.H); off != n.Scroll {
+		n.SetStrip(&n.Scroll, off)
+	}
 
-	n.moveStrip(sideOff(n))
+	n.SyncReveal()
+
+	n.ArrangePage(rd, rasm.R(r.Xmin+bw, r.Ymin, r.W()-bw, r.H()))
+
+	n.positionButtons(sideOff(n), sideTotal(n), true)
 }
 
 // Hit routes hits to the icon strip or current page.
 func (n *Sidetabs) Hit(x, y int) *rasm.Base {
-	if x < n.Box().X+sideBarW(n) {
+	if x < n.X+sideBarW(n) {
 		if sideChevron(n, x, y) == 0 {
 			for _, b := range n.activeButtons {
 				if hit := rasm.Hit(b, x, y); hit != nil {
@@ -338,7 +322,7 @@ func (n *Sidetabs) Hit(x, y int) *rasm.Base {
 // Press scrolls by a sidebar page when a chevron is pressed.
 func (n *Sidetabs) Press(e *input.Event) int {
 	if hot := sideChevron(n, e.X, e.Y); hot != 0 {
-		n.PageStrip(&n.Scroll, hot, sideTotal(n), n.Box().H, sideChevronH(n))
+		n.PageStrip(&n.Scroll, hot, sideTotal(n), n.H, sideChevronH(n))
 	}
 
 	return 1
@@ -356,13 +340,13 @@ func (n *Sidetabs) PointerMove(e *input.Event) int {
 
 // Wheel scrolls overflowing icons or switches pages with Ctrl.
 func (n *Sidetabs) Wheel(e *input.Event) int {
-	if e.Mods&input.Ctrl == 0 && e.X < n.Box().X+sideBarW(n) && sideOverflow(n) {
+	if e.Mods&input.Ctrl == 0 && e.X < n.X+sideBarW(n) && sideOverflow(n) {
 		sideScrollBy(n, -n.StripWheelStep(e))
 
 		return 1
 	}
 
-	if e.Mods&input.Ctrl != 0 || e.X < n.Box().X+sideBarW(n) {
+	if e.Mods&input.Ctrl != 0 || e.X < n.X+sideBarW(n) {
 		return n.Cycle(e.Delta)
 	}
 
@@ -373,24 +357,25 @@ func (n *Sidetabs) Wheel(e *input.Event) int {
 func (n *Sidetabs) DrawTree(rd *rasm.Renderer) {
 	bw, th := sideBarW(n), sideTabH(n)
 	rad := rasm.WidgetRadius(&rd.Theme.Tab)
-	rd.Fill(float32(rd.Bounds.X), float32(rd.Bounds.Y), float32(bw), float32(rd.Bounds.H), rd.Theme.TabsBg)
+	rd.Fill(float32(n.X), float32(n.Y), float32(bw), float32(n.H), rd.Theme.TabsBg)
 
-	tx, tw := rd.Bounds.X+1, bw-1
+	tx, tw := n.X+1, bw-1
 	total := sideTotal(n)
-	off := n.DisplayOffset(tabs.Offset(n.Scroll, total, rd.Bounds.H))
-	ov := total > rd.Bounds.H
+	off := n.PaintOffset(rd, tabs.Offset(n.Scroll, total, n.H))
+	ov := total > n.H
 
 	if ov {
-		rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, bw, rd.Bounds.H)
+		rd.ClipPush(n.X, n.Y, bw, n.H)
 	}
 
+	n.positionButtons(off, total, false)
 	drawSideBackgrounds(rd, n, tx, tw, rad)
 
 	if n.activeButton(n.Current) {
-		activeY := rd.Tween("active", float32(sideTabY(n, n.Current)-n.Box().Y), rd.Theme.Motion.Selection)
+		activeY := rd.Tween("active", float32(sideTabY(n, n.Current)-n.Y), rd.Theme.Motion.Selection)
 		rd.RoundBox(
 			float32(tx),
-			float32(rd.Bounds.Y-off)+activeY,
+			float32(n.Y-off)+activeY,
 			float32(tw),
 			float32(th-1),
 			rad,
@@ -404,29 +389,18 @@ func (n *Sidetabs) DrawTree(rd *rasm.Renderer) {
 	}
 
 	if ov {
+		n.positionButtons(off, total, true)
 		drawSideChevrons(rd, n, bw)
 		rd.ClipPop()
 	}
 
-	if page, _, _ := n.PageLayout(); page != nil {
+	if page := n.CurrentPage(); page != nil {
 		rasm.DrawTree(page, rd)
 	}
 }
 
-func (n *Sidetabs) moveStrip(offset int) {
-	if n.offset == offset {
-		return
-	}
-
-	for _, b := range n.activeButtons {
-		b.ShiftTree(0, n.offset-offset)
-	}
-
-	n.offset = offset
-}
-
 func (n *Sidetabs) activeButton(i int) bool {
-	return i >= 0 && i < len(n.buttons) && n.buttons[i].Parent() == &n.Base
+	return i >= 0 && i < len(n.buttons) && i < n.PageCount() && n.buttons[i].Parent() == &n.Base
 }
 
 func (n *Sidetabs) activeButtons(yield func(int, *rasm.Base) bool) {
@@ -437,9 +411,36 @@ func (n *Sidetabs) activeButtons(yield func(int, *rasm.Base) bool) {
 	}
 }
 
+// Paint full buttons, then expose only the visible pixels for releases and tooltips.
+func (n *Sidetabs) positionButtons(off, total int, clip bool) {
+	top, bottom := n.Y, n.Y+n.H
+	if off > 0 {
+		top += sideChevronH(n)
+	}
+
+	if off+n.H < total {
+		bottom -= sideChevronH(n)
+	}
+
+	for _, b := range n.activeButtons {
+		bounds := b.LayoutRect.Snap()
+
+		b.Y, b.H = bounds.Min.Y-off, bounds.Dy()
+
+		for _, c := range b.ChildBases() {
+			c.Y = c.LayoutRect.Snap().Min.Y - off
+		}
+
+		if clip {
+			b.Y = max(b.Y, top)
+			b.H = max(0, min(bounds.Max.Y-off, bottom)-b.Y)
+		}
+	}
+}
+
 func drawSideBackgrounds(rd *rasm.Renderer, n *Sidetabs, tx, tw int, rad float32) {
 	for i, b := range n.activeButtons {
-		ty, th := b.Box().Y+rd.Offset().Y, b.Box().H
+		ty, th := b.Y, b.H
 
 		first := i == 0 || sideGroupStart(n, i)
 		last := i == len(n.buttons)-1 || sideGroupStart(n, i+1)
@@ -473,13 +474,13 @@ func drawSideBackgrounds(rd *rasm.Renderer, n *Sidetabs, tx, tw int, rad float32
 }
 
 func drawSideChevrons(rd *rasm.Renderer, n *Sidetabs, bw int) {
-	off, mx, ch := sideOff(n), max(0, sideTotal(n)-rd.Bounds.H), sideChevronH(n)
+	off, mx, ch := sideOff(n), max(0, sideTotal(n)-n.H), sideChevronH(n)
 	if off > 0 {
-		tabs.DrawChevron(rd, rd.Bounds.X+1, rd.Bounds.Y, bw-1, ch, 't', n.Hot == tabs.Prev)
+		tabs.DrawChevron(rd, n.X+1, n.Y, bw-1, ch, 't', n.Hot == tabs.Prev)
 	}
 
 	if off < mx {
-		tabs.DrawChevron(rd, rd.Bounds.X+1, rd.Bounds.Y+rd.Bounds.H-ch, bw-1, ch, 'v', n.Hot == tabs.Next)
+		tabs.DrawChevron(rd, n.X+1, n.Y+n.H-ch, bw-1, ch, 'v', n.Hot == tabs.Next)
 	}
 }
 
@@ -577,6 +578,8 @@ func (n *Sidetabs) syncButtons() []string {
 		}
 
 		buttons[i] = n.addButton(i)
+
+		n.buttonItems = append(n.buttonItems, flex.Item{})
 	}
 
 	n.buttons, n.pending = buttons, nil
@@ -633,4 +636,37 @@ func (n *Sidetabs) placeChild(child *rasm.Base, slot int) bool {
 	}
 
 	return true
+}
+
+func (n *Sidetabs) stripButtons() []*rasm.Base {
+	for _, b := range n.buttons {
+		if b.Parent() != &n.Base {
+			buttons := make([]*rasm.Base, len(n.buttons))
+			for i, child := range n.activeButtons {
+				buttons[i] = child
+			}
+
+			return buttons
+		}
+	}
+
+	return n.buttons
+}
+
+func (n *Sidetabs) stripLayout(rd *rasm.Renderer) flex.Layouter {
+	size, gap := sideMetrics(rd)
+
+	for i := range n.buttonItems {
+		n.buttonItems[i] = flex.Item{Basis: size}
+		if sideGroupStart(n, i) {
+			n.buttonItems[i].Margin.Top = gap
+		}
+	}
+
+	return flex.Layouter{
+		Direction: flex.Column,
+		Spacing:   flex.NoGap,
+		Insets:    flex.Insets{Top: gap, Bottom: gap},
+		Items:     n.buttonItems,
+	}
 }

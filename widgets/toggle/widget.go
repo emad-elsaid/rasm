@@ -69,7 +69,7 @@ func (b *Toggle) SetEmboss(on bool) {
 
 // DrawTree uses the alternate icon when on and dims only the icon when idle.
 func (b *Toggle) DrawTree(rd *rasm.Renderer) {
-	r := rd.Bounds.Pixels()
+	r := rasm.NodeRect(b)
 	st := rasm.StateOf(b)
 	on := b.Value != 0
 
@@ -85,7 +85,7 @@ func (b *Toggle) DrawTree(rd *rasm.Renderer) {
 	}
 
 	if !b.Flat {
-		button.DrawBackground(rd, &w, r, st, rd.Bounds.Corners)
+		button.DrawBackground(rd, &w, r, st, b.Corners)
 	}
 
 	icon := b.Icon
@@ -97,9 +97,9 @@ func (b *Toggle) DrawTree(rd *rasm.Renderer) {
 		r = picture.DrawIcon(rd, r, icon, b.Label.String, w.Text, picture.ChoiceAlpha(icon, st))
 	}
 
-	box := rasm.NodeRect(&b.Label).Add(rd.Offset())
+	box := rasm.NodeRect(&b.Label)
 
-	box.Min.X += r.Min.X - rd.Bounds.X
+	box.Min.X += r.Min.X - b.X
 	b.Label.DrawIn(rd, box, w.Text, rasm.AlignCenter, 0)
 }
 
@@ -124,14 +124,15 @@ func (b *Toggle) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height fl
 	cw, ch := c.Clamp(width, height)
 	pad := rd.LayoutPad()
 
-	rd.Place(rasm.Layout(&b.Label, rd, rasm.Tight(max(0, cw-2*pad), ch)), pad, 0)
+	rasm.Layout(&b.Label, rd, rasm.Tight(max(0, cw-2*pad), ch))
+	rd.Position(&b.Label, pad, 0)
 
 	return width, height
 }
 
 // Placed reserves damage for either icon when the control is squeezed.
 func (b *Toggle) Placed(rd *rasm.Renderer) {
-	b.Meta.Overhang = picture.IconOverhang(rd, b.Box().W, b.Box().H)
+	b.Meta.Overhang = picture.IconOverhang(rd, b.W, b.H)
 }
 
 // SetIconOn selects the active icon, or the zero value to reuse the normal icon.
@@ -153,7 +154,7 @@ func (b *Toggle) drawSwitch(rd *rasm.Renderer, r image.Rectangle, w theme.WCol, 
 	rd.RoundBox(x, y-rad, 1.6*u, 2*rad, rad, rasm.CnrAll, colors.RGBA(w.Inner))
 	rd.R.Circle(x+rad+f*(1.6*u-2*rad), y, rad*.75, 0, colors.RGBA(w.Text))
 
-	box := rasm.NodeRect(&b.Label).Add(rd.Offset())
+	box := rasm.NodeRect(&b.Label)
 
 	box.Min.X += scalar.IRound(1.6 * u)
 	b.Label.DrawIn(rd, box, w.Text, rasm.AlignLeft, 0)

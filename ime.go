@@ -204,18 +204,18 @@ func focusedImeState(ctx *Context) imeCtxState {
 	if c.CandValid {
 		s.X, s.Y = c.CandX, c.CandY
 	} else {
-		s.X, s.Y = f.Box().X, f.Box().Y+f.Box().H+1
+		s.X, s.Y = f.X, f.Y+f.H+1
 	}
 
 	if c.CaretValid {
 		s.CaretX, s.CaretY, s.CaretW, s.CaretH = c.CaretX, c.CaretY, c.CaretW, c.CaretH
 	} else {
-		h := f.Box().H
+		h := f.H
 		if ctx.RD != nil {
 			h = min(h, int(ctx.RD.LineHeight()))
 		}
 
-		s.CaretX, s.CaretY, s.CaretW, s.CaretH = f.Box().X, f.Box().Y, 1, max(1, h)
+		s.CaretX, s.CaretY, s.CaretW, s.CaretH = f.X, f.Y, 1, max(1, h)
 	}
 
 	return next

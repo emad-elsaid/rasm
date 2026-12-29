@@ -71,6 +71,7 @@ type dialog struct {
 	BCancel, BExec                           button.Button
 
 	// region rects, screen space
+	RSide, RHeader, RExec rasm.Rect
 }
 
 const (
@@ -385,55 +386,67 @@ func (w *Filebrowser) Destroy() {
 
 // -- layout and drawing ------------------------------------------------
 
+// fbArrangeShown shows or hides a part from arrange (no relayout request).
+func fbArrangeShown(rd *rasm.Renderer, widget rasm.Widget, on bool, x, y, w, h float32) {
+	c := widget.BaseWidget()
+	if on {
+		c.SetLayoutVisible(true)
+	} else {
+		c.SetLayoutVisible(false)
+	}
+
+	if on {
+		rasm.Arrange(c, x, y, w, h, rd)
+	} else {
+		rasm.Arrange(c, x, y, 0, 0, rd)
+	}
+}
+
 func barContent(rd *rasm.Renderer, r rasm.Rect) rasm.Rect {
 	margin := fbMargin * rd.LayoutUnit()
 
 	return rasm.R(r.Xmin+margin, r.Ymin+margin, r.W()-2*margin, r.H()-2*margin)
 }
 
-func fbLayoutHeader(rd *rasm.Renderer, f *dialog, header rasm.Rect) {
+func fbArrangeHeader(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	u := rd.LayoutUnit()
 
-	r := barContent(rd, header)
+	f.RHeader = rasm.R(x, y, w, (fbBarScale+2*fbMargin)*u)
+
+	r := barContent(rd, f.RHeader)
 	size := fbBarScale * u
 	square := flex.Item{Basis: size}
 
 	nav := visibleControls(&f.BPrev.Base, &f.BNext.Base, &f.BParent.Base, &f.BRefresh.Base)
-	flex.Group(rd, r, flex.Layouter{Align: true, DefaultItem: square}, nav...)
-
-	start := r.Xmin
+	flex.Arrange(rd, r, flex.Layouter{Align: true, DefaultItem: square}, nav...)
 
 	for _, child := range nav {
 		if child != nil {
-			r.Xmin += size
+			r.Xmin = child.LayoutRect.Xmax + fbSpace*u
 		}
 	}
 
-	if r.Xmin > start {
-		r.Xmin += fbSpace * u
-	}
-
-	searchW := min(fbSearchMaxW*u, max(fbSearchMinW*u, header.W()/5))
+	searchW := min(fbSearchMaxW*u, max(fbSearchMinW*u, w/5))
 	trailing := visibleControls(&f.SearchF.Base, &f.BHidden.Base)
-	flex.Group(
+	flex.Arrange(
 		rd,
 		r,
 		flex.Layouter{GapUnits: fbSpace, Justify: flex.End, Items: []flex.Item{{Basis: searchW}, square}},
 		trailing...,
 	)
 
-	if trailing[0] != nil {
-		r.Xmax -= searchW + fbSpace*u
-	}
+	for _, child := range trailing {
+		if child != nil {
+			r.Xmax = child.LayoutRect.Xmin - fbSpace*u
 
-	if trailing[1] != nil {
-		r.Xmax -= size + fbSpace*u
+			break
+		}
 	}
 
 	path := flex.Portion(1)
 
 	path.MinWidth = 2 * u
-	flex.Group(
+	flex.Arrange(
 		rd,
 		r,
 		flex.Layouter{GapUnits: fbSpace, Items: []flex.Item{square, path}},
@@ -441,10 +454,13 @@ func fbLayoutHeader(rd *rasm.Renderer, f *dialog, header rasm.Rect) {
 	)
 }
 
-func fbLayoutExec(rd *rasm.Renderer, f *dialog, footer rasm.Rect) {
+// fbArrangeExec places Cancel before the execution button.
+func fbArrangeExec(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	u := rd.LayoutUnit()
 
-	r := barContent(rd, footer)
+	f.RExec = rasm.R(x, y, w, (fbBarScale+2*fbMargin)*u)
+
+	r := barContent(rd, f.RExec)
 	buttonItem := flex.Item{MinWidth: fbButtonMinW * u}
 
 	name := flex.Portion(1)
@@ -452,71 +468,36 @@ func fbLayoutExec(rd *rasm.Renderer, f *dialog, footer rasm.Rect) {
 	name.MinWidth = 2 * u
 
 	minW := fbFilterMinW * u
-	filter := flex.Item{MinWidth: minW, MaxWidth: max(minW, footer.W()/3)}
+	filter := flex.Item{MinWidth: minW, MaxWidth: max(minW, w/3)}
 	o := flex.Layouter{GapUnits: fbSpace, Justify: flex.End, Items: []flex.Item{name, filter, buttonItem, buttonItem}}
 
-	controls := visibleControls(&f.Fname.Base, &f.FilterDD.Base, &f.BCancel.Base, &f.BExec.Base)
-	if f.Mode == FBModeDirectory {
-		controls[0] = nil
-	} else {
-		controls[0] = &f.Fname.Base
-	}
-
-	if len(f.FilterDD.Items) == 0 {
-		controls[1] = nil
-	} else {
-		controls[1] = &f.FilterDD.Base
-	}
-
-	flex.Group(rd, r, o, controls...)
+	f.Fname.SetLayoutVisible(f.Mode != FBModeDirectory)
+	f.FilterDD.SetLayoutVisible(len(f.FilterDD.Items) > 0)
+	flex.Arrange(rd, r, o, visibleControls(&f.Fname.Base, &f.FilterDD.Base, &f.BCancel.Base, &f.BExec.Base)...)
 }
 
 // Draw paints the region backgrounds outside the file list.
 func (w *Filebrowser) Draw(rd *rasm.Renderer) {
-	side, top, bottom := fbRegions(rd.LayoutUnit(), rd.Bounds.LayoutRect)
+	f := w.state
 	header := colors.Over(rd.Theme.FileHeader, rd.Theme.FileBack)
-	rd.Fill(side.Xmin, side.Ymin, side.W(), side.H(), rd.Theme.RegionBg)
-	rd.Fill(top.Xmin, top.Ymin, top.W(), top.H(), header)
-	rd.Fill(bottom.Xmin, bottom.Ymin, bottom.W(), bottom.H(), header)
+	rd.Fill(f.RSide.Xmin, f.RSide.Ymin, f.RSide.W(), f.RSide.H(), rd.Theme.RegionBg)
+	rd.Fill(f.RHeader.Xmin, f.RHeader.Ymin, f.RHeader.W(), f.RHeader.H(), header)
+	rd.Fill(f.RExec.Xmin, f.RExec.Ymin, f.RExec.W(), f.RExec.H(), header)
 }
 
 // Layout returns the pixel size of a 30 by 18 UI unit browser.
-func (w *Filebrowser) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+func (w *Filebrowser) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	u := rd.LayoutUnit()
 
-	width, height = fbNaturalW*u, fbNaturalH*u
-
-	if c.MinWidth != c.MaxWidth {
-		return width, height
-	}
-
-	f := w.state
-	cw, ch := c.Clamp(width, height)
-	side, top, bottom := fbRegions(u, rasm.R(0, 0, cw, ch))
-
-	if side.W() > 0 {
-		rd.Place(rasm.Layout(&f.Side, rd, rasm.Tight(side.W(), side.H())), 0, 0)
-	} else {
-		rd.Omit(&f.Side)
-	}
-
-	fbLayoutHeader(rd, f, top)
-	fbLayoutExec(rd, f, bottom)
-	rd.Place(rasm.Layout(&f.listing, rd, rasm.Tight(top.W(), max(0, bottom.Ymin-top.Ymax))), top.Xmin, top.Ymax)
-
-	return width, height
+	return fbNaturalW * u, fbNaturalH * u
 }
 
-// Placed updates control visibility for the selected mode and window size.
+// Placed lays out the sidebar, listing and controls to fit the available width.
 func (w *Filebrowser) Placed(rd *rasm.Renderer) {
 	f := w.state
-	side, _, _ := fbRegions(rd.LayoutUnit(), w.Box().LayoutRect)
-	f.Side.SetLayoutVisible(side.W() > 0)
-	f.Fname.SetLayoutVisible(f.Mode != FBModeDirectory)
-	f.FilterDD.SetLayoutVisible(len(f.FilterDD.Items) > 0)
-}
+	u := rd.LayoutUnit()
+	r := w.LayoutRect
 
-func fbRegions(u float32, r rasm.Rect) (side, top, bottom rasm.Rect) {
 	var sideW float32
 
 	switch {
@@ -526,12 +507,15 @@ func fbRegions(u float32, r rasm.Rect) (side, top, bottom rasm.Rect) {
 		sideW = fbSideWNarrow * u
 	}
 
-	side = rasm.R(r.Xmin, r.Ymin, sideW, r.H())
+	f.RSide = rasm.R(r.Xmin, r.Ymin, sideW, r.H())
+	fbArrangeShown(rd, &f.Side, sideW > 0, r.Xmin, r.Ymin, sideW, r.H())
 
 	mx, mw := r.Xmin+sideW, r.W()-sideW
-	h := (fbBarScale + 2*fbMargin) * u
+	fbArrangeHeader(rd, f, mx, r.Ymin, mw)
 
-	return side, rasm.R(mx, r.Ymin, mw, h), rasm.R(mx, r.Ymax-h, mw, h)
+	fbArrangeExec(rd, f, mx, r.Ymax-f.RHeader.H(), mw)
+
+	rasm.Arrange(&f.listing, mx, f.RHeader.Ymax, mw, max(0, f.RExec.Ymin-f.RHeader.Ymax), rd)
 }
 
 // -- the node ----------------------------------------------------------

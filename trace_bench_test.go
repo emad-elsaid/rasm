@@ -53,7 +53,7 @@ func BenchmarkFrame(b *testing.B) {
 		}
 
 		w := rasm.Init(&list.List{Items: items, Rows: 10})
-		benchFrames(b, w, func(ctx *rasm.Context, j int) { ctx.Wheel(w.Box().X+5, w.Box().Y+5, 2*(j%2)-1, 0) })
+		benchFrames(b, w, func(ctx *rasm.Context, j int) { ctx.Wheel(w.X+5, w.Y+5, 2*(j%2)-1, 0) })
 	})
 	b.Run("Typing", func(b *testing.B) {
 		w := rasm.Init(&textarea.Textarea{Text: "Draft"})

@@ -22,7 +22,6 @@ import (
 // Codeview keeps the toolbar and optional line numbers fixed during horizontal scrolling.
 type Codeview struct {
 	rasm.Base
-	metrics
 
 	caption          static.Text
 	copyButton       button.Button
@@ -34,11 +33,8 @@ type Codeview struct {
 	tokenSource   string
 	tokenLanguage string
 	lines         [][]chroma.Token
-	shaped        map[int]string
-}
-
-type metrics struct {
 	widths        [][]float32
+	shaped        map[int]string
 	size          float32
 	mode          text.Mode
 	generation    *text.Generation
@@ -119,42 +115,34 @@ func (w *Codeview) SetSource(source string) {
 }
 
 // Layout reserves a toolbar and up to MaxLines rows.
-func (w *Codeview) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
-	m := w.measureLines(rd)
-	limit := w.MaxLines
+func (w *Codeview) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	w.measureLines(rd)
 
+	limit := w.MaxLines
 	if limit <= 0 {
 		limit = 12
 	}
 
 	rows := max(1, min(limit, len(w.lines)))
 
-	width = max(6*rd.LayoutUnit(), m.width+m.gutter+rd.LayoutPad())
-	height = rd.LayoutUnit() + float32(rows)*rd.LineHeight()
-
-	cw, ch := c.Clamp(width, height)
-	buttonW := min(rasm.Layout(&w.copyButton, rd, rasm.Loose(0)).PreferredWidth, cw)
-	rd.Place(rasm.Layout(&w.copyButton, rd, rasm.Tight(buttonW, min(ch, rd.LayoutUnit()))), cw-buttonW, 0)
-
-	return width, height
+	return max(6*rd.LayoutUnit(), w.width+w.gutter+rd.LayoutPad()), rd.LayoutUnit() + float32(rows)*rd.LineHeight()
 }
 
-// InvalidateContent tokenizes changes to the source or language on redraw.
-func (w *Codeview) InvalidateContent() {
-	w.syncSource()
-}
-
-// Placed refreshes the line index and clamps offsets after resizing.
+// Placed anchors the copy button and clamps offsets after resizing.
 func (w *Codeview) Placed(rd *rasm.Renderer) {
-	w.metrics = w.measureLines(rd)
+	w.measureLines(rd)
+
+	r := w.LayoutRect
+	width := min(rasm.NaturalW(&w.copyButton, rd), max(0, r.W()))
+	rasm.Arrange(&w.copyButton, r.Xmax-width, r.Ymin, width, min(r.H(), rd.LayoutUnit()), rd)
+
 	w.clamp(rd)
 }
 
 // Wheel scrolls vertically, or horizontally with Shift, passing edge events to the parent.
 func (w *Codeview) Wheel(e *input.Event) int {
 	rd := rasm.RendererOf(w)
-
-	w.metrics = w.measureLines(rd)
+	w.measureLines(rd)
 	w.clamp(rd)
 
 	delta := 3 * e.Delta * int(rd.LineHeight())
@@ -185,26 +173,27 @@ func (w *Codeview) Wheel(e *input.Event) int {
 func (w *Codeview) DrawTree(rd *rasm.Renderer) {
 	defer rasm.DrawTree(&w.copyButton, rd)
 
-	rd.Fill(float32(rd.Bounds.X), float32(rd.Bounds.Y), float32(rd.Bounds.W), float32(rd.Bounds.H), rd.Theme.HeaderBg)
+	w.measureLines(rd)
+	rd.Fill(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), rd.Theme.HeaderBg)
 
 	w.caption.Paint(
 		rd,
-		rasm.Pixels(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W-w.copyButton.Box().W, rd.Unit()),
+		rasm.Pixels(w.X, w.Y, w.W-w.copyButton.W, rd.Unit()),
 		w.Language,
 		rd.Theme.Text,
 		rasm.AlignLeft,
 		rd.Pad(),
 	)
 
-	y := rd.Bounds.Y + rd.Unit()
-	if rd.Bounds.H <= rd.Unit() || rd.Bounds.W <= 0 {
+	y := w.Y + rd.Unit()
+	if w.H <= rd.Unit() || w.W <= 0 {
 		return
 	}
 
 	style := styles.Get("dracula")
 	bg := style.Get(chroma.Background).Background
-	rd.Fill(float32(rd.Bounds.X), float32(y), float32(rd.Bounds.W), float32(rd.Bounds.H-rd.Unit()), rgb(bg))
-	rd.ClipPush(rd.Bounds.X, y, rd.Bounds.W, rd.Bounds.H-rd.Unit())
+	rd.Fill(float32(w.X), float32(y), float32(w.W), float32(w.H-rd.Unit()), rgb(bg))
+	rd.ClipPush(w.X, y, w.W, w.H-rd.Unit())
 
 	lh := int(rd.LineHeight())
 	first := max(0, (rd.Clip.Min.Y-y+w.Scroll)/lh)
@@ -214,19 +203,19 @@ func (w *Codeview) DrawTree(rd *rasm.Renderer) {
 		ink := rgb(style.Get(chroma.Comment).Colour)
 
 		for i := first; i < end; i++ {
-			base := rd.TextBaseline(rasm.Pixels(rd.Bounds.X, y+i*lh-w.Scroll, rd.Bounds.W, lh))
+			base := rd.TextBaseline(rasm.Pixels(w.X, y+i*lh-w.Scroll, w.W, lh))
 			s := strconv.Itoa(i + 1)
-			x := rd.Bounds.LayoutRect.Xmin + w.gutter - rd.LayoutPad() - monoWidth(rd, s)
+			x := w.LayoutRect.Xmin + w.gutter - rd.LayoutPad() - monoWidth(rd, s)
 			w.caption.PaintAt(rd, x, base, s, ink, true)
 		}
 	}
 
-	gutter := scalar.IRound(rd.Bounds.LayoutRect.Xmin+w.gutter) - rd.Bounds.X
-	if rd.Bounds.W > gutter {
-		rd.ClipPush(rd.Bounds.X+gutter, y, rd.Bounds.W-gutter, rd.Bounds.H-rd.Unit())
+	gutter := scalar.IRound(w.LayoutRect.Xmin+w.gutter) - w.X
+	if w.W > gutter {
+		rd.ClipPush(w.X+gutter, y, w.W-gutter, w.H-rd.Unit())
 
 		for i := first; i < end; i++ {
-			w.drawLine(rd, style, i, rd.TextBaseline(rasm.Pixels(rd.Bounds.X, y+i*lh-w.Scroll, rd.Bounds.W, lh)))
+			w.drawLine(rd, style, i, rd.TextBaseline(rasm.Pixels(w.X, y+i*lh-w.Scroll, w.W, lh)))
 		}
 
 		rd.ClipPop()
@@ -236,7 +225,7 @@ func (w *Codeview) DrawTree(rd *rasm.Renderer) {
 }
 
 func (w *Codeview) drawLine(rd *rasm.Renderer, style *chroma.Style, i int, base float32) {
-	x := rd.Bounds.LayoutRect.Xmin + w.gutter - float32(w.ScrollX)
+	x := w.LayoutRect.Xmin + w.gutter - float32(w.ScrollX)
 	if run, ok := w.shaped[i]; ok {
 		layout := rd.TextResources().Layout("monospace", int(rd.TextMode()), rd.FontSize(), run)
 		start := 0
@@ -278,12 +267,8 @@ func (w *Codeview) drawLine(rd *rasm.Renderer, style *chroma.Style, i int, base 
 func (w *Codeview) clamp(rd *rasm.Renderer) {
 	height := len(w.lines)*int(rd.LineHeight()) + rd.Unit()
 
-	w.Scroll = scalar.Clamp(w.Scroll, 0, max(0, height-w.Box().H))
-	w.ScrollX = scalar.Clamp(
-		w.ScrollX,
-		0,
-		max(0, scalar.IRound(w.width+w.gutter+rd.LayoutPad()-w.Box().LayoutRect.W())),
-	)
+	w.Scroll = scalar.Clamp(w.Scroll, 0, max(0, height-w.H))
+	w.ScrollX = scalar.Clamp(w.ScrollX, 0, max(0, scalar.IRound(w.width+w.gutter+rd.LayoutPad()-w.LayoutRect.W())))
 }
 
 func (w *Codeview) syncSource() bool {
@@ -327,46 +312,44 @@ func (w *Codeview) syncSource() bool {
 	return true
 }
 
-func (w *Codeview) measureLines(rd *rasm.Renderer) metrics {
-	m := w.metrics
+func (w *Codeview) measureLines(rd *rasm.Renderer) {
+	w.syncSource()
 
-	m.gutter = rd.LayoutPad()
+	w.gutter = rd.LayoutPad()
 	if w.LineNumbers {
-		m.gutter += rd.LayoutPad() + monoWidth(rd, strconv.Itoa(len(w.lines)))
+		w.gutter += rd.LayoutPad() + monoWidth(rd, strconv.Itoa(len(w.lines)))
 	}
 
 	mode, gen := rd.TextMode(), rd.TextResources().TextGeneration()
-	if m.size == rd.FontSize() && m.mode == mode && m.generation == gen {
-		return m
+	if w.size == rd.FontSize() && w.mode == mode && w.generation == gen {
+		return
 	}
 
-	m.mode, m.generation = mode, gen
-	m.size = rd.FontSize()
-	m.width = 0
+	w.mode, w.generation = mode, gen
+	w.size = rd.FontSize()
+	w.width = 0
 
-	m.widths = make([][]float32, len(w.lines))
+	w.widths = make([][]float32, len(w.lines))
 	for i, line := range w.lines {
 		if run, ok := w.shaped[i]; ok {
-			m.width = max(m.width, monoWidth(rd, run))
+			w.width = max(w.width, monoWidth(rd, run))
 
 			continue
 		}
 
 		var width float32
 
-		m.widths[i] = make([]float32, len(line))
+		w.widths[i] = make([]float32, len(line))
 		for j, tok := range line {
 			advance := monoWidth(rd, tok.Value)
 
-			m.widths[i][j] = advance
+			w.widths[i][j] = advance
 
 			width += advance
 		}
 
-		m.width = max(m.width, width)
+		w.width = max(w.width, width)
 	}
-
-	return m
 }
 
 func highlight(language, source string) (tokens []chroma.Token) {

@@ -28,7 +28,7 @@ type Pie struct {
 
 	Context *rasm.Context
 	At      *[2]int
-	labels  [pieMaxItems + 1]text.Text
+	caption text.Text
 	Hot     int
 
 	place      rasm.PopupPlacement
@@ -91,17 +91,28 @@ func (n *Pie) Init() {
 		panic("pie: missing Context")
 	}
 
+	items := n.Items
+	if len(items) > pieMaxItems {
+		// The last slot opens the remaining entries under More.
+		level := make([]rasm.MenuItem, pieMaxItems)
+		copy(level, items[:pieMaxItems-1])
+
+		level[pieMaxItems-1] = rasm.MenuItem{
+			Text: "More", Icon: icons.Plus(), Checked: -1, Enabled: 1,
+			Sub: items[pieMaxItems-1:],
+		}
+		items = level
+	}
+
 	n.Hot = -1
 	rasm.InitBase(n)
 
-	for i := range n.labels {
-		n.labels[i].Meta.SetDecorative()
-	}
-
+	n.caption.Meta.SetDecorative()
 	n.place.Reset()
 
-	n.Items = rasm.MenuSpecCopy(n.Items)
-	n.InvalidateContent()
+	n.Items = rasm.MenuSpecCopy(items)
+
+	pieSetKeyaccels(n)
 
 	if n.At != nil {
 		n.atX, n.atY = n.At[0], n.At[1]
@@ -117,38 +128,15 @@ func (n *Pie) Init() {
 	n.Anim = 0 // items grow out of the center (none with reduced motion)
 }
 
-// InvalidateContent groups overflow items and refreshes keyboard shortcuts.
-func (n *Pie) InvalidateContent() {
-	if len(n.Items) > pieMaxItems {
-		level := make([]rasm.MenuItem, pieMaxItems)
-		copy(level, n.Items[:pieMaxItems-1])
-
-		level[pieMaxItems-1] = rasm.MenuItem{
-			Text: "More", Icon: icons.Plus(), Checked: -1, Enabled: 1,
-			Sub: n.Items[pieMaxItems-1:],
-		}
-		n.Items = level
-	}
-
-	clear(n.accel[:])
-	pieSetKeyaccels(n)
-
-	for i, item := range n.Items {
-		label := &n.labels[i+1]
-
-		label.Underline, label.UnderlineEnd = pieAccelRange(item.Text, n.accel[i])
-	}
-}
-
 // ChildCount reports the number of inline controls.
-func (n *Pie) ChildCount() int {
-	return len(n.labels)
+func (*Pie) ChildCount() int {
+	return 1
 }
 
 // Child returns the inline control at index i.
 func (n *Pie) Child(i int) rasm.Widget {
-	if i >= 0 && i < len(n.labels) {
-		return &n.labels[i]
+	if i == 0 {
+		return &n.caption
 	}
 
 	return nil
@@ -344,7 +332,7 @@ func (n *Pie) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float
 
 // Placed clamps the menu center to leave room for radial items.
 func (n *Pie) Placed(rd *rasm.Renderer) {
-	b := n.Box().LayoutRect
+	b := n.LayoutRect
 	r := pieRadius(rd)
 	uu := rd.LayoutUnit()
 	mx, my := r+6*uu, r+2.5*uu
@@ -577,15 +565,13 @@ func (n *Pie) DrawTree(rd *rasm.Renderer) {
 }
 
 func pieDrawCenter(rd *rasm.Renderer, n *Pie, uu float32) {
-	cx, cy := n.cx+float32(rd.Offset().X), n.cy+float32(rd.Offset().Y)
-
 	var c [4]float32
 
 	// Highlight the pointer's sector inside the ring.
 	rIn, rOut := pieThreshold(n), (12+7)*rasm.RendererOf(n).Scale()
 
 	c = colors.RGBA(rd.Theme.PieMenu.Inner)
-	pieDrawDisk(rd, cx, cy, 0, 2*float32(math.Pi), rIn, rOut, c)
+	pieDrawDisk(rd, n.cx, n.cy, 0, 2*float32(math.Pi), rIn, rOut, c)
 
 	if n.dirValid {
 		mask := 0
@@ -604,25 +590,25 @@ func pieDrawCenter(rd *rasm.Renderer, n *Pie, uu float32) {
 		angle := float32(math.Atan2(float64(n.dir[1]), float64(n.dir[0])))
 
 		c = colors.RGBA(rd.Theme.PieMenu.InnerSel)
-		pieDrawDisk(rd, cx, cy, angle-rng/2, rng, rIn, rOut, c)
+		pieDrawDisk(rd, n.cx, n.cy, angle-rng/2, rng, rIn, rOut, c)
 	}
 
 	c = colors.RGBA(rd.Theme.PieMenu.Outline)
-	rd.R.Ellipse(cx, cy, rIn, rIn, 1, c)
-	rd.R.Ellipse(cx, cy, rOut, rOut, 1, c)
+	rd.R.Ellipse(n.cx, n.cy, rIn, rIn, 1, c)
+	rd.R.Ellipse(n.cx, n.cy, rOut, rOut, 1, c)
 
 	if n.Title != "" {
 		// Leave nine scaled pixels between the title and the selection threshold.
 		tw := text.PlainWidth(rd, n.Title) + 2*float32(rasm.RendererOf(n).Pad())
-		tr := rasm.Pixels(int(cx-tw*0.5), int(cy-(12+9)*rd.Scale()-uu), int(tw), int(uu))
+		tr := rasm.Pixels(int(n.cx-tw*0.5), int(n.cy-(12+9)*rasm.RendererOf(n).Scale()-uu), int(tw), int(uu))
 		menu.DrawBackground(rd, n, tr)
-		n.labels[0].Paint(rd, tr, n.Title, rd.Theme.MenuBack.Text, rasm.AlignCenter, rd.Pad())
+		n.caption.Paint(rd, tr, n.Title, rd.Theme.MenuBack.Text, rasm.AlignCenter, rd.Pad())
 	}
 }
 
 func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
 	for i := range n.Items {
-		r := pieItemRect(rd, n, i).Add(rd.Offset())
+		r := pieItemRect(rd, n, i)
 		it := &n.Items[i]
 		w := rd.Theme.PieMenu
 
@@ -644,7 +630,7 @@ func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
 
 		button.DrawBackground(rd, &w, r, 0, rasm.CnrAll)
 
-		caption := &n.labels[i+1]
+		n.caption.Underline, n.caption.UnderlineEnd = pieAccelRange(it.Text, n.accel[i])
 
 		if !it.Icon.IsZero() && it.Text != "" {
 			is := float32(rasm.RendererOf(n).IconSize())
@@ -667,7 +653,7 @@ func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
 			tr := r
 
 			tr.Min.X = int(x0 + is + 2*rasm.RendererOf(n).Scale())
-			caption.Paint(rd, tr, it.Text, w.Text, rasm.AlignCenter, rd.Pad())
+			n.caption.Paint(rd, tr, it.Text, w.Text, rasm.AlignCenter, rd.Pad())
 		} else {
 			alpha := rasm.AlphaOr(n, 1, 0.5)
 			if it.Enabled == 0 {
@@ -675,7 +661,9 @@ func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
 			}
 
 			r = picture.DrawIcon(rd, r, it.Icon, it.Text, w.Text, alpha)
-			caption.Paint(rd, r, it.Text, w.Text, rasm.AlignCenter, rd.Pad())
+			n.caption.Paint(rd, r, it.Text, w.Text, rasm.AlignCenter, rd.Pad())
 		}
+
+		n.caption.Underline, n.caption.UnderlineEnd = 0, 0
 	}
 }

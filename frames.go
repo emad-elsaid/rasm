@@ -20,11 +20,11 @@ type frameState struct {
 }
 
 func frameLive(n *Base, ctx *Context) bool {
-	return n.Box().W > 0 && n.Box().H > 0 && n.Ctx() == ctx && !ctx.inputOnly(n) && n.AnimationVisible()
+	return n.W > 0 && n.H > 0 && n.Ctx() == ctx && !ctx.inputOnly(n) && n.AnimationVisible()
 }
 
 func framePending(n *Base) bool {
 	c := n.frame
 
-	return c.wantFrame || c.lastW != n.Box().W || c.lastH != n.Box().H
+	return c.wantFrame || c.lastW != n.W || c.lastH != n.H
 }

@@ -100,10 +100,10 @@ func TestSplit_Init(t *testing.T) {
 		s := coretest.New(&w, 412, 100)
 		defer s.Close()
 
-		require.Equal(t, 12, w.Divider().Box().W)
+		require.Equal(t, 12, w.Divider().W)
 		w.SetResizable(false)
 		s.Frame()
-		require.Equal(t, 12, right.Box().X-left.Box().X-left.Box().W)
+		require.Equal(t, 12, right.X-left.X-left.W)
 	})
 
 	for name, tc := range map[string]struct {
@@ -227,7 +227,7 @@ func TestSplit_InitFor(t *testing.T) {
 	require.False(t, ui.ReplacePane(&ui.Left, rasm.Init(&text.Text{String: "Other"})))
 	require.Equal(t, 2, ui.ChildCount())
 	require.Nil(t, ui.Divider())
-	require.Equal(t, 4, ui.Left.Box().X)
+	require.Equal(t, 4, ui.Left.X)
 
 	ui.SetResizable(true)
 	require.True(t, ui.Resizable)
@@ -243,9 +243,9 @@ func TestSplit_InitFor(t *testing.T) {
 	require.Nil(t, ui.Child(3))
 
 	s.Frame()
-	require.Equal(t, s.Ctx.Unit()/2, grip.Box().W)
-	require.Equal(t, 234, ui.Left.Box().W)
-	require.Same(t, &grip.Base, s.Ctx.HitAt(grip.Box().X+1, 25))
+	require.Equal(t, s.Ctx.Unit()/2, grip.W)
+	require.Equal(t, 234, ui.Left.W)
+	require.Same(t, &grip.Base, s.Ctx.HitAt(grip.X+1, 25))
 
 	ui.SetResizable(false)
 	require.Equal(t, 2, ui.ChildCount())
@@ -253,7 +253,7 @@ func TestSplit_InitFor(t *testing.T) {
 	require.Same(t, &ui.Right, ui.Child(1))
 	require.Nil(t, ui.Child(2))
 	s.Frame()
-	require.InDelta(t, s.Ctx.RD.SpaceX(), ui.Right.Box().LayoutRect.Xmin-ui.Left.Box().LayoutRect.Xmax, 0.001)
+	require.InDelta(t, s.Ctx.RD.SpaceX(), ui.Right.LayoutRect.Xmin-ui.Left.LayoutRect.Xmax, 0.001)
 }
 
 func TestSplit_SetResizable(t *testing.T) {
@@ -306,7 +306,7 @@ func TestSplit_SetResizable(t *testing.T) {
 		require.Nil(t, w.Divider())
 		require.Nil(t, s.Ctx.Grab)
 		require.InDelta(t, 0.5, w.Factor(), 1e-6)
-		require.Equal(t, left.Box().W, right.Box().W)
+		require.Equal(t, left.W, right.W)
 	})
 
 	t.Run("A disabled owner can reject a divider before attachment", func(t *testing.T) {
@@ -326,7 +326,7 @@ func TestSplit_SetResizable(t *testing.T) {
 		require.Same(t, first, ui.rejected)
 		require.Nil(t, ui.Divider())
 		require.Equal(t, 2, ui.ChildCount())
-		require.Equal(t, int(s.Ctx.RD.SpaceX()), ui.Right.Box().X-ui.Left.Box().X-ui.Left.Box().W)
+		require.Equal(t, int(s.Ctx.RD.SpaceX()), ui.Right.X-ui.Left.X-ui.Left.W)
 
 		ui.SetEnabled(true)
 		ui.Relayout()
@@ -378,7 +378,7 @@ func TestSplit_SetResizable(t *testing.T) {
 		for _, on := range []bool{false, true, false} {
 			w.SetResizable(on)
 			s.Frame()
-			require.Equal(t, 2*s.Ctx.Unit(), right.Box().X-left.Box().X-left.Box().W)
+			require.Equal(t, 2*s.Ctx.Unit(), right.X-left.X-left.W)
 		}
 	})
 
@@ -507,8 +507,8 @@ func TestSplit_Move(t *testing.T) {
 		require.Same(t, s.Ctx.Popups.At(0), left.Parent())
 		s.Ctx.Popups.CloseAll()
 		s.Frame()
-		require.Equal(t, 300, right.Box().W)
-		require.Equal(t, 100, left.Box().W)
+		require.Equal(t, 300, right.W)
+		require.Equal(t, 100, left.W)
 	})
 
 	t.Run("Move after adding the second pane before layout", func(t *testing.T) {
@@ -522,8 +522,8 @@ func TestSplit_Move(t *testing.T) {
 		require.True(t, w.Add(right))
 		require.True(t, w.Move(right, 0))
 		s.Frame()
-		require.Equal(t, 300, right.Box().W)
-		require.Equal(t, 100, left.Box().W)
+		require.Equal(t, 300, right.W)
+		require.Equal(t, 100, left.W)
 	})
 
 	t.Run("Dynamic panes keep their weights and focus around the divider", func(t *testing.T) {
@@ -544,8 +544,8 @@ func TestSplit_Move(t *testing.T) {
 		require.Same(t, &left.Base, s.Focus())
 		require.Same(t, grip, w.Child(1))
 		require.Same(t, right, w.Child(0))
-		require.Equal(t, 100, left.Box().W)
-		require.Equal(t, right.Box().X+right.Box().W, grip.Box().X)
+		require.Equal(t, 100, left.W)
+		require.Equal(t, right.X+right.W, grip.X)
 
 		require.True(t, w.Move(left, 0))
 		require.Same(t, left, w.Child(0))
@@ -571,7 +571,7 @@ func TestSplit_Detach(t *testing.T) {
 		require.True(t, w.Add(right))
 		s.Frame()
 		require.InDelta(t, 0.75, w.Factor(), 1e-6)
-		require.Equal(t, 300, left.Box().W)
+		require.Equal(t, 300, left.W)
 	})
 
 	for _, action := range []string{"remove", "replace"} {
@@ -589,7 +589,7 @@ func TestSplit_Detach(t *testing.T) {
 			if action == "remove" {
 				w.Remove(right)
 				s.Frame()
-				require.Zero(t, w.Divider().Box().W)
+				require.Zero(t, w.Divider().W)
 			} else {
 				require.False(t, w.ReplacePane(right, w))
 				require.InDelta(t, 0.6, w.Factor(), 1e-6)
@@ -733,7 +733,7 @@ func TestSplit_ReplacePane(t *testing.T) {
 			s.Frame()
 			require.Nil(t, s.Ctx.Grab)
 			require.InDelta(t, 0.5, w.Factor(), 1e-6)
-			require.Equal(t, left.Box().W, next.Box().W)
+			require.Equal(t, left.W, next.W)
 		})
 	}
 
@@ -759,7 +759,7 @@ func TestSplit_ReplacePane(t *testing.T) {
 		require.InDelta(t, 0.75, w.Factor(), 1e-6)
 		require.Equal(t, flex.Portion(3), w.Item(left))
 		require.Equal(t, flex.Portion(1), w.Item(next))
-		require.Equal(t, 100, next.Box().W)
+		require.Equal(t, 100, next.W)
 	})
 
 	t.Run("The standalone owner replaces an unbound pane in its logical slot", func(t *testing.T) {
@@ -808,7 +808,7 @@ func TestSplit_ReplacePane(t *testing.T) {
 		require.Nil(t, left.Parent())
 		require.InDelta(t, 0.3, w.Factor(), 1e-6)
 		s.Frame()
-		require.Equal(t, 120, replacement.Box().W)
+		require.Equal(t, 120, replacement.W)
 
 		require.False(t, w.ReplacePane(replacement, right))
 		require.False(t, w.ReplacePane(w.Divider(), left))
@@ -820,20 +820,7 @@ func TestSplit_ReplacePane(t *testing.T) {
 	})
 }
 
-func TestSplit_Placed(t *testing.T) {
-	t.Run("reselecting restores an independently positioned pane", func(t *testing.T) {
-		left := &text.Text{String: "A"}
-		w := rasm.Init(&Split{Left: left, Right: &text.Text{String: "B"}, Resizable: true})
-		rd := rasm.NewRenderer()
-		layout := rasm.Layout(w, rd, rasm.Tight(400, 100))
-		layout.At(rd, 10, 12)
-
-		before := left.Box()
-		rasm.Layout(left, rd, rasm.Tight(15, 20)).At(rd, 32, 30)
-		layout.At(rd, 10, 12)
-		require.Equal(t, before, left.Box())
-	})
-
+func TestSplit_Layout(t *testing.T) {
 	t.Run("Resizable changes move the next flex child in the same frame", func(t *testing.T) {
 		w := rasm.Init(&Split{Left: rasm.Init(&text.Text{String: "A"}), Right: rasm.Init(&text.Text{String: "B"})})
 		next := rasm.Init(&text.Text{String: "C"})
@@ -841,20 +828,20 @@ func TestSplit_Placed(t *testing.T) {
 
 		defer s.Close()
 
-		x := next.Box().X
+		x := next.X
 
 		w.Resizable = true
 		w.Relayout()
 		s.Frame()
 		require.NotNil(t, w.Divider())
-		require.Equal(t, x+2, next.Box().X)
+		require.Equal(t, x+2, next.X)
 		require.False(t, s.Ctx.LayoutDirty)
 
 		w.Resizable = false
 		w.Relayout()
 		s.Frame()
 		require.Nil(t, w.Divider())
-		require.Equal(t, x, next.Box().X)
+		require.Equal(t, x, next.X)
 		require.False(t, s.Ctx.LayoutDirty)
 	})
 
@@ -885,9 +872,9 @@ func TestSplit_Placed(t *testing.T) {
 		defer s.Close()
 
 		frame := s.Frame()
-		x := (left.Box().X + left.Box().W + right.Box().X) / 2
+		x := (left.X + left.W + right.X) / 2
 
-		for _, y := range []int{w.Box().Y - 2, w.Box().Y + w.Box().H + 2} {
+		for _, y := range []int{w.Y - 2, w.Y + w.H + 2} {
 			require.Equal(t, coretest.Pixel(frame, x+4, y), coretest.Pixel(frame, x, y))
 		}
 	})
@@ -925,7 +912,7 @@ func TestSplit_Resize(t *testing.T) {
 
 		defer s.Close()
 
-		x := float32(left.Box().X + left.Box().W + 2)
+		x := float32(left.X + left.W + 2)
 		s.Touch(1, input.TouchDown, x, 150, 0)
 		s.Touch(1, input.TouchMove, x, 100, 0)
 		s.Touch(1, input.TouchMove, x, 50, 0)
@@ -939,14 +926,14 @@ func TestSplit_Resize(t *testing.T) {
 
 		defer s.Close()
 
-		x := (left.Box().X + left.Box().W + right.Box().X) / 2
-		start := left.Box().W
+		x := (left.X + left.W + right.X) / 2
+		start := left.W
 
 		s.Press(x, 40, 0)
 		s.Motion(x-6, 40, 0)
 		s.Release(x-6, 40, 0)
 		s.Frame()
-		require.Equal(t, start-6, left.Box().W)
+		require.Equal(t, start-6, left.W)
 	})
 	t.Run("Touch scroll outside divider", func(t *testing.T) {
 		left, right := rasm.Init(&text.Text{String: "A"}), rasm.Init(&text.Text{String: "B"})
@@ -1044,7 +1031,7 @@ func TestSplit_SetSplit(t *testing.T) {
 
 		w.Remove(b)
 		s.Frame()
-		require.Equal(t, 400, a.Box().W)
+		require.Equal(t, 400, a.W)
 		w.Add(b)
 		w.SetItem(a, flex.Portion(3))
 		w.SetItem(b, flex.Portion(1))
@@ -1083,7 +1070,7 @@ func TestSplit_SetSplit(t *testing.T) {
 
 			w.SetSplit(0.3)
 			s.Frame()
-			require.Zero(t, w.Divider().Box().W)
+			require.Zero(t, w.Divider().W)
 			require.InDelta(t, 0.3, w.Factor(), 1e-6)
 
 			if side == "left" {
@@ -1093,8 +1080,8 @@ func TestSplit_SetSplit(t *testing.T) {
 			}
 
 			s.Frame()
-			require.Equal(t, 10, w.Divider().Box().W)
-			require.Equal(t, 117, a.Box().W)
+			require.Equal(t, 10, w.Divider().W)
+			require.Equal(t, 117, a.W)
 			require.InDelta(t, 0.3, w.Item(a).Grow, 1e-6)
 			require.InDelta(t, 0.7, w.Item(b).Grow, 1e-6)
 			require.InDelta(t, 0.3, w.Factor(), 1e-6)
@@ -1110,17 +1097,17 @@ func TestSplit_SetSplit(t *testing.T) {
 		w.SetSplit(0)
 
 		rd := rasm.NewRenderer()
-		_, h := rasm.Layout(w, rd, rasm.Loose(0)).Preferred()
+		_, h := rasm.Natural(w, rd)
 		require.InDelta(t, 20, h, 0)
-		rasm.Layout(w, rd, rasm.Tight(100, 20)).At(rd, 0, 0)
-		require.Equal(t, rasm.CnrAll, b.Box().Corners)
+		rasm.Arrange(w, 0, 0, 100, 20, rd)
+		require.Equal(t, rasm.CnrAll, b.Corners)
 		w.SetAlign(false)
 		w.SetSpacing(12)
 		w.SetSplit(1)
 		w.SetSplit(0.5)
 
-		rasm.Layout(w, rd, rasm.Tight(100, 20)).At(rd, 0, 0)
-		require.Equal(t, 44, a.Box().W)
+		rasm.Arrange(w, 0, 0, 100, 20, rd)
+		require.Equal(t, 44, a.W)
 	})
 	t.Run("Endpoints collapse the opposite pane", func(t *testing.T) {
 		left, right := rasm.Init(&text.Text{String: "left"}), rasm.Init(&text.Text{String: "right"})
@@ -1129,17 +1116,17 @@ func TestSplit_SetSplit(t *testing.T) {
 
 		for _, f := range []float32{0, 1, 0.5} {
 			w.SetSplit(f)
-			rasm.Layout(w, rd, rasm.Tight(300, 40)).At(rd, 0.25, 0)
+			rasm.Arrange(w, 0.25, 0, 300, 40, rd)
 
 			usable := float32(300)
 			if f == 0.5 {
 				usable -= rd.SpaceX()
 			}
 
-			require.InDelta(t, f*usable, left.Box().LayoutRect.W(), 0.001)
-			require.InDelta(t, (1-f)*usable, right.Box().LayoutRect.W(), 0.001)
-			require.InDelta(t, 0.25, left.Box().LayoutRect.Xmin, 0.001)
-			require.InDelta(t, 300.25, right.Box().LayoutRect.Xmax, 0.001)
+			require.InDelta(t, f*usable, left.LayoutRect.W(), 0.001)
+			require.InDelta(t, (1-f)*usable, right.LayoutRect.W(), 0.001)
+			require.InDelta(t, 0.25, left.LayoutRect.Xmin, 0.001)
+			require.InDelta(t, 300.25, right.LayoutRect.Xmax, 0.001)
 		}
 	})
 

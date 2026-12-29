@@ -156,7 +156,6 @@ func (w *Richtext) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, he
 
 // Placed clears the selection when the document loses focus.
 func (w *Richtext) Placed(rd *rasm.Renderer) {
-	w.page = *w.wrap(rd, w.Box().LayoutRect.W())
 	w.discardBlurred()
 }
 
@@ -167,8 +166,8 @@ func (w *Richtext) HeightForWidth(rd *rasm.Renderer, width float32) float32 {
 
 // Draw paints visible lines with aligned baselines and selection under the glyphs.
 func (w *Richtext) Draw(rd *rasm.Renderer) {
-	p := w.wrap(rd, rd.Bounds.LayoutRect.W())
-	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H)
+	p := w.wrap(rd, w.LayoutRect.W())
+	rd.ClipPush(w.X, w.Y, w.W, w.H)
 
 	defer rd.ClipPop()
 
@@ -177,8 +176,8 @@ func (w *Richtext) Draw(rd *rasm.Renderer) {
 		start, end = -1, -1
 	}
 
-	for _, row := range p.lines[p.lineAt(rd.Clip.Min.Y-rd.Bounds.Y):] {
-		y := rd.Bounds.LayoutRect.Ymin + row.top
+	for _, row := range p.lines[p.lineAt(rd.Clip.Min.Y-w.Y):] {
+		y := w.LayoutRect.Ymin + row.top
 		if y >= float32(rd.Clip.Max.Y) {
 			break
 		}
@@ -189,7 +188,7 @@ func (w *Richtext) Draw(rd *rasm.Renderer) {
 
 		if row.end >= start && row.end < end && w.text[row.end] == '\n' {
 			rd.R.FillRect(
-				float32(rd.Bounds.X)+row.width,
+				float32(w.X)+row.width,
 				y,
 				p.size*.4,
 				row.height,
@@ -246,7 +245,7 @@ func (w *Richtext) Drag(e *input.Event) int {
 	j := nearest(blocks, e.X, e.Y)
 	local := *e
 
-	local.Lx, local.Ly = e.X-blocks[j].Box().X, e.Y-blocks[j].Box().Y
+	local.Lx, local.Ly = e.X-blocks[j].X, e.Y-blocks[j].Y
 
 	pos, _ := blocks[j].hit(&local)
 	extend(blocks, j, pos)
@@ -317,7 +316,7 @@ func (w *Richtext) Key(e *input.Event) int {
 
 func (w *Richtext) drawPart(rd *rasm.Renderer, row line, f fragment, start, end int) {
 	run := w.Runs[f.run]
-	x, y := float32(rd.Bounds.X)+f.x, rd.Bounds.LayoutRect.Ymin+row.top
+	x, y := float32(w.X)+f.x, w.LayoutRect.Ymin+row.top
 	h := row.height
 	base := y + h*.5 + row.size*.36
 	color := colors.RGBA(rd.Theme.Text)
@@ -362,7 +361,7 @@ func (w *Richtext) drawPart(rd *rasm.Renderer, row line, f fragment, start, end 
 
 func (w *Richtext) hit(e *input.Event) (offset, runIndex int) {
 	rd := rasm.RendererOf(w)
-	p := w.wrap(rd, w.Box().LayoutRect.W())
+	p := w.wrap(rd, w.LayoutRect.W())
 
 	if e.Ly < 0 {
 		return 0, -1
@@ -422,7 +421,7 @@ func (w *Richtext) wrap(rd *rasm.Renderer, limit float32) *layout {
 		return p
 	}
 
-	p = &layout{limit: limit, size: size, family: family, mode: mode, generation: gen}
+	*p = layout{limit: limit, size: size, family: family, mode: mode, generation: gen}
 	if w.uniformText(p) {
 		p.shared = true
 		p.paragraphs(rd, w.Runs[0], w.text)
@@ -872,8 +871,8 @@ func nearest(blocks []*Richtext, x, y int) int {
 	best, distance := 0, 0
 
 	for i, b := range blocks {
-		dx := x - scalar.Clamp(x, b.Box().X, b.Box().X+b.Box().W)
-		dy := y - scalar.Clamp(y, b.Box().Y, b.Box().Y+b.Box().H)
+		dx := x - scalar.Clamp(x, b.X, b.X+b.W)
+		dy := y - scalar.Clamp(y, b.Y, b.Y+b.H)
 		d := dx*dx + dy*dy
 
 		if i == 0 || d < distance {

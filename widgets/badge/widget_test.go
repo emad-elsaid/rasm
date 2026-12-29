@@ -25,21 +25,16 @@ func TestBadge_SetBackgroundColor(t *testing.T) {
 
 	rd := rasm.NewRenderer()
 
-	layoutRD := rasm.RendererOf(b)
-	rasm.Layout(b, layoutRD, rasm.Tight(40, 20)).At(layoutRD, 0, 0)
+	b.W, b.H = 40, 20
 
-	r := coretest.Frame(rd, b.Box().W, b.Box().H)
+	r := coretest.Frame(rd, b.W, b.H)
 	before := coretest.Pixel(r, 20, 10)
 
 	b.SetBackgroundColor(&color.NRGBA{})
-
-	rd.Bounds = b.Box()
 	b.Draw(rd)
 	require.Equal(t, before, coretest.Pixel(r, 20, 10))
 
 	b.SetBackgroundColor(nil)
-
-	rd.Bounds = b.Box()
 	b.Draw(rd)
 	require.Equal(t, rgb(rd.Theme.Progress.Item), coretest.Pixel(r, 20, 10))
 }
@@ -49,14 +44,14 @@ func TestBadge_Layout(t *testing.T) {
 	rd := rasm.NewRenderer()
 	coretest.Frame(rd, 200, 80)
 	b.SetTextAlign(rasm.AlignRight)
-	rasm.Layout(b, rd, rasm.Loose(120))
+	rasm.NaturalAtWidth(b, rd, 120)
 	require.Equal(t, rasm.AlignRight, b.Align)
 	require.Zero(t, b.Padding)
 
-	rasm.Layout(b, rd, rasm.Tight(120, 32)).At(rd, 10, 5)
+	rasm.Arrange(b, 10, 5, 120, 32, rd)
 
 	pad := rd.LayoutPad()
-	require.Equal(t, rasm.R(10+pad, 5, 120-2*pad, 32), b.Text.Box().LayoutRect)
+	require.Equal(t, rasm.R(10+pad, 5, 120-2*pad, 32), b.Text.LayoutRect)
 	require.Equal(t, rasm.AlignRight, b.Align)
 }
 
@@ -83,11 +78,11 @@ func TestBadge_Draw(t *testing.T) {
 		r := gpu.NewRaster(160, 60)
 		_, drawErr := ctx.Render(r, 160, 60, true)
 		require.NoError(t, drawErr)
-		require.Positive(t, b.Box().W)
-		require.Positive(t, b.Box().H)
+		require.Positive(t, b.W)
+		require.Positive(t, b.H)
 
 		bg := coretest.Pixel(r, 159, 59)
-		got := coretest.Pixel(r, b.Box().X+b.Box().H/4, b.Box().Y+b.Box().H/2)
+		got := coretest.Pixel(r, b.X+b.H/4, b.Y+b.H/2)
 		require.Equal(t, rgb(accent), got, "the badge uses the requested color")
 		require.NotEqual(t, bg, got, "the badge covered the region background")
 
@@ -135,7 +130,7 @@ func TestBadge_Draw(t *testing.T) {
 				red = max(red, px>>16&0xff)
 			}
 
-			return coretest.Pixel(r, b.Box().X+b.Box().H/4, b.Box().Y+b.Box().H/2), coretest.Pixel(r, 159, 59), red
+			return coretest.Pixel(r, b.X+b.H/4, b.Y+b.H/2), coretest.Pixel(r, 159, 59), red
 		}
 
 		enabled, _, red := render(false)

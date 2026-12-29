@@ -245,9 +245,9 @@ func TestInitBase(t *testing.T) {
 		require.True(t, n.Enabled())
 		require.True(t, n.Visible())
 
-		require.True(t, n.geometry().arrange)
+		require.True(t, n.arrange)
 
-		require.Equal(t, CnrAll, n.Box().Corners)
+		require.Equal(t, CnrAll, n.Corners)
 	})
 
 	t.Run("AcceptHook", func(t *testing.T) {
@@ -305,16 +305,16 @@ func TestContext_MeasureReset(t *testing.T) {
 	a.Layout()
 	b.Layout()
 
-	first, second := a.Root.geometry().layoutGen, b.Root.geometry().layoutGen
+	first, second := a.Root.layoutGen, b.Root.layoutGen
 
 	a.MeasureReset()
 	require.True(t, a.LayoutDirty)
 	require.False(t, b.LayoutDirty)
 	a.Layout()
-	Layout(b.Root, b.RD, Loose(0))
+	Natural(b.Root, b.RD)
 
-	require.NotSame(t, first, a.Root.geometry().layoutGen)
-	require.Same(t, second, b.Root.geometry().layoutGen)
+	require.NotSame(t, first, a.Root.layoutGen)
+	require.Same(t, second, b.Root.layoutGen)
 }
 
 func TestBase_Relayout(t *testing.T) {

@@ -351,7 +351,7 @@ func canvasDamage(rd *rasm.Renderer, n *Canvas, ci *cItem) {
 	}
 
 	ctx := n.Ctx()
-	if ctx == nil || n.Box().W <= 0 || n.Box().H <= 0 {
+	if ctx == nil || n.W <= 0 || n.H <= 0 {
 		canvasDamageAll(n)
 
 		return
@@ -364,12 +364,12 @@ func canvasDamage(rd *rasm.Renderer, n *Canvas, ci *cItem) {
 		return
 	}
 
-	ox := float32(n.Box().X - n.ScrollX)
-	oy := float32(n.Box().Y - n.Scroll)
-	x0 := max(n.Box().X, int(scalar.FloorF(ox+b[0])))
-	y0 := max(n.Box().Y, int(scalar.FloorF(oy+b[1])))
-	x1 := min(n.Box().X+n.Box().W, int(math.Ceil(float64(ox+b[2]))))
-	y1 := min(n.Box().Y+n.Box().H, int(math.Ceil(float64(oy+b[3]))))
+	ox := float32(n.X - n.ScrollX)
+	oy := float32(n.Y - n.Scroll)
+	x0 := max(n.X, int(scalar.FloorF(ox+b[0])))
+	y0 := max(n.Y, int(scalar.FloorF(oy+b[1])))
+	x1 := min(n.X+n.W, int(math.Ceil(float64(ox+b[2]))))
+	y1 := min(n.Y+n.H, int(math.Ceil(float64(oy+b[3]))))
 
 	if x1 <= x0 || y1 <= y0 {
 		return
@@ -379,7 +379,7 @@ func canvasDamage(rd *rasm.Renderer, n *Canvas, ci *cItem) {
 
 	d.damagedPx += int64(x1-x0) * int64(y1-y0)
 
-	if d.damagedPx*2 > int64(n.Box().W)*int64(n.Box().H) {
+	if d.damagedPx*2 > int64(n.W)*int64(n.H) {
 		canvasDamageAll(n)
 
 		return
@@ -578,20 +578,20 @@ func (n *Canvas) Count() int {
 }
 
 // Layout requests a ten-by-five unit drawing area.
-func (n *Canvas) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
-	width, height = 10*rd.LayoutUnit(), 5*rd.LayoutUnit()
+func (n *Canvas) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	return 10 * rd.LayoutUnit(), 5 * rd.LayoutUnit()
+}
 
-	cw, ch := limits.Clamp(width, height)
-
+// Placed positions managed children at scrolled canvas coordinates.
+func (n *Canvas) Placed(rd *rasm.Renderer) {
+	r := n.LayoutRect
 	for _, c := range n.ChildBases() {
 		if c == &n.caption.Base {
 			continue
 		}
 
-		n.layout.Place(rd, c, -float32(n.ScrollX), -float32(n.Scroll), cw, ch)
+		n.layout.Place(rd, c, r.Xmin-float32(n.ScrollX), r.Ymin-float32(n.Scroll), r.W(), r.H())
 	}
-
-	return width, height
 }
 
 func drawPolyline(r *gpu.Raster, pts []float32, npts int, ox, oy float32, c [4]float32,
@@ -845,13 +845,7 @@ func outsideCanvasClip(rd *rasm.Renderer, ci *cItem, ox, oy float32, clip image.
 func (n *Canvas) Draw(rd *rasm.Renderer) {
 	if n.BackgroundColor.A > 0 {
 		rd.Background = n.BackgroundColor
-		rd.Fill(
-			float32(rd.Bounds.X),
-			float32(rd.Bounds.Y),
-			float32(rd.Bounds.W),
-			float32(rd.Bounds.H),
-			n.BackgroundColor,
-		)
+		rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), n.BackgroundColor)
 	}
 
 	d := &n.data
@@ -859,14 +853,14 @@ func (n *Canvas) Draw(rd *rasm.Renderer) {
 	d.damagedPx = 0
 	d.allDamaged = false
 
-	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H)
+	rd.ClipPush(n.X, n.Y, n.W, n.H)
 
-	ox := float32(rd.Bounds.X - n.ScrollX)
-	oy := float32(rd.Bounds.Y - n.Scroll)
+	ox := float32(n.X - n.ScrollX)
+	oy := float32(n.Y - n.Scroll)
 
 	clip := rd.Clip
 	region := clip.Dx() * clip.Dy()
-	small := region*4 < rd.Bounds.W*rd.Bounds.H // a damage rectangle, not the canvas
+	small := region*4 < n.W*n.H // a damage rectangle, not the canvas
 
 	for i := range d.items {
 		ci := &d.items[i]
@@ -901,8 +895,8 @@ func (n *Canvas) Hit(x, y int) *rasm.Base {
 		return &n.Base
 	}
 
-	px := float32(x - (n.Box().X - n.ScrollX))
-	py := float32(y - (n.Box().Y - n.Scroll))
+	px := float32(x - (n.X - n.ScrollX))
+	py := float32(y - (n.Y - n.Scroll))
 	rd := rasm.RendererOf(n)
 
 	for i := len(d.items) - 1; i >= 0; i-- {

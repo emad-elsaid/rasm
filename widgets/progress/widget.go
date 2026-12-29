@@ -73,14 +73,15 @@ func (w *Progress) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height 
 	cw, ch := c.Clamp(width, height)
 	pad := rd.LayoutPad()
 
-	rd.Place(rasm.Layout(&w.Text, rd, rasm.Tight(max(0, cw-2*pad), ch)), pad, 0)
+	rasm.Layout(&w.Text, rd, rasm.Tight(max(0, cw-2*pad), ch))
+	rd.Position(&w.Text, pad, 0)
 
 	return width, height
 }
 
 // Draw fills the bar according to Factor and centers any text over it.
 func (w *Progress) Draw(rd *rasm.Renderer) {
-	r := rd.Bounds.Pixels()
+	r := rasm.NodeRect(w)
 	st := 0
 
 	if !w.Enabled() {
@@ -88,7 +89,7 @@ func (w *Progress) Draw(rd *rasm.Renderer) {
 	}
 
 	col := rd.WidgetState(&rd.Theme.Progress, st)
-	DrawBar(rd, &col, r, rd.Bounds.Corners, float32(w.Factor))
+	DrawBar(rd, &col, r, w.Corners, float32(w.Factor))
 
 	rd.Foreground, rd.Background = rd.Theme.Progress.Text, col.Inner
 }

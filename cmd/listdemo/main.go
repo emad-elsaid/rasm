@@ -63,7 +63,7 @@ func run(timeout time.Duration, dump string) int {
 	// hover the fifth list row, then draw again
 	top := viewTop()
 	hoverRow := 4
-	ctx.Motion(listView.Box().X+120, listView.Box().Y+top+hoverRow*20+10, 0)
+	ctx.Motion(listView.X+120, listView.Y+top+hoverRow*20+10, 0)
 
 	if err := win.RenderNow(); err != nil {
 		log.Print(err)
@@ -100,21 +100,9 @@ func run(timeout time.Duration, dump string) int {
 
 func printViews(win rasm.HostWindow, treeWidget *tree.Tree, listWidget *list.List, grid *gridview.Gridview) {
 	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", demoutil.Handle(win), W, H, win.Frames())
-	fmt.Printf(
-		"tree=%d,%d,%d,%d list=%d,%d,%d,%d grid=%d,%d,%d,%d\n",
-		treeWidget.Box().X,
-		treeWidget.Box().Y,
-		treeWidget.Box().W,
-		treeWidget.Box().H,
-		listWidget.Box().X,
-		listWidget.Box().Y,
-		listWidget.Box().W,
-		listWidget.Box().H,
-		grid.Box().X,
-		grid.Box().Y,
-		grid.Box().W,
-		grid.Box().H,
-	)
+	fmt.Printf("tree=%d,%d,%d,%d list=%d,%d,%d,%d grid=%d,%d,%d,%d\n",
+		treeWidget.X, treeWidget.Y, treeWidget.W, treeWidget.H, listWidget.X, listWidget.Y, listWidget.W, listWidget.H,
+		grid.X, grid.Y, grid.W, grid.H)
 	fmt.Printf("tree rows=%d hot=%d list rows=%d value=%d hot=%d grid cols=%d value=%d\n",
 		treeWidget.RowCount(), treeWidget.Hot, len(listWidget.Items), int(listWidget.ScalarValue()),
 		listWidget.Hot, gridCols(grid), int(grid.Value))
@@ -202,8 +190,8 @@ func populateTree(treeWidget *tree.Tree) {
 func checkList(r *gpu.Raster, listWidget *list.List, top int) bool {
 	theme := listWidget.Ctx().ThemeSnapshot()
 	// 1. the selected list row (index 2) fills with the selection color
-	selY := listWidget.Box().Y + top + 2*20 + 10
-	selX := listWidget.Box().X + listWidget.Box().W - 40
+	selY := listWidget.Y + top + 2*20 + 10
+	selX := listWidget.X + listWidget.W - 40
 	selPx := demoutil.Px(r, selX, selY)
 	selPass := demoutil.Near(selPx, theme.ListItem.InnerSel, 1)
 	fmt.Printf("check %-18s (%3d,%3d) got=#%06x want=#%02x%02x%02x pass=%v\n",
@@ -211,8 +199,8 @@ func checkList(r *gpu.Raster, listWidget *list.List, top int) bool {
 		theme.ListItem.InnerSel.R, theme.ListItem.InnerSel.G, theme.ListItem.InnerSel.B, selPass)
 
 	// 2. the hovered list row (4) differs from the plain row below it
-	hotPx := demoutil.Px(r, selX, listWidget.Box().Y+top+4*20+10)
-	coldPx := demoutil.Px(r, selX, listWidget.Box().Y+top+5*20+10)
+	hotPx := demoutil.Px(r, selX, listWidget.Y+top+4*20+10)
+	coldPx := demoutil.Px(r, selX, listWidget.Y+top+5*20+10)
 	hotPass := hotPx != coldPx
 	fmt.Printf("check %-18s hot=#%06x cold=#%06x pass=%v\n",
 		"list hover", hotPx&0xFFFFFF, coldPx&0xFFFFFF, hotPass)
@@ -222,10 +210,10 @@ func checkList(r *gpu.Raster, listWidget *list.List, top int) bool {
 
 func checkChevron(r *gpu.Raster, treeWidget *tree.Tree, top int) (passed bool, centerY, indent int) {
 	ind := treeWidget.Indent()
-	triX := treeWidget.Box().X + 3 + ind + ind/2
-	triY := treeWidget.Box().Y + top + 2*20 + 10
+	triX := treeWidget.X + 3 + ind + ind/2
+	triY := treeWidget.Y + top + 2*20 + 10
 	leafX := triX
-	leafY := treeWidget.Box().Y + top + 1*20 + 10
+	leafY := treeWidget.Y + top + 1*20 + 10
 
 	triPx := demoutil.Px(r, triX, triY+2)
 	leafPx := demoutil.Px(r, leafX, leafY)
@@ -263,7 +251,7 @@ func checkTreeText(r *gpu.Raster, treeWidget *tree.Tree, triY, ind int) bool {
 	bright := 0
 
 	for y := triY - 6; y < triY+6; y++ {
-		for x := treeWidget.Box().X + 3 + 2*ind; x < treeWidget.Box().X+treeWidget.Box().W-20; x++ {
+		for x := treeWidget.X + 3 + 2*ind; x < treeWidget.X+treeWidget.W-20; x++ {
 			pr, pg, pb := demoutil.RGB(demoutil.Px(r, x, y))
 			if pr > 200 && pg > 200 && pb > 200 {
 				bright++
@@ -286,7 +274,7 @@ func viewTop() int {
 
 func gridCols(n *gridview.Gridview) int {
 	p := rasm.Pad()
-	cols := max((n.Box().W-p)/(4*rasm.Unit()+p), 1)
+	cols := max((n.W-p)/(4*rasm.Unit()+p), 1)
 
 	return cols
 }
@@ -294,10 +282,10 @@ func gridCols(n *gridview.Gridview) int {
 // gridTile is the grid view's tile rect for an item.
 func gridTile(n *gridview.Gridview, i int) image.Rectangle {
 	tile, p, cols := 4*rasm.Unit(), rasm.Pad(), gridCols(n)
-	gap := float32(n.Box().W-cols*tile) / float32(cols+1)
+	gap := float32(n.W-cols*tile) / float32(cols+1)
 	rowIndex, col := i/cols, i%cols
 
 	return rasm.Pixels(
-		int(float32(n.Box().X)+gap+float32(col)*(float32(tile)+gap)+0.5),
-		n.Box().Y+p+(rowIndex-n.Scroll)*(tile+p), tile, tile)
+		int(float32(n.X)+gap+float32(col)*(float32(tile)+gap)+0.5),
+		n.Y+p+(rowIndex-n.Scroll)*(tile+p), tile, tile)
 }

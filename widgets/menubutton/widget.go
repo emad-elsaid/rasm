@@ -118,7 +118,8 @@ func (n *Menubutton) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, heigh
 		left += float32(image.LabelInset(rd))
 	}
 
-	rd.Place(rasm.Layout(&n.Text, rd, rasm.Tight(max(0, cw-left-pad), ch)), left, 0)
+	rasm.Layout(&n.Text, rd, rasm.Tight(max(0, cw-left-pad), ch))
+	rd.Position(&n.Text, left, 0)
 
 	return width, height
 }
@@ -127,13 +128,13 @@ func (n *Menubutton) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, heigh
 func (n *Menubutton) Placed(rd *rasm.Renderer) {
 	n.Meta.Overhang = 0
 	if !n.Icon.IsZero() {
-		n.Meta.Overhang = image.IconOverhang(rd, n.Box().W, n.Box().H)
+		n.Meta.Overhang = image.IconOverhang(rd, n.W, n.H)
 	}
 }
 
 // Draw highlights the label while hovered or open.
 func (n *Menubutton) Draw(rd *rasm.Renderer) {
-	r := rd.Bounds.Pixels()
+	r := rasm.Pixels(n.X, n.Y, n.W, n.H)
 	open := menu.OwnsPopup(&n.Base)
 	st := 0
 

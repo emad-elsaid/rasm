@@ -18,5 +18,5 @@ func (lift DragOverlay) hit(x, y int) *Base {
 		}
 	}
 
-	return Hit(lift.Node, x-lift.X+lift.Node.Box().X, y-lift.Y+lift.Node.Box().Y)
+	return Hit(lift.Node, x-lift.X+lift.Node.X, y-lift.Y+lift.Node.Y)
 }

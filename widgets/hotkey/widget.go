@@ -232,14 +232,15 @@ func (w *Hotkey) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height fl
 	cw, ch := c.Clamp(width, height)
 	pad := rd.LayoutPad()
 
-	rd.Place(rasm.Layout(&w.caption, rd, rasm.Tight(max(0, cw-2*pad), ch)), pad, 0)
+	rasm.Layout(&w.caption, rd, rasm.Tight(max(0, cw-2*pad), ch))
+	rd.Position(&w.caption, pad, 0)
 
 	return width, height
 }
 
 // DrawTree displays the shortcut or the capture prompt.
 func (w *Hotkey) DrawTree(rd *rasm.Renderer) {
-	r := rd.Bounds.Pixels()
+	r := rasm.NodeRect(w)
 	capturing := w.capturing
 	st := rasm.StateOf(w)
 
@@ -248,7 +249,7 @@ func (w *Hotkey) DrawTree(rd *rasm.Renderer) {
 	}
 
 	colors := rd.WidgetState(&rd.Theme.Regular, st)
-	button.DrawBackground(rd, &colors, r, st, rd.Bounds.Corners)
+	button.DrawBackground(rd, &colors, r, st, w.Corners)
 
 	v := "None"
 
@@ -265,7 +266,7 @@ func (w *Hotkey) DrawTree(rd *rasm.Renderer) {
 		v = w.Label + ": " + v
 	}
 
-	w.caption.Paint(rd, rasm.NodeRect(&w.caption).Add(rd.Offset()), v, colors.Text, w.caption.Align, 0)
+	w.caption.Paint(rd, rasm.NodeRect(&w.caption), v, colors.Text, w.caption.Align, 0)
 }
 
 // Metadata identifies a key capture field with IME disabled.

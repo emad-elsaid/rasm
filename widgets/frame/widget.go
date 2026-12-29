@@ -146,7 +146,7 @@ func (l *Layout) Destroy() {
 }
 
 func (p *panelPaint) valid(w *Frame, rd *rasm.Renderer) bool {
-	if p == nil || p.revision != w.PaintRevision() || p.rect != rd.Bounds.LayoutRect || p.epoch != rd.LayoutEpoch() {
+	if p == nil || p.revision != w.PaintRevision() || p.rect != w.LayoutRect || p.epoch != rd.LayoutEpoch() {
 		return false
 	}
 
@@ -429,7 +429,7 @@ func doPack(rd *rasm.Renderer, n *Frame, x0, y0, w, h float32) {
 
 		x := fx + float32(g.Padx[0]) + AnchorOffset(g.Anchor, aw-ww, rasm.AnchorW, rasm.AnchorE)
 		y := fy + float32(g.Pady[0]) + AnchorOffset(g.Anchor, ah-hh, rasm.AnchorN, rasm.AnchorS)
-		rd.Place(rasm.Layout(c, rd, rasm.Tight(ww, hh)), x, y)
+		rasm.Arrange(c, x, y, ww, hh, rd)
 	}
 }
 
@@ -643,12 +643,18 @@ func doGrid(rd *rasm.Renderer, n *Frame, x0, y0, w, h float32) {
 			hh = ch
 		}
 
-		rd.Place(
-			rasm.Layout(c, rd, rasm.Tight(ww, hh)),
-			cx+AnchorOffset(st, cw-ww, rasm.AnchorW, rasm.AnchorE),
-			cy+AnchorOffset(st, ch-hh, rasm.AnchorN, rasm.AnchorS),
-		)
+		rasm.Arrange(c, cx+AnchorOffset(st, cw-ww, rasm.AnchorW, rasm.AnchorE),
+			cy+AnchorOffset(st, ch-hh, rasm.AnchorN, rasm.AnchorS), ww, hh, rd)
 	}
+}
+
+// IndependentSize reports whether a child's size can change without affecting the frame request.
+func (w *Frame) IndependentSize(child *rasm.Base) bool {
+	if w.Widget() != w || child == &w.Text.Base {
+		return false
+	}
+
+	return w.NoPropagate || w.layout.items[child].Manager == GeomPlace
 }
 
 // Layout accounts for the header, padding, and propagated child sizes.
@@ -673,17 +679,10 @@ func (w *Frame) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height flo
 		width = max(width, w.Width(rd, w.TextValue())+2*rd.LayoutUnit())
 	}
 
-	width, height = width+l+r, height+t+b
-
-	if c.MinWidth == c.MaxWidth {
-		cw, ch := c.Clamp(width, height)
-		w.layoutChildren(rd, l, t, max(0, cw-l-r), max(0, ch-t-b))
-	}
-
-	return width, height
+	return width + l + r, height + t + b
 }
 
-// Placed manages the optional paint cache for a mounted frame.
+// Placed applies each child's geometry manager inside the frame insets.
 func (w *Frame) Placed(rd *rasm.Renderer) {
 	if !w.CachePaint || w.Widget() != w {
 		w.paint = nil
@@ -691,46 +690,59 @@ func (w *Frame) Placed(rd *rasm.Renderer) {
 		w.paint = &panelPaint{}
 	}
 
-	rasm.AllowScrollTranslation(w)
+	l, t, r, b := frameInsets(rd, w)
+	bounds := w.LayoutRect
+	x0, y0 := bounds.Xmin+l, bounds.Ymin+t
+	width := max(0, bounds.W()-l-r)
+	height := max(0, bounds.H()-t-b)
+
+	if w.layout.managed[GeomPack] != 0 {
+		doPack(rd, w, x0, y0, width, height)
+	}
+
+	if w.layout.managed[GeomGrid] != 0 {
+		doGrid(rd, w, x0, y0, width, height)
+	}
+
+	translate := t == 0
+
+	for _, c := range w.ChildBases() {
+		if c == &w.Text.Base {
+			continue
+		}
+
+		g := w.layout.items[c]
+
+		translate = translate && g.Manager == GeomPlace && g.Anchor == 0 && g.Rely == 0
+		translate = translate && g.Y == 0 && g.Height == 0 && g.Relheight == 1
+
+		if g.Manager == GeomPlace || g.Manager == GeomNone {
+			w.layout.Place(rd, c, x0, y0, width, height)
+		}
+	}
+
+	if translate {
+		rasm.AllowScrollTranslation(w)
+	}
 }
 
 // Draw paints the frame background and optional header.
 func (w *Frame) Draw(rd *rasm.Renderer) {
-	hh := scalar.IRound(rd.Bounds.LayoutRect.Ymin+frameHeaderH(rd, w)) - rd.Bounds.Y
+	hh := scalar.IRound(w.LayoutRect.Ymin+frameHeaderH(rd, w)) - w.Y
 	if hh != 0 {
 		rd.Background = rd.Theme.PanelBack
 
 		rad := rd.ThemeSnapshot().PanelRoundness * 0.5 * float32(rd.Unit())
-		rd.RoundBox(
-			float32(rd.Bounds.X),
-			float32(rd.Bounds.Y),
-			float32(rd.Bounds.W),
-			float32(rd.Bounds.H),
-			rad,
-			rasm.CnrAll,
-			colors.RGBA(rd.Theme.PanelBack),
-		)
-		rd.RoundBox(
-			float32(rd.Bounds.X),
-			float32(rd.Bounds.Y),
-			float32(rd.Bounds.W),
-			float32(hh),
-			rad,
-			rasm.CnrTL|rasm.CnrTR,
-			colors.RGBA(rd.Theme.PanelHeader),
-		)
+		rd.RoundBox(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), rad, rasm.CnrAll,
+			colors.RGBA(rd.Theme.PanelBack))
+		rd.RoundBox(float32(w.X), float32(w.Y), float32(w.W), float32(hh), rad, rasm.CnrTL|rasm.CnrTR,
+			colors.RGBA(rd.Theme.PanelHeader))
 
-		tr := rasm.Pixels(rd.Bounds.X+int(0.4*float32(rd.Unit())), rd.Bounds.Y, rd.Bounds.W, hh)
+		tr := rasm.Pixels(w.X+int(0.4*float32(rd.Unit())), w.Y, w.W, hh)
 		w.Paint(rd, tr, w.TextValue(), rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 	} else if w.BackgroundColor.A > 0 {
 		rd.Background = w.BackgroundColor
-		rd.Fill(
-			float32(rd.Bounds.X),
-			float32(rd.Bounds.Y),
-			float32(rd.Bounds.W),
-			float32(rd.Bounds.H),
-			w.BackgroundColor,
-		)
+		rd.Fill(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), w.BackgroundColor)
 	}
 }
 
@@ -783,28 +795,6 @@ func (w *Frame) SetNoPropagate(on bool) {
 	w.UpdateStyle(&w.NoPropagate, on, true)
 }
 
-func (w *Frame) layoutChildren(rd *rasm.Renderer, x0, y0, width, height float32) {
-	if w.layout.managed[GeomPack] != 0 {
-		doPack(rd, w, x0, y0, width, height)
-	}
-
-	if w.layout.managed[GeomGrid] != 0 {
-		doGrid(rd, w, x0, y0, width, height)
-	}
-
-	for _, c := range w.ChildBases() {
-		if c == &w.Text.Base {
-			continue
-		}
-
-		g := w.layout.items[c]
-
-		if g.Manager == GeomPlace || g.Manager == GeomNone {
-			w.layout.Place(rd, c, x0, y0, width, height)
-		}
-	}
-}
-
 func (p *panelPaint) reset() {
 	if p != nil {
 		*p = panelPaint{}
@@ -815,7 +805,7 @@ func (p *panelPaint) draw(w *Frame, rd *rasm.Renderer) {
 	if !p.valid(w, rd) {
 		*p = panelPaint{
 			foreground: rd.Foreground, background: rd.Background,
-			revision: w.PaintRevision(), rect: rd.Bounds.LayoutRect, epoch: rd.LayoutEpoch(), theme: rd.ThemeSnapshot(),
+			revision: w.PaintRevision(), rect: w.LayoutRect, epoch: rd.LayoutEpoch(), theme: rd.ThemeSnapshot(),
 			scale: rd.Scale(), fontScale: rd.TextScale,
 			shadow: rd.Shadow, direction: rd.TextDirection, textShadow: rd.TextShadow(),
 		}
@@ -833,7 +823,8 @@ func (l *Layout) Managed(c *rasm.Base, manager int) bool {
 func (l *Layout) Place(rd *rasm.Renderer, c *rasm.Base, x0, y0, pw, ph float32) {
 	g := l.items[c]
 	if g.Manager == GeomNone || !c.Visible() {
-		rd.Omit(c)
+		c.LayoutRect = rasm.Rect{}
+		c.X, c.Y, c.W, c.H = 0, 0, 0, 0
 
 		return
 	}
@@ -859,7 +850,7 @@ func (l *Layout) Place(rd *rasm.Renderer, c *rasm.Base, x0, y0, pw, ph float32) 
 
 	x -= AnchorOffset(a, ww, rasm.AnchorW, rasm.AnchorE)
 	y -= AnchorOffset(a, hh, rasm.AnchorN, rasm.AnchorS)
-	rd.Place(rasm.Layout(c, rd, rasm.Tight(ww, hh)), x0+x, y0+y)
+	rasm.Arrange(c, x0+x, y0+y, ww, hh, rd)
 }
 
 // DrawManaged paints a container and clips its managed children.
@@ -891,7 +882,7 @@ func (l *Layout) drawContainer(rd *rasm.Renderer) bool {
 		return false
 	}
 
-	r := rasm.Pixels(rd.Bounds.X-3, rd.Bounds.Y-3, rd.Bounds.W+6, rd.Bounds.H+6)
+	r := rasm.Pixels(n.X-3, n.Y-3, n.W+6, n.H+6)
 	if !rd.ClipVisible(r) {
 		return false
 	}
@@ -900,7 +891,7 @@ func (l *Layout) drawContainer(rd *rasm.Renderer) bool {
 		c.Draw(rd)
 	}
 
-	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H+2) // Clip children to the container.
+	rd.ClipPush(n.X, n.Y, n.W, n.H+2) // Clip children to the container.
 
 	return true
 }
@@ -912,11 +903,11 @@ func (l *Layout) count(manager, delta int) {
 }
 
 func (g Item) requestWidth(rd *rasm.Renderer, c *rasm.Base) float32 {
-	return rasm.Layout(c, rd, rasm.Loose(0)).PreferredWidth + 2*float32(g.Ipadx)
+	return rasm.NaturalW(c, rd) + 2*float32(g.Ipadx)
 }
 
 func (g Item) heightAt(rd *rasm.Renderer, c *rasm.Base, width float32) float32 {
-	_, height := rasm.Layout(c, rd, rasm.Loose(width)).Preferred()
+	_, height := rasm.NaturalAtWidth(c, rd, width)
 
 	return height + 2*float32(g.Ipady)
 }

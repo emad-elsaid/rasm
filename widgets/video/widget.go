@@ -212,7 +212,7 @@ func (v *Video) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height flo
 
 // Draw paints only the current frame or poster inside the widget bounds.
 func (v *Video) Draw(rd *rasm.Renderer) {
-	box := [4]float32{float32(rd.Bounds.X), float32(rd.Bounds.Y), float32(rd.Bounds.W), float32(rd.Bounds.H)}
+	box := [4]float32{float32(v.X), float32(v.Y), float32(v.W), float32(v.H)}
 	rd.DrawNodeImageFit(&v.ImageData, v.ImageFit, 0, box, rasm.AlphaOr(v, 1, 0.5))
 }
 

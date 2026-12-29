@@ -72,8 +72,7 @@ func previewPage() rasm.Widget {
 			r.Min.X += rd.Pad()
 
 			r.Max.X -= rd.Pad()
-			rasm.Layout(preview, rd, rasm.Tight(float32(r.Dx()), float32(r.Dy()))).
-				At(rd, float32(r.Min.X), float32(r.Min.Y))
+			rasm.Arrange(preview, float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rd)
 			rasm.DrawTree(preview, rd)
 		},
 	})

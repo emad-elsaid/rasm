@@ -2003,7 +2003,7 @@ func (d *demo) contextMenu() rasm.Widget {
 			return
 		}
 
-		x, y = ctxBox.Box().X+x, ctxBox.Box().Y+y
+		x, y = ctxBox.X+x, ctxBox.Y+y
 
 		popup := menu.Menu{Title: "Context", Items: []menu.Item{
 			{Text: "Cut", Shortcut: "Ctrl X", OnClick: func() { d.flashf("context → Cut") }},

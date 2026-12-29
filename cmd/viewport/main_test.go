@@ -23,7 +23,7 @@ func TestNewDemo(t *testing.T) {
 			first := render(800, 600)
 
 			require.NotNil(t, v.scene)
-			require.Greater(t, v.view.Box().H, 480)
+			require.Greater(t, v.view.H, 480)
 			require.Greater(t, first[300*800+400]>>16&255, uint32(60))
 			a.Ctx.Press(400, 300, 0)
 			a.Ctx.Motion(490, 330, 0)
@@ -42,7 +42,7 @@ func TestNewDemo(t *testing.T) {
 
 			click := func(n int) {
 				b := a.Ctx.Root.Child(0).BaseWidget().Child(n).BaseWidget()
-				x, y := b.Box().X+b.Box().W/2, b.Box().Y+b.Box().H/2
+				x, y := b.X+b.W/2, b.Y+b.H/2
 				a.Ctx.Press(x, y, 0)
 				a.Ctx.Release(x, y, 0)
 				render(640, 480)
@@ -135,7 +135,7 @@ func TestNewDemo(t *testing.T) {
 			draw(48, true)
 			require.Equal(t, 1, failures)
 
-			h := view.Box().H
+			h := view.H
 
 			require.Equal(t, [][2]int{{64, h}, {64, h}, {64, h}, {64, h}, {64, h}, {64, h}, {48, h}}, sizes)
 			view.Destroy()

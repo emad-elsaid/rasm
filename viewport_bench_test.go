@@ -43,7 +43,7 @@ func BenchmarkContext_ScrollViewport(b *testing.B) {
 				arranged += row.arranges
 			}
 
-			require.Equal(b, -10*(b.N%2), root.Box().Y)
+			require.Equal(b, -10*(b.N%2), root.Y)
 			b.ReportMetric(float64(measured)/float64(b.N), "row-measures/op")
 			b.ReportMetric(float64(arranged)/float64(b.N), "row-arranges/op")
 		})

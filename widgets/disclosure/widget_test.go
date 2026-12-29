@@ -35,8 +35,8 @@ func TestDisclosure_Init(t *testing.T) {
 		require.NotEqual(t, closed, s.Frame().Pixels())
 		require.True(t, w.Body.Visible())
 		require.Equal(t, []bool{true}, changes)
-		require.GreaterOrEqual(t, body.Box().Y, rasm.RendererOf(w).Unit())
-		s.Click(10, body.Box().Y+2, 0)
+		require.GreaterOrEqual(t, body.Y, rasm.RendererOf(w).Unit())
+		s.Click(10, body.Y+2, 0)
 		require.False(t, w.IsCollapsed())
 
 		s.Motion(10, 10, 0)
@@ -57,10 +57,10 @@ func TestDisclosure_Layout(t *testing.T) {
 
 	for _, collapsed := range []bool{false, true} {
 		w.SetCollapsed(collapsed)
-		rasm.Layout(w, rd, rasm.Tight(200, 90)).At(rd, 10, 5)
+		rasm.Arrange(w, 10, 5, 200, 90, rd)
 
 		u := rd.LayoutUnit()
-		require.Equal(t, rasm.R(10+u, 5, 200-u, u), w.Title.Box().LayoutRect)
+		require.Equal(t, rasm.R(10+u, 5, 200-u, u), w.Title.LayoutRect)
 	}
 }
 
@@ -72,10 +72,10 @@ func TestDisclosure_Key(t *testing.T) {
 	defer s.Close()
 
 	s.Frame()
-	s.Motion(body.Box().X+5, body.Box().Y+5, 0)
+	s.Motion(body.X+5, body.Y+5, 0)
 	s.Key("", "Left", 0)
 	require.False(t, w.IsCollapsed())
-	s.Motion(w.Box().X+5, w.Box().Y+5, 0)
+	s.Motion(w.X+5, w.Y+5, 0)
 	s.Key("", "Left", 0)
 	require.True(t, w.IsCollapsed())
 }

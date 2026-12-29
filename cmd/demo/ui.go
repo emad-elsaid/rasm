@@ -176,29 +176,29 @@ func buildScroll() *scroll.Scroll {
 func printLayout(scene demoscene.Scene) {
 	fmt.Printf(
 		"panel=%d,%d,%d,%d collapsed=%d,%d,%d,%d tabs=%d,%d,%d,%d scroll=%d,%d,%d,%d\n",
-		scene.Panel.Box().X, scene.Panel.Box().Y, scene.Panel.Box().W, scene.Panel.Box().H,
-		scene.Collapsed.Box().X, scene.Collapsed.Box().Y, scene.Collapsed.Box().W, scene.Collapsed.Box().H,
-		scene.Tabs.Box().X, scene.Tabs.Box().Y, scene.Tabs.Box().W, scene.Tabs.Box().H,
-		scene.Scroll.Box().X, scene.Scroll.Box().Y, scene.Scroll.Box().W, scene.Scroll.Box().H,
+		scene.Panel.X, scene.Panel.Y, scene.Panel.W, scene.Panel.H,
+		scene.Collapsed.X, scene.Collapsed.Y, scene.Collapsed.W, scene.Collapsed.H,
+		scene.Tabs.X, scene.Tabs.Y, scene.Tabs.W, scene.Tabs.H,
+		scene.Scroll.X, scene.Scroll.Y, scene.Scroll.W, scene.Scroll.H,
 	)
 	fmt.Printf(
 		"button=%d,%d,%d,%d check=%d,%d,%d,%d toggle=%d,%d,%d,%d progress=%d,%d,%d,%d\n",
-		scene.Button.Box().X, scene.Button.Box().Y, scene.Button.Box().W, scene.Button.Box().H,
-		scene.Check.Box().X, scene.Check.Box().Y, scene.Check.Box().W, scene.Check.Box().H,
-		scene.Toggle.Box().X, scene.Toggle.Box().Y, scene.Toggle.Box().W, scene.Toggle.Box().H,
-		scene.Progress.Box().X, scene.Progress.Box().Y, scene.Progress.Box().W, scene.Progress.Box().H,
+		scene.Button.X, scene.Button.Y, scene.Button.W, scene.Button.H,
+		scene.Check.X, scene.Check.Y, scene.Check.W, scene.Check.H,
+		scene.Toggle.X, scene.Toggle.Y, scene.Toggle.W, scene.Toggle.H,
+		scene.Progress.X, scene.Progress.Y, scene.Progress.W, scene.Progress.H,
 	)
 	fmt.Printf(
 		"number=%d,%d,%d,%d slider=%d,%d,%d,%d text=%d,%d,%d,%d dropdown=%d,%d,%d,%d\n",
-		scene.Number.Box().X, scene.Number.Box().Y, scene.Number.Box().W, scene.Number.Box().H,
-		scene.Slider.Box().X, scene.Slider.Box().Y, scene.Slider.Box().W, scene.Slider.Box().H,
-		scene.Text.Box().X, scene.Text.Box().Y, scene.Text.Box().W, scene.Text.Box().H,
-		scene.Dropdown.Box().X, scene.Dropdown.Box().Y, scene.Dropdown.Box().W, scene.Dropdown.Box().H,
+		scene.Number.X, scene.Number.Y, scene.Number.W, scene.Number.H,
+		scene.Slider.X, scene.Slider.Y, scene.Slider.W, scene.Slider.H,
+		scene.Text.X, scene.Text.Y, scene.Text.W, scene.Text.H,
+		scene.Dropdown.X, scene.Dropdown.Y, scene.Dropdown.W, scene.Dropdown.H,
 	)
 	fmt.Printf(
 		"swatch=%d,%d,%d,%d scrollbar=%d,%d,%d,%d\n",
-		scene.Swatch.Box().X, scene.Swatch.Box().Y, scene.Swatch.Box().W, scene.Swatch.Box().H,
-		scene.Scrollbar.Box().X, scene.Scrollbar.Box().Y, scene.Scrollbar.Box().W, scene.Scrollbar.Box().H,
+		scene.Swatch.X, scene.Swatch.Y, scene.Swatch.W, scene.Swatch.H,
+		scene.Scrollbar.X, scene.Scrollbar.Y, scene.Scrollbar.W, scene.Scrollbar.H,
 	)
 }
 
@@ -219,36 +219,31 @@ func checkUI(win rasm.HostWindow, scene demoscene.Scene, height int) error {
 	}
 
 	check("region background", 5, height-20, th.RegionBg)
-	check("panel header", scene.Panel.Box().X+scene.Panel.Box().W-rasm.Unit()/2, scene.Panel.Box().Y+5, th.PanelHeader)
+	check("panel header", scene.Panel.X+scene.Panel.W-rasm.Unit()/2, scene.Panel.Y+5, th.PanelHeader)
 	check(
 		"progress fill",
-		scene.Progress.Box().X+scene.Progress.Box().W/4,
-		scene.Progress.Box().Y+scene.Progress.Box().H/2,
+		scene.Progress.X+scene.Progress.W/4,
+		scene.Progress.Y+scene.Progress.H/2,
 		th.Progress.InnerSel,
 	)
 	check(
 		"progress track",
-		scene.Progress.Box().X+scene.Progress.Box().W*9/10,
-		scene.Progress.Box().Y+scene.Progress.Box().H/2,
+		scene.Progress.X+scene.Progress.W*9/10,
+		scene.Progress.Y+scene.Progress.H/2,
 		th.Progress.Inner,
 	)
-	check(
-		"checkbox selected",
-		scene.Check.Box().X+rasm.Unit()/2,
-		scene.Check.Box().Y+scene.Check.Box().H/2,
-		th.Option.InnerSel,
-	)
+	check("checkbox selected", scene.Check.X+rasm.Unit()/2, scene.Check.Y+scene.Check.H/2, th.Option.InnerSel)
 
 	lw := int(rasm.NewRenderer().TextWidth("Color", false)) + 2*rasm.Pad()
-	swX := scene.Swatch.Box().X + lw + (scene.Swatch.Box().W-lw)/4
+	swX := scene.Swatch.X + lw + (scene.Swatch.W-lw)/4
 	c := [4]float32{0.2, 0.5, 0.9, 1}
 	wantSwatch := color.NRGBA{
 		uint8(c[0]*255 + 0.5), uint8(c[1]*255 + 0.5), uint8(c[2]*255 + 0.5), 255,
 	}
-	check("swatch color", swX, scene.Swatch.Box().Y+scene.Swatch.Box().H/2, wantSwatch)
+	check("swatch color", swX, scene.Swatch.Y+scene.Swatch.H/2, wantSwatch)
 
-	sbY := scene.Scrollbar.Box().Y + 1 + int(0.375*float64(scene.Scrollbar.Box().H-3))
-	check("scrollbar thumb", scene.Scrollbar.Box().X+scene.Scrollbar.Box().W/2, sbY, th.Scroll.Item)
+	sbY := scene.Scrollbar.Y + 1 + int(0.375*float64(scene.Scrollbar.H-3))
+	check("scrollbar thumb", scene.Scrollbar.X+scene.Scrollbar.W/2, sbY, th.Scroll.Item)
 
 	fmt.Printf("raster=%dx%d checks=%d failed=%d\n",
 		win.Raster().Width(), win.Raster().Height(), 7, failed)

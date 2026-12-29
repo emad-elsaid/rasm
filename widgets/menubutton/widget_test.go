@@ -38,20 +38,20 @@ func TestMenubutton_Draw(t *testing.T) {
 	require.Equal(t, "Open", menu.RowText(popup, 0))
 	ctx.Popups.CloseAll() // the draw checks the plain, unopened look
 
-	w, h := rasm.Layout(mb, rd, rasm.Loose(0)).Preferred()
+	w, h := rasm.Natural(mb, rd)
 	require.InDelta(t, rasm.Unit(), h, 0)
 	require.Greater(t, w, 2*rd.LayoutPad())
 
 	// the plain draw shows the centered label
 	r := coretest.Frame(rd, 120, 40)
 
-	rasm.Layout(mb, rd, rasm.Tight(80, rd.LayoutUnit())).At(rd, 10, 5)
+	rasm.Arrange(mb, 10, 5, 80, rd.LayoutUnit(), rd)
 	rasm.DrawTree(mb, rd)
 
 	ink := 0
 
-	for y := mb.Box().Y; y < mb.Box().Y+mb.Box().H; y++ {
-		for x := mb.Box().X; x < mb.Box().X+mb.Box().W; x++ {
+	for y := mb.Y; y < mb.Y+mb.H; y++ {
+		for x := mb.X; x < mb.X+mb.W; x++ {
 			if coretest.Pixel(r, x, y) != 0 {
 				ink++
 			}
@@ -60,7 +60,7 @@ func TestMenubutton_Draw(t *testing.T) {
 
 	require.Positive(t, ink)
 
-	plain := coretest.Pixel(r, mb.Box().X+4, mb.Box().Y+mb.Box().H/2)
+	plain := coretest.Pixel(r, mb.X+4, mb.Y+mb.H/2)
 	require.Zero(t, plain, "no pulldown backdrop without hover")
 
 	// hover paints the pulldown's selected inner color
@@ -68,7 +68,7 @@ func TestMenubutton_Draw(t *testing.T) {
 	r = coretest.Frame(rd, 120, 40)
 	rasm.DrawTree(mb, rd)
 
-	hover := coretest.Pixel(r, mb.Box().X+4, mb.Box().Y+mb.Box().H/2)
+	hover := coretest.Pixel(r, mb.X+4, mb.Y+mb.H/2)
 	require.NotZero(t, hover, "hover draws the pulldown backdrop")
 }
 

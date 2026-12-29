@@ -21,10 +21,8 @@ func TestTimeline_Init(t *testing.T) {
 		child := rasm.Init(&button.Button{String: "Event"})
 		w := rasm.Init(&timeline.Timeline{Rows: 2})
 		w.SetEvents([]timeline.Event{{Start: 0.25, Duration: 0.5, Track: 1, Child: child}})
-
-		rd := rasm.NewRenderer()
-		rasm.Layout(w, rd, rasm.Tight(202, 101)).At(rd, 0.25, 0.125)
-		require.Equal(t, rasm.R(50.5, 62.625, 100.5, 36.5), child.Box().LayoutRect)
+		rasm.Arrange(w, 0.25, 0.125, 202, 101, rasm.NewRenderer())
+		require.Equal(t, rasm.R(50.5, 62.625, 100.5, 36.5), child.LayoutRect)
 	})
 
 	t.Run("fractional grid includes the first tick and excludes the end", func(t *testing.T) {
@@ -229,17 +227,17 @@ func TestTimeline_Init(t *testing.T) {
 		frame := gpu.NewRaster(401, 140)
 		_, drawErr := ctx.Render(frame, 401, 140, true)
 		require.NoError(t, drawErr)
-		require.Positive(t, a.Box().X)
-		require.Equal(t, 2*(b.Box().H+4), a.Box().H+4)
+		require.Positive(t, a.X)
+		require.Equal(t, 2*(b.H+4), a.H+4)
 
-		width := a.Box().W
+		width := a.W
 
 		w.SetView(0.25, 0.75)
 
 		_, drawErr = ctx.Render(frame, 401, 140, false)
 
 		require.NoError(t, drawErr)
-		require.Equal(t, 2*width, a.Box().W)
+		require.Equal(t, 2*width, a.W)
 		require.Same(t, &w.Base, rasm.Hit(w, 5, 50))
 	})
 	t.Run("horizontal scroll repaints without a full frame", func(t *testing.T) {
@@ -344,8 +342,8 @@ func TestTimeline_Init(t *testing.T) {
 		frame := gpu.NewRaster(401, 80)
 		_, drawErr := ctx.Render(frame, 401, 80, true)
 		require.NoError(t, drawErr)
-		require.Equal(t, 100, b.Box().X)
-		require.Equal(t, 200, b.Box().W)
+		require.Equal(t, 100, b.X)
+		require.Equal(t, 200, b.W)
 		ctx.Press(200, 50, 0)
 		ctx.Release(200, 50, 0)
 		require.Equal(t, 1, clicks)
@@ -354,7 +352,7 @@ func TestTimeline_Init(t *testing.T) {
 
 		_, drawErr = ctx.Render(frame, 401, 80, true)
 		require.NoError(t, drawErr)
-		require.Zero(t, b.Box().W)
+		require.Zero(t, b.W)
 		require.False(t, b.Visible())
 		w.SetView(0, 1)
 

@@ -108,8 +108,8 @@ func TestDemo_SetupTabs(t *testing.T) {
 
 			ink := 0
 
-			for y := d.status.Box().Y; y < d.status.Box().Y+d.status.Box().H; y++ {
-				for x := d.status.Box().X; x < d.status.Box().X+d.status.Box().W; x++ {
+			for y := d.status.Y; y < d.status.Y+d.status.H; y++ {
+				for x := d.status.X; x < d.status.X+d.status.W; x++ {
 					if r.Pixels()[y*r.Width()+x]&255 < 75 {
 						ink++
 					}
@@ -171,7 +171,7 @@ func clickAndRender(d *demo, n *rasm.Base) {
 		return
 	}
 
-	x, y := n.Box().X+n.Box().W/2, n.Box().Y+n.Box().H/2
+	x, y := n.X+n.W/2, n.Y+n.H/2
 	d.app.Ctx.Press(x, y, 0)
 	d.app.Ctx.Release(x, y, 0)
 	d.app.RenderRaster(0, 0, true)
@@ -237,7 +237,7 @@ func previewSplit(d *demo, root *rasm.Base) {
 	}
 
 	ctx := d.app.Ctx
-	x, y := a.Box().X+a.Box().W, a.Box().Y+a.Box().H/2
+	x, y := a.X+a.W, a.Y+a.H/2
 	ctx.Motion(x, y, 0)
 	ctx.ContextMenu(x, y, 0)
 	d.app.RenderRaster(0, 0, true)
@@ -258,7 +258,7 @@ func previewSplit(d *demo, root *rasm.Base) {
 		ctx.Motion(x, y, 0)
 		ctx.Press(x, y, 0)
 		ctx.Release(x, y, 0)
-		ctx.Motion(a.Box().X+a.Box().W/2, a.Box().Y+a.Box().H/2, 0)
+		ctx.Motion(a.X+a.W/2, a.Y+a.H/2, 0)
 		d.app.RenderRaster(0, 0, true)
 
 		return

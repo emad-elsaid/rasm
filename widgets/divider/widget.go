@@ -101,24 +101,18 @@ func (d *Divider) Dbl(e *input.Event) int {
 
 // Draw keeps the grip inside the allocated row and gap.
 func (d *Divider) Draw(rd *rasm.Renderer) {
-	if rd.Bounds.W <= 0 || rd.Bounds.H <= 0 {
+	if d.W <= 0 || d.H <= 0 {
 		return
 	}
 
 	color := colors.RGBAAlpha(rd.Theme.Text, 0.22)
 	if d.Hovered() || d.Pressed() {
 		color = colors.RGBA(rd.Theme.Progress.Item)
-		rd.FillF(
-			float32(rd.Bounds.X),
-			float32(rd.Bounds.Y),
-			float32(rd.Bounds.W),
-			float32(rd.Bounds.H),
-			colors.RGBAAlpha(rd.Theme.Progress.Item, 0.18),
-		)
+		rd.FillF(float32(d.X), float32(d.Y), float32(d.W), float32(d.H), colors.RGBAAlpha(rd.Theme.Progress.Item, 0.18))
 	}
 
-	x := rd.Bounds.X + rd.Bounds.W/2
-	width, height := min(3, rd.Bounds.W), min(2*rd.Unit(), rd.Bounds.H)
-	rd.FillF(float32(x), float32(rd.Bounds.Y), 1, float32(rd.Bounds.H), color)
-	rd.FillF(float32(x-width/2), float32(rd.Bounds.Y+(rd.Bounds.H-height)/2), float32(width), float32(height), color)
+	x := d.X + d.W/2
+	width, height := min(3, d.W), min(2*rd.Unit(), d.H)
+	rd.FillF(float32(x), float32(d.Y), 1, float32(d.H), color)
+	rd.FillF(float32(x-width/2), float32(d.Y+(d.H-height)/2), float32(width), float32(height), color)
 }

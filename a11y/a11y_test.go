@@ -228,8 +228,7 @@ func TestTree(t *testing.T) {
 		buttonWidget := rasm.Init(&button.Button{String: "Confirm"})
 		buttonWidget.SetLabel("OK")
 
-		rd := rasm.RendererOf(buttonWidget)
-		rasm.Layout(buttonWidget, rd, rasm.Tight(80, 20)).At(rd, 10, 20)
+		buttonWidget.X, buttonWidget.Y, buttonWidget.W, buttonWidget.H = 10, 20, 80, 20
 		buttonWidget.SetActiveDefault(true)
 		root.Add(buttonWidget)
 
@@ -400,8 +399,7 @@ func TestTree(t *testing.T) {
 		// a node outside the window keeps its laid-out bounds: the tree does not clip them
 		out := rasm.Init(&text.Text{String: "Out"}).BaseWidget()
 
-		layoutRD := rasm.RendererOf(out)
-		rasm.Layout(out, layoutRD, rasm.Tight(50, 30)).At(layoutRD, -20, 310)
+		out.X, out.Y, out.W, out.H = -20, 310, 50, 30
 		root.Add(out)
 
 		hidden := rasm.Init(&text.Text{String: "Hidden"})
@@ -849,8 +847,7 @@ func TestPublish(t *testing.T) {
 
 		defer n.Free()
 
-		rd := rasm.RendererOf(n)
-		rasm.Layout(n, rd, rasm.Tight(20, 20)).At(rd, 0, 0)
+		n.X, n.Y, n.W, n.H = 0, 0, 20, 20
 
 		ctxA.Configure(60, 60)
 

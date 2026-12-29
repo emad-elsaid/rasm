@@ -4,7 +4,6 @@
 package text
 
 import (
-	"cmp"
 	"image"
 	"image/color"
 	"iter"
@@ -48,9 +47,6 @@ type Text struct {
 	Inset                   float32
 	Bold, Muted, Wrap       bool
 }
-
-// ThemePadding uses the current theme's scaled horizontal padding.
-const ThemePadding = -1
 
 // Init binds the text at its final address.
 func (w *Text) Init() {
@@ -99,6 +95,7 @@ func Pair(rd *rasm.Renderer, r image.Rectangle, name, value *Text, s string, ink
 	}
 
 	if s == "" {
+		value.String = ""
 		name.Paint(rd, r, name.String, ink, rasm.AlignCenter, rd.Pad())
 
 		return
@@ -138,17 +135,14 @@ func (*Text) Metadata() rasm.Metadata {
 func (w *Text) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	available := limits.MaxWidth
 
-	inset := w.Inset + 2*float32(w.padding(rd))
-	if !w.Wrap && w.ParagraphStyle == nil && w.Direction == 0 && !strings.Contains(w.String, "\n") {
-		return inset + rd.TextWidth(w.String, w.Bold), rd.LineHeight()
-	}
-
 	if limits.MinHeight == limits.MaxHeight && limits.MinWidth == limits.MaxWidth {
 		return limits.MinWidth, limits.MinHeight
 	}
 
-	width, height, _ = w.layoutText(rd, w.String, image.Rectangle{}, 0, available-inset, color.NRGBA{},
-		w.Align, w.Bold, available > 0 && available != rasm.Unbounded)
+	inset := w.Inset + 2*float32(w.Padding)
+
+	width, height = w.layoutText(rd, image.Rectangle{}, 0, available-inset, color.NRGBA{},
+		w.Align, false, available > 0 && available != rasm.Unbounded)
 
 	return inset + width, height
 }
@@ -160,7 +154,7 @@ func (w *Text) Draw(rd *rasm.Renderer) {
 		ink.A /= 2
 	}
 
-	w.drawPadded(rd, w.String, rd.Bounds.Pixels(), ink, w.Align, w.padding(rd), w.Bold)
+	w.drawPadded(rd, rasm.NodeRect(w), ink, w.Align, w.Padding)
 }
 
 // TextValue returns the visible caption.
@@ -257,36 +251,22 @@ func (c *rotationCache) store(key rotKey, entry *rotEntry) {
 	(*c)[key] = entry
 }
 
-// Paint draws a supplied string with this caption's style.
+// Paint updates a recycled caption and draws it in the supplied box.
 func (w *Text) Paint(rd *rasm.Renderer, box image.Rectangle, s string, ink color.NRGBA, align, pad int) {
-	w.PaintStyled(rd, box, s, ink, align, pad, w.Bold)
-}
-
-// PaintStyled draws a caption at the given weight and returns its width before clipping.
-func (w *Text) PaintStyled(
-	rd *rasm.Renderer,
-	box image.Rectangle,
-	s string,
-	ink color.NRGBA,
-	align, pad int,
-	bold bool,
-) float32 {
-	var width float32
-
-	rasm.DrawFragment(w, rd, func() {
-		_, width = w.drawPadded(rd, s, box, ink, align, pad, bold)
-	})
-
-	return width
+	w.String, w.Align = s, align
+	w.DrawIn(rd, box, ink, align, pad)
 }
 
 // DrawIn paints the current caption without changing its alignment or padding.
 func (w *Text) DrawIn(rd *rasm.Renderer, box image.Rectangle, ink color.NRGBA, align, pad int) {
-	w.Paint(rd, box, w.String, ink, align, pad)
+	rasm.DrawFragment(w, rd, func() {
+		w.drawPadded(rd, box, ink, align, pad)
+	})
 }
 
 // PaintAt draws a baseline-aligned fragment in the caller's clip.
 func (w *Text) PaintAt(rd *rasm.Renderer, x, baseline float32, s string, ink color.NRGBA, mono bool) {
+	w.String = s
 	rasm.DrawFragment(w, rd, func() {
 		ink = w.foreground(ink)
 
@@ -307,6 +287,7 @@ func (w *Text) PaintRun(rd *rasm.Renderer, x, y float32, run *text.Run, ink [4]f
 		return
 	}
 
+	_, _, _, _, w.String = run.Source()
 	rasm.DrawFragment(w, rd, func() { rd.R.DrawTextRun(x, y, run, ink) })
 }
 
@@ -332,69 +313,46 @@ func (w *Text) foreground(ink color.NRGBA) color.NRGBA {
 	return ink
 }
 
-func (w *Text) padding(rd *rasm.Renderer) int {
-	if w.Padding == ThemePadding {
-		return rd.Pad()
-	}
-
-	return w.Padding
-}
-
-func (w *Text) drawPadded(
-	rd *rasm.Renderer, s string, r image.Rectangle, ink color.NRGBA, align, pad int, bold bool,
-) (painted, full float32) {
-	if r.Empty() || s == "" {
-		return 0, 0
+func (w *Text) drawPadded(rd *rasm.Renderer, r image.Rectangle, ink color.NRGBA, align, pad int) float32 {
+	if r.Empty() || w.String == "" {
+		return 0
 	}
 
 	ink = w.foreground(ink)
 
-	if w.Wrap || w.ParagraphStyle != nil || strings.Contains(s, "\n") {
+	if w.Wrap || w.ParagraphStyle != nil || strings.Contains(w.String, "\n") {
 		rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
 		defer rd.ClipPop()
 	}
 
 	x, avail := float32(r.Min.X), float32(r.Dx())
-	if r == rd.Bounds.Pixels() {
-		x, avail = rd.Bounds.LayoutRect.Xmin, rd.Bounds.LayoutRect.W()
+	if r == rasm.NodeRect(w) {
+		x, avail = w.LayoutRect.Xmin, w.LayoutRect.W()
 	}
 
-	painted, _, full = w.layoutText(
-		rd,
-		s,
-		r,
-		x+float32(pad)+w.Inset,
-		avail-2*float32(pad)-w.Inset,
-		ink,
-		align,
-		bold,
-		true,
-	)
+	width, _ := w.layoutText(rd, r, x+float32(pad)+w.Inset, avail-2*float32(pad)-w.Inset, ink, align, true, true)
 
-	return painted, full
+	return width
 }
 
 func (w *Text) layoutText(
-	rd *rasm.Renderer,
-	s string,
-	r image.Rectangle,
-	x, avail float32,
-	ink color.NRGBA,
-	align int,
-	bold, constrained bool,
-) (width, height, full float32) {
-	paint := !r.Empty()
+	rd *rasm.Renderer, r image.Rectangle, x, avail float32, ink color.NRGBA, align int, paint, constrained bool,
+) (naturalWidth, naturalHeight float32) {
 	original := rd.TextDirection
-
 	defer func() { rd.TextDirection = original }()
 
-	direction := cmp.Or(w.Direction, original)
+	direction := w.Direction
+	if direction == 0 {
+		direction = original
+	}
+
+	width, height := float32(0), float32(0)
 	index, offset := 0, 0
-	line := w.firstLine(rd, s, r)
+	line := w.firstLine(rd, r)
 	h := rd.LineHeight()
 
-	for p := range strings.SplitSeq(s, "\n") {
-		paragraph := w.paragraph(rd, p, direction, bold)
+	for p := range strings.SplitSeq(w.String, "\n") {
+		paragraph := w.paragraph(rd, p, direction)
 		lineInk, gap := ink, float32(0)
 
 		if w.ParagraphStyle != nil {
@@ -405,13 +363,13 @@ func (w *Text) layoutText(
 		}
 
 		if !paint {
-			width = max(width, rd.TextWidth(p, bold))
+			width = max(width, rd.TextWidth(p, w.Bold))
 		}
 
 		height += gap
 		index++
 
-		for start, end := range w.lines(rd, p, paragraph, avail, constrained, bold) {
+		for start, end := range w.lines(rd, p, paragraph, avail, constrained) {
 			if paint {
 				row := line
 				row.Translate(0, height)
@@ -422,9 +380,9 @@ func (w *Text) layoutText(
 					run = paragraph.Line(start, end)
 				}
 
-				drawn, tw := w.drawLine(rd, row.Snap(), x, avail, p[start:end], lineInk, align, offset+start, run, bold)
+				drawn := w.drawLine(rd, row.Snap(), x, avail, p[start:end], lineInk, align, offset+start, run)
 
-				width, full = max(width, drawn), max(full, tw)
+				width = max(width, drawn)
 			}
 
 			height += h
@@ -433,17 +391,17 @@ func (w *Text) layoutText(
 		offset += len(p) + 1
 	}
 
-	return width, height, full
+	return width, height
 }
 
-func (w *Text) paragraph(rd *rasm.Renderer, p string, direction int, bold bool) *text.Run {
+func (w *Text) paragraph(rd *rasm.Renderer, p string, direction int) *text.Run {
 	rd.TextDirection = direction
 
 	if !w.Wrap {
 		return nil
 	}
 
-	run := rd.TextLayout(p, bold)
+	run := rd.TextLayout(p, w.Bold)
 	if run != nil {
 		rd.TextDirection = run.Direction()
 		if rd.UsesBackendMetrics() {
@@ -454,19 +412,19 @@ func (w *Text) paragraph(rd *rasm.Renderer, p string, direction int, bold bool) 
 	return run
 }
 
-func (w *Text) firstLine(rd *rasm.Renderer, s string, r image.Rectangle) rasm.Rect {
+func (w *Text) firstLine(rd *rasm.Renderer, r image.Rectangle) rasm.Rect {
 	h := rd.LineHeight()
 
 	if w.Wrap || w.ParagraphStyle != nil {
-		if r.Empty() || r != rd.Bounds.Pixels() {
+		if r != rasm.NodeRect(w) {
 			return rasm.R(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), h)
 		}
 
-		return rasm.R(rd.Bounds.LayoutRect.Xmin, rd.Bounds.LayoutRect.Ymin, rd.Bounds.LayoutRect.W(), h)
+		return rasm.R(w.LayoutRect.Xmin, w.LayoutRect.Ymin, w.LayoutRect.W(), h)
 	}
 
 	y := r.Min.Y
-	if lines := 1 + strings.Count(s, "\n"); lines > 1 {
+	if lines := 1 + strings.Count(w.String, "\n"); lines > 1 {
 		y = int(float32(y) + (float32(r.Dy())-float32(lines)*h)*0.5)
 	} else {
 		h = float32(r.Dy())
@@ -476,7 +434,7 @@ func (w *Text) firstLine(rd *rasm.Renderer, s string, r image.Rectangle) rasm.Re
 }
 
 func (w *Text) lines(
-	rd *rasm.Renderer, s string, paragraph *text.Run, avail float32, constrained, bold bool,
+	rd *rasm.Renderer, s string, paragraph *text.Run, avail float32, constrained bool,
 ) iter.Seq2[int, int] {
 	return func(yield func(int, int) bool) {
 		if !w.Wrap || s == "" || !constrained {
@@ -490,7 +448,7 @@ func (w *Text) lines(
 			var end int
 
 			if paragraph == nil {
-				end = start + rd.WrapLen(s[start:], width, bold)
+				end = start + rd.WrapLen(s[start:], width, w.Bold)
 			} else {
 				end = paragraph.WrapEnd(start, width)
 			}
@@ -506,27 +464,25 @@ func (w *Text) lines(
 
 func (w *Text) drawLine(
 	rd *rasm.Renderer, r image.Rectangle, x, avail float32, s string, fg color.NRGBA, align, start int, run *text.Run,
-	bold bool,
-) (painted, full float32) {
+) float32 {
 	if s == "" {
-		return 0, 0
+		return 0
 	}
 
 	drawn, prefix := s, len(s)
-	tw := rd.TextWidth(s, bold)
+	tw := w.Width(rd, s)
 
 	if run.Contextual() {
 		tw = run.Width()
 	}
 
-	full = tw
 	if !w.Wrap && tw > avail+0.001 {
-		prefix = rd.FitLen(s, avail-rd.TextWidth("…", bold), bold)
+		prefix = rd.FitLen(s, avail-w.Width(rd, "…"), w.Bold)
 		drawn = s[:prefix] + "…"
-		tw = rd.TextWidth(drawn, bold)
+		tw = w.Width(rd, drawn)
 	}
 
-	switch lineAlignment(rd, s, bold, align) {
+	switch lineAlignment(rd, s, w.Bold, align) {
 	case rasm.AlignRight:
 		x += avail - tw
 	case rasm.AlignCenter:
@@ -550,16 +506,16 @@ func (w *Text) drawLine(
 
 		rd.R.DrawTextRun(px, py, run, ink)
 	} else {
-		rasm.DrawTextAt(rd, x, base, drawn, fg, bold)
+		rasm.DrawTextAt(rd, x, base, drawn, fg, w.Bold)
 	}
 
 	if w.Underline >= start && w.Underline < w.UnderlineEnd && w.UnderlineEnd <= start+prefix {
-		w.underlineText(rd, x, base, drawn, fg, start, run, bold)
+		w.underlineText(rd, x, base, drawn, fg, start, run)
 	}
 
 	rd.ClipPop()
 
-	return tw, full
+	return tw
 }
 
 func lineAlignment(rd *rasm.Renderer, s string, bold bool, align int) int {
@@ -577,30 +533,22 @@ func lineAlignment(rd *rasm.Renderer, s string, bold bool, align int) int {
 	return rasm.AlignLeft
 }
 
-func (w *Text) underlineText(
-	rd *rasm.Renderer,
-	x, base float32,
-	s string,
-	ink color.NRGBA,
-	start int,
-	line *text.Run,
-	bold bool,
-) {
+func (w *Text) underlineText(rd *rasm.Renderer, x, base float32, s string, ink color.NRGBA, start int, line *text.Run) {
 	first, last := w.Underline-start, w.UnderlineEnd-start
-	uw := rd.TextWidth("_", bold)
+	uw := rd.TextWidth("_", w.Bold)
 
 	if line == nil && !rd.UsesBackendMetrics() {
-		line = rd.TextLayout(s, bold)
+		line = rd.TextLayout(s, w.Bold)
 	}
 
 	if line != nil {
 		for l, r := range line.Selection(first, last) {
-			rasm.DrawTextAt(rd, x+(l+r-uw)*0.5, base+rd.Px(), "_", ink, bold)
+			rasm.DrawTextAt(rd, x+(l+r-uw)*0.5, base+rd.Px(), "_", ink, w.Bold)
 		}
 
 		return
 	}
 
-	l, r := rd.TextWidth(s[:first], bold), rd.TextWidth(s[:last], bold)
-	rasm.DrawTextAt(rd, x+(l+r-uw)*0.5, base+rd.Px(), "_", ink, bold)
+	l, r := rd.TextWidth(s[:first], w.Bold), rd.TextWidth(s[:last], w.Bold)
+	rasm.DrawTextAt(rd, x+(l+r-uw)*0.5, base+rd.Px(), "_", ink, w.Bold)
 }

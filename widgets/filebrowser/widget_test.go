@@ -36,24 +36,19 @@ func TestFilebrowser_Layout(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	rd.ViewScale = 1.25
-	rasm.Layout(fb, rd, rasm.Tight(800.5, 480.5)).At(rd, 0.25, 0.75)
+	rasm.Arrange(fb, 0.25, 0.75, 800.5, 480.5, rd)
 
 	f := fb.state
-	require.InDelta(t, 245.25, f.List.Box().LayoutRect.Xmin, 0.0001)
-	require.InDelta(t, 52.2, f.List.Box().LayoutRect.Ymin, 0.0001)
-	require.InDelta(
-		t,
-		fb.Box().LayoutRect.Ymax-(fbBarScale+2*fbMargin)*rd.LayoutUnit(),
-		f.List.Box().LayoutRect.Ymax,
-		0.0001,
-	)
-	require.InDelta(t, f.BPrev.Box().LayoutRect.Xmax, f.BNext.Box().LayoutRect.Xmin, 0.0001)
-	require.Equal(t, f.BPrev.Box().X+f.BPrev.Box().W, f.BNext.Box().X)
+	require.InDelta(t, 245.25, f.List.LayoutRect.Xmin, 0.0001)
+	require.InDelta(t, 52.2, f.List.LayoutRect.Ymin, 0.0001)
+	require.InDelta(t, f.RExec.Ymin, f.List.LayoutRect.Ymax, 0.0001)
+	require.InDelta(t, f.BPrev.LayoutRect.Xmax, f.BNext.LayoutRect.Xmin, 0.0001)
+	require.Equal(t, f.BPrev.X+f.BPrev.W, f.BNext.X)
 
 	u := rd.LayoutUnit()
-	rasm.Layout(fb, rd, rasm.Tight(20*u, 18*u)).At(rd, 0, 0)
-	require.InDelta(t, (20-fbMargin)*u, f.BHidden.Box().LayoutRect.Xmax, 0.001)
-	require.InDelta(t, f.BHidden.Box().LayoutRect.Xmin-fbSpace*u, f.SearchF.Box().LayoutRect.Xmax, 0.001)
+	rasm.Arrange(fb, 0, 0, 20*u, 18*u, rd)
+	require.InDelta(t, (20-fbMargin)*u, f.BHidden.LayoutRect.Xmax, 0.001)
+	require.InDelta(t, f.BHidden.LayoutRect.Xmin-fbSpace*u, f.SearchF.LayoutRect.Xmax, 0.001)
 }
 
 func TestFilebrowser_Init(t *testing.T) {
@@ -270,7 +265,7 @@ func TestFilebrowser_Init(t *testing.T) {
 		require.Equal(t, 1, list.ChildCount())
 
 		b := list.ChildBase(0)
-		x, y := b.Box().X+b.Box().W/2, b.Box().Y+b.Box().H/2
+		x, y := b.X+b.W/2, b.Y+b.H/2
 		s.Motion(x, y, 0)
 		require.Same(t, b, s.Ctx.Hover)
 
@@ -283,7 +278,7 @@ func TestFilebrowser_Init(t *testing.T) {
 		s.Frame()
 
 		s.Press(x, y, 0)
-		s.Release(x+list.Box().W, y, 0)
+		s.Release(x+list.W, y, 0)
 		require.Equal(t, dir, filepath.Clean(fb.Dir()))
 
 		s.Press(x, y, 0)
@@ -507,13 +502,13 @@ func TestFilebrowser_SetButton(t *testing.T) {
 	exec := &fb.state.BExec
 	require.Equal(t, "Write", exec.TextValue())
 
-	width := exec.Box().W
+	width := exec.W
 
 	fb.Button = "Export selection"
 	fb.Redraw()
 	s.Frame()
 	require.Equal(t, fb.Button, exec.TextValue())
-	require.Greater(t, exec.Box().W, width)
+	require.Greater(t, exec.W, width)
 
 	fb.SetFilters([]string{"All\t*", "Text\t*.txt"})
 	fb.SetFilter(1)

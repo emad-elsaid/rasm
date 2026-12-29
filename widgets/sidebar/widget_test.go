@@ -21,8 +21,8 @@ func TestSidebar_Layout(t *testing.T) {
 	rd := rasm.NewRenderer()
 	label := &text.Text{String: "one two three four five six seven eight", Wrap: true}
 	n := rasm.Init(&Sidebar{Content: []rasm.Widget{label}})
-	_, height := rasm.Layout(n, rd, rasm.Loose(60+2*rd.LayoutPad())).Preferred()
-	_, want := rasm.Layout(label, rd, rasm.Loose(60)).Preferred()
+	_, height := rasm.NaturalAtWidth(n, rd, 60+2*rd.LayoutPad())
+	_, want := rasm.NaturalAtWidth(label, rd, 60)
 	require.InDelta(t, want+0.2*rd.LayoutUnit(), height, 0.001)
 }
 
@@ -104,8 +104,7 @@ func TestSidebarTabRects(t *testing.T) {
 		s.Add(p)
 	}
 
-	layoutRD := rasm.RendererOf(s)
-	rasm.Layout(s, layoutRD, rasm.Tight(200, 300)).At(layoutRD, 100, 50)
+	s.X, s.Y, s.W, s.H = 100, 50, 200, 300
 
 	rects, cats := sidebarTabRects(rd, s)
 	require.Equal(t, []string{"Item", "Tool", "View"}, cats)
@@ -114,7 +113,7 @@ func TestSidebarTabRects(t *testing.T) {
 	pad := int(scalar.FloorF(4*rd.Scale() + 0.5))
 	padText := int(scalar.FloorF(6*rd.Scale()+0.5)) + 2*max(1, int(rd.Scale()+0.5))
 
-	xmax := s.Box().X + s.Box().W
+	xmax := s.X + s.W
 	for i, r := range rects {
 		require.Equal(t, xmax-scalar.IRound(sidebarTabsW(rasm.RendererOf(s), s)), r.Min.X)
 		require.Equal(t, xmax-3, r.Max.X)
@@ -123,7 +122,7 @@ func TestSidebarTabRects(t *testing.T) {
 		require.Equal(t, tw+2*padText, r.Dy())
 
 		if i == 0 {
-			require.Equal(t, s.Box().Y+pad, r.Min.Y)
+			require.Equal(t, s.Y+pad, r.Min.Y)
 		} else {
 			require.Equal(t, rects[i-1].Max.Y+pad, r.Min.Y)
 		}
@@ -132,7 +131,7 @@ func TestSidebarTabRects(t *testing.T) {
 	// the hit test is the same rects
 	r := rects[1]
 	require.Equal(t, 1, sidebarTabAt(rd, s, r.Min.X+1, r.Min.Y+1))
-	require.Equal(t, -1, sidebarTabAt(rd, s, s.Box().X+10, s.Box().Y+10))
+	require.Equal(t, -1, sidebarTabAt(rd, s, s.X+10, s.Y+10))
 }
 
 func TestSidebar_Wheel(t *testing.T) {
@@ -152,8 +151,7 @@ func TestSidebar_Wheel(t *testing.T) {
 
 	ctx := rasm.NewContext(root)
 
-	rd := rasm.RendererOf(s)
-	rasm.Layout(s, rd, rasm.Tight(200, 300)).At(rd, 0, 0)
+	s.X, s.Y, s.W, s.H = 0, 0, 200, 300
 
 	var events []float64
 
@@ -200,7 +198,7 @@ func TestSidebar_Press(t *testing.T) {
 		defer s.Close()
 
 		s.Ctx.SetAnimations(false)
-		s.Click(pinPanel.Box().X+5, pinPanel.Box().Y+5, input.Shift)
+		s.Click(pinPanel.X+5, pinPanel.Y+5, input.Shift)
 
 		require.True(t, pinned)
 		require.True(t, pinPanel.Pinned)
@@ -245,7 +243,7 @@ func TestSidebar_Press(t *testing.T) {
 		defer s.Close()
 
 		s.Ctx.SetAnimations(false)
-		s.Click(sb.Box().X+sb.Box().W-10, sb.Box().Y+10, 0)
+		s.Click(sb.X+sb.W-10, sb.Y+10, 0)
 		require.Equal(t, 0, sideChanged)
 		require.Equal(t, 0, sb.Current)
 	})

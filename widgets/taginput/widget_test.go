@@ -47,12 +47,12 @@ func TestTagInput_Init(t *testing.T) {
 			s.Ctx.Popups.CloseAll()
 			s.Frame()
 
-			s.Click(w.field.Box().X+5, w.field.Box().Y+5, 0)
+			s.Click(w.field.X+5, w.field.Y+5, 0)
 			s.Key("Two", "", 0)
 			s.Key("", "Return", 0)
 			s.Frame()
 			require.Equal(t, []string{"One", "Two"}, w.Tags())
-			s.Click(chip.Box().X+5, chip.Box().Y+5, 0)
+			s.Click(chip.X+5, chip.Y+5, 0)
 			require.Equal(t, []string{"Two"}, w.Tags())
 		})
 	}
@@ -134,7 +134,7 @@ func TestTagInput_Init(t *testing.T) {
 		defer s.Close()
 
 		s.Frame()
-		s.Click(w.field.Box().X+5, w.field.Box().Y+5, 0)
+		s.Click(w.field.X+5, w.field.Y+5, 0)
 		s.Key(" ui ", "", 0)
 		s.Key("", "Return", 0)
 		s.Frame()
@@ -165,23 +165,23 @@ func TestTagInput_Init(t *testing.T) {
 		s.Frame()
 		s.Resize(210, 160)
 		s.Frame()
-		require.Greater(t, w.field.Box().Y, w.ChildBase(0).Box().Y)
-		require.GreaterOrEqual(t, next.Box().Y, w.field.Box().Y+w.field.Box().H)
-		s.Click(w.field.Box().X+5, w.field.Box().Y+5, 0)
+		require.Greater(t, w.field.Y, w.ChildBase(0).Y)
+		require.GreaterOrEqual(t, next.Y, w.field.Y+w.field.H)
+		s.Click(w.field.X+5, w.field.Y+5, 0)
 		s.Key("Ready", "", 0)
 
 		add := w.field.Parent().ChildBase(1)
-		s.Click(add.Box().X+5, add.Box().Y+5, 0)
+		s.Click(add.X+5, add.Y+5, 0)
 		s.Frame()
 		require.Equal(t, []string{"Design", "Review", "Ready"}, w.Tags())
 
 		chip := w.ChildBase(1)
-		s.Click(chip.Box().X+5, chip.Box().Y+5, 0)
+		s.Click(chip.X+5, chip.Y+5, 0)
 		s.Frame()
 		require.Equal(t, []string{"Design", "Ready"}, w.Tags())
 		s.Resize(520, 160)
 		s.Frame()
-		require.Equal(t, w.ChildBase(0).Box().Y, w.field.Box().Y)
+		require.Equal(t, w.ChildBase(0).Y, w.field.Y)
 	})
 }
 
@@ -197,7 +197,7 @@ func TestTagInput_RemoveTag(t *testing.T) {
 		s.Frame()
 		require.Equal(t, []string{"One", "Two"}, w.Tags())
 		require.False(t, w.AddTag("One"))
-		s.Click(chip.Box().X+5, chip.Box().Y+5, 0)
+		s.Click(chip.X+5, chip.Y+5, 0)
 		require.Equal(t, []string{"Two"}, w.Tags())
 	})
 

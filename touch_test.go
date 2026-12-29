@@ -92,7 +92,7 @@ func TestContext_Touch(t *testing.T) {
 		target := &remountHit{}
 		ctx := NewContext(newTestStack(InitBase(target)))
 		ctx.Configure(100, 100)
-		Layout(target, ctx.RD, Tight(20, 20)).At(ctx.RD, 40, 40)
+		Arrange(target, 40, 40, 20, 20, ctx.RD)
 
 		target.remount = ctx.Free
 
@@ -109,7 +109,7 @@ func TestContext_Touch(t *testing.T) {
 
 		under.Meta.Flags = ClsInteractive
 		As[*stackFixture](ctx.Root).Add(under)
-		Layout(under, ctx.RD, Tight(120, 80)).At(ctx.RD, 0, 0)
+		Arrange(under, 0, 0, 120, 80, ctx.RD)
 		require.Same(t, &under.Base, ctx.HitAt(10, 10))
 
 		ctx.Touch(1, input.TouchDown, 10, 10, 0, 0)
@@ -131,7 +131,7 @@ func TestContext_Touch(t *testing.T) {
 		owner.overlay = layer
 		ctx.Focus = &owner.Base
 		require.True(t, ctx.ShowTouchOverlay())
-		Layout(layer, ctx.RD, Tight(120, 80)).At(ctx.RD, 0, 0)
+		Arrange(layer, 0, 0, 120, 80, ctx.RD)
 		ctx.Touch(1, input.TouchDown, 10, 10, 0, 0)
 		ctx.Touch(1, input.TouchUp, 10, 10, 0, 0)
 		require.Equal(t, 1, layer.log.destroy)
@@ -429,7 +429,7 @@ func newTouchRig(t *testing.T, flags int) (*Context, *touchLog) {
 	ctx := NewContext(root)
 
 	ctx.WinW, ctx.WinH = 300, 200
-	root.geometry().X, root.geometry().Y, root.geometry().W, root.geometry().H = 0, 0, 300, 200
+	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 
 	log := &touchLog{}
 
@@ -439,7 +439,7 @@ func newTouchRig(t *testing.T, flags int) (*Context, *touchLog) {
 	}
 	n := InitBase(cls)
 
-	n.geometry().X, n.geometry().Y, n.geometry().W, n.geometry().H = 0, 0, 300, 200
+	n.X, n.Y, n.W, n.H = 0, 0, 300, 200
 	root.Add(n)
 	t.Cleanup(n.Free)
 
@@ -466,8 +466,8 @@ func touchOverlayRig(t *testing.T) (*Context, *touchTestClass) {
 	ctx.Focus = &owner.Base
 	require.True(t, ctx.ShowTouchOverlay())
 
-	Layout(owner.overlay, ctx.RD, Tight(120, 80)).At(ctx.RD, 0, 0)
-	Layout(target, ctx.RD, Tight(120, 80)).At(ctx.RD, 0, 0)
+	Arrange(owner.overlay, 0, 0, 120, 80, ctx.RD)
+	Arrange(target, 0, 0, 120, 80, ctx.RD)
 	target.SetEvents(true)
 
 	return ctx, target

@@ -311,11 +311,9 @@ func (l *ChildList) vacate(child, replacement *Base) bool {
 		return false
 	}
 
-	child.detachLayout()
-
 	child.parent = nil
-	child.layoutRevision++
-
+	child.relative = false
+	child.layoutGen = nil
 	child.layoutHidden = false
 	l.revision++
 

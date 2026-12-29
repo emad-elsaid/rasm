@@ -33,7 +33,7 @@ func TestKeyLabel(t *testing.T) {
 
 func TestCapturing(t *testing.T) {
 	ctx, _, hk := coretest.LayoutField(t, rasm.Init(&column.Column{}), rasm.Init(&Hotkey{}))
-	ctx.Press(hk.Box().X+hk.Box().W/2, hk.Box().Y+hk.Box().H/2, 0)
+	ctx.Press(hk.X+hk.W/2, hk.Y+hk.H/2, 0)
 	require.True(t, Capturing(hk))
 	require.Same(t, hk.BaseWidget(), ctx.Focus)
 
@@ -49,7 +49,7 @@ func TestCapturing(t *testing.T) {
 	require.Equal(t, "Ctrl A", hk.Text)
 
 	// Escape leaves without changing the shortcut
-	ctx.Press(hk.Box().X+hk.Box().W/2, hk.Box().Y+hk.Box().H/2, 0)
+	ctx.Press(hk.X+hk.W/2, hk.Y+hk.H/2, 0)
 	require.True(t, Capturing(hk))
 	ctx.Key("", "Escape", 0)
 	require.False(t, Capturing(hk))
@@ -108,10 +108,7 @@ func TestHotkey_DrawTree(t *testing.T) {
 
 		none := coretest.Draw(rd, root)
 
-		require.Positive(
-			t,
-			coretest.CountAbove(rd.R, hk.Box().X, hk.Box().Y, hk.Box().X+hk.Box().W, hk.Box().Y+hk.Box().H, 150),
-		)
+		require.Positive(t, coretest.CountAbove(rd.R, hk.X, hk.Y, hk.X+hk.W, hk.Y+hk.H, 150))
 
 		hk.Text = "Ctrl A"
 
@@ -128,7 +125,7 @@ func TestHotkey_DrawTree(t *testing.T) {
 		r := coretest.Frame(rd, 120, 40)
 		h := rasm.Init(&Hotkey{})
 
-		rasm.Layout(h, rd, rasm.Tight(100, 20)).At(rd, 0, 0)
+		rasm.Arrange(h, 0, 0, 100, 20, rd)
 		rasm.DrawTree(h, rd)
 
 		r2 := coretest.Frame(rd, 120, 40)

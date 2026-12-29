@@ -37,6 +37,7 @@ type ZoomView struct {
 	OnSelect           func(Selection)
 	Scale              float64
 	offset             Point
+	viewport           rasm.Rect
 	mode               tool
 	start, end, before Point
 	path               Selection
@@ -114,28 +115,32 @@ func (*ZoomView) Metadata() rasm.Metadata {
 }
 
 // Layout reserves a viewport independent of the content extent.
-func (v *ZoomView) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
-	width, height = 16*rd.LayoutUnit(), 10*rd.LayoutUnit()
+func (v *ZoomView) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	return 16 * rd.LayoutUnit(), 10 * rd.LayoutUnit()
+}
 
-	child := v.contentChild()
-
-	if child == nil || c.MinWidth != c.MaxWidth {
-		return width, height
+// Placed scales both child bounds and renderer-local widget metrics.
+func (v *ZoomView) Placed(rd *rasm.Renderer) {
+	v.viewport = v.LayoutRect
+	if v.Rulers {
+		v.viewport.Xmin += min(v.viewport.W(), 2*rd.LayoutUnit())
+		v.viewport.Ymin += min(v.viewport.H(), rd.LayoutUnit())
 	}
 
-	cw, ch := c.Clamp(width, height)
-	view := v.sceneRect(rd, rasm.R(0, 0, cw, ch))
-	w, h := rasm.Layout(child, rd, rasm.Loose(0)).Preferred()
-	x, y := view.Xmin+float32(v.offset.X), view.Ymin+float32(v.offset.Y)
+	child := v.contentChild()
+	if child == nil {
+		return
+	}
+
+	w, h := rasm.Natural(child, rd)
+	x, y := v.viewport.Xmin+float32(v.offset.X), v.viewport.Ymin+float32(v.offset.Y)
 
 	prev := rd.ViewScale
 
 	rd.ViewScale = rd.Scale() * float32(v.Scale)
-	rd.Place(rasm.Layout(child, rd, rasm.Tight(max(1, w*float32(v.Scale)), max(1, h*float32(v.Scale)))), x, y)
+	rasm.Arrange(child, x, y, max(1, w*float32(v.Scale)), max(1, h*float32(v.Scale)), rd)
 
 	rd.ViewScale = prev
-
-	return width, height
 }
 
 // Hit reserves ruler strips for guide creation and lets interactive children take ordinary clicks.
@@ -160,17 +165,18 @@ func (v *ZoomView) Zoom() float64 {
 
 // World maps window pixels to unzoomed content coordinates.
 func (v *ZoomView) World(x, y int) Point {
-	r := v.sceneRect(rasm.RendererOf(v), v.Box().LayoutRect)
-
 	return Point{
-		(float64(x) - float64(r.Xmin) - v.offset.X) / v.Scale,
-		(float64(y) - float64(r.Ymin) - v.offset.Y) / v.Scale,
+		(float64(x) - float64(v.viewport.Xmin) - v.offset.X) / v.Scale,
+		(float64(y) - float64(v.viewport.Ymin) - v.offset.Y) / v.Scale,
 	}
 }
 
 // Window rounds a content position to the nearest window pixel.
 func (v *ZoomView) Window(p Point) (px, py int) {
-	return v.project(v.sceneRect(rasm.RendererOf(v), v.Box().LayoutRect), p)
+	x := float64(v.viewport.Xmin) + v.offset.X + p.X*v.Scale
+	y := float64(v.viewport.Ymin) + v.offset.Y + p.Y*v.Scale
+
+	return int(math.Round(x)), int(math.Round(y))
 }
 
 // SetView sets the origin offset in screen pixels and clamps magnification to 10–1600%.
@@ -219,14 +225,14 @@ func (v *ZoomView) Gesture(e *input.Event, kind int, amount float32) int {
 
 // DrawTree clips the scaled subtree and annotations separately from the fixed rulers.
 func (v *ZoomView) DrawTree(rd *rasm.Renderer) {
-	if !rd.ClipVisible(rd.Bounds.Pixels()) {
+	if !rd.ClipVisible(rasm.NodeRect(&v.Base)) {
 		return
 	}
 
-	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H)
-	rd.Fill(float32(rd.Bounds.X), float32(rd.Bounds.Y), float32(rd.Bounds.W), float32(rd.Bounds.H), rd.Theme.NodeBody)
+	rd.ClipPush(v.X, v.Y, v.W, v.H)
+	rd.Fill(float32(v.X), float32(v.Y), float32(v.W), float32(v.H), rd.Theme.NodeBody)
 
-	r := v.sceneRect(rd, rd.Bounds.LayoutRect).Snap()
+	r := v.content()
 	if v.Rulers {
 		v.ruler(rd, r, true)
 		v.ruler(rd, r, false)
@@ -391,15 +397,6 @@ func (v *ZoomView) Cancel() {
 	v.Invalidate()
 }
 
-func (v *ZoomView) sceneRect(rd *rasm.Renderer, r rasm.Rect) rasm.Rect {
-	if v.Rulers {
-		r.Xmin += min(r.W(), 2*rd.LayoutUnit())
-		r.Ymin += min(r.H(), rd.LayoutUnit())
-	}
-
-	return r
-}
-
 func (v *ZoomView) zoomAt(e *input.Event, factor float64) int {
 	if v.mode != idle {
 		return 1
@@ -421,14 +418,7 @@ func (v *ZoomView) contentChild() *rasm.Base {
 }
 
 func (v *ZoomView) content() image.Rectangle {
-	return v.sceneRect(rasm.RendererOf(v), v.Box().LayoutRect).Snap()
-}
-
-func (v *ZoomView) project(r rasm.Rect, p Point) (px, py int) {
-	x := float64(r.Xmin) + v.offset.X + p.X*v.Scale
-	y := float64(r.Ymin) + v.offset.Y + p.Y*v.Scale
-
-	return int(math.Round(x)), int(math.Round(y))
+	return v.viewport.Snap()
 }
 
 func (v *ZoomView) ruler(rd *rasm.Renderer, r image.Rectangle, across bool) {
@@ -451,7 +441,7 @@ func (v *ZoomView) ruler(rd *rasm.Renderer, r image.Rectangle, across bool) {
 			rd.Fill(float32(x), float32(r.Min.Y-6), 1, 6, rd.Theme.Text)
 			v.caption.Paint(
 				rd,
-				rasm.Pixels(x+2, rd.Bounds.Y, 3*rd.Unit(), r.Min.Y-rd.Bounds.Y),
+				rasm.Pixels(x+2, v.Y, 3*rd.Unit(), r.Min.Y-v.Y),
 				label,
 				rd.Theme.Text,
 				rasm.AlignLeft,
@@ -462,7 +452,7 @@ func (v *ZoomView) ruler(rd *rasm.Renderer, r image.Rectangle, across bool) {
 			rd.Fill(float32(r.Min.X-6), float32(y), 6, 1, rd.Theme.Text)
 			v.caption.Paint(
 				rd,
-				rasm.Pixels(rd.Bounds.X, y, r.Min.X-rd.Bounds.X, rd.Unit()),
+				rasm.Pixels(v.X, y, r.Min.X-v.X, rd.Unit()),
 				label,
 				rd.Theme.Text,
 				rasm.AlignLeft,
@@ -510,7 +500,7 @@ func (v *ZoomView) overlay(rd *rasm.Renderer, r image.Rectangle) {
 }
 
 func (v *ZoomView) guide(rd *rasm.Renderer, r image.Rectangle, p Point, verticalLine bool) {
-	x, y := v.project(v.sceneRect(rd, rd.Bounds.LayoutRect), p)
+	x, y := v.Window(p)
 	color := colors.RGBAAlpha(rd.Theme.NodeActive, 0.8)
 
 	if verticalLine {
@@ -523,18 +513,16 @@ func (v *ZoomView) guide(rd *rasm.Renderer, r image.Rectangle, p Point, vertical
 }
 
 func (v *ZoomView) segment(rd *rasm.Renderer, a, b Point) {
-	view := v.sceneRect(rd, rd.Bounds.LayoutRect)
-	x, y := v.project(view, a)
-	u, w := v.project(view, b)
+	x, y := v.Window(a)
+	u, w := v.Window(b)
 	rd.R.Line(float32(x), float32(y), float32(u), float32(w), 2, colors.RGBA(rd.Theme.NodeSelected))
 }
 
 func (v *ZoomView) distance(rd *rasm.Renderer, r image.Rectangle, a, b Point) {
 	v.segment(rd, a, b)
 
-	view := v.sceneRect(rd, rd.Bounds.LayoutRect)
-	x, y := v.project(view, a)
-	u, w := v.project(view, b)
+	x, y := v.Window(a)
+	u, w := v.Window(b)
 
 	rd.Fill(float32(x-3), float32(y-3), 6, 6, rd.Theme.NodeSelected)
 	rd.Fill(float32(u-3), float32(w-3), 6, 6, rd.Theme.NodeSelected)

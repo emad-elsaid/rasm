@@ -20,12 +20,12 @@ func TestRow_Init(t *testing.T) {
 		inner := rasm.Init(&Row{Spacing: flex.NoGap, Content: []rasm.Widget{rasm.Init(a), rasm.Init(b)}})
 		outer := rasm.Init(&Row{Spacing: flex.NoGap, Content: []rasm.Widget{inner, rasm.Init(c)}})
 
-		rasm.Layout(outer, rd, rasm.Tight(101.25, 20.5)).At(rd, 0.125, 0.25)
-		require.Equal(t, rasm.R(0.125, 0.25, 25.3125, 20.5), a.Box().LayoutRect)
-		require.InDelta(t, a.Box().LayoutRect.Xmax, b.Box().LayoutRect.Xmin, 0)
-		require.InDelta(t, b.Box().LayoutRect.Xmax, c.Box().LayoutRect.Xmin, 0)
-		require.Equal(t, 25, b.Box().X)
-		require.Equal(t, b.Box().X+b.Box().W, c.Box().X)
+		rasm.Arrange(outer, 0.125, 0.25, 101.25, 20.5, rd)
+		require.Equal(t, rasm.R(0.125, 0.25, 25.3125, 20.5), a.LayoutRect)
+		require.InDelta(t, a.LayoutRect.Xmax, b.LayoutRect.Xmin, 0)
+		require.InDelta(t, b.LayoutRect.Xmax, c.LayoutRect.Xmin, 0)
+		require.Equal(t, 25, b.X)
+		require.Equal(t, b.X+b.W, c.X)
 	})
 
 	t.Run("DynamicShare", func(t *testing.T) {
@@ -37,13 +37,13 @@ func TestRow_Init(t *testing.T) {
 		row.Add(b)
 		row.SetItem(a, flex.Portion(3))
 
-		rasm.Layout(row, rd, rasm.Tight(400, 20)).At(rd, 0, 0)
+		rasm.Arrange(row, 0, 0, 400, 20, rd)
 
 		// 3:1 over the width minus the gap, to integer rounding
 		avail := 400 - 8
-		require.InDelta(t, avail*3/4, a.Box().W, 1)
-		require.InDelta(t, avail/4, b.Box().W, 1)
-		require.Equal(t, a.Box().X+a.Box().W+8, b.Box().X)
+		require.InDelta(t, avail*3/4, a.W, 1)
+		require.InDelta(t, avail/4, b.W, 1)
+		require.Equal(t, a.X+a.W+8, b.X)
 	})
 	t.Run("ShareAnimation", func(t *testing.T) {
 		a, b := rasm.Init(&Row{}), rasm.Init(&Row{})
@@ -53,11 +53,9 @@ func TestRow_Init(t *testing.T) {
 		item.Shrink = 1
 		group.SetItem(b, item)
 		group.AnimateGrow(a, anim.New[float32]().To(3).Duration(0))
-
-		layoutRD := rasm.NewRenderer()
-		rasm.Layout(group, layoutRD, rasm.Tight(100, 20)).At(layoutRD, 0, 0)
-		require.Equal(t, 75, a.Box().W)
-		require.Equal(t, 25, b.Box().W)
+		rasm.Arrange(group, 0, 0, 100, 20, rasm.NewRenderer())
+		require.Equal(t, 75, a.W)
+		require.Equal(t, 25, b.W)
 	})
 	t.Run("Shares", func(t *testing.T) {
 		a := rasm.Init(&text.Text{String: "fixed"})
@@ -75,11 +73,11 @@ func TestRow_Init(t *testing.T) {
 
 		ctx := rasm.NewContext(row)
 		ctx.Configure(400, 120)
-		require.Equal(t, 2, a.Box().X)
-		require.Equal(t, a.Box().X+a.Box().W+5, b.Box().X)
-		require.Equal(t, b.Box().X+b.Box().W+5, c.Box().X)
-		require.LessOrEqual(t, scalar.AbsInt(b.Box().W-2*c.Box().W), 1)
-		require.InDelta(t, 400-2*2-a.Box().W-2*5, b.Box().W+c.Box().W, 1)
+		require.Equal(t, 2, a.X)
+		require.Equal(t, a.X+a.W+5, b.X)
+		require.Equal(t, b.X+b.W+5, c.X)
+		require.LessOrEqual(t, scalar.AbsInt(b.W-2*c.W), 1)
+		require.InDelta(t, 400-2*2-a.W-2*5, b.W+c.W, 1)
 	})
 }
 
@@ -91,10 +89,9 @@ func TestRow_InitFixed(t *testing.T) {
 	w.InitFixed(2, child)
 	require.Panics(t, func() { w.InitFixed(2, func(int) rasm.Widget { return b }) })
 
-	rd := rasm.NewRenderer()
-	rasm.Layout(w, rd, rasm.Tight(100, 20)).At(rd, 0, 0)
-	require.Equal(t, 50, a.Box().W)
-	require.Equal(t, 50, b.Box().X)
+	rasm.Arrange(w, 0, 0, 100, 20, rasm.NewRenderer())
+	require.Equal(t, 50, a.W)
+	require.Equal(t, 50, b.X)
 	require.Equal(t, 2, w.Base.ChildCount())
 	require.Same(t, a, w.Base.Child(0))
 	require.Same(t, b, w.Child(1))

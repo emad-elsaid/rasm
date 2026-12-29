@@ -32,10 +32,7 @@ func TestProgress_Draw(t *testing.T) {
 	r := coretest.Frame(rd, 120, 20)
 	p := rasm.Init(&Progress{Factor: 0.5})
 
-	layoutRD := rasm.RendererOf(p)
-	rasm.Layout(p, layoutRD, rasm.Tight(100, 20)).At(layoutRD, 0, 0)
-
-	rd.Bounds = p.Box()
+	p.X, p.Y, p.W, p.H = 0, 0, 100, 20
 	p.Draw(rd)
 
 	fill := colors.RGBA(rd.ThemeSnapshot().Progress.Item)
@@ -70,7 +67,7 @@ func TestProgress_Init(t *testing.T) {
 	require.Same(t, tall, sc.Child(0))
 
 	sc2 := rasm.Init(&scroll.Scroll{Height: 90})
-	_, height := rasm.Layout(sc2, rasm.NewRenderer(), rasm.Loose(0)).Preferred()
+	_, height := rasm.Natural(sc2, rasm.NewRenderer())
 	require.InDelta(t, 90, height, 0)
 
 	sbar := rasm.Init(&scrollbar.Scrollbar{Value: 0.25, Factor: 0.5})

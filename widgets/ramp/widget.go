@@ -192,7 +192,7 @@ func bandH(rd *rasm.Renderer) int {
 }
 
 func rampPosAt(n *Ramp, x int) float32 {
-	return scalar.Clamp(float32(x-n.Box().X)/float32(max(1, n.Box().W-1)), 0, 1)
+	return scalar.Clamp(float32(x-n.X)/float32(max(1, n.W-1)), 0, 1)
 }
 
 // Press selects the nearest stop or inserts one on Ctrl-click.
@@ -267,28 +267,28 @@ func (n *Ramp) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height floa
 func (n *Ramp) Draw(rd *rasm.Renderer) {
 	d := &n.data
 	bh := bandH(rd)
-	rd.Checker(float32(rd.Bounds.X), float32(rd.Bounds.Y), float32(rd.Bounds.W), float32(bh))
+	rd.Checker(float32(n.X), float32(n.Y), float32(n.W), float32(bh))
 
 	// draw the band in thin vertical slices: exact for every interpolation
 	const slice = 2
 
 	order := rampSorted(d)
-	for x := 0; x < rd.Bounds.W; x += slice {
-		c0 := rampEval(d, order, (float32(x)+0.5)/float32(rd.Bounds.W))
-		c1 := rampEval(d, order, min(float32(rd.Bounds.W), float32(x)+slice+0.5)/float32(rd.Bounds.W))
+	for x := 0; x < n.W; x += slice {
+		c0 := rampEval(d, order, (float32(x)+0.5)/float32(n.W))
+		c1 := rampEval(d, order, min(float32(n.W), float32(x)+slice+0.5)/float32(n.W))
 
 		if d.interp == interpConstant {
 			c1 = c0
 		}
 
-		rd.R.Gradient(float32(rd.Bounds.X+x), float32(rd.Bounds.Y), float32(min(slice, rd.Bounds.W-x)),
+		rd.R.Gradient(float32(n.X+x), float32(n.Y), float32(min(slice, n.W-x)),
 			float32(bh), c0, c1, c1, c0)
 	}
 
-	curve.Outline(rd, rasm.Pixels(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, bh), rd.Theme.Regular.Outline)
+	curve.Outline(rd, rasm.Pixels(n.X, n.Y, n.W, bh), rd.Theme.Regular.Outline)
 
 	ts := handleRadius * float32(rd.Unit())
-	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H)
+	rd.ClipPush(n.X, n.Y, n.W, n.H)
 
 	defer rd.ClipPop()
 
@@ -305,21 +305,21 @@ func (n *Ramp) Draw(rd *rasm.Renderer) {
 
 func drawStop(n *Ramp, rd *rasm.Renderer, i, bh int, ts float32) {
 	d := &n.data
-	sx := float32(rd.Bounds.X + scalar.IRound(d.pos[i]*float32(rd.Bounds.W-1)))
+	sx := float32(n.X + scalar.IRound(d.pos[i]*float32(n.W-1)))
 	active := i == d.active
 	dark := [4]float32{0, 0, 0, 0.6}
 	white := [4]float32{1, 1, 1, 1}
 	black := [4]float32{0, 0, 0, 0.8}
 
-	rd.FillF(sx-1, float32(rd.Bounds.Y), 3, float32(bh), dark)
+	rd.FillF(sx-1, float32(n.Y), 3, float32(bh), dark)
 
 	if active {
-		rd.FillF(sx, float32(rd.Bounds.Y), 1, float32(bh), white)
+		rd.FillF(sx, float32(n.Y), 1, float32(bh), white)
 	} else {
-		rd.FillF(sx, float32(rd.Bounds.Y), 1, float32(bh), black)
+		rd.FillF(sx, float32(n.Y), 1, float32(bh), black)
 	}
 
-	ty := float32(rd.Bounds.Y+bh) + 1
+	ty := float32(n.Y+bh) + 1
 
 	sx += 0.5
 

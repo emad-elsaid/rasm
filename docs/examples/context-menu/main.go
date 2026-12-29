@@ -42,7 +42,7 @@ func object() *app.Window {
 						{Text: "Duplicate"},
 					},
 				}
-				popup.OpenAt(window.Ctx, source, target.Box().X+x, target.Box().Y+y)
+				popup.OpenAt(window.Ctx, source, target.X+x, target.Y+y)
 			}
 		},
 	})
@@ -74,7 +74,7 @@ func alternate() *app.Window {
 						println("Canvas action:", text)
 					},
 				}
-				popup.OpenAt(window.Ctx, source, target.Box().X+x, target.Box().Y+y)
+				popup.OpenAt(window.Ctx, source, target.X+x, target.Y+y)
 			}
 		},
 	})

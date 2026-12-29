@@ -100,9 +100,9 @@ func (t *paintTrack[T]) sample(rd *Renderer, target T, timing theme.Transition, 
 		}
 
 		n := rd.painting
-		m := max(damageMargin(n, nodeInPopup(n)), n.Box().Reach)
+		m := max(damageMargin(n, nodeInPopup(n)), n.Reach)
 
-		ctx.painting[n] = Pixels(n.Box().X-m, n.Box().Y-m, n.Box().W+2*m, n.Box().H+2*m)
+		ctx.painting[n] = Pixels(n.X-m, n.Y-m, n.W+2*m, n.H+2*m)
 	}
 
 	return value

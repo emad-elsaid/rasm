@@ -95,13 +95,13 @@ func (n *Image) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height flo
 // Draw fits the current image frame to the widget bounds.
 func (n *Image) Draw(rd *rasm.Renderer) {
 	if n.Icon.IsZero() {
-		box := [4]float32{float32(rd.Bounds.X), float32(rd.Bounds.Y), float32(rd.Bounds.W), float32(rd.Bounds.H)}
+		box := [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)}
 		rd.DrawNodeImageFit(&n.ImageData, n.ImageFit, n.ImageFrame, box, rasm.AlphaOr(n, 1, 0.5))
 
 		return
 	}
 
-	if rd.Bounds.W <= 0 || rd.Bounds.H <= 0 {
+	if n.W <= 0 || n.H <= 0 {
 		return
 	}
 
@@ -112,15 +112,8 @@ func (n *Image) Draw(rd *rasm.Renderer) {
 		tint = &rd.Foreground
 	}
 
-	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H)
-	rd.Icon(
-		n.Icon,
-		float32(rd.Bounds.X)+float32(rd.Bounds.W)/2,
-		float32(rd.Bounds.Y)+float32(rd.Bounds.H)/2,
-		tint,
-		rasm.AlphaOr(n, 1, 0.5),
-		0,
-	)
+	rd.ClipPush(n.X, n.Y, n.W, n.H)
+	rd.Icon(n.Icon, float32(n.X)+float32(n.W)/2, float32(n.Y)+float32(n.H)/2, tint, rasm.AlphaOr(n, 1, 0.5), 0)
 	rd.ClipPop()
 }
 

@@ -39,16 +39,23 @@ func (*Reorderable) Metadata() rasm.Metadata {
 
 // Layout reserves one theme unit for the grips.
 func (w *Reorderable) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
-	l := w.Layouter
+	width, height = w.Measure(rd, max(0, c.MaxWidth-rd.LayoutUnit()))
 
-	l.Insets.Left += min(rd.LayoutUnit(), max(0, c.MaxWidth-2*w.Inset(rd)))
+	return width + rd.LayoutUnit(), height
+}
 
-	return l.Layout(rd, c)
+// Placed reserves the grip before fitting the row.
+func (w *Reorderable) Placed(rd *rasm.Renderer) {
+	r := w.LayoutRect
+
+	r.Xmin += min(rd.LayoutUnit(), max(0, r.W()-2*w.Inset(rd)))
+
+	w.ArrangeIn(rd, r)
 }
 
 // DrawTree tracks the dragged child directly and slides its neighbors into place.
 func (w *Reorderable) DrawTree(rd *rasm.Renderer) {
-	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H)
+	rd.ClipPush(w.X, w.Y, w.W, w.H)
 	defer rd.ClipPop()
 
 	var front *rasm.Base
@@ -89,14 +96,14 @@ func (w *Reorderable) Move(from, to int) {
 // Press starts a drag only inside a grip.
 func (w *Reorderable) Press(e *input.Event) int {
 	c := w.childAt(e)
-	left := scalar.IRound(w.Box().LayoutRect.Xmin + w.Inset(rasm.RendererOf(w)))
+	left := scalar.IRound(w.LayoutRect.Xmin + w.Inset(rasm.RendererOf(w)))
 
-	if c == nil || e.X >= c.Box().X || e.X < left {
+	if c == nil || e.X >= c.X || e.X < left {
 		return 0
 	}
 
 	w.source, w.target = c, c
-	w.grabY, w.dragY = e.Y-c.Box().Y, c.Box().Y
+	w.grabY, w.dragY = e.Y-c.Y, c.Y
 	w.Invalidate()
 
 	return 1
@@ -146,30 +153,28 @@ func (w *Reorderable) Detach(child *rasm.Base) {
 }
 
 func (w *Reorderable) drawChild(rd *rasm.Renderer, c *rasm.Base) {
-	y, alpha, timing := c.Box().Y, float32(0.55), rd.Theme.Motion.Reorder
+	y, alpha, timing := c.Y, float32(0.55), rd.Theme.Motion.Reorder
 	if c == w.source {
-		y = max(w.Box().Y, min(w.dragY, w.Box().Y+w.Box().H-c.Box().H))
+		y = max(w.Y, min(w.dragY, w.Y+w.H-c.H))
 		alpha, timing = 1, theme.Transition{}
 	} else if w.source != nil && w.target != nil {
-		step := w.source.Box().LayoutRect.H() + w.Gap(rd, rd.SpaceY())
+		step := w.source.LayoutRect.H() + w.Gap(rd, rd.SpaceY())
 		switch {
-		case c.Box().Y > w.source.Box().Y && c.Box().Y <= w.target.Box().Y:
-			y = scalar.IRound(c.Box().LayoutRect.Ymin - step)
-		case c.Box().Y < w.source.Box().Y && c.Box().Y >= w.target.Box().Y:
-			y = scalar.IRound(c.Box().LayoutRect.Ymin + step)
+		case c.Y > w.source.Y && c.Y <= w.target.Y:
+			y = scalar.IRound(c.LayoutRect.Ymin - step)
+		case c.Y < w.source.Y && c.Y >= w.target.Y:
+			y = scalar.IRound(c.LayoutRect.Ymin + step)
 		}
 	}
 
-	dy := w.Box().Y + scalar.IRound(rd.Tween(c, float32(y-w.Box().Y), timing)) - c.Box().Y
+	dy := w.Y + scalar.IRound(rd.Tween(c, float32(y-w.Y), timing)) - c.Y
 	if dy != 0 {
-		rd.Translate(0, dy)
-		defer rd.Translate(0, -dy)
+		c.ShiftTree(0, dy)
+		defer c.ShiftTree(0, -dy)
 	}
 
 	alpha = rd.Tween(gripAlpha(c), alpha, rd.Theme.Motion.Press)
-
-	r := rasm.NodeRect(c).Add(rd.Offset())
-	rd.Icon(icons.Grip(), float32(r.Min.X-rd.Unit()/2), float32(r.Min.Y+r.Dy()/2), nil, alpha, 0)
+	rd.Icon(icons.Grip(), float32(c.X-rd.Unit()/2), float32(c.Y+c.H/2), nil, alpha, 0)
 	rasm.DrawTree(c, rd)
 }
 
@@ -179,7 +184,7 @@ func (w *Reorderable) childAt(e *input.Event) *rasm.Base {
 	}
 
 	for _, c := range w.ChildBases() {
-		if c.Visible() && e.Y >= c.Box().Y && e.Y < c.Box().Y+c.Box().H {
+		if c.Visible() && e.Y >= c.Y && e.Y < c.Y+c.H {
 			return c
 		}
 	}

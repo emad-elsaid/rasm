@@ -35,7 +35,7 @@ func TestTooltip_Hit(t *testing.T) {
 
 		defer s.Close()
 
-		s.Wheel(body.Box().X+4, body.Box().Y+4, 1, input.Ctrl)
+		s.Wheel(body.X+4, body.Y+4, 1, input.Ctrl)
 		require.InDelta(t, 1, body.Value, 0)
 	})
 	t.Run("Tab skips preview fields", func(t *testing.T) {
@@ -58,11 +58,11 @@ func TestTooltip_Hit(t *testing.T) {
 
 	defer s.Close()
 
-	s.Click(body.Box().X+4, body.Box().Y+4, 0)
-	s.Motion(body.Box().X+4, body.Box().Y+4, 0)
+	s.Click(body.X+4, body.Y+4, 0)
+	s.Motion(body.X+4, body.Y+4, 0)
 	s.Key("", "Return", 0)
 	require.Zero(t, clicks)
-	require.Nil(t, s.Ctx.HitAt(body.Box().X+4, body.Box().Y+4))
+	require.Nil(t, s.Ctx.HitAt(body.X+4, body.Y+4))
 }
 
 func TestTooltip_PlaceHover(t *testing.T) {
@@ -84,7 +84,7 @@ func TestTooltip_PlaceHover(t *testing.T) {
 
 		frame := s.Frame()
 		before := tooltip.Rect(s.Ctx)
-		require.Greater(t, before.Min.Y, owner.Box().Y+owner.Box().H)
+		require.Greater(t, before.Min.Y, owner.Y+owner.H)
 
 		owner.Tooltip = next
 		owner.Redraw()
@@ -197,11 +197,7 @@ func TestSupport_HoverOverlay(t *testing.T) {
 		s.Advance(time.Second)
 
 		frame := s.Frame()
-		require.Equal(
-			t,
-			uint32(0xff0000),
-			coretest.Pixel(frame, body.Box().X+body.Box().W/2, body.Box().Y+body.Box().H/2)&0xffffff,
-		)
+		require.Equal(t, uint32(0xff0000), coretest.Pixel(frame, body.X+body.W/2, body.Y+body.H/2)&0xffffff)
 		require.Same(t, s.Ctx, body.Ctx())
 		s.Ctx.DismissHover()
 		require.Nil(t, body.Ctx())
@@ -245,7 +241,7 @@ func TestSupport_HoverOverlay(t *testing.T) {
 		defer s.Close()
 
 		s.Ctx.Hover = &owner.Base
-		s.Ctx.PointerX, s.Ctx.PointerY = owner.Box().X+2, owner.Box().Y+2
+		s.Ctx.PointerX, s.Ctx.PointerY = owner.X+2, owner.Y+2
 		tooltip.Show(s.Ctx)
 		require.Nil(t, s.Ctx.HoverLayer())
 		require.Same(t, &root.Base, content.Parent())
@@ -265,8 +261,8 @@ func TestSupport_HoverOverlay(t *testing.T) {
 		s.Motion(12, 10, 0)
 		s.Advance(time.Second)
 		s.Frame()
-		require.Greater(t, body.Box().H, int(s.Ctx.RD.LineHeight()))
-		require.InDelta(t, body.HeightForWidth(s.Ctx.RD, body.Box().LayoutRect.W()), body.Box().H, 1)
+		require.Greater(t, body.H, int(s.Ctx.RD.LineHeight()))
+		require.InDelta(t, body.HeightForWidth(s.Ctx.RD, body.LayoutRect.W()), body.H, 1)
 		require.True(t, tooltip.Rect(s.Ctx).In(image.Rect(0, 0, 180, 400)))
 
 		narrow := tooltip.Rect(s.Ctx)
@@ -303,8 +299,8 @@ func TestSupport_HoverOverlay(t *testing.T) {
 			s.Frame()
 			require.Same(t, s.Ctx.HoverLayer(), content.Parent())
 			require.False(t, rasm.Init(&column.Column{}).Add(content))
-			require.Positive(t, content.Box().W)
-			require.Same(t, &owner.Base, s.Ctx.HitAt(content.Box().X+1, content.Box().Y+1))
+			require.Positive(t, content.W)
+			require.Same(t, &owner.Base, s.Ctx.HitAt(content.X+1, content.Y+1))
 			s.Ctx.DismissHover()
 			require.Nil(t, content.Parent())
 		}
@@ -318,7 +314,7 @@ func TestSupport_HoverOverlay(t *testing.T) {
 		defer s.Close()
 
 		owner.SetTooltip(content)
-		s.Motion(owner.Box().X+2, owner.Box().Y+2, 0)
+		s.Motion(owner.X+2, owner.Y+2, 0)
 		s.Advance(time.Second)
 		require.False(t, tooltip.Visible(s.Ctx))
 		require.Same(t, &root.Base, content.Parent())
@@ -338,7 +334,7 @@ func TestSupport_HoverOverlay(t *testing.T) {
 
 		defer s.Close()
 
-		rasm.Layout(b, s.Ctx.RD, rasm.Tight(100, 30)).At(s.Ctx.RD, 0, 50)
+		rasm.Arrange(b, 0, 50, 100, 30, s.Ctx.RD)
 		s.Motion(2, 2, 0)
 		require.NotNil(t, s.Ctx.HoverLayer())
 		b.ShiftTree(0, -50)
@@ -353,7 +349,7 @@ func TestSupport_HoverOverlay(t *testing.T) {
 
 		defer s.Close()
 
-		s.Motion(b.Box().X+2, b.Box().Y+2, 0)
+		s.Motion(b.X+2, b.Y+2, 0)
 		s.Advance(time.Second)
 		require.True(t, tooltip.Visible(s.Ctx))
 		page.SetLayoutVisible(false)
@@ -365,7 +361,7 @@ func TestSupport_HoverOverlay(t *testing.T) {
 
 		defer s.Close()
 
-		s.Motion(b.Box().X+2, b.Box().Y+2, 0)
+		s.Motion(b.X+2, b.Y+2, 0)
 		b.ShiftTree(0, 50)
 		s.Advance(time.Second)
 		require.Nil(t, s.Ctx.HoverLayer())
@@ -376,7 +372,7 @@ func TestSupport_HoverOverlay(t *testing.T) {
 
 		defer s.Close()
 
-		s.Motion(b.Box().X+2, b.Box().Y+2, 0)
+		s.Motion(b.X+2, b.Y+2, 0)
 		s.Advance(time.Second)
 		require.True(t, tooltip.Visible(s.Ctx))
 		b.SetLayoutHidden(true)
@@ -388,15 +384,15 @@ func TestSupport_HoverOverlay(t *testing.T) {
 
 		defer s.Close()
 
-		s.Motion(b.Box().X+2, b.Box().Y+2, 0)
+		s.Motion(b.X+2, b.Y+2, 0)
 		s.Advance(400 * time.Millisecond)
-		s.Motion(b.Box().X+3, b.Box().Y+2, 0)
+		s.Motion(b.X+3, b.Y+2, 0)
 		s.Advance(499 * time.Millisecond)
 		require.False(t, tooltip.Visible(s.Ctx))
 		s.Advance(time.Millisecond)
 		require.True(t, tooltip.Visible(s.Ctx))
 
-		s.Motion(b.Box().X+4, b.Box().Y+2, 0)
+		s.Motion(b.X+4, b.Y+2, 0)
 		b.Free()
 		s.Advance(time.Second)
 		require.Nil(t, s.Ctx.HoverLayer())
@@ -408,7 +404,7 @@ func TestSupport_HoverOverlay(t *testing.T) {
 
 		defer s.Close()
 
-		s.Motion(b.Box().X+2, b.Box().Y+2, 0)
+		s.Motion(b.X+2, b.Y+2, 0)
 
 		frame := s.Frame()
 		s.Advance(time.Second)
@@ -578,8 +574,8 @@ func TestTooltip_Layout(t *testing.T) {
 	t.Run("loose width wraps at the tooltip cap", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		w := rasm.Init(&tooltip.Tooltip{Content: tooltip.Text(strings.Repeat("long hint ", 30))})
-		width, height := rasm.Layout(w, rd, rasm.Constraints{MaxWidth: 3000, MaxHeight: rasm.Unbounded}).Size()
-		_, want := rasm.Layout(w, rd, rasm.Loose(width)).Preferred()
+		width, height := rasm.Layout(w, rd, rasm.Constraints{MaxWidth: 3000, MaxHeight: rasm.Unbounded})
+		_, want := rasm.NaturalAtWidth(w, rd, width)
 		require.InDelta(t, want, height, 0.001)
 	})
 
@@ -589,13 +585,12 @@ func TestTooltip_Layout(t *testing.T) {
 	defer s.Close()
 
 	rd := s.Ctx.RD
-	width, height := rasm.Layout(w, rd, rasm.Loose(0)).Preferred()
+	width, height := rasm.Natural(w, rd)
 	require.LessOrEqual(t, width, float32(241))
 	require.Greater(t, height, 3*rd.LineHeight())
 	require.Equal(t, 1, w.ChildCount())
 
-	_, height = rasm.Layout(rasm.Init(&tooltip.Tooltip{Content: tooltip.Text("one\ntwo\nthree")}), rd, rasm.Loose(0)).
-		Preferred()
+	_, height = rasm.Natural(rasm.Init(&tooltip.Tooltip{Content: tooltip.Text("one\ntwo\nthree")}), rd)
 	require.InDelta(t, (3+0.3+1.28)*rd.LineHeight(), height, 0.01)
 
 	t.Run("wrapping follows split ratios", func(t *testing.T) {
@@ -613,14 +608,14 @@ func TestTooltip_Layout(t *testing.T) {
 		s.Frame()
 
 		last := w.ChildBase(w.ChildCount() - 1)
-		require.LessOrEqual(t, last.Box().Y+last.Box().H, w.Box().Y+w.Box().H)
-		require.LessOrEqual(t, w.Box().Y+w.Box().H, next.Box().Y)
+		require.LessOrEqual(t, last.Y+last.H, w.Y+w.H)
+		require.LessOrEqual(t, w.Y+w.H, next.Y)
 
-		height := w.Box().H
+		height := w.H
 
 		panes.SetSplit(0.8)
 		s.Frame()
-		require.Less(t, w.Box().H, height)
+		require.Less(t, w.H, height)
 		require.False(t, s.Ctx.LayoutDirty)
 	})
 }
@@ -631,8 +626,7 @@ func TestBounds(t *testing.T) {
 
 	defer s.Close()
 
-	rd := rasm.RendererOf(b)
-	rasm.Layout(b, rd, rasm.Tight(float32(b.Box().W), 300)).At(rd, float32(b.Box().X), float32(b.Box().Y))
+	b.H = 300
 
 	s.Motion(200, 293, 0)
 	tooltip.Show(s.Ctx)
@@ -651,7 +645,7 @@ func TestShow(t *testing.T) {
 
 	defer s.Close()
 
-	s.Motion(b.Box().X+2, b.Box().Y+2, 0)
+	s.Motion(b.X+2, b.Y+2, 0)
 	b.ShiftTree(0, 70)
 	tooltip.Show(s.Ctx)
 	require.False(t, tooltip.Visible(s.Ctx))

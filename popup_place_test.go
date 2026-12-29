@@ -52,8 +52,8 @@ func TestPopupPlace(t *testing.T) {
 
 				p, _, _ := placedPopup(pl)
 				rasm.PopupPlace(p, tc.winW, tc.winH)
-				require.Equal(t, tc.wantX, p.Box().X)
-				require.Equal(t, tc.wantY, p.Box().Y)
+				require.Equal(t, tc.wantX, p.X)
+				require.Equal(t, tc.wantY, p.Y)
 			})
 		}
 	})
@@ -71,15 +71,13 @@ func TestPopupPlace(t *testing.T) {
 
 		p, _, _ := placedPopup(pl)
 		rasm.PopupPlace(p, 910, h-1) // no room right, taller than the window
-		require.Equal(t, max(0, 880-w), p.Box().X)
-		require.Equal(t, 0, p.Box().Y)
+		require.Equal(t, max(0, 880-w), p.X)
+		require.Equal(t, 0, p.Y)
 
 		p, _, _ = placedPopup(base)
-
-		rd := rasm.RendererOf(p.Parent())
-		rasm.Layout(p.Parent(), rd, rasm.Tight(0, 10)).At(rd, 5, 3)
+		p.Parent().X, p.Parent().Y, p.Parent().H = 5, 3, 10
 		rasm.PopupPlace(p, 1000, h+5) // below does not fit, above does not either: stays below
-		require.Equal(t, 13, p.Box().Y)
+		require.Equal(t, 13, p.Y)
 	})
 }
 
@@ -91,7 +89,7 @@ func placedPopup(pl rasm.PopupPlacement) (node *rasm.Base, width, height int) {
 	popup.Add(rasm.Init(&text.Text{String: "some popup text"}))
 	owner.Add(popup)
 
-	w, h := rasm.Layout(popup, rasm.NewRenderer(), rasm.Loose(0)).Preferred()
+	w, h := rasm.Natural(popup, rasm.NewRenderer())
 
 	bounds := rasm.R(0, 0, w, h).Snap()
 

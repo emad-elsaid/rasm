@@ -36,16 +36,12 @@ type viewportLeaf struct {
 func (w *viewportLeaf) Layout(_ *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	w.measures++
 
-	return 100, w.height
-}
-
-func (w *viewportLeaf) Placed(*rasm.Renderer) {
 	if w.reset != nil {
 		w.reset.height = 85
 		w.reset.ResetMeasurement()
-
-		w.reset = nil
 	}
+
+	return 100, w.height
 }
 
 func TestContext_ScrollViewport(t *testing.T) {
@@ -58,10 +54,10 @@ func TestContext_ScrollViewport(t *testing.T) {
 		s.Frame()
 
 		before := rows[0].arranges
-		rasm.Layout(rows[0], s.Ctx.RD, rasm.Loose(120))
+		rasm.NaturalAtWidth(rows[0], s.Ctx.RD, 120)
 		require.Equal(t, 1, s.ScrollPx(10, 70, 0, -10, 0))
 		s.Frame()
-		require.Equal(t, -10, rows[0].Box().Y)
+		require.Equal(t, -10, rows[0].Y)
 		require.Equal(t, before, rows[0].arranges)
 	})
 
@@ -82,7 +78,7 @@ func TestContext_ScrollViewport(t *testing.T) {
 
 		s.Ctx.Tap = func(event rasm.Event) {
 			if e, ok := event.(rasm.ConfigureEvent); ok {
-				configured = append(configured, e.N.Box().Y)
+				configured = append(configured, e.N.Y)
 			}
 		}
 
@@ -90,7 +86,7 @@ func TestContext_ScrollViewport(t *testing.T) {
 			configured = nil
 
 			before := rows[0].arranges
-			start := root.Box().Y
+			start := root.Y
 
 			if wheel {
 				require.Equal(t, 1, s.Wheel(10, 70, -1, 0))
@@ -99,23 +95,23 @@ func TestContext_ScrollViewport(t *testing.T) {
 				require.Equal(t, 1, s.ScrollPx(10, 70, 0, -28, 0))
 			}
 
-			require.Equal(t, start, root.Box().Y)
+			require.Equal(t, start, root.Y)
 			require.Empty(t, configured)
 
 			n, err := s.Ctx.Render(r, 320, 180, false)
 			require.NoError(t, err)
 			require.Positive(t, n)
-			require.Less(t, root.Box().Y, start)
+			require.Less(t, root.Y, start)
 			require.Equal(t, before, rows[0].arranges)
 
 			require.Same(t, &rows[1].Base, s.Focus())
 			require.Same(t, &header.Base, s.Ctx.HitAt(10, 24))
-			require.Same(t, &rows[(25-root.Box().Y)/44].Base, s.Ctx.HitAt(10, 25))
+			require.Same(t, &rows[(25-root.Y)/44].Base, s.Ctx.HitAt(10, 25))
 			require.Len(t, configured, len(rows))
 
 			for i, row := range rows {
-				require.Equal(t, root.Box().Y+44*i, configured[i])
-				require.Equal(t, configured[i], row.Box().Y)
+				require.Equal(t, root.Y+44*i, configured[i])
+				require.Equal(t, configured[i], row.Y)
 			}
 
 			placed := viewportBounds(&root.Base)
@@ -139,8 +135,8 @@ func TestContext_ScrollViewport(t *testing.T) {
 		s.Frame()
 		require.Equal(t, 1, s.ScrollPx(10, 70, 0, -10, 0))
 		s.Frame()
-		require.Equal(t, -10, rows[0].Box().Y)
-		require.Zero(t, rows[0].ChildBase(0).Box().Y)
+		require.Equal(t, -10, rows[0].Y)
+		require.Zero(t, rows[0].ChildBase(0).Y)
 	})
 
 	t.Run("placement cannot consume a pending measurement reset", func(t *testing.T) {
@@ -160,14 +156,13 @@ func TestContext_ScrollViewport(t *testing.T) {
 		t.Cleanup(s.Close)
 		s.Frame()
 		require.Equal(t, 1, row.measures)
-		require.Equal(t, 40, row.Box().H)
+		require.Equal(t, 40, row.H)
 
-		rasm.Layout(row, s.Ctx.RD, rasm.Loose(140))
 		require.Equal(t, 1, s.ScrollPx(10, 70, 0, -10, 0))
 		s.Ctx.Layout()
-		require.Equal(t, 3, row.measures)
-		require.Equal(t, 85, row.Box().H)
-		require.Equal(t, 175, last.Box().Y)
+		require.Equal(t, 2, row.measures)
+		require.Equal(t, 85, row.H)
+		require.Equal(t, 175, last.Y)
 	})
 
 	t.Run("resolver reads the new origin", func(t *testing.T) {
@@ -176,7 +171,7 @@ func TestContext_ScrollViewport(t *testing.T) {
 			Direction: flex.Column,
 			Content:   []rasm.Widget{table},
 			Resolve: func(_ *rasm.Renderer, _, child, _ *rasm.Base, item flex.Item) flex.Item {
-				item.Margin.Top = float32(-child.Parent().Box().Y)
+				item.Margin.Top = float32(-child.Parent().Y)
 
 				return item
 			},
@@ -186,8 +181,8 @@ func TestContext_ScrollViewport(t *testing.T) {
 		s.Frame()
 		require.Equal(t, 1, s.ScrollPx(10, 70, 0, -10, 0))
 		s.Frame()
-		require.Equal(t, -10, root.Box().Y)
-		require.Zero(t, table.Box().Y)
+		require.Equal(t, -10, root.Y)
+		require.Zero(t, table.Y)
 	})
 
 	t.Run("configure callback changes the next row", func(t *testing.T) {
@@ -204,7 +199,7 @@ func TestContext_ScrollViewport(t *testing.T) {
 
 		require.Equal(t, 1, s.ScrollPx(10, 70, 0, -10, 0))
 		s.Frame()
-		require.Equal(t, 84, rows[2].Box().Y)
+		require.Equal(t, 84, rows[2].Y)
 		require.False(t, s.Ctx.LayoutDirty)
 	})
 
@@ -300,7 +295,7 @@ func (r *viewportRow) Placed(rd *rasm.Renderer) {
 func viewportBounds(n *rasm.Base) []rasm.Rect {
 	out := make([]rasm.Rect, 1, n.ChildCount()+1)
 
-	out[0] = n.Box().LayoutRect
+	out[0] = n.LayoutRect
 
 	for _, child := range n.ChildBases() {
 		out = append(out, viewportBounds(child)...)
@@ -312,7 +307,7 @@ func viewportBounds(n *rasm.Base) []rasm.Rect {
 func (r *viewportRow) arrange(rd *rasm.Renderer) {
 	r.arranges++
 
-	y := r.Box().Y
+	y := r.Y
 
 	if r.absolute {
 		y = max(0, y)
@@ -320,7 +315,7 @@ func (r *viewportRow) arrange(rd *rasm.Renderer) {
 		rasm.AllowScrollTranslation(r)
 	}
 
-	rasm.Layout(r.ChildBase(0), rd, rasm.Tight(float32(r.Box().W), 44)).At(rd, 0, float32(y))
+	rasm.Arrange(r.ChildBase(0), 0, float32(y), float32(r.W), 44, rd)
 
 	if r.reflow {
 		r.reflow = false

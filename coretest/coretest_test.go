@@ -140,8 +140,8 @@ func TestBind(t *testing.T) {
 		cp := rasm.Init(&swatch.Swatch{Label: text.Text{String: "c"}, Color: colors.Color{0.2, 0.4, 0.6, 1}})
 		root.Add(cp)
 		ctx.Configure(300, 200)
-		ctx.Press(cp.Box().X+cp.Box().W/2, cp.Box().Y+cp.Box().H/2, 0)
-		ctx.Release(cp.Box().X+cp.Box().W/2, cp.Box().Y+cp.Box().H/2, 0)
+		ctx.Press(cp.X+cp.W/2, cp.Y+cp.H/2, 0)
+		ctx.Release(cp.X+cp.W/2, cp.Y+cp.H/2, 0)
 		require.Equal(t, 1, ctx.Popups.Len())
 
 		picker := rasm.As[*colorpicker.ColorPicker](ctx.Popups.At(0))
@@ -179,7 +179,7 @@ func TestBind(t *testing.T) {
 		})
 		ctx.Configure(240, 160)
 
-		x, y := n.Box().X+n.Box().W/2, n.Box().Y+n.Box().H/2
+		x, y := n.X+n.W/2, n.Y+n.H/2
 		ctx.Motion(x, y, 0)
 		ctx.Key("a", "a", 0)
 		ctx.Wheel(x, y, 1, 0)
@@ -194,7 +194,7 @@ func TestBind(t *testing.T) {
 		require.Equal(t, 1, released)
 		require.Equal(t, 1, enters)
 
-		ctx.Motion(plain.Box().X+plain.Box().W/2, plain.Box().Y+plain.Box().H/2, 0)
+		ctx.Motion(plain.X+plain.W/2, plain.Y+plain.H/2, 0)
 		require.Equal(t, 1, leaves)
 		ctx.Key("b", "b", 0)
 		require.Equal(t, 1, keys, "a node without Events gets no raw key")

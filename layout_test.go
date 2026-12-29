@@ -24,49 +24,21 @@ func TestContext_DamageMoved(t *testing.T) {
 	root := newTestStack()
 	ctx := NewContext(root)
 
-	root.geometry().X, root.geometry().Y, root.geometry().W, root.geometry().H = 0, 0, 400, 300
+	root.X, root.Y, root.W, root.H = 0, 0, 400, 300
 
 	reach := ctx.damageMoved(&root.Base, true, false, NodeRect(root), NodeRect(root))
 	require.GreaterOrEqual(t, reach, 0)
-	require.Equal(t, Pixels(0, 0, 400, 300), root.geometry().shown)
+	require.Equal(t, Pixels(0, 0, 400, 300), root.shown)
 
 	// a move damages old and new; a fresh context is full-dirty, so the
 	// frame loop clears that flag first (as drawing does)
 	ctx.FullDirty = false
 	ctx.Dirty = nil
-	ctx.damageGrown(root.geometry().shown, 3)
+	ctx.damageGrown(root.shown, 3)
 	require.Len(t, ctx.Dirty, 1)
 }
 
-func TestLayoutResult_At(t *testing.T) {
-	t.Run("a retained result restores all child positions", func(t *testing.T) {
-		root, child := newLayoutRendererProbe(), newLayoutRendererProbe()
-		root.Add(child)
-
-		rd := NewRenderer()
-		offset := float32(4)
-
-		root.onMeasure = func(rd *Renderer) {
-			rd.Place(Layout(child, rd, Tight(0, 0)), offset, 6)
-		}
-
-		first := Layout(root, rd, Tight(40, 30))
-
-		offset = 12
-
-		second := Layout(root, rd, Tight(60, 30))
-
-		require.Empty(t, child.Box().LayoutRect)
-
-		second.At(rd, 1, 2)
-		require.Equal(t, R(13, 8, 0, 0), child.Box().LayoutRect)
-		first.At(rd, 1, 2)
-		require.Equal(t, R(5, 8, 0, 0), child.Box().LayoutRect)
-		Layout(child, rd, Tight(10, 10)).At(rd, 40, 50)
-		first.At(rd, 1, 2)
-		require.Equal(t, R(5, 8, 0, 0), child.Box().LayoutRect)
-	})
-
+func TestArrange(t *testing.T) {
 	t.Run("moving a subtree only publishes its relative positions", func(t *testing.T) {
 		root, child := newLayoutRendererProbe(), newLayoutRendererProbe()
 		root.Add(child)
@@ -77,18 +49,19 @@ func TestLayoutResult_At(t *testing.T) {
 		root.onMeasure = func(rd *Renderer) {
 			visits++
 
-			rd.Place(Layout(child, rd, Constraints{MinWidth: 30, MaxWidth: 40, MaxHeight: 8}), 2.25, 4)
+			Layout(child, rd, Constraints{MinWidth: 30, MaxWidth: 40, MaxHeight: 8})
+			rd.Position(child, 2.25, 4)
 		}
 
-		Layout(root, rd, Tight(50, 25)).At(rd, 10, 20)
-		require.Equal(t, R(12.25, 24, 30, 8), child.Box().LayoutRect)
-		Layout(root, rd, Tight(50, 25)).At(rd, 50, 80)
+		Arrange(root, 10, 20, 50, 25, rd)
+		require.Equal(t, R(12.25, 24, 30, 8), child.LayoutRect)
+		Arrange(root, 50, 80, 50, 25, rd)
 		require.Equal(t, 1, visits)
-		require.Equal(t, R(52.25, 84, 30, 8), child.Box().LayoutRect)
+		require.Equal(t, R(52.25, 84, 30, 8), child.LayoutRect)
 		require.Equal(t, Pixels(52, 84, 30, 8), NodeRect(child))
 
 		child.Relayout()
-		Layout(root, rd, Tight(50, 25)).At(rd, 50, 80)
+		Arrange(root, 50, 80, 50, 25, rd)
 		require.Equal(t, 2, visits)
 	})
 
@@ -98,26 +71,26 @@ func TestLayoutResult_At(t *testing.T) {
 	rd.ViewScale = 1.25
 	probe.SetGeometry(Geom{Reqw: 13 * rd.Scale(), Reqh: 7.75})
 
-	w, h := Layout(probe, rd, Loose(0)).Preferred()
+	w, h := Natural(probe, rd)
 	require.InDelta(t, 16.25, w, 0)
 	require.InDelta(t, 7.75, h, 0)
 
 	right := 0
 
 	for i := range 10 {
-		Layout(probe, rd, Tight(w, h)).At(rd, float32(i)*w, 0)
-		require.Equal(t, right, probe.Box().X)
-		require.InDelta(t, w, probe.Box().LayoutRect.W(), 0)
+		Arrange(probe, float32(i)*w, 0, w, h, rd)
+		require.Equal(t, right, probe.X)
+		require.InDelta(t, w, probe.LayoutRect.W(), 0)
 
-		right = probe.Box().X + probe.Box().W
+		right = probe.X + probe.W
 	}
 
 	require.Equal(t, 163, right)
 
 	probe.arranged = nil
-	Layout(probe, rd, Tight(w, h)).At(rd, 146.375, 0)
+	Arrange(probe, 146.375, 0, w, h, rd)
 	require.Same(t, rd, probe.arranged)
-	require.InDelta(t, 146.375, probe.Box().LayoutRect.Xmin, 0)
+	require.InDelta(t, 146.375, probe.LayoutRect.Xmin, 0)
 }
 
 func TestContext_Layout(t *testing.T) {
@@ -144,7 +117,7 @@ func TestContext_Layout(t *testing.T) {
 			require.NoError(t, err)
 			require.True(t, ctx.closed)
 			require.Same(t, root.Ctx().RD, root.measured)
-			require.Same(t, header.Ctx().measureEpoch, header.geometry().layoutGen)
+			require.Same(t, header.Ctx().measureEpoch, header.layoutGen)
 			require.Zero(t, ctx.HeaderHeight())
 		})
 	}
@@ -156,7 +129,7 @@ func TestContext_Layout(t *testing.T) {
 		ctx := NewContext(root)
 
 		root.onArrange = func(rd *Renderer) {
-			width := root.Box().LayoutRect.W()
+			width := root.LayoutRect.W()
 
 			if rd.Ctx == ctx {
 				ctx.Free()
@@ -166,12 +139,12 @@ func TestContext_Layout(t *testing.T) {
 				next.Configure(200, 80)
 			}
 
-			Layout(child, rd, Tight(width, 20)).At(rd, 0, 0)
+			Arrange(child, 0, 0, width, 20, rd)
 		}
 
 		ctx.Configure(100, 50)
 		require.True(t, ctx.closed)
-		require.Equal(t, 200, child.Box().W)
+		require.Equal(t, 200, child.W)
 		require.Same(t, child.Ctx().RD, child.arranged)
 	})
 

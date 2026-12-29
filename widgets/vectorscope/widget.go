@@ -73,24 +73,18 @@ func (w *Vectorscope) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, heig
 
 // DrawTree centers the trace over rings, axes and 75 percent color bar targets.
 func (w *Vectorscope) DrawTree(rd *rasm.Renderer) {
-	d := min(rd.Bounds.W, rd.Bounds.H)
+	d := min(w.W, w.H)
 	if d <= 0 {
 		return
 	}
 
-	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H)
+	rd.ClipPush(w.X, w.Y, w.W, w.H)
 
 	defer rd.ClipPop()
 
-	rd.Fill(
-		float32(rd.Bounds.X),
-		float32(rd.Bounds.Y),
-		float32(rd.Bounds.W),
-		float32(rd.Bounds.H),
-		color.NRGBA{13, 20, 28, 255},
-	)
+	rd.Fill(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), color.NRGBA{13, 20, 28, 255})
 
-	left, top := rd.Bounds.X+(rd.Bounds.W-d)/2, rd.Bounds.Y+(rd.Bounds.H-d)/2
+	left, top := w.X+(w.W-d)/2, w.Y+(w.H-d)/2
 	r := float32(d) / 2
 	x, y := float32(left)+r, float32(top)+r
 

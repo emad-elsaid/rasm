@@ -246,13 +246,14 @@ func (w *CodeEditor) Press(e *input.Event) int {
 
 // Layout fits the diagnostic to the editor viewport.
 func (w *CodeEditor) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
-	width, height = w.Textarea.Layout(rd, limits)
+	return w.Textarea.Layout(rd, limits)
+}
 
-	cw, ch := limits.Clamp(width, height)
-	u := float32(rd.Unit())
-	rd.Place(rasm.Layout(&w.hint, rd, rasm.Tight(cw, u)), 0, ch-u)
+// Placed fits the hint after updating the text wrap width.
+func (w *CodeEditor) Placed(rd *rasm.Renderer) {
+	w.Textarea.Placed(rd)
 
-	return width, height
+	rasm.Arrange(&w.hint, float32(w.X), float32(w.Y+w.H-rd.Unit()), float32(w.W), float32(rd.Unit()), rd)
 }
 
 // DrawTree overlays the selected completion or the diagnostic under the caret.
@@ -269,12 +270,12 @@ func (w *CodeEditor) DrawTree(rd *rasm.Renderer) {
 	}
 
 	h := rd.Unit()
-	line := rasm.Pixels(rd.Bounds.X, rd.Bounds.Y+rd.Bounds.H-h, rd.Bounds.W, h)
-	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H)
-	rd.Fill(float32(rd.Bounds.X), float32(line.Min.Y), float32(rd.Bounds.W), float32(h), color.NRGBA{32, 36, 48, 255})
+	line := rasm.Pixels(w.X, w.Y+w.H-h, w.W, h)
+	rd.ClipPush(w.X, w.Y, w.W, w.H)
+	rd.Fill(float32(w.X), float32(line.Min.Y), float32(w.W), float32(h), color.NRGBA{32, 36, 48, 255})
 
 	rd.ClipPop()
-	w.hint.Paint(rd, line, msg, color.NRGBA{255, 255, 255, 255}, w.hint.Align, 4)
+	w.hint.Paint(rd, rasm.NodeRect(&w.hint), msg, color.NRGBA{255, 255, 255, 255}, w.hint.Align, 4)
 }
 
 func (w *CodeEditor) sourceOffset(i int) int {

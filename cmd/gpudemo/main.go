@@ -129,18 +129,18 @@ func main() {
 	samplesOK := checkSamples(scene, cpu, dst)
 	fmt.Printf(
 		"layout: panel1=%d,%d,%d,%d tabs=%d,%d,%d,%d scroll=%d,%d,%d,%d\n",
-		scene.Panel.Box().X,
-		scene.Panel.Box().Y,
-		scene.Panel.Box().W,
-		scene.Panel.Box().H,
-		scene.Tabs.Box().X,
-		scene.Tabs.Box().Y,
-		scene.Tabs.Box().W,
-		scene.Tabs.Box().H,
-		scene.Scroll.Box().X,
-		scene.Scroll.Box().Y,
-		scene.Scroll.Box().W,
-		scene.Scroll.Box().H,
+		scene.Panel.X,
+		scene.Panel.Y,
+		scene.Panel.W,
+		scene.Panel.H,
+		scene.Tabs.X,
+		scene.Tabs.Y,
+		scene.Tabs.W,
+		scene.Tabs.H,
+		scene.Scroll.X,
+		scene.Scroll.Y,
+		scene.Scroll.W,
+		scene.Scroll.H,
 	)
 
 	if *dump != "" {
@@ -186,24 +186,16 @@ func checkSamples(scene demoscene.Scene, cpu, dst *gpu.Raster) bool {
 		x, y int
 	}{
 		{"bg", 5, 5},
-		{"panel-header", scene.Panel.Box().X + 4, scene.Panel.Box().Y + 4},
-		{"tab", scene.Tabs.Box().X + scene.Tabs.Box().W/2, scene.Tabs.Box().Y + 4},
-		{"scroll-row", scene.Scroll.Box().X + 8, scene.Scroll.Box().Y + 8},
-		{"button", scene.Button.Box().X + scene.Button.Box().W/2, scene.Button.Box().Y + scene.Button.Box().H/2},
-		{"checkbox", scene.Check.Box().X + 6, scene.Check.Box().Y + scene.Check.Box().H/2},
-		{
-			"progress-fill",
-			scene.Progress.Box().X + scene.Progress.Box().W/4,
-			scene.Progress.Box().Y + scene.Progress.Box().H/2,
-		},
-		{"number", scene.Number.Box().X + scene.Number.Box().W/2, scene.Number.Box().Y + scene.Number.Box().H/2},
-		{"slider", scene.Slider.Box().X + scene.Slider.Box().W/2, scene.Slider.Box().Y + scene.Slider.Box().H/2},
-		{
-			"dropdown",
-			scene.Dropdown.Box().X + scene.Dropdown.Box().W/2,
-			scene.Dropdown.Box().Y + scene.Dropdown.Box().H/2,
-		},
-		{"swatch", scene.Swatch.Box().X + scene.Swatch.Box().W/2, scene.Swatch.Box().Y + scene.Swatch.Box().H/2},
+		{"panel-header", scene.Panel.X + 4, scene.Panel.Y + 4},
+		{"tab", scene.Tabs.X + scene.Tabs.W/2, scene.Tabs.Y + 4},
+		{"scroll-row", scene.Scroll.X + 8, scene.Scroll.Y + 8},
+		{"button", scene.Button.X + scene.Button.W/2, scene.Button.Y + scene.Button.H/2},
+		{"checkbox", scene.Check.X + 6, scene.Check.Y + scene.Check.H/2},
+		{"progress-fill", scene.Progress.X + scene.Progress.W/4, scene.Progress.Y + scene.Progress.H/2},
+		{"number", scene.Number.X + scene.Number.W/2, scene.Number.Y + scene.Number.H/2},
+		{"slider", scene.Slider.X + scene.Slider.W/2, scene.Slider.Y + scene.Slider.H/2},
+		{"dropdown", scene.Dropdown.X + scene.Dropdown.W/2, scene.Dropdown.Y + scene.Dropdown.H/2},
+		{"swatch", scene.Swatch.X + scene.Swatch.W/2, scene.Swatch.Y + scene.Swatch.H/2},
 	}
 	matched := 0
 

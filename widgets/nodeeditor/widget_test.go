@@ -31,10 +31,10 @@ func TestNodeEditor_Layout(t *testing.T) {
 	node.Add(body)
 	editor.SetPan(0.125, 0.25)
 	editor.SetZoom(1.25)
-	rasm.Layout(editor, ctx.RD, rasm.Tight(700, 500)).At(ctx.RD, 0.25, 0.125)
+	rasm.Arrange(editor, 0.25, 0.125, 700, 500, ctx.RD)
 
 	want := rasm.R(37.875, 59.75, 150, 24.5)
-	require.Equal(t, want, body.Box().LayoutRect)
+	require.Equal(t, want, body.LayoutRect)
 	require.Equal(t, want.Snap(), rasm.NodeRect(body))
 }
 
@@ -167,10 +167,10 @@ func TestNodeEditor_DrawTree(t *testing.T) {
 
 		_, drawErr := ctx.Render(gpu.NewRaster(700, 500), 700, 500, true)
 		require.NoError(t, drawErr)
-		ctx.ContextMenu(check.Box().X+5, check.Box().Y+5, 0)
+		ctx.ContextMenu(check.X+5, check.Y+5, 0)
 
 		require.Nil(t, ctx.Grab)
-		ctx.ContextMenu(check.Box().X+5, check.Box().Y+5, input.Ctrl)
+		ctx.ContextMenu(check.X+5, check.Y+5, input.Ctrl)
 		require.Same(t, &editor.Base, ctx.Grab)
 	})
 
@@ -268,8 +268,8 @@ func TestNodeEditor_Gesture(t *testing.T) {
 		_, out, _ := graphnode.SocketPos(editor, n, false, 0)
 		_, in, _ := graphnode.SocketPos(editor, n, true, 0)
 
-		require.Greater(t, float32(body.Box().Y), out)
-		require.Less(t, float32(body.Box().Y+body.Box().H), in)
+		require.Greater(t, float32(body.Y), out)
+		require.Less(t, float32(body.Y+body.H), in)
 		clickWidget(t, ctx, button)
 		clickWidget(t, ctx, check)
 		require.InDelta(t, 1.0, check.Value, 0)
@@ -414,18 +414,18 @@ func TestNodeEditor_Press(t *testing.T) {
 		ctx.Motion(190, 90, 0)
 		ctx.Release(190, 90, 0)
 		render()
-		require.Equal(t, old.Min.X+70, body.Box().X)
-		require.Equal(t, old.Min.Y+30, body.Box().Y)
+		require.Equal(t, old.Min.X+70, body.X)
+		require.Equal(t, old.Min.Y+30, body.Y)
 
 		editor.SetZoom(1.5)
 		render()
-		require.Greater(t, body.Box().W, old.Dx())
-		require.Greater(t, body.Box().H, old.Dy())
+		require.Greater(t, body.W, old.Dx())
+		require.Greater(t, body.H, old.Dy())
 		clickWidget(t, ctx, check)
 		require.InDelta(t, 1.0, check.Value, 0)
 		n.SetCollapsed(true)
 		render()
-		require.Same(t, &editor.Base, rasm.Hit(editor, check.Box().X+5, check.Box().Y+5))
+		require.Same(t, &editor.Base, rasm.Hit(editor, check.X+5, check.Y+5))
 	})
 }
 
@@ -535,7 +535,7 @@ func TestZoomAt(t *testing.T) {
 
 	gy := gyOf(editor, 210)
 	require.InDelta(t, 210, sy(editor, gy), 1e-4)
-	require.InDelta(t, float64(editor.Box().X)+30+100*0.5, float64(sx(editor, 100)), 1e-4)
+	require.InDelta(t, float64(editor.X)+30+100*0.5, float64(sx(editor, 100)), 1e-4)
 	require.InDelta(t, float64(0.5), editor.Zoom(), 0)
 
 	// Zoom keeps the graph point under the cursor pinned.
@@ -943,10 +943,10 @@ func TestNodeEditor_ViewAll(t *testing.T) {
 
 		for _, kid := range editor.nodes {
 			x, y, w, h := graphnode.ScreenRect(editor, kid)
-			require.GreaterOrEqual(t, x, float32(editor.Box().X))
-			require.GreaterOrEqual(t, y, float32(editor.Box().Y))
-			require.LessOrEqual(t, x+w, float32(editor.Box().X+editor.Box().W)+1)
-			require.LessOrEqual(t, y+h, float32(editor.Box().Y+editor.Box().H)+1)
+			require.GreaterOrEqual(t, x, float32(editor.X))
+			require.GreaterOrEqual(t, y, float32(editor.Y))
+			require.LessOrEqual(t, x+w, float32(editor.X+editor.W)+1)
+			require.LessOrEqual(t, y+h, float32(editor.Y+editor.H)+1)
 		}
 
 		// An empty editor centers at zoom 1.
@@ -985,15 +985,15 @@ func TestNodeEditor_Pan(t *testing.T) {
 	_, drawErr := ctx.Render(r, 700, 500, true)
 	require.NoError(t, drawErr)
 
-	x, y := check.Box().X+10, check.Box().Y+10
+	x, y := check.X+10, check.Y+10
 	require.Equal(t, 1, ctx.Button(x, y, 2, false, 0))
 	ctx.Motion(x+40, y+25, input.Button2)
 	ctx.Button(x+40, y+25, 2, true, 0)
 
 	_, drawErr = ctx.Render(r, 700, 500, false)
 	require.NoError(t, drawErr)
-	require.Equal(t, x+40, check.Box().X+10)
-	require.Equal(t, y+25, check.Box().Y+10)
+	require.Equal(t, x+40, check.X+10)
+	require.Equal(t, y+25, check.Y+10)
 	require.Zero(t, check.Value)
 }
 
@@ -1011,7 +1011,7 @@ func TestNodeEditor_Zoom(t *testing.T) {
 
 	_, drawErr := ctx.Render(gpu.NewRaster(700, 500), 700, 500, true)
 	require.NoError(t, drawErr)
-	require.LessOrEqual(t, field.Box().Y+field.Box().H, body.Box().Y+body.Box().H)
+	require.LessOrEqual(t, field.Y+field.H, body.Y+body.H)
 	require.InDelta(t, float32(.5), rasm.RendererOf(field.BaseWidget()).Scale(), 0)
 	require.InDelta(t, float32(1), rasm.RendererOf(editor).Scale(), 0)
 }
@@ -1178,9 +1178,9 @@ func TestOutput(t *testing.T) {
 		_, y, ok := graphnode.SocketPos(editor, n, false, 0)
 
 		require.True(t, ok)
-		require.InDelta(t, y, float64(field.Box().Y)+float64(field.Box().H)/2, 1)
-		require.Equal(t, 23, field.Box().H)
-		require.Equal(t, 58, n.Box().H)
+		require.InDelta(t, y, float64(field.Y)+float64(field.H)/2, 1)
+		require.Equal(t, 23, field.H)
+		require.Equal(t, 58, n.H)
 	})
 }
 
@@ -1386,7 +1386,7 @@ func clickWidget(t *testing.T, ctx *rasm.Context, w rasm.Widget) {
 	t.Helper()
 
 	child := w.BaseWidget()
-	x, y := child.Box().X+child.Box().W/2, child.Box().Y+child.Box().H/2
+	x, y := child.X+child.W/2, child.Y+child.H/2
 	require.Same(t, child, rasm.Hit(ctx.Root, x, y))
 	ctx.Press(x, y, 0)
 	ctx.Release(x, y, 0)

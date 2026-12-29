@@ -106,7 +106,7 @@ func TestApp_NewWindow(t *testing.T) {
 		var observed rasm.Event
 
 		a.Ctx.On = func(e rasm.Event) { observed = e }
-		a.Ctx.ContextMenu(value.Box().X+5, value.Box().Y+5, 0)
+		a.Ctx.ContextMenu(value.X+5, value.Y+5, 0)
 		require.Equal(t, 1, a.Ctx.Popups.Len())
 		require.Same(t, value.BaseWidget(), a.Ctx.Popups.At(0).Parent())
 
@@ -254,9 +254,9 @@ func TestApp_NewWindowWith(t *testing.T) {
 		require.NotNil(t, a.Raster)
 		require.Equal(t, 320, a.Raster.Width())
 		require.Equal(t, 240, a.Raster.Height())
-		require.Equal(t, [2]int{320, 240}, [2]int{btn.Box().W, btn.Box().H})
+		require.Equal(t, [2]int{320, 240}, [2]int{btn.W, btn.H})
 
-		x, y := btn.Box().X+btn.Box().W/2, btn.Box().Y+btn.Box().H/2
+		x, y := btn.X+btn.W/2, btn.Y+btn.H/2
 		a.Ctx.Press(x, y, 0)
 		a.Ctx.Release(x, y, 0)
 		require.Equal(t, 1, clicks)
@@ -287,8 +287,8 @@ func TestApp_NewWindowWith(t *testing.T) {
 		_, drawErr := a.Render(320, 240, true)
 		require.NoError(t, drawErr)
 		require.NotZero(t, a.Ctx.HeaderHeight())
-		require.Equal(t, 0, header.Box().Y)
-		require.GreaterOrEqual(t, a.Ctx.Root.Box().Y, a.Ctx.HeaderHeight())
+		require.Equal(t, 0, header.Y)
+		require.GreaterOrEqual(t, a.Ctx.Root.Y, a.Ctx.HeaderHeight())
 	})
 
 	if coretest.Live {
@@ -312,8 +312,8 @@ func TestApp_NewWindowWith(t *testing.T) {
 			require.NotZero(t, win.Raster().Width())
 			require.NotZero(t, win.Raster().Height())
 
-			a.Ctx.Press(btn.Box().X+btn.Box().W/2, btn.Box().Y+btn.Box().H/2, 0)
-			a.Ctx.Release(btn.Box().X+btn.Box().W/2, btn.Box().Y+btn.Box().H/2, 0)
+			a.Ctx.Press(btn.X+btn.W/2, btn.Y+btn.H/2, 0)
+			a.Ctx.Release(btn.X+btn.W/2, btn.Y+btn.H/2, 0)
 			require.Equal(t, 1, clicks)
 
 			regions, renderErr := a.Render(0, 0, false)

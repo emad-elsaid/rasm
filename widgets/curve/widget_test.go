@@ -72,7 +72,7 @@ func TestCount(t *testing.T) {
 
 		c := rasm.Init(&Curve{})
 
-		rasm.Layout(c, rd, rasm.Tight(200, 200)).At(rd, 0, 0)
+		c.W, c.H = 200, 200
 
 		pts := make([][2]float32, 64)
 		for i := range pts {
@@ -83,8 +83,6 @@ func TestCount(t *testing.T) {
 		c.Press(&input.Event{X: 100, Y: 100, Mods: input.Ctrl})
 		require.Equal(t, 64, c.Selected())
 		c.Drag(&input.Event{X: 100, Y: 50})
-
-		rd.Bounds = c.Box()
 		c.Draw(rd)
 		require.InDelta(t, float32(0.75), Evaluate(c, 0, 0.5), 0)
 		c.RemoveSelected()
@@ -95,8 +93,7 @@ func TestCount(t *testing.T) {
 	t.Run("CurveInteractionAndHitTests", func(t *testing.T) {
 		curve := rasm.Init(&Curve{})
 
-		rd := rasm.RendererOf(curve)
-		rasm.Layout(curve, rd, rasm.Tight(200, 200)).At(rd, 20, 20)
+		curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 200
 
 		// a click on the identity curve adds a point there
 		require.Equal(t, 1, curve.Press(&input.Event{X: 120, Y: 120}))
@@ -145,8 +142,7 @@ func TestCount(t *testing.T) {
 
 			curve := rasm.Init(&Curve{})
 
-			rd := rasm.RendererOf(curve)
-			rasm.Layout(curve, rd, rasm.Tight(200, 200)).At(rd, 20, 20)
+			curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 200
 			Set(curve, 0, pts, len(pts))
 
 			want := Evaluate(curve, 0, fx)
@@ -176,9 +172,7 @@ func TestCurve_Draw(t *testing.T) {
 	r := coretest.Frame(rd, 260, 220)
 	curve := rasm.Init(&Curve{})
 
-	rasm.Layout(curve, rd, rasm.Tight(200, 160)).At(rd, 20, 20)
-
-	rd.Bounds = curve.Box()
+	curve.X, curve.Y, curve.W, curve.H = 20, 20, 200, 160
 	curve.Draw(rd)
 
 	back := colors.RGBA(rd.ThemeSnapshot().Curve.Inner)
@@ -214,7 +208,7 @@ func TestCurve_Layout(t *testing.T) {
 	curve := rasm.Init(&Curve{})
 	require.Equal(t, a11y.RoleGroup, curve.Meta.A11yRole)
 
-	w, h := rasm.Layout(curve, rd, rasm.Loose(0)).Preferred()
+	w, h := rasm.Natural(curve, rd)
 	require.InDelta(t, 6*u, w, 0)
 	require.InDelta(t, 8*u, h, 0)
 }

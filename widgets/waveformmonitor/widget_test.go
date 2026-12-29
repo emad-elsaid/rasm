@@ -23,7 +23,7 @@ func TestWaveformMonitor_SetImage(t *testing.T) {
 		r := gpu.NewRaster(257, 63)
 		rd.BeginFrame(r, 257, 63)
 		rd.ClipReset(257, 63)
-		rasm.Layout(w, rd, rasm.Tight(257, 63)).At(rd, 0, 0)
+		rasm.Arrange(w, 0, 0, 257, 63, rd)
 		rasm.DrawTree(w, rd)
 
 		for _, x := range []int{0, 128, 256} {
@@ -59,7 +59,7 @@ func TestWaveformMonitor_SetImage(t *testing.T) {
 			r := gpu.NewRaster(width, height)
 			rd.BeginFrame(r, width, height)
 			rd.ClipReset(width, height)
-			rasm.Layout(w, rd, rasm.Tight(float32(width), float32(height))).At(rd, 0, 0)
+			rasm.Arrange(w, 0, 0, float32(width), float32(height), rd)
 			rasm.DrawTree(w, rd)
 
 			grid := slices.Clone(r.Pixels())

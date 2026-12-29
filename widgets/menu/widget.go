@@ -546,9 +546,9 @@ func menuOpenSub(n *Menu, row int) {
 
 	ry, _ := menuRowGeom(n, row)
 
-	sub.place.SideX = n.Box().X + n.Box().W
+	sub.place.SideX = n.X + n.W
 	sub.place.SideY = ry - menuPad(n)
-	sub.place.SideXL = n.Box().X
+	sub.place.SideXL = n.X
 	sub.fromRow, sub.fromText = row, items[row].Text
 	ctx.Popups.Open(sub, n, n)
 }
@@ -934,9 +934,9 @@ func menuTextPath(rd *rasm.Renderer, caption *text.Text, r image.Rectangle, s st
 // DrawTree paints the title or query, item rows and submenu indicators.
 func (n *Menu) DrawTree(rd *rasm.Renderer) {
 	r := n.revealBackground(rd)
-	v := n.viewport().Add(rd.Offset())
-	p := v.Min.X - rd.Bounds.X
-	th := v.Min.Y - rd.Bounds.Y - p
+	v := n.viewport()
+	p := v.Min.X - n.X
+	th := v.Min.Y - n.Y - p
 	rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
 
 	defer rd.ClipPop()
@@ -948,15 +948,15 @@ func (n *Menu) DrawTree(rd *rasm.Renderer) {
 		ic := mi.Text
 
 		ic.A = 180
-		rd.Icon(icons.Search(), float32(rd.Bounds.X+p)+0.2*uu+float32(rasm.RendererOf(n).IconSize())*0.5,
-			float32(rd.Bounds.Y+p)+float32(th)*0.5, &ic, 1, 0)
+		rd.Icon(icons.Search(), float32(n.X+p)+0.2*uu+float32(rasm.RendererOf(n).IconSize())*0.5,
+			float32(n.Y+p)+float32(th)*0.5, &ic, 1, 0)
 
-		qr := rasm.Pixels(rd.Bounds.X+p, rd.Bounds.Y+p, v.Dx(), th)
+		qr := rasm.Pixels(n.X+p, n.Y+p, v.Dx(), th)
 
 		qr.Min.X += rd.IconSize() + int(0.3*uu) - rd.Pad()
 		n.caption.Paint(rd, qr, n.query, mi.Text, rasm.AlignLeft, rd.Pad())
 	} else if th > 0 && n.Title != "" {
-		tr := rasm.Pixels(rd.Bounds.X+p, rd.Bounds.Y+p, rd.Bounds.W-2*p, th)
+		tr := rasm.Pixels(n.X+p, n.Y+p, n.W-2*p, th)
 		n.caption.Paint(rd, tr, n.Title, rd.Theme.MenuBack.Text, rasm.AlignLeft, rd.Pad())
 	}
 
@@ -967,14 +967,14 @@ func (n *Menu) DrawTree(rd *rasm.Renderer) {
 	defer rd.ClipPop()
 
 	if len(items) == 0 && n.query != "" {
-		nr := rasm.Pixels(rd.Bounds.X+p, rd.Bounds.Y+p+th, rd.Bounds.W-2*p, rasm.RendererOf(n).Unit())
+		nr := rasm.Pixels(n.X+p, n.Y+p+th, n.W-2*p, rasm.RendererOf(n).Unit())
 		tc := mi.Text
 
 		tc.A = 128
 		n.caption.Paint(rd, nr, "No results found", tc, rasm.AlignLeft, rd.Pad())
 	}
 
-	menuDrawRows(rd, n, items, v)
+	menuDrawRows(rd, n, items, n.Current)
 }
 
 func entrance(rd *rasm.Renderer, popup rasm.Widget, timing theme.Transition) float32 {
@@ -996,13 +996,14 @@ func drawSurface(rd *rasm.Renderer, r image.Rectangle, f float32) {
 	rd.Box(r, rasm.CnrAll, &style)
 }
 
-func menuDrawRows(rd *rasm.Renderer, n *Menu, items []Item, v image.Rectangle) {
+func menuDrawRows(rd *rasm.Renderer, n *Menu, items []Item, current string) {
+	v := n.viewport()
 	mi := &rd.Theme.MenuItem
 	hasIcons := menuHasIcons(items)
 
 	openChild := menuChildRow(n)
-	for i := n.rowIndex(v.Min.Y - rd.Offset().Y); i < len(items); i++ {
-		row := n.RowRect(i).Add(rd.Offset())
+	for i := n.rowIndex(v.Min.Y); i < len(items); i++ {
+		row := n.RowRect(i)
 		if row.Min.Y >= v.Max.Y {
 			break
 		}
@@ -1029,7 +1030,7 @@ func menuDrawRows(rd *rasm.Renderer, n *Menu, items []Item, v image.Rectangle) {
 			st |= rasm.STHover
 		}
 
-		if n.Current != "" && it.Text == n.Current {
+		if current != "" && it.Text == current {
 			st |= rasm.STActiveDefault // the current enum value
 		}
 
@@ -1780,7 +1781,7 @@ func (n *Menu) rowOffsets() []int {
 }
 
 func (n *Menu) revealBackground(rd *rasm.Renderer) image.Rectangle {
-	r := rd.Bounds.Pixels()
+	r := rasm.NodeRect(n)
 	f := entrance(rd, n, rd.Theme.Motion.Expansion)
 
 	if f < 1 {
@@ -1796,7 +1797,7 @@ func (n *Menu) revealBackground(rd *rasm.Renderer) image.Rectangle {
 			}
 		case n.place.AtY != rasm.PlaceNone && r.Min.Y < n.place.AtY:
 			r.Min.Y += dy
-		case n.place.AtY == rasm.PlaceNone && n.Parent() != nil && r.Max.Y <= n.Parent().Box().Y:
+		case n.place.AtY == rasm.PlaceNone && n.Parent() != nil && r.Max.Y <= n.Parent().Y:
 			r.Min.Y += dy
 		default:
 			r.Max.Y -= dy
@@ -1809,7 +1810,7 @@ func (n *Menu) revealBackground(rd *rasm.Renderer) image.Rectangle {
 }
 
 func (n *Menu) rowBounds() rasm.Rect {
-	r := n.Box().LayoutRect
+	r := n.LayoutRect
 	p := min(0.2*n.unit, r.H()/4, r.W()/4)
 	title := n.titleHeight(n.unit)
 

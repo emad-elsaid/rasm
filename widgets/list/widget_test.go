@@ -39,18 +39,18 @@ func TestList_Init(t *testing.T) {
 		l := rasm.Init(&List{})
 		require.NotNil(t, l)
 
-		w, h := rasm.Layout(l, rd, rasm.Loose(0)).Preferred()
+		w, h := rasm.Natural(l, rd)
 		require.InDelta(t, 8*rasm.Unit(), w, 0)
 		require.InDelta(t, 5*l.RowHeight()+2*l.RowPad(), h, 0)
 
 		l.SetRows(3)
 
-		_, h = rasm.Layout(l, rd, rasm.Loose(0)).Preferred()
+		_, h = rasm.Natural(l, rd)
 		require.InDelta(t, 3*l.RowHeight()+2*l.RowPad(), h, 0)
 
 		l.SetHeaders([]string{"Name", "Kind"})
 
-		_, h = rasm.Layout(l, rd, rasm.Loose(0)).Preferred()
+		_, h = rasm.Natural(l, rd)
 		require.InDelta(t, 3*l.RowHeight()+2*l.RowPad()+rasm.Unit(), h, 0)
 		require.Equal(t, rasm.Unit(), l.HeaderHeight())
 	})
@@ -88,7 +88,7 @@ func TestList_Init(t *testing.T) {
 		require.Equal(t, []float64{1, 2, 1, 9, 0}, changes)
 
 		// a click selects the row under the pointer
-		row := rasm.Pixels(l.Box().X+l.RowPad(), l.RowY(3), l.Box().W-2*l.RowPad(), l.RowHeight())
+		row := rasm.Pixels(l.X+l.RowPad(), l.RowY(3), l.W-2*l.RowPad(), l.RowHeight())
 		ctx.Press(row.Min.X+30, row.Min.Y+row.Dy()/2, 0)
 		ctx.Release(row.Min.X+30, row.Min.Y+row.Dy()/2, 0)
 		require.InDelta(t, 3, l.ScalarValue(), 0)
@@ -131,9 +131,8 @@ func TestList_Init(t *testing.T) {
 
 		list := rasm.Init(&List{Items: []string{"R0", "R1", "R2", "R3"}, Value: 1})
 
-		layoutRD := rasm.RendererOf(list)
-		rasm.Layout(list, layoutRD, rasm.Tight(100, float32(2*list.RowPad()+2*list.RowHeight()))).At(layoutRD, 0, 0)
-
+		list.X, list.Y, list.W = 0, 0, 100
+		list.H = 2*list.RowPad() + 2*list.RowHeight()
 		list.Scroll = 1
 		root.Add(list)
 
@@ -142,10 +141,10 @@ func TestList_Init(t *testing.T) {
 		row2 := coretest.A11yByName(t, nodes, "R2")
 		require.InDelta(t, float32(list.RowY(1)), row1.Y, 0)
 		require.InDelta(t, float32(list.RowY(2)), row2.Y, 0)
-		require.GreaterOrEqual(t, row1.Y, float32(list.Box().Y))
+		require.GreaterOrEqual(t, row1.Y, float32(list.Y))
 
-		require.LessOrEqual(t, row2.Y+row2.H, float32(list.Box().Y+list.Box().H))
-		require.InDelta(t, float32(list.Box().W-list.BarWidth()), row1.W, 0)
+		require.LessOrEqual(t, row2.Y+row2.H, float32(list.Y+list.H))
+		require.InDelta(t, float32(list.W-list.BarWidth()), row1.W, 0)
 		require.Equal(t, -1, coretest.A11yIndexOfName(nodes, "R0"))
 		require.Equal(t, -1, coretest.A11yIndexOfName(nodes, "R3"))
 	})
@@ -304,7 +303,7 @@ func TestList_ClearSelection(t *testing.T) {
 	require.Empty(t, changes)
 	require.InDelta(t, -1, w.ScalarValue(), 0)
 
-	s.Click(w.Box().X+20, w.RowY(2)+w.RowHeight()/2, 0)
+	s.Click(w.X+20, w.RowY(2)+w.RowHeight()/2, 0)
 	require.InDelta(t, 2, w.ScalarValue(), 0)
 	require.True(t, s.Ctx.History.Undo())
 	require.InDelta(t, -1, w.ScalarValue(), 0)
@@ -328,8 +327,8 @@ func TestModel_ResetMarks(t *testing.T) {
 
 	ctx.Motion(100, 20, 0)
 
-	row1 := rasm.Pixels(l.Box().X+l.RowPad(), l.RowY(1), l.Box().W-2*l.RowPad(), l.RowHeight())
-	row3 := rasm.Pixels(l.Box().X+l.RowPad(), l.RowY(3), l.Box().W-2*l.RowPad(), l.RowHeight())
+	row1 := rasm.Pixels(l.X+l.RowPad(), l.RowY(1), l.W-2*l.RowPad(), l.RowHeight())
+	row3 := rasm.Pixels(l.X+l.RowPad(), l.RowY(3), l.W-2*l.RowPad(), l.RowHeight())
 	click := func(r image.Rectangle) {
 		l.Press(&input.Event{X: r.Min.X + 30, Y: r.Min.Y + r.Dy()/2})
 	}
@@ -351,23 +350,6 @@ func TestModel_ResetMarks(t *testing.T) {
 }
 
 func TestModel_Text(t *testing.T) {
-	t.Run("inline rename keeps a long caret visible", func(t *testing.T) {
-		w := rasm.Init(&List{Items: []string{"Alpha"}})
-		s := coretest.New(w, 120, 100)
-
-		defer s.Close()
-
-		s.Ctx.Motion(60, 20, 0)
-		s.Key("", "F2", 0)
-		s.Key("A name much wider than this list", "", 0)
-		s.Frame()
-		require.NotNil(t, w.Edit)
-		require.True(t, w.Edit.Ime.CaretValid)
-		require.Positive(t, w.Edit.Scroll)
-		require.Less(t, w.Edit.Ime.CaretX, w.Box().X+w.Box().W)
-		require.Equal(t, w.RowY(0), w.Edit.Ime.CaretY)
-	})
-
 	ctx, l := listRig(t, rasm.Init(&List{}), []string{"Alpha", "Beta"}, 200, 100)
 
 	var renamed []float64
@@ -631,8 +613,8 @@ func TestViewItems(t *testing.T) {
 			}
 		}
 
-		xs := Columns(2, l.Box().X+l.RowPad(), l.Box().W-2*l.RowPad()-l.BarWidth())
-		y := l.Box().Y + l.RowPad() + rasm.Unit()/2
+		xs := Columns(2, l.X+l.RowPad(), l.W-2*l.RowPad()-l.BarWidth())
+		y := l.Y + l.RowPad() + rasm.Unit()/2
 		ctx.Press(xs[1]+10, y, 0)
 
 		require.Equal(t, []float64{1}, clicks)
@@ -647,8 +629,8 @@ func TestViewItems(t *testing.T) {
 
 		list := rasm.Init(&List{Items: []string{"Alpha", "Beta", "Gamma"}, Value: 1})
 
-		rd := rasm.RendererOf(list)
-		rasm.Layout(list, rd, rasm.Tight(120, float32(2*list.RowPad()+2*list.RowHeight()))).At(rd, 20, 30)
+		list.X, list.Y, list.W = 20, 30, 120
+		list.H = 2*list.RowPad() + 2*list.RowHeight() // exactly two rows in view
 		root.Add(list)
 
 		nodes, _ := a11y.Tree(ctx, "")
@@ -668,9 +650,9 @@ func TestViewItems(t *testing.T) {
 		for i, name := range []string{"Alpha", "Beta"} {
 			item := coretest.A11yByName(t, nodes, name)
 			require.Equal(t, uint16(a11y.RoleListBoxOption), item.Role)
-			require.InDelta(t, float32(list.Box().X), item.X, 0)
+			require.InDelta(t, float32(list.X), item.X, 0)
 			require.InDelta(t, float32(list.RowY(i)), item.Y, 0)
-			require.InDelta(t, float32(list.Box().W-list.BarWidth()), item.W, 0)
+			require.InDelta(t, float32(list.W-list.BarWidth()), item.W, 0)
 			require.InDelta(t, float32(list.RowHeight()), item.H, 0)
 			require.NotZero(t, item.Flags&a11y.Selectable)
 
@@ -700,11 +682,11 @@ func TestModel_DrawRow(t *testing.T) {
 		ctx.Layout()
 		rasm.DrawTree(l, rd)
 
-		row := rasm.Pixels(l.Box().X+l.RowPad(), l.RowY(0), l.Box().W-2*l.RowPad(), l.RowHeight())
+		row := rasm.Pixels(l.X+l.RowPad(), l.RowY(0), l.W-2*l.RowPad(), l.RowHeight())
 		sel := pixel(r, row.Max.X-12, row.Min.Y+row.Dy()/2)
 		require.Equal(t, uint32(0x4772B3), sel, "the selected row fills with inner_sel")
 
-		row1 := rasm.Pixels(l.Box().X+l.RowPad(), l.RowY(1), l.Box().W-2*l.RowPad(), l.RowHeight())
+		row1 := rasm.Pixels(l.X+l.RowPad(), l.RowY(1), l.W-2*l.RowPad(), l.RowHeight())
 		plain := pixel(r, row1.Max.X-12, row1.Min.Y+row1.Dy()/2)
 
 		ctx.Hover = &l.Base
@@ -736,7 +718,7 @@ func TestModel_DrawRow(t *testing.T) {
 		bright := 0
 
 		for y := y0; y < y0+l.RowHeight(); y++ {
-			for x := l.Box().X + l.RowPad(); x < l.Box().X+l.RowPad()+int(rd.TextWidth("MMMM", false)); x++ {
+			for x := l.X + l.RowPad(); x < l.X+l.RowPad()+int(rd.TextWidth("MMMM", false)); x++ {
 				if pixel(r, x, y)&0xFF > 170 {
 					bright++
 				}

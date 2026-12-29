@@ -68,7 +68,7 @@ func run(timeout time.Duration, dump string) int {
 
 	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", demoutil.Handle(win), W, H, win.Frames())
 	fmt.Printf("ta1=%d,%d,%d,%d ta2=%d,%d,%d,%d\n",
-		ta1.Box().X, ta1.Box().Y, ta1.Box().W, ta1.Box().H, ta2.Box().X, ta2.Box().Y, ta2.Box().W, ta2.Box().H)
+		ta1.X, ta1.Y, ta1.W, ta1.H, ta2.X, ta2.Y, ta2.W, ta2.H)
 
 	selectionOK := checkSelection(win, ta2)
 	spanOK := checkSpan(win, ta1)
@@ -138,11 +138,11 @@ func checkSelection(win rasm.HostWindow, ta2 *textarea.Textarea) bool {
 	r := win.Raster()
 	theme := win.Renderer().ThemeSnapshot()
 	pad := rasm.Pad()
-	lh := (ta2.Box().H - rasm.Unit()) / (ta2.Rows - 1)
-	x0 := ta2.Box().X + pad
-	y1 := ta2.Box().Y + (rasm.Unit()-lh+1)/2 + lh
+	lh := (ta2.H - rasm.Unit()) / (ta2.Rows - 1)
+	x0 := ta2.X + pad
+	y1 := ta2.Y + (rasm.Unit()-lh+1)/2 + lh
 
-	bgX, bgY := ta2.Box().X+40, y1+2*lh+lh/2
+	bgX, bgY := ta2.X+40, y1+2*lh+lh/2
 	selX := x0 + int(win.Renderer().TextWidth("  ", false))
 	selY := y1 + lh/2
 	caretX := x0 + int(win.Renderer().TextWidth("    ", false))
@@ -154,7 +154,7 @@ func checkSelection(win rasm.HostWindow, ta2 *textarea.Textarea) bool {
 			return w.InnerSel
 		}
 
-		shade := int(w.Shadetop) + int(w.Shadedown-w.Shadetop)*(y-ta2.Box().Y)/ta2.Box().H
+		shade := int(w.Shadetop) + int(w.Shadedown-w.Shadetop)*(y-ta2.Y)/ta2.H
 
 		return colors.Shade(w.InnerSel, shade)
 	}
@@ -193,7 +193,7 @@ func checkTextInk(win rasm.HostWindow, ta2 *textarea.Textarea, tx0, y1, lh int) 
 	bright := 0
 
 	for y := y1; y < y1+lh; y++ {
-		for x := tx0; x < ta2.Box().X+ta2.Box().W-pad; x++ {
+		for x := tx0; x < ta2.X+ta2.W-pad; x++ {
 			pr, pg, pb := demoutil.RGB(demoutil.Px(r, x, y))
 			if pr >= 200 && pg >= 200 && pb >= 200 {
 				bright++
@@ -210,13 +210,13 @@ func checkTextInk(win rasm.HostWindow, ta2 *textarea.Textarea, tx0, y1, lh int) 
 func checkSpan(win rasm.HostWindow, ta1 *textarea.Textarea) bool {
 	r := win.Raster()
 	pad := rasm.Pad()
-	lh := (ta1.Box().H - rasm.Unit()) / (ta1.Rows - 1)
+	lh := (ta1.H - rasm.Unit()) / (ta1.Rows - 1)
 	// the orange "func" span on the first area
 	span := 0
 
-	sy := ta1.Box().Y + (rasm.Unit()-lh+1)/2 + 2*lh
+	sy := ta1.Y + (rasm.Unit()-lh+1)/2 + 2*lh
 	for y := sy; y < sy+lh; y++ {
-		for x := ta1.Box().X + pad; x < ta1.Box().X+pad+int(win.Renderer().TextWidth("func", false)); x++ {
+		for x := ta1.X + pad; x < ta1.X+pad+int(win.Renderer().TextWidth("func", false)); x++ {
 			pr, pg, pb := demoutil.RGB(demoutil.Px(r, x, y))
 			if pr > 170 && pg > 70 && pg < 210 && pb < 120 {
 				span++

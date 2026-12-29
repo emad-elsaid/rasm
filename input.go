@@ -83,7 +83,7 @@ func rawEvent(n *Base, kind, mods int, e *input.Event, button int) {
 
 	a, b := 0, 0
 	if e != nil {
-		a, b = e.X-n.Box().X, e.Y-n.Box().Y
+		a, b = e.X-n.X, e.Y-n.Y
 	}
 
 	Emit(n, kind, strconv.Itoa(mods)+" "+strconv.Itoa(button), float64(a), float64(b))
@@ -147,7 +147,7 @@ func offerWheel(n, target *Base, e input.Event) bool {
 		ctx := target.Ctx()
 		raw := e
 
-		raw.Lx, raw.Ly = e.X-target.Box().X, e.Y-target.Box().Y
+		raw.Lx, raw.Ly = e.X-target.X, e.Y-target.Y
 		nodeEvent(target, EvWheel, raw.Mods, &raw)
 
 		if ctx != nil && ctx.closed {

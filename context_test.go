@@ -306,11 +306,11 @@ func TestBase_Pressed(t *testing.T) {
 func TestBase_Stale(t *testing.T) {
 	node := InitBase(&Base{})
 
-	node.geometry().layoutGen = new(LayoutEpoch)
+	node.natGen = new(LayoutEpoch)
 
 	node.Relayout()
 
-	if node.geometry().layoutGen != nil || !node.geometry().arrange {
+	if node.natGen != nil || !node.arrange {
 		t.Fatal("relayout should stale and arrange the widget")
 	}
 
@@ -410,11 +410,11 @@ func TestHit(t *testing.T) {
 
 	root := newTestStack()
 
-	root.geometry().X, root.geometry().Y, root.geometry().W, root.geometry().H = 0, 0, 100, 100
+	root.X, root.Y, root.W, root.H = 0, 0, 100, 100
 
 	btn := InitBase(interactive)
 
-	btn.geometry().X, btn.geometry().Y, btn.geometry().W, btn.geometry().H = 10, 10, 20, 10
+	btn.X, btn.Y, btn.W, btn.H = 10, 10, 20, 10
 	root.Add(btn)
 
 	require.Equal(t, btn, Hit(root, 15, 15))
@@ -528,11 +528,11 @@ func TestContext_HitAt(t *testing.T) {
 	ctx := NewContext(root)
 
 	ctx.WinW, ctx.WinH = 200, 100
-	root.geometry().X, root.geometry().Y, root.geometry().W, root.geometry().H = 0, 0, 200, 100
+	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
 
 	b := InitBase(&pressFixture{Meta: Metadata{Name: "hit-probe", Flags: ClsInteractive}})
 
-	b.geometry().X, b.geometry().Y, b.geometry().W, b.geometry().H = 10, 10, 50, 20
+	b.X, b.Y, b.W, b.H = 10, 10, 50, 20
 	root.Add(b)
 	require.Equal(t, b, ctx.HitAt(20, 15))
 }
@@ -855,7 +855,7 @@ func TestContext_Free(t *testing.T) {
 			root := InitBase(&hoverProviderFixture{layer: layer})
 
 			root.Meta.Flags = ClsInteractive
-			root.geometry().W, root.geometry().H = 40, 40
+			root.W, root.H = 40, 40
 
 			ctx := NewContext(root)
 
@@ -951,8 +951,8 @@ func TestContext_Free(t *testing.T) {
 				}
 			}
 
-			Layout(root, ctx.RD, Tight(80, 40)).At(ctx.RD, 0, 0)
-			Layout(child, ctx.RD, Tight(40, 20)).At(ctx.RD, 0, 0)
+			Arrange(root, 0, 0, 80, 40, ctx.RD)
+			Arrange(child, 0, 0, 40, 20, ctx.RD)
 			ctx.Key("", "Escape", 0)
 			require.NotSame(t, ctx, child.Ctx())
 		})
@@ -979,7 +979,7 @@ func TestContext_Free(t *testing.T) {
 		root := InitBase(&pressFixture{})
 
 		root.Meta.Flags = ClsInteractive
-		root.geometry().W, root.geometry().H = 40, 40
+		root.W, root.H = 40, 40
 
 		ctx := NewContext(root)
 		ctx.Press(20, 20, 0)
@@ -1428,7 +1428,7 @@ func TestContext_RegionScrollUpdateAlpha(t *testing.T) {
 
 	ctx.WinW, ctx.WinH = 200, 100
 	// content taller than the view: the scrollbar exists
-	root.geometry().H = 400
+	root.H = 400
 	ctx.viewport.contentH = 400
 	ctx.viewport.alpha = 255
 	// far left: transparent
@@ -1930,7 +1930,7 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 				child.RequestFrame(time.Minute)
 			}
 
-			child.geometry().W, child.geometry().H = 10, 10
+			child.W, child.H = 10, 10
 
 			ctx.updateFrames()
 			require.Equal(t, 1, probe.frames)
@@ -1965,7 +1965,7 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 
 			ctx.SetHost(&virtualTimerHost{now: time.Unix(0, 0)})
 
-			child.geometry().W, child.geometry().H = 10, 10
+			child.W, child.H = 10, 10
 
 			ctx.updateFrames()
 			require.Equal(t, 1, probe.frames)

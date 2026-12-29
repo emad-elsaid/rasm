@@ -807,7 +807,7 @@ func fbListLayout(rd *rasm.Renderer, n *Filelist) fbLayout {
 	l.padTop = 2 * l.borderY
 
 	l.tileH = scalar.IRound(scalar.Ceil(rd.FontSize()*1.25) * 1.4) // 1.4 times the font height
-	l.tileW = n.Box().W - 2*l.borderX
+	l.tileW = n.W - 2*l.borderX
 	l.headerH = int(float32(l.tileH)*1.2) + 2*l.borderY
 	l.itemH = l.tileH + 2*l.borderY
 
@@ -821,7 +821,7 @@ func fbListLayout(rd *rasm.Renderer, n *Filelist) fbLayout {
 }
 
 func fbColumnX(n *Filelist, l *fbLayout, c int) int {
-	x := n.Box().X
+	x := n.X
 	for k := range c {
 		x += l.colW[k]
 	}
@@ -844,7 +844,7 @@ func fbContentH(n *Filelist, l *fbLayout) int {
 }
 
 func fbViewH(n *Filelist, l *fbLayout) int {
-	return max(0, n.Box().H-l.headerH)
+	return max(0, n.H-l.headerH)
 }
 
 func fbMaxScroll(n *Filelist, l *fbLayout) int {
@@ -852,33 +852,14 @@ func fbMaxScroll(n *Filelist, l *fbLayout) int {
 }
 
 func fbViewRect(n *Filelist, l *fbLayout) image.Rectangle {
-	return rasm.Pixels(n.Box().X, n.Box().Y+l.headerH, n.Box().W, fbViewH(n, l))
+	return rasm.Pixels(n.X, n.Y+l.headerH, n.W, fbViewH(n, l))
 }
 
 // fbTileRect returns the tile bounds in screen coordinates, with y increasing downward.
 func fbTileRect(n *Filelist, l *fbLayout, i int) image.Rectangle {
-	y := n.Box().Y + l.headerH + l.padTop + l.borderY + i*l.itemH - n.Scroll
+	y := n.Y + l.headerH + l.padTop + l.borderY + i*l.itemH - n.Scroll
 
-	return rasm.Pixels(n.Box().X+l.borderX, y, l.tileW, l.tileH)
-}
-
-// UpdateIME positions the inline editor within the name column.
-func (w *Filelist) UpdateIME(rd *rasm.Renderer) {
-	if w.Edit == nil {
-		return
-	}
-
-	l := fbListLayout(rd, w)
-	r := fbTileRect(w, &l, w.RenameRow)
-	textfield.PositionEdit(w.Edit, rd, fbNameRect(r, &l, int(.1*float32(rd.Unit()))))
-}
-
-func fbNameRect(r image.Rectangle, l *fbLayout, padx int) image.Rectangle {
-	r.Max.X = r.Min.X + l.colW[fbColName] - l.borderX
-
-	r.Min.X += l.prvW + 2*padx + 1
-
-	return r
+	return rasm.Pixels(n.X+l.borderX, y, l.tileW, l.tileH)
 }
 
 // RowRect returns the tile bounds for visible entry i in window coordinates.
@@ -889,10 +870,10 @@ func (w *Filelist) RowRect(i int) image.Rectangle {
 }
 
 func fbRowAt(n *Filelist, l *fbLayout, y int) int {
-	rel := y - (n.Box().Y + l.headerH + l.padTop) + n.Scroll
+	rel := y - (n.Y + l.headerH + l.padTop) + n.Scroll
 	i := -1
 
-	if y >= n.Box().Y+l.headerH && rel >= 0 {
+	if y >= n.Y+l.headerH && rel >= 0 {
 		i = rel / l.itemH
 	}
 
@@ -973,23 +954,18 @@ func fbDrawTileBackground(rd *rasm.Renderer, r image.Rectangle, i int, selected,
 // fbDrawBackground shades alternating rows.
 func fbDrawBackground(rd *rasm.Renderer, n *Filelist, l *fbLayout, first, rows int) {
 	alt := colors.Over(rd.Theme.FileRowAlternate, rd.Theme.FileBack)
-	rd.Fill(float32(rd.Bounds.X), float32(rd.Bounds.Y), float32(rd.Bounds.W), float32(rd.Bounds.H), rd.Theme.FileBack)
+	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Theme.FileBack)
 
 	for i := first | 1; i < first+rows; i += 2 {
-		rd.Fill(
-			float32(rd.Bounds.X),
-			float32(fbTileRect(n, l, i).Add(rd.Offset()).Min.Y-l.borderY),
-			float32(rd.Bounds.W),
-			float32(l.itemH),
-			alt,
-		)
+		rd.Fill(float32(n.X), float32(fbTileRect(n, l, i).Min.Y-l.borderY), float32(n.W),
+			float32(l.itemH), alt)
 	}
 }
 
 func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 	f := n.browser
 	e := f.entryAt(i)
-	t := fbTileRect(n, l, i).Add(rd.Offset())
+	t := fbTileRect(n, l, i)
 
 	icon, date, size := f.EntryDetails(i)
 
@@ -1010,7 +986,11 @@ func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 	rd.Icon(icon, float32(t.Min.X+padx)+float32(l.prvW)*0.5,
 		float32(t.Min.Y)+float32(t.Dy())*0.5, nil, alpha, 0)
 
-	tr := fbNameRect(t, l, padx)
+	tr := t
+
+	tr.Min.X += l.prvW + 2*padx + 1
+
+	tr.Max.X = t.Min.X + l.colW[fbColName] - l.borderX
 
 	if renaming {
 		const state = rasm.STSelect | rasm.STTextInput
@@ -1036,7 +1016,7 @@ func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 	}
 
 	for c := fbColDate; c < fbColNum; c++ {
-		cr := rasm.Pixels(fbColumnX(n, l, c)+rd.Offset().X+l.colPad, t.Min.Y, l.colW[c]-2*l.colPad, t.Dy())
+		cr := rasm.Pixels(fbColumnX(n, l, c)+l.colPad, t.Min.Y, l.colW[c]-2*l.colPad, t.Dy())
 		if shown[c] {
 			n.caption.Paint(rd, cr, details[c], rd.Theme.FileText, columnInfo(c).align, 0)
 		}
@@ -1048,17 +1028,11 @@ func fbDrawHint(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 	f := n.browser
 	if msg := f.ConfirmText(); msg != "" {
 		h := l.tileH
-		rd.Fill(
-			float32(rd.Bounds.X),
-			float32(rd.Bounds.Y+rd.Bounds.H-h),
-			float32(rd.Bounds.W),
-			float32(h),
-			colors.Shade(rd.Theme.FileBack, 11),
-		)
+		rd.Fill(float32(n.X), float32(n.Y+n.H-h), float32(n.W), float32(h), colors.Shade(rd.Theme.FileBack, 11))
 		n.caption.PaintAt(
 			rd,
-			float32(rd.Bounds.X+rd.Unit()),
-			float32(rd.Bounds.Y+rd.Bounds.H-h)+0.7*float32(rd.Unit()),
+			float32(n.X+rd.Unit()),
+			float32(n.Y+n.H-h)+0.7*float32(rd.Unit()),
 			msg,
 			rd.Theme.FileText,
 			false,
@@ -1072,7 +1046,7 @@ func fbDrawHint(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 		return
 	}
 
-	t := fbTileRect(n, l, len(f.vis)).Add(rd.Offset())
+	t := fbTileRect(n, l, len(f.vis))
 	c := rd.Theme.FileText
 
 	if f.search == "" {
@@ -1095,11 +1069,11 @@ func fbDrawColumnHeader(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 	back := colors.Shade(rd.Theme.FileBack, 11)
 	div := colors.Shade(rd.Theme.FileBack, -10)
 	divc, tc := colors.RGBA(div), colors.RGBA(rd.Theme.FileText)
-	rd.Fill(float32(rd.Bounds.X), float32(rd.Bounds.Y), float32(rd.Bounds.W), float32(l.headerH), back)
+	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(l.headerH), back)
 
 	dividerPad := 0.2 * float32(l.headerH)
 	for c := range fbColNum {
-		sx := fbColumnX(n, l, c) + rd.Offset().X
+		sx := fbColumnX(n, l, c)
 		if f.sort == columnInfo(c).sort { // the active sort triangle, 't' when inverted
 			dir := byte('v')
 			if f.invert {
@@ -1107,28 +1081,21 @@ func fbDrawColumnHeader(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 			}
 
 			rd.Tria(float32(sx+l.colW[c])-0.3*float32(rd.Unit())-float32(l.colPad)/2.0,
-				float32(rd.Bounds.Y)+float32(l.headerH)*0.5, dir, tc, 0)
+				float32(n.Y)+float32(l.headerH)*0.5, dir, tc, 0)
 		}
 
-		hr := rasm.Pixels(sx+l.colPad, rd.Bounds.Y+l.borderY, l.colW[c]-2*l.colPad, l.headerH-l.borderY)
+		hr := rasm.Pixels(sx+l.colPad, n.Y+l.borderY, l.colW[c]-2*l.colPad, l.headerH-l.borderY)
 		n.caption.Paint(rd, hr, columnInfo(c).name, rd.Theme.FileText, rasm.AlignLeft, 0)
 
 		if c != fbColName {
-			rd.R.Line(float32(sx-1), float32(rd.Bounds.Y)+dividerPad, float32(sx-1),
-				float32(rd.Bounds.Y+l.headerH)-dividerPad, 1, divc)
+			rd.R.Line(float32(sx-1), float32(n.Y)+dividerPad, float32(sx-1),
+				float32(n.Y+l.headerH)-dividerPad, 1, divc)
 		}
 	}
 
-	rd.R.Line(
-		float32(rd.Bounds.X),
-		float32(rd.Bounds.Y)+0.5,
-		float32(rd.Bounds.X+rd.Bounds.W),
-		float32(rd.Bounds.Y)+0.5,
-		1,
-		divc,
-	)
-	rd.R.Line(float32(rd.Bounds.X), float32(rd.Bounds.Y+l.headerH)-0.5, float32(rd.Bounds.X+rd.Bounds.W),
-		float32(rd.Bounds.Y+l.headerH)-0.5, 1, divc)
+	rd.R.Line(float32(n.X), float32(n.Y)+0.5, float32(n.X+n.W), float32(n.Y)+0.5, 1, divc)
+	rd.R.Line(float32(n.X), float32(n.Y+l.headerH)-0.5, float32(n.X+n.W),
+		float32(n.Y+l.headerH)-0.5, 1, divc)
 }
 
 // DrawTree paints visible entries beneath a fixed header.
@@ -1137,7 +1104,7 @@ func (w *Filelist) DrawTree(rd *rasm.Renderer) {
 
 	first := max(0, (w.Scroll-l.padTop)/l.itemH)
 	rows := fbViewH(w, &l)/l.itemH + 2
-	v := fbViewRect(w, &l).Add(rd.Offset())
+	v := fbViewRect(w, &l)
 	rd.ClipPush(v.Min.X, v.Min.Y, v.Dx(), v.Dy()) // the header draws its own back
 	fbDrawBackground(rd, w, &l, first, rows)
 
@@ -1158,7 +1125,7 @@ func (w *Filelist) DrawTree(rd *rasm.Renderer) {
 		}
 
 		alpha = scalar.IRound(rd.Tween("scroll", float32(alpha), rd.Theme.Motion.Hover))
-		rd.ScrollerDraw(track.Add(rd.Offset()), thumb.Add(rd.Offset()), alpha, w.DragMode == 1)
+		rd.ScrollerDraw(track, thumb, alpha, w.DragMode == 1)
 	}
 }
 
@@ -1207,11 +1174,11 @@ func (w *Filelist) Press(e *input.Event) int {
 	fbEndRename(w)
 
 	w.DragMode = 0
-	if f.scrollerHot && fbHasScroller(w, &l) && e.Y >= w.Box().Y+l.headerH {
+	if f.scrollerHot && fbHasScroller(w, &l) && e.Y >= w.Y+l.headerH {
 		return w.pressScroller(&l, e)
 	}
 
-	if e.Y < w.Box().Y+l.headerH {
+	if e.Y < w.Y+l.headerH {
 		return fbPressHeader(w, &l, e)
 	}
 
@@ -1237,8 +1204,8 @@ func (w *Filelist) Dbl(e *input.Event) int {
 	l := fbListLayout(rasm.RendererOf(w), w)
 	i := fbRowAt(w, &l, e.Y)
 
-	if e.Y < w.Box().Y+l.headerH || w.DragMode == 1 || i < 0 {
-		if e.Y < w.Box().Y+l.headerH { // a header click toggles again
+	if e.Y < w.Y+l.headerH || w.DragMode == 1 || i < 0 {
+		if e.Y < w.Y+l.headerH { // a header click toggles again
 			return w.Press(e)
 		}
 
@@ -1282,7 +1249,7 @@ func (w *Filelist) Release(e *input.Event) int {
 func fbScrollerEdge(n *Filelist) int {
 	rd := rasm.RendererOf(n)
 
-	return n.Box().X + n.Box().W - int(0.45*float32(rd.Unit())+2*rd.Px()) - int(0.3*float32(rd.Unit()))
+	return n.X + n.W - int(0.45*float32(rd.Unit())+2*rd.Px()) - int(0.3*float32(rd.Unit()))
 }
 
 func fbDirtyRow(n *Filelist, l *fbLayout, i int) {
@@ -1292,10 +1259,7 @@ func fbDirtyRow(n *Filelist, l *fbLayout, i int) {
 
 	if ctx != nil && i >= 0 {
 		ctx.DirtyRect(
-			image.Rectangle{
-				Min: image.Pt(n.Box().X, max(y, v.Min.Y)),
-				Max: image.Pt(n.Box().X+n.Box().W, min(y+l.itemH, v.Max.Y)),
-			},
+			image.Rectangle{Min: image.Pt(n.X, max(y, v.Min.Y)), Max: image.Pt(n.X+n.W, min(y+l.itemH, v.Max.Y))},
 		)
 	}
 }
@@ -1328,7 +1292,7 @@ func fbSetHover(n *Filelist, l *fbLayout, hot int, onScroller bool) {
 
 func fbListMove(n *Filelist, e *input.Event) int {
 	l := fbListLayout(rasm.RendererOf(n), n)
-	onScroller := fbHasScroller(n, &l) && e.Y >= n.Box().Y+l.headerH && e.X >= fbScrollerEdge(n)
+	onScroller := fbHasScroller(n, &l) && e.Y >= n.Y+l.headerH && e.X >= fbScrollerEdge(n)
 	hot := -1
 
 	if !onScroller {

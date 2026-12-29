@@ -69,7 +69,7 @@ func NodeRect(w Widget) image.Rectangle {
 		return image.Rectangle{}
 	}
 
-	return n.Box().Pixels()
+	return Pixels(n.X, n.Y, n.W, n.H)
 }
 
 // AlphaOr is a widget's alpha while enabled.

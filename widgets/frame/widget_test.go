@@ -145,8 +145,8 @@ func TestFrame_Layout(t *testing.T) {
 		f.SetChildLayout(label, Item{Manager: GeomGrid, Sticky: rasm.AnchorW | rasm.AnchorE})
 		f.SetGridWeight(1, 0, 1, 0)
 
-		width, height := rasm.Layout(f, rd, rasm.Constraints{MaxWidth: 480, MaxHeight: rasm.Unbounded}).Size()
-		_, want := rasm.Layout(label, rd, rasm.Loose(40)).Preferred()
+		width, height := rasm.Layout(f, rd, rasm.Constraints{MaxWidth: 480, MaxHeight: rasm.Unbounded})
+		_, want := rasm.NaturalAtWidth(label, rd, 40)
 
 		require.InDelta(t, 40, width, 0.001)
 		require.InDelta(t, want, height, 0.001)
@@ -169,12 +169,12 @@ func TestFrame_Layout(t *testing.T) {
 				f.SetGridWeight(1, 0, 1, 0)
 			}
 
-			rasm.Layout(f, rd, rasm.Tight(480, 200)).At(rd, 0, 0)
+			rasm.Arrange(f, 0, 0, 480, 200, rd)
 
-			_, height := rasm.Layout(f, rd, rasm.Loose(68)).Preferred()
-			_, want := rasm.Layout(label, rd, rasm.Loose(60)).Preferred()
-			rasm.Layout(f, rd, rasm.Tight(68, 200)).At(rd, 0, 0)
-			require.Equal(t, rasm.R(3, 0, 60, want), label.Box().LayoutRect)
+			_, height := rasm.NaturalAtWidth(f, rd, 68)
+			_, want := rasm.NaturalAtWidth(label, rd, 60)
+			rasm.Arrange(f, 0, 0, 68, 200, rd)
+			require.Equal(t, rasm.R(3, 0, 60, want), label.LayoutRect)
 			require.InDelta(t, want, height, 0.001)
 		})
 	}
@@ -183,13 +183,13 @@ func TestFrame_Layout(t *testing.T) {
 		rd := rasm.NewRenderer()
 		child := geomNode(t, 12, 14)
 		list := rasm.Init(&column.Column{Padding: 4, Content: []rasm.Widget{child}})
-		rasm.Layout(list, rd, rasm.Tight(50, 50)).At(rd, 0, 0)
-		require.Equal(t, 4, child.Box().X)
+		rasm.Arrange(list, 0, 0, 50, 50, rd)
+		require.Equal(t, 4, child.X)
 
 		f := rasm.Init(&Frame{Content: []rasm.Widget{child}})
-		rasm.Layout(f, rd, rasm.Tight(50, 50)).At(rd, 10, 10)
+		rasm.Arrange(f, 10, 10, 50, 50, rd)
 		require.Same(t, f, child.ParentWidget())
-		require.Empty(t, child.Box().LayoutRect)
+		require.Empty(t, child.LayoutRect)
 	})
 
 	t.Run("switch geometry managers", func(t *testing.T) {
@@ -200,19 +200,19 @@ func TestFrame_Layout(t *testing.T) {
 		for _, manager := range []int{GeomPlace, GeomGrid, GeomNone, GeomPack, GeomPlace} {
 			require.True(t, f.SetChildLayout(c, Item{Manager: manager, Width: 32, Height: 20}))
 
-			width, _ := rasm.Layout(f, rd, rasm.Loose(0)).Preferred()
-			rasm.Layout(f, rd, rasm.Tight(90, 50)).At(rd, 0, 0)
+			width, _ := rasm.Natural(f, rd)
+			rasm.Arrange(f, 0, 0, 90, 50, rd)
 
 			switch manager {
 			case GeomPlace:
 				require.Zero(t, width)
-				require.Equal(t, 32, c.Box().W)
+				require.Equal(t, 32, c.W)
 			case GeomNone:
 				require.Zero(t, width)
-				require.Zero(t, c.Box().W)
+				require.Zero(t, c.W)
 			default:
 				require.InDelta(t, 12, width, 0)
-				require.Equal(t, 12, c.Box().W)
+				require.Equal(t, 12, c.W)
 			}
 		}
 	})
@@ -241,9 +241,9 @@ func TestFrame_Layout(t *testing.T) {
 		require.InDelta(t, 35, w, 0)
 		require.InDelta(t, 25, h, 0)
 
-		rasm.Layout(f, rd, rasm.Tight(100, 60)).At(rd, 0, 0)
+		rasm.Arrange(f, 0, 0, 100, 60, rd)
 
-		require.Equal(t, rasm.R(15, 10, 85, 50), b.Box().LayoutRect)
+		require.Equal(t, rasm.R(15, 10, 85, 50), b.LayoutRect)
 
 		item := f.ChildLayout(a)
 
@@ -251,8 +251,8 @@ func TestFrame_Layout(t *testing.T) {
 		item.Sticky = rasm.AnchorW | rasm.AnchorE
 		f.SetChildLayout(a, item)
 
-		rasm.Layout(f, rd, rasm.Tight(100, 60)).At(rd, 0, 0)
-		require.Equal(t, 100, a.Box().W)
+		f.Placed(rd)
+		require.Equal(t, 100, a.W)
 	})
 
 	t.Run("FramePackMeasureAndArrange", func(t *testing.T) {
@@ -266,13 +266,13 @@ func TestFrame_Layout(t *testing.T) {
 			f.SetChildLayout(child, Item{Manager: GeomPack, Anchor: rasm.AnchorW})
 		}
 
-		w, h := rasm.Layout(f, rd, rasm.Loose(0)).Preferred()
+		w, h := rasm.Natural(f, rd)
 		require.InDelta(t, 100, w, 0)
 		require.InDelta(t, 40.25, h, 0)
 
-		rasm.Layout(f, rd, rasm.Tight(200, 100)).At(rd, 0, 0)
-		require.Equal(t, rasm.R(0, 0, 40.5, 10.25), a.Box().LayoutRect)
-		require.Equal(t, rasm.R(0, 10.25, 100, 30), b.Box().LayoutRect)
+		rasm.Arrange(f, 0, 0, 200, 100, rd)
+		require.Equal(t, rasm.R(0, 0, 40.5, 10.25), a.LayoutRect)
+		require.Equal(t, rasm.R(0, 10.25, 100, 30), b.LayoutRect)
 	})
 
 	t.Run("FramePlace", func(t *testing.T) {
@@ -283,24 +283,24 @@ func TestFrame_Layout(t *testing.T) {
 		f.Add(c)
 		f.SetChildLayout(c, Item{Manager: GeomPlace, Relx: 0.5, Rely: 0.5, Anchor: rasm.AnchorN | rasm.AnchorW})
 
-		rasm.Layout(f, rd, rasm.Tight(201, 100.5)).At(rd, 0.25, 0.5)
+		rasm.Arrange(f, 0.25, 0.5, 201, 100.5, rd)
 
-		cw, ch := rasm.Layout(c, rd, rasm.Loose(0)).Preferred()
-		require.Equal(t, rasm.R(100.75, 50.75, cw, ch), c.Box().LayoutRect)
+		cw, ch := rasm.Natural(c, rd)
+		require.Equal(t, rasm.R(100.75, 50.75, cw, ch), c.LayoutRect)
 
 		c.SetVisible(false)
-		rasm.Layout(f, rd, rasm.Tight(201, 100.5)).At(rd, 0.25, 0.5)
-		require.Zero(t, c.Box().LayoutRect)
-		require.Zero(t, rasm.Pixels(c.Box().X, c.Box().Y, c.Box().W, c.Box().H))
+		rasm.Arrange(f, 0.25, 0.5, 201, 100.5, rd)
+		require.Zero(t, c.LayoutRect)
+		require.Zero(t, rasm.Pixels(c.X, c.Y, c.W, c.H))
 
 		c.SetVisible(true)
-		rasm.Layout(f, rd, rasm.Tight(201, 100.5)).At(rd, 0.25, 0.5)
-		require.Equal(t, rasm.R(100.75, 50.75, cw, ch), c.Box().LayoutRect)
+		rasm.Arrange(f, 0.25, 0.5, 201, 100.5, rd)
+		require.Equal(t, rasm.R(100.75, 50.75, cw, ch), c.LayoutRect)
 
 		f.SetChildLayout(c, Item{})
-		rasm.Layout(f, rd, rasm.Tight(201, 100.5)).At(rd, 0.25, 0.5)
-		require.Zero(t, c.Box().LayoutRect)
-		require.Zero(t, rasm.Pixels(c.Box().X, c.Box().Y, c.Box().W, c.Box().H))
+		rasm.Arrange(f, 0.25, 0.5, 201, 100.5, rd)
+		require.Zero(t, c.LayoutRect)
+		require.Zero(t, rasm.Pixels(c.X, c.Y, c.W, c.H))
 	})
 }
 
@@ -318,7 +318,7 @@ func TestFrameHeaderH(t *testing.T) {
 	f.Add(c)
 	f.SetChildLayout(c, Item{Manager: GeomGrid})
 
-	_, h := rasm.Layout(f, rd, rasm.Loose(0)).Preferred()
+	_, h := rasm.Natural(f, rd)
 	l, top, r, b := frameInsets(rd, f)
 	require.InDelta(t, 5, l, 0)
 	require.InDelta(t, 5+frameHeaderH(rd, f), top, 0)
@@ -327,16 +327,16 @@ func TestFrameHeaderH(t *testing.T) {
 	require.InDelta(t, 10+top+b, h, 0)
 	require.InDelta(t, 1.25*rd.LayoutUnit(), frameHeaderH(rd, f), 0)
 
-	rasm.Layout(f, rd, rasm.Tight(120, h)).At(rd, 0, 0)
-	require.Equal(t, rasm.R(l, top, 20, 10), c.Box().LayoutRect)
+	rasm.Arrange(f, 0, 0, 120, h, rd)
+	require.Equal(t, rasm.R(l, top, 20, 10), c.LayoutRect)
 
 	f.SetText("")
 
-	_, without := rasm.Layout(f, rd, rasm.Loose(0)).Preferred()
+	_, without := rasm.Natural(f, rd)
 	require.InDelta(t, 20, without, 0)
 	f.SetText("Scene")
 
-	_, restored := rasm.Layout(f, rd, rasm.Loose(0)).Preferred()
+	_, restored := rasm.Natural(f, rd)
 	require.InDelta(t, h, restored, 0)
 }
 
@@ -358,11 +358,11 @@ func TestFrame_SetGridWeight(t *testing.T) {
 	f.SetGridWeight(1, 0, 1, 0)
 	f.SetGridWeight(1, 1, 1, 0)
 
-	require.InDelta(t, 20, rasm.Layout(f, rd, rasm.Loose(0)).PreferredWidth, 0)
+	require.InDelta(t, 20, rasm.NaturalW(f, rd), 0)
 
-	rasm.Layout(f, rd, rasm.Tight(200, 20)).At(rd, 0, 0)
-	require.Equal(t, rasm.R(0, 0, 100, 10), a.Box().LayoutRect)
-	require.Equal(t, rasm.R(100, 0, 100, 10), b.Box().LayoutRect)
+	rasm.Arrange(f, 0, 0, 200, 20, rd)
+	require.Equal(t, rasm.R(0, 0, 100, 10), a.LayoutRect)
+	require.Equal(t, rasm.R(100, 0, 100, 10), b.LayoutRect)
 }
 
 func TestFrame_Hit(t *testing.T) {
@@ -377,8 +377,7 @@ func TestFrame_Hit(t *testing.T) {
 		f.SetChildLayout(child, Item{Manager: GeomPlace})
 	}
 
-	rd := rasm.NewRenderer()
-	rasm.Layout(f, rd, rasm.Tight(100, 100)).At(rd, 0, 0)
+	rasm.Arrange(f, 0, 0, 100, 100, rasm.NewRenderer())
 	require.Same(t, front.BaseWidget(), f.Hit(5, 5))
 	f.SetChildLayout(front, Item{})
 	require.Same(t, back.BaseWidget(), f.Hit(5, 5))
@@ -394,7 +393,7 @@ func TestLayout_Detached(t *testing.T) {
 	second := rasm.Init(&Frame{Content: []rasm.Widget{child}})
 	require.Equal(t, Item{}, first.ChildLayout(child))
 	require.Equal(t, Item{}, second.ChildLayout(child))
-	require.InDelta(t, 20, rasm.Layout(child, rasm.NewRenderer(), rasm.Loose(0)).PreferredWidth, 0)
+	require.InDelta(t, 20, rasm.NaturalW(child, rasm.NewRenderer()), 0)
 }
 
 func TestDistribute(t *testing.T) {

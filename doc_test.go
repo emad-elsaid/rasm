@@ -1071,7 +1071,8 @@ func sampleViews() []rasm.Widget {
 				r.Min.X += rd.Pad()
 
 				r.Max.X -= rd.Pad()
-				preview.DrawIn(rd, r, rd.Foreground, preview.Align, 0)
+				rasm.Arrange(preview, float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rd)
+				rasm.DrawTree(preview, rd)
 			},
 		}),
 		rasm.Init(&virtuallist.VirtualList{Count: 1000, Build: func(int) rasm.Widget { return content() }}),

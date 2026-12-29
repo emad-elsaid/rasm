@@ -22,18 +22,14 @@ import (
 
 // Renderer holds one context's raster, clip stack and text settings for a frame.
 type Renderer struct {
-	R         *gpu.Raster
-	Ctx       *Context     // the context drawing, for image waiters
-	Theme     *theme.Theme // this context's theme
-	painting  *Base
-	placing   *Base
-	full      bool
-	epoch     *LayoutEpoch
-	Bounds    Bounds
-	offset    image.Point
-	positions []placement
-
-	icons icons.Cache
+	R        *gpu.Raster
+	Ctx      *Context     // the context drawing, for image waiters
+	Theme    *theme.Theme // this context's theme
+	painting *Base
+	full     bool
+	epoch    *LayoutEpoch
+	probing  bool
+	icons    icons.Cache
 
 	Clip image.Rectangle
 
@@ -87,8 +83,8 @@ func RendererOf(widget Widget) *Renderer {
 			return current
 		}
 
-		view := cmp.Or(ctx.RD.ViewScale, n.current.selected.scale)
-		font := cmp.Or(n.current.selected.font, ctx.RD.TextScale)
+		view := cmp.Or(ctx.RD.ViewScale, n.layoutScale)
+		font := cmp.Or(n.layoutFont, ctx.RD.TextScale)
 
 		if view != ctx.RD.ViewScale || font != ctx.RD.TextScale {
 			// Pointer and keyboard handlers need the same metrics as the last layout.
@@ -435,10 +431,9 @@ func (rd *Renderer) Chevron(cx, cy, size float32, vertical bool, ink color.NRGBA
 }
 
 // OutlineRect draws the theme's regular outline around the node.
-func (rd *Renderer) OutlineRect() {
-	b := rd.Bounds
+func (rd *Renderer) OutlineRect(n *Base) {
 	wb := gpu.WidgetBase{
-		Rect:      [4]float32{float32(b.X), float32(b.Y), float32(b.W), float32(b.H)},
+		Rect:      [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)},
 		Corners:   CnrAll,
 		Outline:   colors.RGBA(rd.Theme.Regular.Outline),
 		Pixelsize: 1,
@@ -979,6 +974,16 @@ func (rd *Renderer) ItemState(key any, target theme.WCol, state int) theme.WCol 
 	return t.sample(rd, target, timing, lerpPalette)
 }
 
+// Position sets the child's offset in its parent's coordinate system.
+func (rd *Renderer) Position(widget Widget, x, y float32) {
+	if !rd.probing {
+		n := BaseOf(widget)
+
+		n.localX, n.localY = x, y
+		n.relative = true
+	}
+}
+
 // LayoutEpoch identifies the current measurement pass for width-dependent caches.
 func (rd *Renderer) LayoutEpoch() *LayoutEpoch {
 	if rd.Ctx != nil {
@@ -992,95 +997,8 @@ func (rd *Renderer) LayoutEpoch() *LayoutEpoch {
 	return rd.epoch
 }
 
-// Place includes a child result at a relative offset and returns its constrained size.
-func (rd *Renderer) Place(child LayoutResult, x, y float32) (w, h float32) {
-	if child.node == nil {
-		return 0, 0
-	}
-
-	rd.positions = append(rd.positions, placement{result: child, x: x, y: y})
-
-	return child.Size()
-}
-
-// Omit clears a child's previous placement when the parent layout is selected.
-func (rd *Renderer) Omit(child Widget) {
-	rd.positions = append(rd.positions, placement{result: LayoutResult{node: child.BaseWidget()}, omitted: true})
-}
-
-// Translate moves the current drawing origin and descendants without moving hit targets.
-func (rd *Renderer) Translate(dx, dy int) {
-	rd.offset = rd.offset.Add(image.Pt(dx, dy))
-	rd.Bounds = rd.Bounds.translated(dx, dy)
-}
-
-// Offset converts window coordinates to paint coordinates for a translated subtree.
-func (rd *Renderer) Offset() image.Point {
-	return rd.offset
-}
-
-func (rd *Renderer) evaluate(n *Base, c Constraints, font float32, previous []placement) LayoutResult {
-	if geom := n.Geom; geom != nil {
-		if geom.Reqw > 0 {
-			c.MaxWidth, _ = c.Clamp(geom.Reqw, 0)
-		}
-
-		if c.MinWidth == c.MaxWidth && geom.Reqh > 0 {
-			_, h := c.Clamp(0, geom.Reqh)
-
-			c.MinHeight, c.MaxHeight = h, h
-		}
-	}
-
-	start := len(rd.positions)
-	oldFont := rd.TextScale
-
-	rd.TextScale = font
-
-	defer func() {
-		rd.TextScale = oldFont
-		clear(rd.positions[start:])
-
-		rd.positions = rd.positions[:start]
-	}()
-
-	var w, h float32
-
-	if l, ok := n.widget.(Layouter); ok {
-		w, h = l.Layout(rd, c)
-	} else {
-		h = rd.LayoutUnit()
-		w = 4 * h
-	}
-
-	if rd.Ctx != nil && rd.Ctx.closed {
-		return LayoutResult{}
-	}
-
-	if geom := n.Geom; geom != nil {
-		if geom.Reqw > 0 {
-			w = geom.Reqw
-		}
-
-		if geom.Reqh > 0 {
-			h = geom.Reqh
-		}
-	}
-
-	result := LayoutResult{node: n, font: font, scale: rd.ViewScale, children: previous}
-
-	result.PreferredWidth, result.preferredHeight = w, h
-	result.W, result.H = c.Clamp(w, h)
-
-	if children := rd.positions[start:]; !samePlacements(previous, children) {
-		result.children = slices.Clone(children)
-	}
-
-	return result
-}
-
 func (rd *Renderer) pushFrame(frame *Renderer) {
-	frame.takeIdleStorage(rd)
+	frame.takeIdleClips(rd)
 
 	rd.frameStack = append(rd.frameStack, frame)
 }
@@ -1093,17 +1011,13 @@ func (rd *Renderer) popFrame(frame *Renderer) {
 
 	rd.frameStack[n-1] = nil
 	rd.frameStack = rd.frameStack[:n-1]
-	rd.takeIdleStorage(frame)
+	rd.takeIdleClips(frame)
 }
 
 // Move unused storage, never sharing clip history between active frames.
-func (rd *Renderer) takeIdleStorage(from *Renderer) {
+func (rd *Renderer) takeIdleClips(from *Renderer) {
 	if len(rd.stack) == 0 && len(from.stack) == 0 && cap(from.stack) > cap(rd.stack) {
 		rd.stack, from.stack = from.stack, nil
-	}
-
-	if len(rd.positions) == 0 && len(from.positions) == 0 && cap(from.positions) > cap(rd.positions) {
-		rd.positions, from.positions = from.positions, nil
 	}
 }
 

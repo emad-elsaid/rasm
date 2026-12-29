@@ -84,7 +84,7 @@ func (w *Toast) Child(i int) rasm.Widget {
 
 // Draw paints the notification background.
 func (w *Toast) Draw(rd *rasm.Renderer) {
-	box.DrawBackground(rd)
+	box.DrawBackground(rd, &w.Base)
 }
 
 // Layout returns the preferred size of the controls.

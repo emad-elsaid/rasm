@@ -456,14 +456,11 @@ func TestBind(t *testing.T) {
 		menu.Bind(ctx)
 
 		ctx.WinW, ctx.WinH = 100, 100
-
-		rd := rasm.RendererOf(ctx.Root)
-		rasm.Layout(ctx.Root, rd, rasm.Tight(100, 100)).At(rd, 0, 0)
+		ctx.Root.X, ctx.Root.Y, ctx.Root.W, ctx.Root.H = 0, 0, 100, 100
 
 		node := rasm.InitBase(&contextMenuTestWidget{})
 
-		layoutRD := rasm.RendererOf(node)
-		rasm.Layout(node, layoutRD, rasm.Tight(100, 100)).At(layoutRD, 0, 0)
+		node.X, node.Y, node.W, node.H = 0, 0, 100, 100
 		rasm.As[*column.Column](ctx.Root).Add(node)
 		ctx.ContextMenu(10, 10, 0)
 		require.Equal(t, 1, ctx.Popups.Len())
@@ -517,7 +514,7 @@ func TestClick(t *testing.T) {
 
 		s.Frame()
 		root.SetEnabled(false)
-		s.Click(b.Box().X+2, b.Box().Y+2, 0)
+		s.Click(b.X+2, b.Y+2, 0)
 		rasm.Click(b)
 		require.Zero(t, clicks)
 		require.False(t, b.Text.Enabled())
@@ -527,7 +524,7 @@ func TestClick(t *testing.T) {
 		root.SetEnabled(true)
 		require.False(t, b.Enabled())
 		group.SetEnabled(true)
-		s.Click(b.Box().X+2, b.Box().Y+2, 0)
+		s.Click(b.X+2, b.Y+2, 0)
 		require.Equal(t, 1, clicks)
 	})
 

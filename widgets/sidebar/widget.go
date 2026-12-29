@@ -130,14 +130,12 @@ func (n *Sidebar) TabsVisible() bool {
 
 // Layout includes active panels and the category strip.
 func (n *Sidebar) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
-	l := n.panelLayout(rd)
-
-	return l.Layout(rd, c, n.panels(false)...)
+	return flex.Measure(rd, c.MaxWidth, n.panelLayout(rd), n.panels(false)...)
 }
 
-// Placed updates visibility for the active category.
-func (n *Sidebar) Placed(*rasm.Renderer) {
-	n.panels(true)
+// Placed fits the panels to the sidebar.
+func (n *Sidebar) Placed(rd *rasm.Renderer) {
+	flex.Arrange(rd, n.LayoutRect, n.panelLayout(rd), n.panels(true)...)
 }
 
 // sidebarTabRects returns tab rectangles from top to bottom.
@@ -151,8 +149,8 @@ func sidebarTabRects(rd *rasm.Renderer, n *Sidebar) ([]image.Rectangle, []string
 	px := max(1, int(s+0.5))
 	padText := int(scalar.FloorF(6*s+0.5)) + 2*px
 	pad := int(scalar.FloorF(4*s + 0.5))
-	xmax := n.Box().X + n.Box().W
-	y := n.Box().Y + pad
+	xmax := n.X + n.W
+	y := n.Y + pad
 
 	rects := make([]image.Rectangle, len(cats))
 	for i, cat := range cats {
@@ -182,7 +180,7 @@ func sidebarTabAt(rd *rasm.Renderer, n *Sidebar, x, y int) int {
 
 // Hit reserves the tab strip for the sidebar and tests panels in reverse order.
 func (n *Sidebar) Hit(x, y int) *rasm.Base {
-	if x >= n.Box().X+n.Box().W-scalar.IRound(sidebarTabsW(rasm.RendererOf(n), n)) {
+	if x >= n.X+n.W-scalar.IRound(sidebarTabsW(rasm.RendererOf(n), n)) {
 		return &n.Base
 	}
 
@@ -239,7 +237,7 @@ func (n *Sidebar) Wheel(e *input.Event) int {
 func (n *Sidebar) Draw(rd *rasm.Renderer) {
 	if !regionOverlaps(&n.Base) { // region overlap: no background over the main region
 		rd.Background = rd.Theme.RegionBg
-		rd.Fill(float32(rd.Bounds.X), float32(rd.Bounds.Y), float32(rd.Bounds.W), float32(rd.Bounds.H), rd.Background)
+		rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Background)
 	}
 
 	rects, cats := sidebarTabRects(rd, n)
@@ -248,20 +246,12 @@ func (n *Sidebar) Draw(rd *rasm.Renderer) {
 	}
 
 	tw := scalar.IRound(sidebarTabsW(rd, n))
-	rd.Fill(
-		float32(rd.Bounds.X+rd.Bounds.W-tw),
-		float32(rd.Bounds.Y),
-		float32(tw),
-		float32(rd.Bounds.H),
-		rd.Theme.TabsBg,
-	)
+	rd.Fill(float32(n.X+n.W-tw), float32(n.Y), float32(tw), float32(n.H), rd.Theme.TabsBg)
 
 	rad := rd.Theme.Tab.Roundness * float32(rd.Unit())
 	px := max(1, int(rd.Scale()+0.5))
 
 	for i, r := range rects {
-		r = r.Add(rd.Offset())
-
 		active := i == scalar.Clamp(n.Current, 0, len(rects)-1)
 		style := rd.Theme.Tab
 

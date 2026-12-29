@@ -56,7 +56,7 @@ func TestSelectionMenu_Init(t *testing.T) {
 			s.Frame()
 			require.NotNil(t, target)
 
-			x, y := float32(target.Box().X+target.Box().W/2), float32(target.Box().Y+target.Box().H/2)
+			x, y := float32(target.X+target.W/2), float32(target.Y+target.H/2)
 			s.Touch(1, input.TouchDown, x, y, 0)
 			s.Frame()
 			s.Touch(1, input.TouchUp, x, y, 0)

@@ -22,16 +22,12 @@ type Viewport struct {
 	Close    func(gpu.Device) // Detach scene resources and retire them via Device.Retire.
 	Fallback func(*rasm.Renderer, image.Rectangle, error)
 
-	OnFrame   func()
-	OnPress   func(*input.Event) int
-	OnMove    func(*input.Event) int
-	OnRelease func(*input.Event) int
-	OnWheel   func(*input.Event) int
-	OnKey     func(*input.Event) int
-	scene     *sceneTarget
-}
-
-type sceneTarget struct {
+	OnFrame    func()
+	OnPress    func(*input.Event) int
+	OnMove     func(*input.Event) int
+	OnRelease  func(*input.Event) int
+	OnWheel    func(*input.Event) int
+	OnKey      func(*input.Event) int
 	target     gpu.Target
 	unregister func()
 	dirty      bool
@@ -39,10 +35,6 @@ type sceneTarget struct {
 
 // Init binds the viewport at its final address.
 func (v *Viewport) Init() {
-	if v.scene == nil {
-		v.scene = &sceneTarget{}
-	}
-
 	rasm.InitBase(v)
 }
 
@@ -68,7 +60,7 @@ func (v *Viewport) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 // InvalidateContent refreshes touch drag handling and marks the scene stale.
 func (v *Viewport) InvalidateContent() {
 	v.Meta.Flags = v.Meta.Flags&^rasm.ClsDrags | v.Metadata().Flags&rasm.ClsDrags
-	v.scene.dirty = true
+	v.dirty = true
 }
 
 // Frame updates the scene on first layout, resize or RequestFrame.
@@ -109,32 +101,30 @@ func (v *Viewport) Key(e *input.Event) int {
 
 // Draw composites the retained target or draws the fallback inside the widget clip.
 func (v *Viewport) Draw(rd *rasm.Renderer) {
-	rect := rd.Bounds.Pixels()
-	if rd.Bounds.W <= 0 || rd.Bounds.H <= 0 || !rd.ClipVisible(rect) {
+	rect := rasm.Pixels(v.X, v.Y, v.W, v.H)
+	if v.W <= 0 || v.H <= 0 || !rd.ClipVisible(rect) {
 		return
 	}
 
-	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H)
+	rd.ClipPush(v.X, v.Y, v.W, v.H)
 
 	defer rd.ClipPop()
 
-	if err := v.scene.composite(v, rd, rect); err != nil && v.Fallback != nil {
+	if err := v.composite(rd, rect); err != nil && v.Fallback != nil {
 		v.Fallback(rd, rect, err)
 	}
 }
 
 // Destroy releases the current target and detaches its scene exactly once.
 func (v *Viewport) Destroy() {
-	s := v.scene
-	if s == nil || s.target == nil {
+	if v.target == nil {
 		return
 	}
 
-	target := s.target
-	s.unregister()
+	target := v.target
+	v.unregister()
 
-	*s = sceneTarget{}
-
+	v.target, v.unregister = nil, nil
 	if v.Close != nil {
 		v.Close(target.Device())
 	}
@@ -142,9 +132,9 @@ func (v *Viewport) Destroy() {
 	target.Close()
 }
 
-func (s *sceneTarget) composite(v *Viewport, rd *rasm.Renderer, rect image.Rectangle) error {
+func (v *Viewport) composite(rd *rasm.Renderer, rect image.Rectangle) error {
 	d := rd.Device()
-	if s.target != nil && s.target.Device() != d {
+	if v.target != nil && v.target.Device() != d {
 		v.Destroy()
 	}
 
@@ -152,31 +142,31 @@ func (s *sceneTarget) composite(v *Viewport, rd *rasm.Renderer, rect image.Recta
 		return gpu.ErrNoDevice
 	}
 
-	if s.target == nil {
-		target, err := d.NewTarget(rect.Dx(), rect.Dy())
+	if v.target == nil {
+		target, err := d.NewTarget(v.W, v.H)
 		if err != nil {
 			return err
 		}
 
-		s.target, s.dirty = target, true
-		s.unregister = d.OnClose(v.Destroy)
+		v.target, v.dirty = target, true
+		v.unregister = d.OnClose(v.Destroy)
 	}
 
-	resized, err := s.target.Resize(rect.Dx(), rect.Dy())
+	resized, err := v.target.Resize(v.W, v.H)
 	if err != nil {
 		return err
 	}
 
-	if resized || s.dirty {
-		s.dirty = false
-		if err := s.target.Render(v.Render); err != nil {
-			s.dirty = true
+	if resized || v.dirty {
+		v.dirty = false
+		if err := v.target.Render(v.Render); err != nil {
+			v.dirty = true
 
 			return err
 		}
 	}
 
-	return rd.DrawTarget(rect, s.target)
+	return rd.DrawTarget(rect, v.target)
 }
 
 func dispatch(fn func(*input.Event) int, e *input.Event) int {

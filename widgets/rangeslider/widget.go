@@ -287,9 +287,9 @@ func (w *RangeSlider) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, heig
 // DrawTree paints the selected interval and rings the active thumb.
 func (w *RangeSlider) DrawTree(rd *rasm.Renderer) {
 	c := rd.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
-	r := rd.Bounds.Pixels()
+	r := rasm.NodeRect(w)
 
-	r.Max.Y -= rd.Bounds.H / 2
+	r.Max.Y -= w.H / 2
 
 	value := w.Display()
 	w.valueCaption.Paint(rd, r, value, c.Text, rasm.AlignRight, rd.Pad())
@@ -298,7 +298,7 @@ func (w *RangeSlider) DrawTree(rd *rasm.Renderer) {
 	w.Label.Paint(rd, r, w.Label.String, c.Text, rasm.AlignLeft, rd.Pad())
 
 	pad, span := w.track()
-	x, y := float32(rd.Bounds.X+pad), float32(rd.Bounds.Y)+float32(rd.Bounds.H)*.75
+	x, y := float32(w.X+pad), float32(w.Y)+float32(w.H)*.75
 	width := float32(span)
 	timing := rd.Theme.Motion.Color
 
@@ -343,9 +343,9 @@ func (w *RangeSlider) move(e *input.Event) int {
 }
 
 func (w *RangeSlider) track() (inset, width int) {
-	pad := min(w.Box().W/4, w.Box().H/5, rasm.RendererOf(w).Unit()/3)
+	pad := min(w.W/4, w.H/5, rasm.RendererOf(w).Unit()/3)
 
-	return pad, max(1, w.Box().W-2*pad)
+	return pad, max(1, w.W-2*pad)
 }
 
 func (w *RangeSlider) at(x int) float64 {

@@ -34,13 +34,13 @@ func (*Box) Metadata() rasm.Metadata {
 
 // Draw paints the themed background with the configured corners.
 func (w *Box) Draw(rd *rasm.Renderer) {
-	DrawBackground(rd)
+	DrawBackground(rd, &w.Base)
 }
 
 // DrawBackground paints the themed box behind a composite control.
-func DrawBackground(rd *rasm.Renderer) {
+func DrawBackground(rd *rasm.Renderer, n *rasm.Base) {
 	box := rd.ThemeSnapshot().Box
 
 	rd.Background = box.Inner
-	rd.Box(rd.Bounds.Pixels(), rd.Bounds.Corners, &box)
+	rd.Box(rasm.NodeRect(n), n.Corners, &box)
 }

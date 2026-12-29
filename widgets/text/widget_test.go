@@ -64,19 +64,19 @@ func TestText_Layout(t *testing.T) {
 
 	t.Run("Unpadded", func(t *testing.T) {
 		w := rasm.Init(&Text{String: "Save"})
-		width, height := rasm.Layout(w, rd, rasm.Loose(0)).Preferred()
+		width, height := rasm.Natural(w, rd)
 		require.InDelta(t, rd.TextWidth("Save", false), width, 0)
 		require.InDelta(t, rd.LineHeight(), height, 0)
 
 		w.SetText("Save the current document")
-		require.Greater(t, rasm.Layout(w, rd, rasm.Loose(0)).PreferredWidth, width)
+		require.Greater(t, rasm.NaturalW(w, rd), width)
 	})
 
 	t.Run("Font scale applies once", func(t *testing.T) {
 		w := rasm.Init(&Text{String: "One\nTwo"})
 		w.SetFontScale(2)
 
-		_, height := rasm.Layout(w, rd, rasm.Loose(0)).Preferred()
+		_, height := rasm.Natural(w, rd)
 		scaled := rasm.NewRenderer()
 
 		scaled.TextScale = 2
@@ -88,7 +88,7 @@ func TestText_Layout(t *testing.T) {
 
 		w.Inset = 3.5
 
-		width, height := rasm.Layout(w, rd, rasm.Loose(0)).Preferred()
+		width, height := rasm.Natural(w, rd)
 		require.InDelta(t, w.Inset+rd.TextWidth("Widest", true), width, 0)
 		require.InDelta(t, 3*rd.LineHeight(), height, 0)
 	})
@@ -99,18 +99,18 @@ func TestText_Layout(t *testing.T) {
 
 			w.Inset = 5
 
-			full, height := rasm.Layout(w, rd, rasm.Loose(0)).Preferred()
+			full, height := rasm.Natural(w, rd)
 			require.InDelta(t, rd.LineHeight(), height, 0)
 
-			rasm.Layout(w, rd, rasm.Tight(rd.TextWidth("Word ", bold)+w.Inset, height)).At(rd, 0, 0)
+			rasm.Arrange(w, 0, 0, rd.TextWidth("Word ", bold)+w.Inset, height, rd)
 
-			width, wrapped := rasm.Layout(w, rd, rasm.Loose(rd.TextWidth("Word ", bold)+w.Inset)).Preferred()
+			width, wrapped := rasm.Natural(w, rd)
 			require.InDelta(t, full, width, 0)
 			require.InDelta(t, 2*height, wrapped, 0)
 
-			rasm.Layout(w, rd, rasm.Tight(full, wrapped)).At(rd, 0, 0)
+			rasm.Arrange(w, 0, 0, full, wrapped, rd)
 
-			_, expanded := rasm.Layout(w, rd, rasm.Loose(0)).Preferred()
+			_, expanded := rasm.Natural(w, rd)
 			require.InDelta(t, height, expanded, 0)
 		})
 	}
@@ -124,19 +124,19 @@ func TestText_Layout(t *testing.T) {
 
 		s.Frame()
 
-		height := title.Box().H
+		height := title.H
 
 		title.Wrap, sidebar.Padding = false, 50
 		sidebar.Redraw()
 		s.Frame()
-		require.Equal(t, 100, title.Box().W)
-		require.Less(t, title.Box().H, height)
+		require.Equal(t, 100, title.W)
+		require.Less(t, title.H, height)
 
 		title.Wrap, sidebar.Padding = true, 0
 		sidebar.Redraw()
 		s.Frame()
-		require.Equal(t, 200, title.Box().W)
-		require.Equal(t, height, title.Box().H)
+		require.Equal(t, 200, title.W)
+		require.Equal(t, height, title.H)
 	})
 }
 
@@ -145,7 +145,7 @@ func TestText_Draw(t *testing.T) {
 		w := rasm.Init(&Text{String: "Open"})
 		rd := rasm.NewRenderer()
 		frame := coretest.Frame(rd, 80, 24)
-		rasm.Layout(w, rd, rasm.Tight(80, 24)).At(rd, 0, 0)
+		rasm.Arrange(w, 0, 0, 80, 24, rd)
 
 		rd.Foreground = color.NRGBA{}
 		rasm.DrawTree(w, rd)
@@ -155,9 +155,9 @@ func TestText_Draw(t *testing.T) {
 	t.Run("discarded spaces do not consume continuation width", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		w := rasm.Init(&Text{String: "Delete the file", Wrap: true})
-		rasm.Layout(w, rd, rasm.Tight(35, 100)).At(rd, 0, 0)
+		rasm.Arrange(w, 0, 0, 35, 100, rd)
 
-		_, h := rasm.Layout(w, rd, rasm.Loose(w.Box().LayoutRect.W())).Preferred()
+		_, h := rasm.Natural(w, rd)
 		require.InDelta(t, 2*rd.LineHeight(), h, 0)
 	})
 
@@ -170,7 +170,7 @@ func TestText_Draw(t *testing.T) {
 		ctx.RD.Shadow = 0
 		ctx.Configure(100, 240)
 
-		initial := w.Box().H
+		initial := w.H
 		r := gpu.NewRaster(100, 240)
 
 		for _, advance := range []int{20, 10} {
@@ -186,14 +186,14 @@ func TestText_Draw(t *testing.T) {
 			_, err := ctx.Render(r, 100, 240, true)
 			require.NoError(t, err)
 			require.Equal(t, w.String, drawn)
-			require.Equal(t, 30*advance/100*int(ctx.RD.LineHeight()), w.Box().H)
+			require.Equal(t, 30*advance/100*int(ctx.RD.LineHeight()), w.H)
 		}
 
 		r.AttachSink(nil)
 
 		_, err := ctx.Render(r, 100, 240, true)
 		require.NoError(t, err)
-		require.Equal(t, initial, w.Box().H)
+		require.Equal(t, initial, w.H)
 	})
 
 	t.Run("backend advances differ at equal paragraph width", func(t *testing.T) {
@@ -217,15 +217,13 @@ func TestText_Draw(t *testing.T) {
 		})
 
 		rd.BeginFrame(r, 200, 100)
-		rasm.Layout(w, rd, rasm.Tight(width/2, 100)).At(rd, 0, 0)
-
-		rd.Bounds = w.Box()
+		rasm.Arrange(w, 0, 0, width/2, 100, rd)
 		w.Draw(rd)
 		require.Equal(t, []string{"iiii", "WWWW"}, lines)
 
 		rd.EndFrame()
 
-		_, h := rasm.Layout(w, rd, rasm.Loose(w.Box().LayoutRect.W())).Preferred()
+		_, h := rasm.Natural(w, rd)
 		require.InDelta(t, 2*rd.LineHeight(), h, 0)
 	})
 
@@ -284,9 +282,7 @@ func TestText_Draw(t *testing.T) {
 			}
 		}})
 		rd.BeginFrame(r, 90, 200)
-		rasm.Layout(w, rd, rasm.Tight(90, 200)).At(rd, 0, 0)
-
-		rd.Bounds = w.Box()
+		rasm.Arrange(w, 0, 0, 90, 200, rd)
 		w.Draw(rd)
 
 		line := rd.TextLayout(w.String, false).Line(w.Underline, strings.Index(w.String, "six"))
@@ -304,15 +300,13 @@ func TestText_Draw(t *testing.T) {
 
 		w.Inset = 3.1
 
-		width, height := rasm.Layout(w, rd, rasm.Loose(0)).Preferred()
-		rasm.Layout(w, rd, rasm.Tight(width, height)).At(rd, 500, 0)
+		width, height := rasm.Natural(w, rd)
+		rasm.Arrange(w, 500, 0, width, height, rd)
 
-		frame := coretest.Frame(rd, w.Box().X+w.Box().W, w.Box().H)
-
-		rd.Bounds = w.Box()
+		frame := coretest.Frame(rd, w.X+w.W, w.H)
 		w.Draw(rd)
 
-		want := coretest.Frame(rd, w.Box().X+w.Box().W, w.Box().H)
+		want := coretest.Frame(rd, w.X+w.W, w.H)
 		rasm.DrawTextAt(rd, 500+w.Inset, rd.TextBaseline(rasm.NodeRect(w)), w.String, rd.Theme.Text, false)
 		require.Equal(t, want.Pixels(), frame.Pixels())
 	})
@@ -323,15 +317,15 @@ func TestText_Draw(t *testing.T) {
 
 		defer s.Close()
 
-		rasm.Layout(w, s.Ctx.RD, rasm.Tight(29, 100)).At(s.Ctx.RD, 0, 0)
+		rasm.Arrange(w, 0, 0, 29, 100, s.Ctx.RD)
 
 		frame := s.Frame()
 
-		require.Equal(t, 29, w.Box().W)
+		require.Equal(t, 29, w.W)
 
 		for i, pixel := range frame.Pixels() {
 			if pixel != frame.Pixels()[0] {
-				require.Less(t, i%300, w.Box().W)
+				require.Less(t, i%300, w.W)
 			}
 		}
 	})
@@ -339,11 +333,9 @@ func TestText_Draw(t *testing.T) {
 	t.Run("No implicit inset", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		w := rasm.Init(&Text{String: "Save"})
-		rasm.Layout(w, rd, rasm.Tight(80, 24)).At(rd, 0, 0)
+		rasm.Arrange(w, 0, 0, 80, 24, rd)
 
 		frame := coretest.Frame(rd, 80, 24)
-
-		rd.Bounds = w.Box()
 		w.Draw(rd)
 
 		want := coretest.Frame(rd, 80, 24)
@@ -371,11 +363,9 @@ func TestText_Draw(t *testing.T) {
 		require.InDelta(t, 3*rd.LineHeight(), height, 0)
 		require.Equal(t, gpu.FontLTR, rd.TextDirection)
 
-		rasm.Layout(w, rd, rasm.Tight(200, height)).At(rd, 0, 0)
+		rasm.Arrange(w, 0, 0, 200, height, rd)
 
 		frame := coretest.Frame(rd, 200, int(height))
-
-		rd.Bounds = w.Box()
 		w.Draw(rd)
 		require.Equal(t, gpu.FontLTR, rd.TextDirection)
 
@@ -415,7 +405,7 @@ func TestText_Paint(t *testing.T) {
 		clear(frame.Pixels())
 
 		w.FontScale = 1.5
-		rasm.Layout(w, rd, rasm.Tight(140, 40)).At(rd, 60, 20)
+		rasm.Arrange(w, 60, 20, 140, 40, rd)
 		rasm.DrawTree(w, rd)
 		require.Equal(t, got, frame.Pixels())
 	})
@@ -429,7 +419,7 @@ func TestText_Paint(t *testing.T) {
 	frame := coretest.Frame(rd, 120, 32)
 	clip := image.Rect(0, 0, 24, 32)
 	w.SetGeometry(rasm.Geom{HasClip: true, Clip: clip})
-	rasm.Layout(w, rd, rasm.Tight(120, 32)).At(rd, 0, 0)
+	rasm.Arrange(w, 0, 0, 120, 32, rd)
 
 	var traced *rasm.Base
 
@@ -532,7 +522,7 @@ func TestText_UnderlineText(t *testing.T) {
 	rd := labelFrame(r)
 
 	line := rasm.Init(&Text{String: "File"})
-	line.drawPadded(rd, line.String, image.Rect(0, 0, 80, 24), col, line.Align, rd.Pad(), line.Bold)
+	line.drawPadded(rd, image.Rect(0, 0, 80, 24), col, line.Align, rd.Pad())
 
 	plain := painted(r)
 
@@ -541,7 +531,7 @@ func TestText_UnderlineText(t *testing.T) {
 	ru := gpu.NewRaster(80, 24)
 	rd.BeginFrame(ru, ru.Width(), ru.Height())
 
-	line.drawPadded(rd, line.String, image.Rect(0, 0, 80, 24), col, line.Align, rd.Pad(), line.Bold)
+	line.drawPadded(rd, image.Rect(0, 0, 80, 24), col, line.Align, rd.Pad())
 	require.Greater(t, painted(ru), plain, "the menu key underline paints")
 }
 
@@ -550,10 +540,10 @@ func TestText_DrawPadded(t *testing.T) {
 		r := gpu.NewRaster(160, 100)
 		rd := labelFrame(r)
 		caption := rasm.Init(&Text{String: "First\nSecond\nThird", Wrap: true})
-		rasm.Layout(caption, rd, rasm.Tight(160, 100)).At(rd, 0, 0)
+		rasm.Arrange(caption, 0, 0, 160, 100, rd)
 
 		row := image.Rect(10, 40, 150, 60)
-		caption.drawPadded(rd, caption.String, row, rasm.DefaultTheme().Text, caption.Align, 0, caption.Bold)
+		caption.drawPadded(rd, row, rasm.DefaultTheme().Text, caption.Align, 0)
 
 		count := 0
 
@@ -585,15 +575,7 @@ func TestText_DrawPadded(t *testing.T) {
 			r.Clear(0, 0, 200, 40)
 
 			caption := rasm.Init(&Text{String: tc.s, Align: tc.align})
-			caption.drawPadded(
-				rd,
-				caption.String,
-				rasm.Pixels(0, 0, 200, 40),
-				rasm.DefaultTheme().Text,
-				caption.Align,
-				rd.Pad(),
-				caption.Bold,
-			)
+			caption.drawPadded(rd, rasm.Pixels(0, 0, 200, 40), rasm.DefaultTheme().Text, caption.Align, rd.Pad())
 
 			count := 0
 
@@ -614,15 +596,7 @@ func TestText_DrawPadded(t *testing.T) {
 
 		line := strings.Repeat("i", 510) + "éXYZ"
 		caption := rasm.Init(&Text{String: line + "\ni"})
-		got, _ := caption.drawPadded(
-			rd,
-			caption.String,
-			rasm.Pixels(0, 0, 8192, 60),
-			rasm.DefaultTheme().Text,
-			caption.Align,
-			rd.Pad(),
-			caption.Bold,
-		)
+		got := caption.drawPadded(rd, rasm.Pixels(0, 0, 8192, 60), rasm.DefaultTheme().Text, caption.Align, rd.Pad())
 		require.InDelta(t, rd.TextWidth(line, false), got, 0)
 	})
 
@@ -634,8 +608,7 @@ func TestText_DrawPadded(t *testing.T) {
 		full := "the quick brown fox jumps over the lazy dog"
 		rect := rasm.Pixels(0, 0, 80, 24)
 		caption := rasm.Init(&Text{String: full})
-		drawn, natural := caption.drawPadded(rd, full, rect, rasm.DefaultTheme().Text, caption.Align, rd.Pad(), false)
-		require.InDelta(t, rd.TextWidth(full, false), natural, 0)
+		drawn := caption.drawPadded(rd, rect, rasm.DefaultTheme().Text, caption.Align, rd.Pad())
 		require.Less(t, drawn, rd.TextWidth(full, false))
 		require.Greater(t, drawn, float32(10))
 	})
@@ -645,15 +618,7 @@ func TestText_DrawPadded(t *testing.T) {
 		rd := labelFrame(r)
 
 		caption := rasm.Init(&Text{String: "some long text"})
-		w, _ := caption.drawPadded(
-			rd,
-			caption.String,
-			rasm.Pixels(0, 0, 6, 20),
-			rasm.DefaultTheme().Text,
-			caption.Align,
-			rd.Pad(),
-			caption.Bold,
-		)
+		w := caption.drawPadded(rd, rasm.Pixels(0, 0, 6, 20), rasm.DefaultTheme().Text, caption.Align, rd.Pad())
 		require.Greater(t, w, float32(0)) // at least the ellipsis
 	})
 }

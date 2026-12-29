@@ -765,7 +765,7 @@ func treeIndent(n *Tree) int {
 }
 
 func treeColX(n *Tree, k int) int {
-	right := n.Box().X + n.Box().W - n.RowPad() - n.BarWidth()
+	right := n.X + n.W - n.RowPad() - n.BarWidth()
 
 	return right - (n.toggleColumns()-k)*rasm.RendererOf(n).Unit()
 }
@@ -1082,7 +1082,7 @@ func (w *Tree) RowBounds(row int) image.Rectangle {
 		return image.Rectangle{}
 	}
 
-	return rasm.Pixels(w.Box().X+w.RowPad(), w.RowY(row), w.Box().W-2*w.RowPad()-w.BarWidth(), w.RowHeight())
+	return rasm.Pixels(w.X+w.RowPad(), w.RowY(row), w.W-2*w.RowPad()-w.BarWidth(), w.RowHeight())
 }
 
 // SetRowIcon installs a custom row icon painter or restores the default when draw is nil.
@@ -1203,7 +1203,7 @@ func (m model) PressRow(row int, e *input.Event) bool {
 	t := &w.data
 	it := t.rows[row]
 	ind := treeIndent(w)
-	ax := w.Box().X + w.RowPad() + t.depth[row]*ind
+	ax := w.X + w.RowPad() + t.depth[row]*ind
 
 	if len(it.Children) != 0 && e.X >= ax && e.X < ax+ind {
 		treeOpen(w, it, it.Collapsed, e.Shift()) // Shift: recursively
@@ -1244,7 +1244,7 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, ink color.
 
 	right := r.Max.X
 	if w.toggleColumns() != 0 {
-		right = treeColX(w, 0) + rd.Offset().X
+		right = treeColX(w, 0)
 	}
 
 	ncols := min(16, max(len(w.Headers), len(it.Values)+1))
@@ -1409,7 +1409,7 @@ func (w *Tree) drawRowToggles(rd *rasm.Renderer, it *Node, r image.Rectangle) {
 			ic.A = 217
 		}
 
-		rd.Icon(icon, float32(treeColX(w, k)+rd.Offset().X)+float32(rd.Unit())*0.5,
+		rd.Icon(icon, float32(treeColX(w, k))+float32(rd.Unit())*0.5,
 			float32(r.Min.Y)+float32(r.Dy())*0.5, &ic, 1, 0)
 	}
 }

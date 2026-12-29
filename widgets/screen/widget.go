@@ -462,10 +462,9 @@ func (screen *Screen) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, heig
 
 // Placed fits the area layout to the current window rectangle.
 func (screen *Screen) Placed(rd *rasm.Renderer) {
-	rasm.Layout(screen.dragTip, rd, rasm.Tight(float32(screen.Box().W), float32(screen.Box().H))).
-		At(rd, float32(screen.Box().X), float32(screen.Box().Y))
+	rasm.Arrange(screen.dragTip, float32(screen.X), float32(screen.Y), float32(screen.W), float32(screen.H), rd)
 
-	if screen.ChildCount() == 0 || screen.Box().W < 2 || screen.Box().H < 2 {
+	if screen.ChildCount() == 0 || screen.W < 2 || screen.H < 2 {
 		return
 	}
 
@@ -475,7 +474,7 @@ func (screen *Screen) Placed(rd *rasm.Renderer) {
 
 	for _, region := range screen.areas {
 		if !region.Visible() {
-			rasm.Layout(region, rd, rasm.Tight(0, 0)).At(rd, screen.Box().LayoutRect.Xmin, screen.Box().LayoutRect.Ymin)
+			rasm.Arrange(region, screen.LayoutRect.Xmin, screen.LayoutRect.Ymin, 0, 0, rd)
 
 			continue
 		}
@@ -486,11 +485,10 @@ func (screen *Screen) Placed(rd *rasm.Renderer) {
 		r := area.ToWindow(space, &region.Bounds)
 
 		if r == space {
-			layout := screen.Box().LayoutRect
-			rasm.Layout(region, rd, rasm.Tight(layout.W(), layout.H())).At(rd, layout.Xmin, layout.Ymin)
+			layout := screen.LayoutRect
+			rasm.Arrange(region, layout.Xmin, layout.Ymin, layout.W(), layout.H(), rd)
 		} else {
-			rasm.Layout(region, rd, rasm.Tight(float32(r.Dx()), float32(r.Dy()))).
-				At(rd, float32(r.Min.X), float32(r.Min.Y))
+			rasm.Arrange(region, float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rd)
 		}
 	}
 
@@ -506,7 +504,7 @@ func (screen *Screen) Placed(rd *rasm.Renderer) {
 					c = a.ChildBase(k - 1)
 				}
 
-				for _, v := range [4]int{c.Box().X, c.Box().Y, c.Box().W, c.Box().H} {
+				for _, v := range [4]int{c.X, c.Y, c.W, c.H} {
 					sig = (sig ^ uint64(int64(v)&0xffffffff)) * 1099511628211
 				}
 			}
@@ -514,7 +512,7 @@ func (screen *Screen) Placed(rd *rasm.Renderer) {
 
 		if sig != screen.geomSig {
 			screen.geomSig = sig
-			rasm.Emit(screen, rasm.EvConfigure, nil, float64(screen.Box().W), float64(screen.Box().H))
+			rasm.Emit(screen, rasm.EvConfigure, nil, float64(screen.W), float64(screen.H))
 		}
 	}
 }
@@ -525,7 +523,7 @@ func (screen *Screen) DrawTree(rd *rasm.Renderer) {
 		return
 	}
 
-	r := rasm.Pixels(rd.Bounds.X-3, rd.Bounds.Y-3, rd.Bounds.W+6, rd.Bounds.H+6)
+	r := rasm.Pixels(screen.X-3, screen.Y-3, screen.W+6, screen.H+6)
 	if !rd.ClipVisible(r) {
 		return
 	}
@@ -534,7 +532,7 @@ func (screen *Screen) DrawTree(rd *rasm.Renderer) {
 		rasm.DrawTree(k, rd)
 	}
 
-	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H)
+	rd.ClipPush(screen.X, screen.Y, screen.W, screen.H)
 	screen.drawEdges(rd)
 
 	if screen.op == opMove || screen.Anim > 0 {
@@ -1045,9 +1043,9 @@ func (screen *Screen) ensureVerts(rd *rasm.Renderer) {
 	}
 
 	// Before the first layout the screen has no size yet: its natural one.
-	w, h := screen.Box().W, screen.Box().H
+	w, h := screen.W, screen.H
 	if w < 2 || h < 2 {
-		nw, nh := rasm.Layout(screen, rd, rasm.Loose(0)).Preferred()
+		nw, nh := rasm.Natural(screen, rd)
 
 		w, h = scalar.IRound(nw), scalar.IRound(nh)
 	}
@@ -1292,8 +1290,7 @@ func themeColor(c color.NRGBA, alphaFac float32) [4]float32 {
 }
 
 func (screen *Screen) drawEdges(rd *rasm.Renderer) {
-	space := rd.Bounds.Pixels()
-
+	space := rasm.NodeRect(screen)
 	if screen.state != ScreenNormal || screen.ChildCount() < 2 {
 		return // no edges on a screen with only one editor
 	}
@@ -1375,7 +1372,7 @@ func (screen *Screen) drawMoveHighlight(rd *rasm.Renderer, dirAxis int, animFact
 
 	inner := [4]float32{1, 1, 1, 0.4 * animFactor}
 	outline := themeColor(rd.Theme.EditorBorder, animFactor)
-	area.RoundBox(rd, rd.Bounds.Pixels(), &rect, &inner, &outline, width-rd.Px(), 2.5*rd.Scale(), rasm.CnrAll)
+	area.RoundBox(rd, rasm.NodeRect(screen), &rect, &inner, &outline, width-rd.Px(), 2.5*rd.Scale(), rasm.CnrAll)
 }
 
 // -- split, join and dock previews -------------------------------------
@@ -1388,8 +1385,8 @@ func (screen *Screen) drawAreaDragTip(rd *rasm.Renderer, x, y int, hint string, 
 	width := margin + max(text.PlainWidth(rd, hint), text.PlainWidth(rd, areaName)) + margin
 	height := margin + lheight + lineGap + lheight + margin
 	// Position of this hint relative to the mouse position (window pixels, y down).
-	left := min(x+rd.Offset().X+int(5*rd.Scale()), rd.Bounds.X+rd.Bounds.W-int(width))
-	top := max(y+rd.Offset().Y+int(7*rd.Scale()), rd.Bounds.Y)
+	left := min(x+int(5*rd.Scale()), screen.X+screen.W-int(width))
+	top := max(y+int(7*rd.Scale()), screen.Y)
 	back := rasm.Pixels(left, top, int(width), int(height))
 	tooltip.DrawBackground(rd, back)
 
@@ -1410,7 +1407,7 @@ func screenDrawAreaClosed(rd *rasm.Renderer, space image.Rectangle, xmin, xmax, 
 }
 
 func (screen *Screen) drawJoinHighlight(rd *rasm.Renderer, sa1, sa2 *area.Area, dir int) {
-	space := rd.Bounds.Pixels()
+	space := rasm.NodeRect(screen)
 	r1 := area.FloatRect(&sa1.Bounds)
 
 	if dir == dirNone || sa2 == nil {
@@ -1460,7 +1457,7 @@ func (screen *Screen) drawDockPreview(rd *rasm.Renderer, source, target *area.Ar
 	dockTarget int,
 	factor float32,
 ) {
-	space := rd.Bounds.Pixels()
+	space := rasm.NodeRect(screen)
 
 	if dockTarget == dockNone {
 		return
@@ -1532,7 +1529,7 @@ func dockPreviewRect(
 }
 
 func (screen *Screen) drawSplitPreview(rd *rasm.Renderer, region *area.Area, dirAxis int, factor float32) {
-	space := rd.Bounds.Pixels()
+	space := rasm.NodeRect(screen)
 	outline := [4]float32{1, 1, 1, 0.4}
 	inner := [4]float32{1, 1, 1, 0.10}
 	border := colors.RGBA(rd.Theme.EditorBorder)
@@ -1594,7 +1591,7 @@ func (screen *Screen) drawSplitPreview(rd *rasm.Renderer, region *area.Area, dir
 // drawAzoneArrow draws the arrow on a hidden region's tab.
 
 func (screen *Screen) drawJoinTrim(rd *rasm.Renderer, r, combined *rasm.Rect, vertical bool) {
-	space := rd.Bounds.Pixels()
+	space := rasm.NodeRect(screen)
 
 	if vertical {
 		if r.Xmin < combined.Xmin {
@@ -1618,7 +1615,7 @@ func (screen *Screen) drawJoinTrim(rd *rasm.Renderer, r, combined *rasm.Rect, ve
 }
 
 func (screen *Screen) windowRect() image.Rectangle {
-	w, h := screen.Box().W, screen.Box().H
+	w, h := screen.W, screen.H
 	if w < 2 || h < 2 { // not laid out yet: the size the vertices were made at
 		w, h = 0, 0
 		for _, v := range screen.verts {
@@ -3767,7 +3764,7 @@ func (screen *Screen) serializeLayout() string {
 	var b strings.Builder
 
 	fmt.Fprintf(&b, "{\"rasm_screen\": 1, \"size\": [%d, %d], \"verts\": [",
-		screen.Box().W, screen.Box().H)
+		screen.W, screen.H)
 
 	for i, v := range screen.verts {
 		if i != 0 {

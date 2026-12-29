@@ -34,7 +34,7 @@ func TestImage_Draw(t *testing.T) {
 		rd := rasm.NewRenderer()
 		frame := coretest.Frame(rd, 32, 32)
 		mark := rasm.Init(&Image{Icon: icons.Checkmark()})
-		rasm.Layout(mark, rd, rasm.Tight(32, 32)).At(rd, 0, 0)
+		rasm.Arrange(mark, 0, 0, 32, 32, rd)
 
 		rd.Foreground = color.NRGBA{R: 255}
 		rasm.DrawTree(mark, rd)
@@ -49,7 +49,7 @@ func TestImage_Draw(t *testing.T) {
 		rd := rasm.NewRenderer()
 		frame := coretest.Frame(rd, 60, 20)
 		mark := rasm.Init(&Image{Icon: icons.Checkmark()})
-		rasm.Layout(mark, rd, rasm.Tight(60, 20)).At(rd, 0, 0)
+		rasm.Arrange(mark, 0, 0, 60, 20, rd)
 		rasm.DrawTree(mark, rd)
 
 		count := 0
@@ -65,7 +65,7 @@ func TestImage_Draw(t *testing.T) {
 		require.Positive(t, count)
 
 		clear(frame.Pixels())
-		rasm.Layout(mark, rd, rasm.Tight(4, 4)).At(rd, 28, 8)
+		rasm.Arrange(mark, 28, 8, 4, 4, rd)
 		rasm.DrawTree(mark, rd)
 
 		for i, pixel := range frame.Pixels() {
@@ -82,17 +82,13 @@ func TestImage_Draw(t *testing.T) {
 
 		rd := rasm.NewRenderer()
 		r := coretest.Frame(rd, 12, 4)
-		rasm.Layout(n, rd, rasm.Tight(12, 4)).At(rd, 0, 0)
-
-		rd.Bounds = n.Box()
+		rasm.Arrange(n, 0, 0, 12, 4, rd)
 		n.Draw(rd)
 		require.NotZero(t, r.Pixels()[0])
 
 		n.ImageFit = rasm.FitContain
 
 		clear(r.Pixels())
-
-		rd.Bounds = n.Box()
 		n.Draw(rd)
 		require.Zero(t, r.Pixels()[0])
 		require.NotZero(t, r.Pixels()[6])
@@ -110,14 +106,11 @@ func TestImage_Draw(t *testing.T) {
 	n.SetImageSourceFS(nil, path, rasm.FitFill)
 	require.Equal(t, rasm.FitFill, n.ImageFit)
 
-	layoutRD := rasm.RendererOf(n)
-	rasm.Layout(n, layoutRD, rasm.Tight(2, 2)).At(layoutRD, 0, 0)
+	n.X, n.Y, n.W, n.H = 0, 0, 2, 2
 
 	r := gpu.NewRaster(2, 2)
 	rd.BeginFrame(r, 2, 2)
 	rd.ClipReset(2, 2)
-
-	rd.Bounds = n.Box()
 	n.Draw(rd)
 
 	// the synchronous fallback decoded during the draw
@@ -148,7 +141,7 @@ func TestImage_SetHeldFrame(t *testing.T) {
 	_, drawErr := ctx.Render(raster, 160, 80, true)
 	require.NoError(t, drawErr)
 
-	px := raster.Pixels()[(img.Box().Y+img.Box().H/2)*raster.Width()+(img.Box().X+img.Box().W/2)]
+	px := raster.Pixels()[(img.Y+img.H/2)*raster.Width()+(img.X+img.W/2)]
 	require.Equal(t, uint32(0xff0000), px&0xffffff, "the image draws its decoded pixels")
 
 	contain := rasm.Init(&Image{Source: path, ImageFit: rasm.FitContain})
@@ -199,7 +192,7 @@ func TestImage_SetSource(t *testing.T) {
 		require.NoError(t, drawErr)
 
 		pixel := func(n *Image) uint32 {
-			return raster.Pixels()[(n.Box().Y+n.Box().H/2)*raster.Width()+n.Box().X+n.Box().W/2] & 0xffffff
+			return raster.Pixels()[(n.Y+n.H/2)*raster.Width()+n.X+n.W/2] & 0xffffff
 		}
 		require.Equal(t, uint32(0xff0000), pixel(red))
 		require.Equal(t, uint32(0x0000ff), pixel(blue))

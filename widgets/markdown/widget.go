@@ -107,9 +107,9 @@ func (w *Markdown) Draw(rd *rasm.Renderer) {
 			continue
 		}
 
-		first := cell.Box().LayoutRect
+		first := cell.LayoutRect
 		x, y := first.Xmin-rd.LayoutPad(), first.Ymin-rd.LayoutPad()
-		width, height := rd.Bounds.LayoutRect.Xmax-x, first.H()+2*rd.LayoutPad()
+		width, height := w.LayoutRect.Xmax-x, first.H()+2*rd.LayoutPad()
 
 		if r.header {
 			rd.FillF(x, y, width, height, colors.RGBAAlpha(rd.Theme.Text, 0.08))
@@ -148,7 +148,7 @@ func (w *Markdown) layoutRows(rd *rasm.Renderer, width float32) (naturalWidth, n
 				continue
 			}
 
-			x, y := rasm.Layout(cell, rd, rasm.Loose(col)).Preferred()
+			x, y := rasm.NaturalAtWidth(cell, rd, col)
 
 			cw, ch = max(cw, x), max(ch, y)
 		}
@@ -159,7 +159,8 @@ func (w *Markdown) layoutRows(rd *rasm.Renderer, width float32) (naturalWidth, n
 
 			for j := range r.count {
 				if cell := w.ChildBase(r.first + j); cell.Parent() == &w.Base {
-					rd.Place(rasm.Layout(cell, rd, rasm.Tight(col, ch)), x, height+pad)
+					rasm.Layout(cell, rd, rasm.Tight(col, ch))
+					rd.Position(cell, x, height+pad)
 				}
 
 				x += col + 2*pad

@@ -17,8 +17,7 @@ func TestSeparator_SetLine(t *testing.T) {
 
 	sep := rasm.Init(&Separator{})
 
-	layoutRD := rasm.RendererOf(sep)
-	rasm.Layout(sep, layoutRD, rasm.Tight(40, 8)).At(layoutRD, 0, 0)
+	sep.X, sep.Y, sep.W, sep.H = 0, 0, 40, 8
 	rasm.DrawTree(sep, rd)
 	require.Zero(t, pxAt(r, 20, 4))
 	sep.SetLine(true)

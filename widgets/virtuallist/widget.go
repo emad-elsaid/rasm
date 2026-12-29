@@ -84,7 +84,7 @@ func (v *VirtualList) SetCount(total int) {
 		return
 	}
 
-	v.anchor(v.Box().LayoutRect.H())
+	v.anchor(v.LayoutRect.H())
 
 	shrink := total < v.Count
 
@@ -119,7 +119,7 @@ func (v *VirtualList) Prepend(added int) {
 		return
 	}
 
-	v.anchor(v.Box().LayoutRect.H())
+	v.anchor(v.LayoutRect.H())
 	clear(v.pending)
 
 	if v.Count > 0 {
@@ -215,7 +215,7 @@ func (v *VirtualList) Placed(rd *rasm.Renderer) {
 	v.arranging = true
 	defer func() { v.arranging = false }()
 
-	w, h := v.Box().LayoutRect.W(), v.Box().LayoutRect.H()
+	w, h := v.LayoutRect.W(), v.LayoutRect.H()
 
 	v.changed, v.discard = false, false
 	v.anchor(h)
@@ -469,7 +469,7 @@ func (v *VirtualList) rowHeight(rd *rasm.Renderer, index int, row *rasm.Base) fl
 		c = rasm.Tight(v.width, h)
 	}
 
-	height := rasm.Layout(row, rd, c).H
+	_, height := rasm.Layout(row, rd, c)
 	if !v.discard {
 		v.heights.set(index, height)
 	}
@@ -483,7 +483,7 @@ func (v *VirtualList) placeRows(rd *rasm.Renderer) {
 	for slot := 0; !v.changed && slot < v.ChildCount(); slot++ {
 		h := cmp.Or(v.heights.rows[v.heights.origin+v.start+slot], v.heights.estimate)
 		if row := v.ChildBase(slot); row.Parent() == &v.Base {
-			rasm.Layout(row, rd, rasm.Tight(v.width, h)).At(rd, v.Box().LayoutRect.Xmin, v.Box().LayoutRect.Ymin+y)
+			rd.Position(row, 0, y)
 		}
 
 		y += h

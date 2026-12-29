@@ -162,12 +162,17 @@ func (n *GraphNode) Destroy() {
 }
 
 // Layout reports zero size because the editor draws nodes in graph coordinates.
-func (n *GraphNode) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+func (n *GraphNode) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	return 0, 0
+}
+
+// Placed positions the body after the output sockets and before the inputs.
+func (n *GraphNode) Placed(rd *rasm.Renderer) {
 	editor := rasm.As[view](n.ParentWidget())
 	body := n.Body()
 
 	if body == nil || !body.Visible() || n.Collapsed || editor == nil {
-		return 0, 0
+		return
 	}
 
 	s := scaleOf(editor)
@@ -178,16 +183,14 @@ func (n *GraphNode) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height
 		top = nodeDY + nodeDYS/2
 	}
 
-	w, _ := c.Clamp(0, 0)
+	r := n.LayoutRect
 	h := n.State.BodyHeight * s
 	prev := rd.ViewScale
 
 	rd.ViewScale = s
-	rd.Place(rasm.Layout(body, rd, rasm.Tight(max(0, w-2*margin), h)), margin, top*s)
+	rasm.Arrange(body, r.Xmin+margin, r.Ymin+top*s, max(0, r.W()-2*margin), h, rd)
 
 	rd.ViewScale = prev
-
-	return 0, 0
 }
 
 // Metadata exposes the node as an accessibility group.
@@ -421,7 +424,7 @@ func scaleOf(editor view) float32 {
 
 func screenPoint(editor view, x, y, scale float32) (screenX, screenY float32) {
 	panX, panY := editor.Pan()
-	r := editor.BaseWidget().Box().LayoutRect
+	r := editor.BaseWidget().LayoutRect
 
 	return r.Xmin + float32(panX) + x*scale, r.Ymin + float32(panY) + y*scale
 }

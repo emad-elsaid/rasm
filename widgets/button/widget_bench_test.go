@@ -27,7 +27,7 @@ func BenchmarkWidget(b *testing.B) {
 		b.Run("first-layout", func(b *testing.B) {
 			rd := rasm.NewRenderer()
 			for b.Loop() {
-				rasm.Layout(build(), rd, rasm.Tight(128, 24)).At(rd, 0, 0)
+				rasm.Arrange(build(), 0, 0, 128, 24, rd)
 			}
 		})
 	})

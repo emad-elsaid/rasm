@@ -32,8 +32,6 @@ type Tooltip struct {
 	retained bool
 }
 
-const shadowMargin = 12
-
 // Text creates a wrapping hint with muted details, or nil for an empty string.
 func Text(s string) rasm.Widget {
 	if s == "" {
@@ -237,16 +235,12 @@ func (w *Tooltip) Init() {
 
 	rasm.InitBase(w, &w.children)
 
+	w.Reach = 12
 	if w.Content != nil {
 		w.children.Add(w.Content)
 
 		w.Content = nil
 	}
-}
-
-// HoverMargin includes the drop shadow when the overlay disappears.
-func (*Tooltip) HoverMargin() int {
-	return shadowMargin
 }
 
 // Metadata identifies the passive hint.
@@ -289,25 +283,26 @@ func (w *Tooltip) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, hei
 		available, _ = limits.Clamp(limit, 0)
 	}
 
-	contentW, contentH := rasm.Layout(content, rd, rasm.Loose(max(0, available-h*1.95))).Preferred()
+	contentW, contentH := rasm.NaturalAtWidth(content, rd, max(0, available-h*1.95))
 
 	width, height = min(limit, contentW+h*1.95), contentH+h*1.28
 
 	cw, ch := limits.Clamp(width, height)
-	rd.Place(rasm.Layout(content, rd, rasm.Tight(max(0, cw-h*1.95), max(0, ch-h*1.28))), h*0.975, h*0.64)
+	rasm.Layout(content, rd, rasm.Tight(max(0, cw-h*1.95), max(0, ch-h*1.28)))
+	rd.Position(content, h*0.975, h*0.64)
 
 	return width, height
 }
 
 // DrawTree clips content to the surface without clipping the shadow.
 func (w *Tooltip) DrawTree(rd *rasm.Renderer) {
-	r := rd.Bounds.Pixels()
-	if r.Empty() || !rd.ClipVisible(r.Inset(-shadowMargin)) {
+	r := rasm.NodeRect(w)
+	if r.Empty() || !rd.ClipVisible(r.Inset(-w.Reach)) {
 		return
 	}
 
 	DrawBackground(rd, r)
-	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H)
+	rd.ClipPush(w.X, w.Y, w.W, w.H)
 	rasm.DrawKids(w, rd)
 	rd.ClipPop()
 }
@@ -332,28 +327,28 @@ func (w *Tooltip) PlaceHover(rd *rasm.Renderer) {
 
 	old := rasm.NodeRect(w)
 
-	if w.borrowed.Box().W > 0 && !ctx.Reflowing() {
-		w.place(rd, maxWidth(rd), float32(w.borrowed.Box().H)+rd.LineHeight()*1.28)
+	if w.borrowed.W > 0 && !ctx.Reflowing() {
+		w.place(rd, maxWidth(rd), float32(w.borrowed.H)+rd.LineHeight()*1.28)
 		resetMeasurements(w.borrowed)
 	}
 
-	width, height := rasm.Layout(w, rd, rasm.Loose(0)).Preferred()
+	width, height := rasm.Natural(w, rd)
 	w.place(rd, width, height)
 
-	if w.borrowed.Box().W > 0 {
+	if w.borrowed.W > 0 {
 		resetMeasurements(w.borrowed)
 
-		if _, wrapped := rasm.Layout(w, rd, rasm.Loose(0)).Preferred(); int(wrapped+0.5) != w.Box().H {
+		if _, wrapped := rasm.Natural(w, rd); int(wrapped+0.5) != w.H {
 			w.place(rd, width, wrapped)
 		}
 	}
 
 	if now := rasm.NodeRect(w); now != old {
 		if !old.Empty() {
-			ctx.DirtyRect(old.Inset(-shadowMargin))
+			ctx.DirtyRect(old.Inset(-w.Reach))
 		}
 
-		ctx.DirtyRect(now.Inset(-shadowMargin))
+		ctx.DirtyRect(now.Inset(-w.Reach))
 	}
 }
 
@@ -436,7 +431,7 @@ func resetMeasurements(n *rasm.Base) {
 
 func (w *Tooltip) place(rd *rasm.Renderer, width, height float32) {
 	r := bounds(w.Ctx(), w.Parent(), int(width+0.5), int(height+0.5))
-	rasm.Layout(w, rd, rasm.Tight(float32(r.Dx()), float32(r.Dy()))).At(rd, float32(r.Min.X), float32(r.Min.Y))
+	rasm.Arrange(w, float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rd)
 }
 
 func bounds(ctx *rasm.Context, owner *rasm.Base, width, height int) image.Rectangle {

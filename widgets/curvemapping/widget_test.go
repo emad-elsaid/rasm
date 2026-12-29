@@ -51,8 +51,8 @@ func TestCurveMapping_Init(t *testing.T) {
 		s.Frame()
 		require.Equal(t, "B", CurveChannel(w))
 
-		s.Click(w.selector.Box().X+5, w.selector.Box().Y+5, 0)
-		s.Click(w.graph.Box().X+w.graph.Box().W/2, w.graph.Box().Y+w.graph.Box().H/2, 0)
+		s.Click(w.selector.X+5, w.selector.Y+5, 0)
+		s.Click(w.graph.X+w.graph.W/2, w.graph.Y+w.graph.H/2, 0)
 		require.Len(t, CurvePointsFor(w, "R"), 3)
 		requirePoints(t, fallbackCurvePoints(), CurvePointsFor(w, "B"))
 
@@ -80,9 +80,9 @@ func TestCurveMapping_InvalidateContent(t *testing.T) {
 	require.Equal(t, CurveChannels(w), w.selector.Items)
 	require.True(t, w.selector.Visible())
 
-	s.Click(w.selector.Box().X+w.selector.Box().W-5, w.selector.Box().Y+5, 0)
+	s.Click(w.selector.X+w.selector.W-5, w.selector.Y+5, 0)
 	require.Equal(t, "A", CurveChannel(w))
-	s.Click(w.graph.Box().X+w.graph.Box().W/2, w.graph.Box().Y+w.graph.Box().H/2, 0)
+	s.Click(w.graph.X+w.graph.W/2, w.graph.Y+w.graph.H/2, 0)
 	require.Len(t, CurvePointsFor(w, "A"), 3)
 
 	w.Channels[3] = "Alpha"
@@ -113,15 +113,15 @@ func TestCurveMapping_Layout(t *testing.T) {
 	w.HeightUnits = 10
 	w.Redraw()
 	s.Frame()
-	require.InDelta(t, 10*unit, w.graph.Box().LayoutRect.H(), 1e-6)
+	require.InDelta(t, 10*unit, w.graph.LayoutRect.H(), 1e-6)
 
 	w.SetHeight(4)
 	s.Frame()
-	require.InDelta(t, 4*unit, w.graph.Box().LayoutRect.H(), 1e-6)
+	require.InDelta(t, 4*unit, w.graph.LayoutRect.H(), 1e-6)
 
 	w.SetHeight(0)
 	s.Frame()
-	require.InDelta(t, 8*unit, w.graph.Box().LayoutRect.H(), 1e-6)
+	require.InDelta(t, 8*unit, w.graph.LayoutRect.H(), 1e-6)
 }
 
 func TestFallbackCurvePoints(t *testing.T) {
@@ -179,7 +179,7 @@ func TestFallbackCurvePoints(t *testing.T) {
 	graph := &curve.graph
 	before := calls
 
-	ctx.Press(graph.Box().X+graph.Box().W/2, graph.Box().Y+graph.Box().H/2, 0)
+	ctx.Press(graph.X+graph.W/2, graph.Y+graph.H/2, 0)
 	require.Greater(t, calls, before)
 	require.Equal(t, "G", gotChannel)
 	require.Len(t, gotPoints, 3)
@@ -198,9 +198,9 @@ func TestCurveChannel(t *testing.T) {
 		s.Frame()
 
 		selector := &w.selector
-		s.Click(selector.Box().X+selector.Box().W-5, selector.Box().Y+5, 0)
+		s.Click(selector.X+selector.W-5, selector.Y+5, 0)
 		require.Equal(t, "B", CurveChannel(w))
-		s.Click(selector.Box().X+5, selector.Box().Y+5, 0)
+		s.Click(selector.X+5, selector.Y+5, 0)
 		require.Equal(t, "R", CurveChannel(w))
 
 		w.Channels = rgb[:2]
@@ -213,8 +213,8 @@ func TestCurveChannel(t *testing.T) {
 		w.Channels = rgb
 		w.Redraw()
 		s.Frame()
-		s.Click(selector.Box().X+selector.Box().W-5, selector.Box().Y+5, 0)
-		s.Click(w.graph.Box().X+w.graph.Box().W/2, w.graph.Box().Y+w.graph.Box().H/2, 0)
+		s.Click(selector.X+selector.W-5, selector.Y+5, 0)
+		s.Click(w.graph.X+w.graph.W/2, w.graph.Y+w.graph.H/2, 0)
 		require.Len(t, CurvePointsFor(w, "B"), 3)
 		requirePoints(t, fallbackCurvePoints(), CurvePointsFor(w, "G"))
 

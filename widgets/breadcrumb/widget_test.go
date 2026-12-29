@@ -31,7 +31,7 @@ func TestBreadcrumb_Init(t *testing.T) {
 		w.Disabled = false
 		w.Redraw()
 		s.Frame()
-		s.Click(home.Box().X+2, home.Box().Y+2, 0)
+		s.Click(home.X+2, home.Y+2, 0)
 		require.Equal(t, []int{0}, visits)
 
 		w.SetEnabled(false)
@@ -95,7 +95,7 @@ func TestBreadcrumb_Init(t *testing.T) {
 	s.Frame()
 
 	current := w.ChildBase(4)
-	s.Click(current.Box().X+2, current.Box().Y+2, 0)
+	s.Click(current.X+2, current.Y+2, 0)
 	require.Empty(t, visits)
 
 	s.Resize(60, 90)
@@ -107,7 +107,7 @@ func TestBreadcrumb_Init(t *testing.T) {
 	s.Frame()
 
 	parent := w.ChildBase(2)
-	s.Click(parent.Box().X+2, parent.Box().Y+2, 0)
+	s.Click(parent.X+2, parent.Y+2, 0)
 	s.Frame()
 	require.Equal(t, []int{1}, visits)
 	require.Equal(t, 3, w.ChildCount())

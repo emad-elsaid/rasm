@@ -29,19 +29,34 @@ type Base struct {
 	detaching *Base
 	visuals   *paintTracks
 
-	current            *layoutRecord
-	layoutRevision     uint64
-	paintRevision      uint64
-	Corners            int
-	layoutHidden       bool
-	Retained           bool // the host owns the widget after its parent is freed
-	Hidden, Disabled   bool // Use SetVisible and SetEnabled after Init to end active interactions.
-	Events, ViewEvents bool // Forward input and view changes.
-	configured         bool
-	children           childMode
-
-	freed, fixed bool
-	managed      bool
+	LayoutRect               Rect // exact bounds for child placement
+	localX, localY           float32
+	localW, localH           float32
+	constraints              Constraints
+	layoutGen                *LayoutEpoch
+	natFont, layoutFont      float32
+	X, Y, W, H               int             // snapped edges for painting and input
+	shown                    image.Rectangle // where the last layout put it (empty: not shown)
+	Reach                    int             // how far past its rect it and its kids draw
+	natW, natH, natWidth     float32
+	basisWidth               float32 // Negative until NaturalW measures the current placement.
+	natGen                   *LayoutEpoch
+	paintRevision            uint64
+	natScale                 float32
+	layoutScale              float32
+	Corners                  int
+	layoutHidden             bool
+	Retained                 bool // the host owns the widget after its parent is freed
+	Hidden, Disabled         bool // Use SetVisible and SetEnabled after Init to end active interactions.
+	Events, ViewEvents       bool // Forward input and view changes.
+	arrange, configured      bool
+	children                 childMode
+	relative                 bool
+	freed, fixed             bool
+	managed                  bool
+	translatable             bool
+	measurePending           bool
+	damageReady, reuseDamage bool
 
 	CursorOverride int
 	FontScale      float32
@@ -203,10 +218,8 @@ func (n *Base) A11yContext() a11y.Context {
 
 // A11yInfo reports the widget's role, pixel bounds and input capabilities.
 func (n *Base) A11yInfo() a11y.Info {
-	b := n.Box()
-
 	return a11y.Info{
-		Role: n.Meta.A11yRole, X: b.X, Y: b.Y, W: b.W, H: b.H,
+		Role: n.Meta.A11yRole, X: n.X, Y: n.Y, W: n.W, H: n.H,
 		Interactive: n.Meta.Flags&ClsInteractive != 0,
 		Value:       n.Meta.Flags&ClsValue != 0,
 		Collapsible: n.Meta.Flags&ClsCollapsible != 0,
@@ -261,8 +274,8 @@ func InitBase(w Widget, parts ...Component) *Base {
 		n.Meta = provider.Metadata()
 	}
 
+	n.arrange = true
 	n.Corners = cmp.Or(n.Corners, CnrAll)
-	n.geometry()
 
 	for _, part := range parts {
 		part.AttachTo(n)
@@ -500,18 +513,28 @@ func (n *Base) PaintRevision() uint64 {
 	return n.paintRevision
 }
 
-// Stale invalidates the path of layout results from this node to the root.
+// Stale propagates placement to the root and measurement up to an independent size boundary.
 func (n *Base) Stale() {
-	for ; n != nil; n = n.parent {
-		n.layoutRevision++
+	var child *Base
 
+	measure := true
+	for ; n != nil; n = n.parent {
+		if measure && child != nil && n.natGen != nil {
+			if owner, ok := n.widget.(interface{ IndependentSize(child *Base) bool }); ok {
+				measure = !owner.IndependentSize(child)
+			}
+		}
+
+		if measure {
+			n.natGen = nil
+		}
+
+		n.arrange = true
+		n.layoutGen = nil
+		n.damageReady = false
 		n.paintRevision++
 
-		if g := n.current; g != nil {
-			g.arrange = true
-			g.layoutGen = nil
-			g.damageReady = false
-		}
+		child = n
 	}
 }
 
@@ -610,9 +633,7 @@ func (n *Base) UpdateStyle(field *bool, on, layout bool) {
 
 // Contains reports whether the point lies inside the widget, excluding the right and bottom edges.
 func (n *Base) Contains(x, y int) bool {
-	b := n.Box()
-
-	return x >= b.X && x < b.X+b.W && y >= b.Y && y < b.Y+b.H
+	return x >= n.X && x < n.X+n.W && y >= n.Y && y < n.Y+n.H
 }
 
 // Hovered reports whether the widget is enabled and under the pointer.
@@ -770,9 +791,12 @@ func (n *Base) Has(want Capability) bool {
 	return n != nil && n.Meta.Has(want)
 }
 
-// ShiftTree moves the selected bounds and input clips of a subtree.
+// ShiftTree translates a subtree for painting; undo the shift before returning from DrawTree.
 func (n *Base) ShiftTree(dx, dy int) {
-	n.current.Bounds = n.current.translated(dx, dy)
+	n.LayoutRect.Translate(float32(dx), float32(dy))
+
+	n.X += dx
+	n.Y += dy
 
 	if g := n.Geom; g != nil && g.HasClip {
 		g.Clip = g.Clip.Add(image.Pt(dx, dy))
@@ -783,21 +807,25 @@ func (n *Base) ShiftTree(dx, dy int) {
 	}
 }
 
-// CachedSize reports the selected layout's preferred dimensions without measuring.
+// CachedSize reports the last measured size without triggering layout.
 func (n *Base) CachedSize() (width, height float32) {
-	if n.current == nil {
-		return 0, 0
-	}
-
-	return n.current.selected.Preferred()
+	return n.natW, n.natH
 }
 
-// ResetMeasurement invalidates measured sizes without scheduling a frame.
-func (n *Base) ResetMeasurement() {
-	for ; n != nil; n = n.parent {
-		n.layoutRevision++
+// MeasuredForPlacement reports whether the last measurement used the assigned width.
+func (n *Base) MeasuredForPlacement() bool {
+	r := n.LayoutRect
 
-		n.geometry().layoutGen = nil
+	return n.natGen != nil && (n.natWidth == r.W() || r.Xmin+n.natWidth == r.Xmax)
+}
+
+// ResetMeasurement forces the next Natural call to measure this node at its new width.
+func (n *Base) ResetMeasurement() {
+	n.natGen = nil
+	n.measurePending = true
+
+	for ; n != nil; n = n.parent {
+		n.layoutGen = nil
 	}
 }
 
@@ -808,15 +836,6 @@ func (n *Base) Reflow() {
 	if ctx := n.Ctx(); ctx != nil {
 		ctx.reflow = true
 	}
-}
-
-// Box returns the selected window bounds for input and inspection.
-func (n *Base) Box() Bounds {
-	if g := n.current; g != nil {
-		return g.Bounds
-	}
-
-	return Bounds{Corners: n.Corners}
 }
 
 func (n *Base) watchView() {
@@ -891,9 +910,7 @@ func (n *Base) initChild(i int) {
 }
 
 func (n *Base) unplacedLeaf() bool {
-	g := n.geometry()
-
-	return g.layoutGen == nil && g.LayoutRect == (Rect{}) && n.ChildCount() == 0
+	return n.LayoutRect == (Rect{}) && !n.relative && n.layoutGen == nil && n.ChildCount() == 0
 }
 
 func (n *Base) logicalParent() *Base {
@@ -940,8 +957,8 @@ func (n *Base) staleDamage() {
 		n.Invalidate()
 	}
 
-	for ; n != nil && n.geometry().damageReady; n = n.parent {
-		n.geometry().damageReady = false
+	for ; n != nil && n.damageReady; n = n.parent {
+		n.damageReady = false
 	}
 }
 
@@ -954,9 +971,8 @@ func (n *Base) redrawTree(ctx *Context) bool {
 		return true
 	}
 
-	n.layoutRevision++
-
-	n.geometry().arrange = true
+	n.natGen = nil
+	n.arrange = true
 	n.paintRevision++
 	n.watchView()
 
@@ -1014,8 +1030,6 @@ func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 			ctx.Request()
 		}
 
-		n.detachLayout()
-
 		n.ctxRoot = nil
 		ctx.stopTreeMotions(n)
 	}
@@ -1032,8 +1046,6 @@ func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 	if c, ok := n.widget.(Finalizer); ok {
 		c.Destroy()
 	}
-
-	n.current = nil
 }
 
 func (n *Base) freeChildren(hooks *a11y.Hooks) {
@@ -1041,6 +1053,7 @@ func (n *Base) freeChildren(hooks *a11y.Hooks) {
 		c := n.ChildBase(i)
 		if !c.fixed {
 			c.parent = nil
+			c.relative = false
 
 			if c.Retained {
 				c.detachA11yLinks(c)
@@ -1105,21 +1118,4 @@ func (n *Base) clipExcludes(x, y int) bool {
 // nodeKey uses value shortcuts only when the widget has no key handler.
 func (n *Base) nodeKey(e *input.Event) bool {
 	return NodeKey(n, e)
-}
-
-func (n *Base) geometry() *layoutRecord {
-	if n.current == nil {
-		n.current = &layoutRecord{Corners: n.Corners, arrange: true}
-	}
-
-	return n.current
-}
-
-func (n *Base) detachLayout() {
-	for p := n.parent; p != nil; p = p.parent {
-		if g := p.current; g != nil {
-			g.selected.children = nil
-			g.cache = nil
-		}
-	}
 }

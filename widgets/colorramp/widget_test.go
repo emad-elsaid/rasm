@@ -114,7 +114,7 @@ func TestColorRamp_AddStop(t *testing.T) {
 
 			root.Remove(w)
 		}
-		s.Click(w.add.Box().X+5, w.add.Box().Y+5, 0)
+		s.Click(w.add.X+5, w.add.Y+5, 0)
 		require.Nil(t, w.Parent())
 		require.Equal(t, []int{3}, counts)
 	})
@@ -137,11 +137,11 @@ func TestColorRamp_AddStop(t *testing.T) {
 			positions = append(positions, w.position.Value)
 		}})
 
-		s.Click(w.add.Box().X+5, w.add.Box().Y+5, 0)
+		s.Click(w.add.X+5, w.add.Y+5, 0)
 		require.InDelta(t, 0.5, w.Active().Pos, 1e-6)
 		require.Equal(t, w.Active().Color, w.swatch.ColorValue())
 
-		s.Click(w.remove.Box().X+5, w.remove.Box().Y+5, 0)
+		s.Click(w.remove.X+5, w.remove.Y+5, 0)
 		require.InDelta(t, 0, w.Active().Pos, 0)
 		require.Equal(t, w.Active().Color, w.swatch.ColorValue())
 		require.Equal(t, []float64{0.5, 0}, positions)
@@ -200,7 +200,7 @@ func TestColorRamp_RemoveStop(t *testing.T) {
 	}
 
 	rasm.On(&w.band, rasm.Handlers{Change: func(rasm.Widget) { bandCalls++ }})
-	s.Click(w.remove.Box().X+5, w.remove.Box().Y+5, 0)
+	s.Click(w.remove.X+5, w.remove.Y+5, 0)
 	require.Equal(t, []int{1, 2}, counts)
 	require.Equal(t, 2, bandCalls)
 	require.InDelta(t, 0.25, w.position.Value, 1e-6)
@@ -228,7 +228,7 @@ func TestColorRamp_InvalidateContent(t *testing.T) {
 		}
 	}
 
-	s.Click(w.add.Box().X+5, w.add.Box().Y+5, 0)
+	s.Click(w.add.X+5, w.add.Y+5, 0)
 	require.False(t, s.Ctx.EventsEnabled())
 	rasm.Bind(s.Ctx)
 	w.Redraw()
@@ -238,7 +238,7 @@ func TestColorRamp_InvalidateContent(t *testing.T) {
 	require.Equal(t, w.Active().Color, w.swatch.ColorValue())
 	require.Equal(t, []string{"tap"}, order)
 
-	s.Click(w.remove.Box().X+5, w.remove.Box().Y+5, 0)
+	s.Click(w.remove.X+5, w.remove.Y+5, 0)
 	require.Equal(t, []string{"tap", "tap", "editor", "band"}, order)
 }
 
@@ -323,8 +323,8 @@ func TestColorRamp_Init(t *testing.T) {
 		require.NoError(t, drawErr)
 
 		for name, n := range map[string]rasm.Widget{"id selector": id, "path field": path} {
-			require.NotZero(t, n.BaseWidget().Box().W, name)
-			require.NotZero(t, n.BaseWidget().Box().H, name)
+			require.NotZero(t, n.BaseWidget().W, name)
+			require.NotZero(t, n.BaseWidget().H, name)
 			require.Positive(t, rectNonZero(raster, n.BaseWidget()), name)
 		}
 	})
@@ -357,8 +357,8 @@ func TestColorRamp_Init(t *testing.T) {
 			"normal ball": ball.BaseWidget(),
 			"histogram":   hist.BaseWidget(),
 		} {
-			require.NotZero(t, n.Box().W, name)
-			require.NotZero(t, n.Box().H, name)
+			require.NotZero(t, n.W, name)
+			require.NotZero(t, n.H, name)
 			require.Positive(t, rectNonZero(raster, n.BaseWidget()), name)
 		}
 	})
@@ -370,8 +370,8 @@ func TestColorRamp_Init(t *testing.T) {
 		root.Add(cp)
 		require.Equal(t, "swatch", cp.Type())
 		ctx.Configure(300, 200)
-		ctx.Press(cp.Box().X+cp.Box().W/2, cp.Box().Y+cp.Box().H/2, 0)
-		ctx.Release(cp.Box().X+cp.Box().W/2, cp.Box().Y+cp.Box().H/2, 0)
+		ctx.Press(cp.X+cp.W/2, cp.Y+cp.H/2, 0)
+		ctx.Release(cp.X+cp.W/2, cp.Y+cp.H/2, 0)
 		require.Equal(t, 1, ctx.Popups.Len())
 
 		picker := rasm.As[*colorpicker.ColorPicker](ctx.Popups.At(0))
@@ -449,8 +449,8 @@ func checkRampControls(t *testing.T, editor *ColorRamp, red, black, white colors
 }
 
 func rectNonZero(r *gpu.Raster, n *rasm.Base) int {
-	x0, y0 := max(n.Box().X, 0), max(n.Box().Y, 0)
-	x1, y1 := min(n.Box().X+n.Box().W, r.Width()), min(n.Box().Y+n.Box().H, r.Height())
+	x0, y0 := max(n.X, 0), max(n.Y, 0)
+	x1, y1 := min(n.X+n.W, r.Width()), min(n.Y+n.H, r.Height())
 	count := 0
 
 	for y := y0; y < y1; y++ {

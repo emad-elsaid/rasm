@@ -332,10 +332,10 @@ func TestContext_Render(t *testing.T) {
 		_, drawErr := ctx.Render(r, 120, 80, true)
 		require.NoError(t, drawErr)
 
-		require.Positive(t, n.Box().W)
-		require.Positive(t, n.Box().H)
+		require.Positive(t, n.W)
+		require.Positive(t, n.H)
 
-		x, y := n.Box().X+n.Box().W/2, n.Box().Y+n.Box().H/2
+		x, y := n.X+n.W/2, n.Y+n.H/2
 		require.Less(t, y*r.Width()+x, len(r.Pixels()))
 
 		pix := r.Pixels()[y*r.Width()+x]
@@ -360,8 +360,8 @@ func TestContext_Render(t *testing.T) {
 		_, drawErr = b.Render(bRaster, 180, 50, true)
 		require.NoError(t, drawErr)
 
-		aWidth, aHeight := rasm.Layout(a.Root, a.RD, rasm.Loose(0)).Preferred()
-		bWidth, bHeight := rasm.Layout(b.Root, b.RD, rasm.Loose(0)).Preferred()
+		aWidth, aHeight := rasm.Natural(a.Root, a.RD)
+		bWidth, bHeight := rasm.Natural(b.Root, b.RD)
 		require.NotEqual(t, [2]float32{aWidth, aHeight}, [2]float32{bWidth, bHeight})
 		require.NotEqual(t, aRaster.Pixels(), bRaster.Pixels())
 

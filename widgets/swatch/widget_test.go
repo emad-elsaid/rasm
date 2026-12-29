@@ -58,7 +58,7 @@ func TestSwatch_Layout(t *testing.T) {
 	require.Equal(t, colors.Color{1, 1, 1, 1}, sw.Color)
 	require.True(t, sw.AlphaEnabled())
 
-	w, h := rasm.Layout(sw, rd, rasm.Loose(0)).Preferred()
+	w, h := rasm.Natural(sw, rd)
 	require.InDelta(t, 3*rasm.Unit(), w, 0)
 	require.InDelta(t, rasm.Unit(), h, 0)
 
@@ -100,10 +100,7 @@ func TestSwatch_DrawTree(t *testing.T) {
 	sw := rasm.Init(&Swatch{Color: colors.Color{1, 0, 0, 1}})
 	r := coretest.Frame(rd, 96, 20)
 
-	layoutRD := rasm.RendererOf(sw)
-	rasm.Layout(sw, layoutRD, rasm.Tight(96, 20)).At(layoutRD, 0, 0)
-
-	rd.Bounds = sw.Box()
+	sw.X, sw.Y, sw.W, sw.H = 0, 0, 96, 20
 	sw.DrawTree(rd)
 
 	px := pixel(r, 48, 10)
@@ -113,7 +110,6 @@ func TestSwatch_DrawTree(t *testing.T) {
 	// half alpha: the right half shows the checker through the color
 	r = coretest.Frame(rd, 96, 20)
 	sw.Color = colors.Color{1, 0, 0, 0.5}
-	rd.Bounds = sw.Box()
 	sw.DrawTree(rd)
 
 	dark := pixel(r, 52, 4)
@@ -183,9 +179,7 @@ func swatchRig(t *testing.T) (*rasm.Context, *column.Column) {
 	ctx := rasm.NewContext(root)
 
 	ctx.WinW, ctx.WinH = 320, 200
-
-	rd := rasm.RendererOf(root)
-	rasm.Layout(root, rd, rasm.Tight(320, 200)).At(rd, 0, 0)
+	root.X, root.Y, root.W, root.H = 0, 0, 320, 200
 
 	return ctx, root
 }

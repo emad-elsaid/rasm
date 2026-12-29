@@ -77,7 +77,7 @@ func TestRecording_Replay(t *testing.T) {
 
 		first := s.Frame()
 		before := slices.Clone(first.Pixels())
-		x, y := field.Box().X+field.Box().W/2, field.Box().Y+field.Box().H/2
+		x, y := field.X+field.W/2, field.Y+field.H/2
 		s.Motion(x, y, 0)
 		s.Click(x, y, 0)
 		require.Same(t, field.BaseWidget(), s.Focus())

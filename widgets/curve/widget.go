@@ -196,8 +196,8 @@ func (n *Curve) Destroy() {
 	n.data = curveData{}
 }
 
-func curveToPx(bounds rasm.Bounds, x, y float32) (sx, sy float32) {
-	return float32(bounds.X) + x*float32(bounds.W), float32(bounds.Y) + (1-y)*float32(bounds.H)
+func curveToPx(n *Curve, x, y float32) (sx, sy float32) {
+	return float32(n.X) + x*float32(n.W), float32(n.Y) + (1-y)*float32(n.H)
 }
 
 func curveChanged(n *Curve) {
@@ -213,7 +213,7 @@ func (n *Curve) Press(e *input.Event) int {
 
 	best := 0.45 * float32(rasm.RendererOf(n).Unit())
 	for i := range d.pts[ch] {
-		sx, sy := curveToPx(n.Box(), d.pts[ch][i][0], d.pts[ch][i][1])
+		sx, sy := curveToPx(n, d.pts[ch][i][0], d.pts[ch][i][1])
 		dist := float32(math.Hypot(float64(sx-float32(e.X)), float64(sy-float32(e.Y))))
 
 		if dist < best {
@@ -223,10 +223,10 @@ func (n *Curve) Press(e *input.Event) int {
 	}
 
 	if near < 0 {
-		fx := scalar.Clamp(float32(e.X-n.Box().X)/float32(max(1, n.Box().W)), 0, 1)
-		fy := scalar.Clamp(1-float32(e.Y-n.Box().Y)/float32(max(1, n.Box().H)), 0, 1)
+		fx := scalar.Clamp(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
+		fy := scalar.Clamp(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
 		value := Evaluate(n, ch, fx)
-		_, cy := curveToPx(n.Box(), fx, value)
+		_, cy := curveToPx(n, fx, value)
 		onCurve := scalar.FAbs(cy-float32(e.Y)) < 0.5*float32(rasm.RendererOf(n).Unit())
 
 		if onCurve || e.Ctrl() {
@@ -260,8 +260,8 @@ func (n *Curve) Drag(e *input.Event) int {
 		return 0
 	}
 
-	fx := scalar.Clamp(float32(e.X-n.Box().X)/float32(max(1, n.Box().W)), 0, 1)
-	fy := scalar.Clamp(1-float32(e.Y-n.Box().Y)/float32(max(1, n.Box().H)), 0, 1)
+	fx := scalar.Clamp(float32(e.X-n.X)/float32(max(1, n.W)), 0, 1)
+	fy := scalar.Clamp(1-float32(e.Y-n.Y)/float32(max(1, n.H)), 0, 1)
 
 	if e.Ctrl() { // snap to the grid
 		fx = scalar.FloorF(fx*8+0.5) / 8
@@ -317,10 +317,10 @@ func (n *Curve) Draw(rd *rasm.Renderer) {
 	d := &n.data
 	wc := &rd.Theme.Curve
 	back := colors.RGBA(wc.Inner)
-	rd.FillF(float32(rd.Bounds.X), float32(rd.Bounds.Y), float32(rd.Bounds.W), float32(rd.Bounds.H), back)
-	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H)
+	rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), back)
+	rd.ClipPush(n.X, n.Y, n.W, n.H)
 
-	drawCurveGrid(rd)
+	drawCurveGrid(rd, n)
 
 	const steps = 96
 
@@ -331,11 +331,11 @@ func (n *Curve) Draw(rd *rasm.Renderer) {
 	for i := 0; i <= steps; i++ {
 		x := float32(i) / steps
 
-		poly[i][0], poly[i][1] = curveToPx(rd.Bounds, x, active.eval(x))
+		poly[i][0], poly[i][1] = curveToPx(n, x, active.eval(x))
 	}
 
-	poly[steps+1] = [2]float32{float32(rd.Bounds.X + rd.Bounds.W), float32(rd.Bounds.Y + rd.Bounds.H)}
-	poly[steps+2] = [2]float32{float32(rd.Bounds.X), float32(rd.Bounds.Y + rd.Bounds.H)}
+	poly[steps+1] = [2]float32{float32(n.X + n.W), float32(n.Y + n.H)}
+	poly[steps+2] = [2]float32{float32(n.X), float32(n.Y + n.H)}
 	rd.R.Polygon(poly[:], colors.RGBA(wc.Item))
 
 	drawCurveChannels(rd, n, active)
@@ -349,7 +349,7 @@ func (n *Curve) Draw(rd *rasm.Renderer) {
 	ptSel[3] = 1
 
 	for i := range d.pts[ch] {
-		sx, sy := curveToPx(rd.Bounds, d.pts[ch][i][0], d.pts[ch][i][1])
+		sx, sy := curveToPx(n, d.pts[ch][i][0], d.pts[ch][i][1])
 		col := pt
 		size := pointSize
 
@@ -363,10 +363,10 @@ func (n *Curve) Draw(rd *rasm.Renderer) {
 	}
 
 	rd.ClipPop()
-	Outline(rd, rd.Bounds.Pixels(), wc.Outline)
+	Outline(rd, rasm.NodeRect(n), wc.Outline)
 }
 
-func drawCurveGrid(rd *rasm.Renderer) {
+func drawCurveGrid(rd *rasm.Renderer, n *Curve) {
 	for k := range 5 {
 		g := colors.RGBA(rd.Theme.Curve.OutlineSel)
 		if k%4 == 0 {
@@ -375,11 +375,11 @@ func drawCurveGrid(rd *rasm.Renderer) {
 			g[3] = 64.0 / 255
 		}
 
-		rd.FillF(scalar.FloorF(float32(rd.Bounds.X)+float32(rd.Bounds.W-1)*float32(k)/4+0.5),
-			float32(rd.Bounds.Y), 1, float32(rd.Bounds.H), g)
-		rd.FillF(float32(rd.Bounds.X),
-			scalar.FloorF(float32(rd.Bounds.Y)+float32(rd.Bounds.H-1)*float32(k)/4+0.5),
-			float32(rd.Bounds.W), 1, g)
+		rd.FillF(scalar.FloorF(float32(n.X)+float32(n.W-1)*float32(k)/4+0.5),
+			float32(n.Y), 1, float32(n.H), g)
+		rd.FillF(float32(n.X),
+			scalar.FloorF(float32(n.Y)+float32(n.H-1)*float32(k)/4+0.5),
+			float32(n.W), 1, g)
 	}
 }
 
@@ -409,13 +409,13 @@ func drawCurveChannels(rd *rasm.Renderer, n *Curve, active spline) {
 				col = colors.RGBA(wc.InnerSel)
 			}
 
-			px, py := curveToPx(rd.Bounds, 0, line.eval(0))
+			px, py := curveToPx(n, 0, line.eval(0))
 
 			const lineSteps = 96
 
 			for i := 1; i <= lineSteps; i++ {
 				x := float32(i) / lineSteps
-				sx, sy := curveToPx(rd.Bounds, x, line.eval(x))
+				sx, sy := curveToPx(n, x, line.eval(x))
 				rd.R.Line(px, py, sx, sy, 1, col)
 
 				px, py = sx, sy

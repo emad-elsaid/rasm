@@ -127,8 +127,8 @@ func TestIME_Event(t *testing.T) {
 		st, changed := ctx.IME.State()
 
 		require.True(t, changed)
-		require.Greater(t, st.X, n.Box().X)
-		require.Greater(t, st.CaretX, n.Box().X)
+		require.Greater(t, st.X, n.X)
+		require.Greater(t, st.CaretX, n.X)
 		require.Positive(t, st.CaretW)
 		require.Positive(t, st.CaretH)
 
@@ -258,7 +258,7 @@ func TestIME_Commit(t *testing.T) {
 		require.True(t, s.Ctx.ShowTouchOverlay())
 		s.Frame()
 
-		x, y := float32(20), float32(field.Box().Y-30)
+		x, y := float32(20), float32(field.Y-30)
 		s.Touch(1, input.TouchDown, x, y, 0)
 
 		hit := s.Ctx.Grab
@@ -383,8 +383,7 @@ func imeRig[T rasm.Widget](t *testing.T, n T) (*rasm.Context, T, *gpu.Raster) {
 	root := rasm.Init(&column.Column{})
 	ctx := rasm.NewContext(root)
 
-	rd := rasm.RendererOf(root)
-	rasm.Layout(root, rd, rasm.Tight(300, 200)).At(rd, 0, 0)
+	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
 
 	root.Add(n)
 	ctx.Configure(300, 200)
@@ -400,8 +399,8 @@ func requireInitialImeState(t *testing.T, ctx *rasm.Context, n *textfield.TextFi
 	require.True(t, changed)
 	require.Equal(t, 1, st.Enabled)
 	require.Equal(t, 1, st.Restart)
-	require.Equal(t, n.Box().X, st.X)
-	require.Equal(t, n.Box().Y+n.Box().H+1, st.Y)
+	require.Equal(t, n.X, st.X)
+	require.Equal(t, n.Y+n.H+1, st.Y)
 
 	st, changed = ctx.IME.State()
 

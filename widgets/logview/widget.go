@@ -102,7 +102,6 @@ func (w *LogView) Append(records ...string) {
 		}
 	}
 
-	w.position(rasm.RendererOf(w))
 	w.Invalidate()
 }
 
@@ -129,7 +128,6 @@ func (w *LogView) SetFilter(query string) {
 	}
 
 	w.follow = true
-	w.position(rasm.RendererOf(w))
 	w.Invalidate()
 }
 
@@ -172,24 +170,16 @@ func (w *LogView) Wheel(e *input.Event) int {
 	return 1
 }
 
-// Placed adjusts the first matching record after a resize.
-func (w *LogView) Placed(rd *rasm.Renderer) {
-	w.position(rd)
-}
-
 // DrawTree paints only records intersecting the viewport.
 func (w *LogView) DrawTree(rd *rasm.Renderer) {
-	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H)
+	w.position(rd)
+	rd.ClipPush(w.X, w.Y, w.W, w.H)
 
 	defer rd.ClipPop()
 
-	y := rd.Bounds.Y
-	for i := w.first; i < w.Len() && y < rd.Bounds.Y+rd.Bounds.H; i++ {
-		w.lines[w.matches[i]].draw(
-			rd,
-			&w.caption,
-			rasm.Pixels(rd.Bounds.X+rd.Pad(), y, rd.Bounds.W-rd.Pad(), rd.Unit()),
-		)
+	y := w.Y
+	for i := w.first; i < w.Len() && y < w.Y+w.H; i++ {
+		w.lines[w.matches[i]].draw(rd, &w.caption, rasm.Pixels(w.X+rd.Pad(), y, w.W-rd.Pad(), rd.Unit()))
 
 		y += rd.Unit()
 	}
@@ -202,7 +192,7 @@ func (w *LogView) index(i int) {
 }
 
 func (w *LogView) position(rd *rasm.Renderer) int {
-	end := max(0, w.Len()-max(1, w.Box().H/rd.Unit()))
+	end := max(0, w.Len()-max(1, w.H/rd.Unit()))
 	if w.follow || w.first >= end {
 		w.first = end
 		w.follow = true
@@ -302,10 +292,11 @@ func (l line) draw(rd *rasm.Renderer, caption *text.Text, r image.Rectangle) {
 
 		span := l.text[style.start:end]
 
-		width := caption.PaintStyled(rd, r, span, ink, rasm.AlignLeft, 0, style.bold)
+		caption.Bold = style.bold
+		caption.Paint(rd, r, span, ink, rasm.AlignLeft, 0)
 
 		if i < len(l.spans) {
-			r.Min.X += scalar.IRound(width)
+			r.Min.X += scalar.IRound(caption.Width(rd, span))
 
 			style = l.spans[i]
 		}

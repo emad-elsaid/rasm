@@ -121,7 +121,7 @@ func (w *Slider) DrawTree(rd *rasm.Renderer) {
 		return
 	}
 
-	r := rd.Bounds.Pixels()
+	r := rasm.NodeRect(w)
 	st := rasm.StateOf(w)
 	colors := rd.WidgetState(&rd.Theme.Numslider, st)
 	timing := rd.Theme.Motion.Color
@@ -131,14 +131,14 @@ func (w *Slider) DrawTree(rd *rasm.Renderer) {
 	}
 
 	factor := rd.Tween("fill", w.fraction(w.Value), timing)
-	drawSlider(rd, &colors, r, st, rd.Bounds.Corners, factor)
+	drawSlider(rd, &colors, r, st, w.Corners, factor)
 	number.Inset(&r)
 	text.Pair(rd, r, &w.Label, &w.ValueCaption, w.Display(), colors.Text)
 }
 
 // The slider tracks pointer motion across its width at 1/20 speed with Shift.
 func (w *Slider) dragValue(mx float64, mods int) float64 {
-	width := float64(max(1, w.Box().W))
+	width := float64(max(1, w.W))
 	fac := 1.0
 
 	if mods&input.Shift != 0 {

@@ -21,21 +21,14 @@ func TestHSVControl_Drag(t *testing.T) {
 			&colorpicker.ColorPicker{Swatch: rasm.Init(&swatch.Swatch{Color: colors.Color{0, 1, 0, 1}})},
 		)
 		n := rasm.Init(&hsvcontrol.HSVControl{Picker: picker, Mode: mode})
-		rd := rasm.NewRenderer()
-		rasm.Layout(n, rd, rasm.Tight(200, 200)).At(rd, 10, 20)
+		rasm.Arrange(n, 10, 20, 200, 200, rasm.NewRenderer())
 
 		return n
 	}
 
 	t.Run("Circle", func(t *testing.T) {
 		area := control(hsvcontrol.Circle)
-		cx, cy, r := float32(
-			area.Box().X+area.Box().W/2,
-		), float32(
-			area.Box().Y+area.Box().H/2,
-		), float32(
-			area.Box().W/2-1,
-		)
+		cx, cy, r := float32(area.X+area.W/2), float32(area.Y+area.H/2), float32(area.W/2-1)
 		area.Press(&input.Event{X: int(cx), Y: int(cy + r)})
 		require.InDelta(t, 0, area.Picker.HSV()[0], 0.02)
 		require.InDelta(t, 1, area.Picker.HSV()[1], 0.02)
@@ -56,28 +49,28 @@ func TestHSVControl_Drag(t *testing.T) {
 
 	t.Run("Square", func(t *testing.T) {
 		a := control(hsvcontrol.Square)
-		a.Press(&input.Event{X: a.Box().X + 1, Y: a.Box().Y + 1})
+		a.Press(&input.Event{X: a.X + 1, Y: a.Y + 1})
 		require.InDelta(t, 0, a.Picker.HSV()[1], 0.02)
 		require.InDelta(t, 1, a.Picker.HSV()[2], 0.02)
 
-		a.Drag(&input.Event{X: a.Box().X + a.Box().W - 1, Y: a.Box().Y + a.Box().H - 1})
+		a.Drag(&input.Event{X: a.X + a.W - 1, Y: a.Y + a.H - 1})
 		require.InDelta(t, 1, a.Picker.HSV()[1], 0.02)
 		require.InDelta(t, 0, a.Picker.HSV()[2], 0.02)
 	})
 
 	t.Run("HueStrip", func(t *testing.T) {
 		hue := control(hsvcontrol.HueStrip)
-		hue.Press(&input.Event{X: hue.Box().X + hue.Box().W/2, Y: hue.Box().Y + 2})
+		hue.Press(&input.Event{X: hue.X + hue.W/2, Y: hue.Y + 2})
 		require.InDelta(t, 0.5, hue.Picker.HSV()[0], 0.01)
-		hue.Drag(&input.Event{X: hue.Box().X + hue.Box().W + 20, Y: hue.Box().Y + 2})
+		hue.Drag(&input.Event{X: hue.X + hue.W + 20, Y: hue.Y + 2})
 		require.InDelta(t, 0.9999, hue.Picker.HSV()[0], 1e-6)
 	})
 
 	t.Run("ValueStrip", func(t *testing.T) {
 		strip := control(hsvcontrol.ValueStrip)
-		strip.Press(&input.Event{X: strip.Box().X + strip.Box().W/2, Y: strip.Box().Y + 1})
+		strip.Press(&input.Event{X: strip.X + strip.W/2, Y: strip.Y + 1})
 		require.InDelta(t, 1, strip.Picker.HSV()[2], 0.02)
-		strip.Drag(&input.Event{X: strip.Box().X + strip.Box().W/2, Y: strip.Box().Y + strip.Box().H - 1})
+		strip.Drag(&input.Event{X: strip.X + strip.W/2, Y: strip.Y + strip.H - 1})
 		require.InDelta(t, 0, strip.Picker.HSV()[2], 0.02)
 	})
 }

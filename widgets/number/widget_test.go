@@ -257,19 +257,15 @@ func TestField_Press(t *testing.T) {
 		other := rasm.Init(&Number{})
 		rasm.As[*column.Column](ctx.Root).Add(other)
 
-		ctx.WinH = 120
-
-		rd := rasm.RendererOf(ctx.Root)
-		rasm.Layout(ctx.Root, rd, rasm.Tight(float32(ctx.Root.Box().W), 120)).
-			At(rd, float32(ctx.Root.Box().X), float32(ctx.Root.Box().Y))
+		ctx.WinH, ctx.Root.H = 120, 120
 		ctx.Layout()
 
 		n.Vmin, n.Vmax = 0, 100
 		n.SetValue(50)
 
-		x, y := n.Box().X+n.Box().W/2, n.Box().Y+n.Box().H/2
+		x, y := n.X+n.W/2, n.Y+n.H/2
 
-		oy := other.Box().Y + other.Box().H/2
+		oy := other.Y + other.H/2
 
 		var wx, wy int
 
@@ -508,21 +504,19 @@ func TestNumber_Drag(t *testing.T) {
 		defer ctx.Free()
 
 		ctx.WinW, ctx.WinH = 200, 1200
-
-		rd := rasm.RendererOf(root)
-		rasm.Layout(root, rd, rasm.Tight(float32(ctx.WinW), float32(ctx.WinH))).At(rd, 0, 0)
+		root.W, root.H = ctx.WinW, ctx.WinH
 		ctx.Layout()
 
 		first, last := fields[0], fields[32]
-		first.Press(&input.Event{X: 100, Y: first.Box().Y + 5})
-		first.Drag(&input.Event{X: 100, Y: fields[1].Box().Y + 5, Dy: 20})
+		first.Press(&input.Event{X: 100, Y: first.Y + 5})
+		first.Drag(&input.Event{X: 100, Y: fields[1].Y + 5, Dy: 20})
 
 		for _, field := range fields[1:] {
-			first.Drag(&input.Event{X: 100, Y: field.Box().Y + 5, Dy: 20})
+			first.Drag(&input.Event{X: 100, Y: field.Y + 5, Dy: 20})
 		}
 
-		first.Drag(&input.Event{X: 110, Y: last.Box().Y + 5, Dx: 10})
-		first.Drag(&input.Event{X: 120, Y: last.Box().Y + 5, Dx: 10})
+		first.Drag(&input.Event{X: 110, Y: last.Y + 5, Dx: 10})
+		first.Drag(&input.Event{X: 120, Y: last.Y + 5, Dx: 10})
 		require.Greater(t, last.Value, 10.0)
 		first.Release(&input.Event{Dragged: true})
 		require.False(t, last.Selected)
@@ -597,17 +591,15 @@ func TestNumber_Drag(t *testing.T) {
 		ctx.SetAnimations(false)
 
 		ctx.WinW, ctx.WinH = 200, 200
-
-		layoutRD := rasm.RendererOf(root)
-		rasm.Layout(root, layoutRD, rasm.Tight(200, 200)).At(layoutRD, 0, 0)
+		root.X, root.Y, root.W, root.H = 0, 0, 200, 200
 
 		ctx.Layout()
 
-		require.Equal(t, 1, a.Press(&input.Event{X: a.Box().X + 10, Y: a.Box().Y + 5}))
+		require.Equal(t, 1, a.Press(&input.Event{X: a.X + 10, Y: a.Y + 5}))
 		require.Zero(t, a.dragMode)
 
 		// a mostly vertical drag starts the gesture, collects B under the pointer
-		ev := &input.Event{X: a.Box().X + 11, Y: b.Box().Y + 5, Dx: 1, Dy: b.Box().Y - a.Box().Y}
+		ev := &input.Event{X: a.X + 11, Y: b.Y + 5, Dx: 1, Dy: b.Y - a.Y}
 		a.Drag(ev) // the gesture decides: collects the start field
 		a.Drag(ev) // and the field under the pointer
 		require.Equal(t, 2, a.dragMode)
@@ -615,7 +607,7 @@ func TestNumber_Drag(t *testing.T) {
 		require.NotZero(t, rasm.StateOf(b)&rasm.STSelect)
 
 		// moving past the x threshold edits them all by the same motion
-		ev2 := &input.Event{X: ev.X + 10, Y: b.Box().Y + 5, Dx: 10, Dy: b.Box().Y - a.Box().Y}
+		ev2 := &input.Event{X: ev.X + 10, Y: b.Y + 5, Dx: 10, Dy: b.Y - a.Y}
 		a.Drag(ev2) // crosses the threshold: switch to editing
 		require.Equal(t, 3, a.dragMode)
 
@@ -665,7 +657,7 @@ func TestNumber_Cancel(t *testing.T) {
 		ctx, n := numberRig(t)
 		n.SetValue(5)
 
-		cx, cy := n.Box().X+n.Box().W/2, n.Box().Y+n.Box().H/2
+		cx, cy := n.X+n.W/2, n.Y+n.H/2
 		ctx.Press(cx, cy, 0)
 		require.Same(t, n.BaseWidget(), ctx.Grab)
 		ctx.Motion(cx+40, cy, 0)
@@ -750,13 +742,11 @@ func TestNumber_DrawTree(t *testing.T) {
 		s.Key("", "Return", 0)
 		s.Frame()
 		require.Equal(t, "Count", w.Label.String)
-		require.Equal(t, "5", w.Display())
-		require.Empty(t, w.ValueCaption.String)
+		require.Equal(t, "5", w.ValueCaption.String)
 
-		align := w.ValueCaption.Align
 		w.Label.SetVisible(false)
 		s.Frame()
-		require.Equal(t, align, w.ValueCaption.Align)
+		require.Equal(t, rasm.AlignCenter, w.ValueCaption.Align)
 	})
 
 	rd := rasm.NewRenderer()
@@ -765,13 +755,9 @@ func TestNumber_DrawTree(t *testing.T) {
 	num := rasm.Init(&Number{})
 
 	num.Value = 3.5
-
-	layoutRD := rasm.RendererOf(num)
-	rasm.Layout(num, layoutRD, rasm.Tight(100, 20)).At(layoutRD, 10, 10)
-
-	rd.Bounds = num.Box()
+	num.X, num.Y, num.W, num.H = 10, 10, 100, 20
 	num.DrawTree(rd)
-	require.Equal(t, uint32(0x00545454), pixel(r, num.Box().X+num.Box().W/2, num.Box().Y+3),
+	require.Equal(t, uint32(0x00545454), pixel(r, num.X+num.W/2, num.Y+3),
 		"the number field's inner color")
 }
 
@@ -871,9 +857,7 @@ func numberRig(t *testing.T) (*rasm.Context, *Number) {
 	ctx := rasm.NewContext(root)
 
 	ctx.WinW, ctx.WinH = 160, 40
-
-	rd := rasm.RendererOf(root)
-	rasm.Layout(root, rd, rasm.Tight(160, 40)).At(rd, 0, 0)
+	root.X, root.Y, root.W, root.H = 0, 0, 160, 40
 
 	n := rasm.Init(&Number{})
 	root.Add(n)

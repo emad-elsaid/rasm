@@ -20,10 +20,10 @@ func TestRadio_Layout(t *testing.T) {
 
 	rd.ViewScale = 1.5
 
-	w, h := rasm.Layout(r, rd, rasm.Loose(0)).Preferred()
-	rasm.Layout(r, rd, rasm.Tight(w, h)).At(rd, 0, 0)
+	w, h := rasm.Natural(r, rd)
+	rasm.Arrange(r, 0, 0, w, h, rd)
 
-	require.GreaterOrEqual(t, float32(r.Label.Box().W), rd.TextWidth("Pick", false))
+	require.GreaterOrEqual(t, float32(r.Label.W), rd.TextWidth("Pick", false))
 }
 
 func TestRadio_Press(t *testing.T) {
@@ -32,7 +32,7 @@ func TestRadio_Press(t *testing.T) {
 
 	r.Label.SetText("Pick")
 
-	w, h := rasm.Layout(r, rd, rasm.Loose(0)).Preferred()
+	w, h := rasm.Natural(r, rd)
 	require.InDelta(t, rd.LayoutUnit()+rd.TextWidth(r.LabelValue(), false)+rd.LayoutPad(), w, 0)
 	require.InDelta(t, rd.Unit(), h, 0)
 	require.Zero(t, r.Value)

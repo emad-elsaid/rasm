@@ -55,13 +55,13 @@ func TestMenu_Layout(t *testing.T) {
 		Title:   "Title",
 		Current: "Beta",
 	})
-	w, h := rasm.Layout(menu, rd, rasm.Loose(0)).Preferred()
+	w, h := rasm.Natural(menu, rd)
 	u, pad := rd.LayoutUnit(), 0.2*rd.LayoutUnit()
 	require.InDelta(t, 4.5*u+2*pad, h, 0.0001)
 	require.GreaterOrEqual(t, w, 9*u+2*pad)
 	require.Equal(t, 2, menu.Hot) // the current item
 
-	rasm.Layout(menu, rd, rasm.Tight(w, h)).At(rd, 10, 20)
+	rasm.Arrange(menu, 10, 20, w, h, rd)
 
 	r0 := RowRect(menu, 0)
 	require.Equal(t, rasm.R(10+pad, 20+pad+u, w-2*pad, u).Snap(), r0)
@@ -90,8 +90,8 @@ func TestMenu_OpenAt(t *testing.T) {
 			}
 			m.OpenAt(nil, root, 10, 10)
 			m.OpenAt(ctx, root, 0, 0)
-			require.Zero(t, m.Box().X)
-			require.Zero(t, m.Box().Y)
+			require.Zero(t, m.X)
+			require.Zero(t, m.Y)
 			require.Same(t, &root.Base, ctx.Popups.Owner(0))
 
 			if search {
@@ -158,7 +158,7 @@ func TestMenu_OpenAt(t *testing.T) {
 		require.NoError(t, err)
 
 		row := m.RowRect(0)
-		x, y := m.Box().X+m.Box().W/2, m.Box().Y+1
+		x, y := m.X+m.W/2, m.Y+1
 
 		start := coretest.Pixel(r, x, y)
 
@@ -454,7 +454,7 @@ func TestMenuChildRow(t *testing.T) {
 
 	sub := ctx.Popups.At(1)
 	require.Same(t, &menu.Base, sub.Parent())
-	require.Equal(t, menu.Box().X+menu.Box().W, sub.Box().X) // beside the row
+	require.Equal(t, menu.X+menu.W, sub.X) // beside the row
 	require.Equal(t, 0, rasm.As[*Menu](sub).fromRow)
 	require.Equal(t, 0, menuChildRow(menu))
 
@@ -545,20 +545,20 @@ func TestMenu_Wheel(t *testing.T) {
 
 	m := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 	ctx.Layout()
-	require.LessOrEqual(t, m.Box().Y+m.Box().H, ctx.WinH)
+	require.LessOrEqual(t, m.Y+m.H, ctx.WinH)
 	ctx.Key("", "End", 0)
 
 	require.Equal(t, 39, m.Hot)
 	require.LessOrEqual(t, m.RowRect(39).Max.Y, ctx.WinH)
 	ctx.Key("", "Home", 0)
-	require.Equal(t, m.Box().Y+menuPad(m)+rasm.RendererOf(m).Unit(), m.RowRect(0).Min.Y)
+	require.Equal(t, m.Y+menuPad(m)+rasm.RendererOf(m).Unit(), m.RowRect(0).Min.Y)
 
-	x, y := m.Box().X+m.Box().W/2, m.Box().Y+m.Box().H/2
+	x, y := m.X+m.W/2, m.Y+m.H/2
 	require.Equal(t, 1, ctx.Wheel(x, y, -100, 0))
 
 	_, drawErr := ctx.Render(gpu.NewRaster(400, 300), 400, 300, true)
 	require.NoError(t, drawErr)
-	require.Equal(t, -1, menuRowAt(m, m.Box().Y+menuPad(m)+1))
+	require.Equal(t, -1, menuRowAt(m, m.Y+menuPad(m)+1))
 
 	last := m.RowRect(39)
 	require.LessOrEqual(t, last.Max.Y, ctx.WinH)
@@ -604,7 +604,7 @@ func TestMenu_Placement(t *testing.T) {
 		_, drawErr := ctx.Render(gpu.NewRaster(400, 300), 400, 300, true)
 		require.NoError(t, drawErr)
 		require.Equal(t, parent+" ▸ Target", m.RowText(0))
-		require.LessOrEqual(t, m.Box().X+m.Box().W, ctx.WinW)
+		require.LessOrEqual(t, m.X+m.W, ctx.WinW)
 	})
 
 	ctx, root := coretest.MenuRig(t, rasm.Init(&column.Column{}))
@@ -620,14 +620,14 @@ func TestMenu_Placement(t *testing.T) {
 	menu := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 	ctx.Layout()
 
-	w, h := rasm.Layout(menu, ctx.RD, rasm.Loose(0)).Preferred()
+	w, h := rasm.Natural(menu, ctx.RD)
 
-	require.Equal(t, scalar.IRound(400-w), menu.Box().X)
-	require.Equal(t, scalar.IRound(max(0, 295-h)), menu.Box().Y)
-	require.GreaterOrEqual(t, menu.Box().X, 0)
-	require.LessOrEqual(t, menu.Box().X+menu.Box().W, 400)
-	require.GreaterOrEqual(t, menu.Box().Y, 0)
-	require.LessOrEqual(t, menu.Box().Y+menu.Box().H, 300)
+	require.Equal(t, scalar.IRound(400-w), menu.X)
+	require.Equal(t, scalar.IRound(max(0, 295-h)), menu.Y)
+	require.GreaterOrEqual(t, menu.X, 0)
+	require.LessOrEqual(t, menu.X+menu.W, 400)
+	require.GreaterOrEqual(t, menu.Y, 0)
+	require.LessOrEqual(t, menu.Y+menu.H, 300)
 
 	// below the owner
 	owner := rasm.Init(&text.Text{String: "Menu"}).BaseWidget()
@@ -638,8 +638,8 @@ func TestMenu_Placement(t *testing.T) {
 
 	menu2 := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
 	ctx.Layout()
-	require.Equal(t, owner.Box().Y+owner.Box().H, menu2.Box().Y)
-	require.Equal(t, owner.Box().X, menu2.Box().X)
+	require.Equal(t, owner.Y+owner.H, menu2.Y)
+	require.Equal(t, owner.X, menu2.X)
 
 	// a submenu beside the row flips left when it does not fit
 	sub := rasm.Init(&Menu{Items: items})
@@ -649,9 +649,9 @@ func TestMenu_Placement(t *testing.T) {
 
 	ctx.Popups.Open(sub, root, nil)
 
-	sw, _ := rasm.Layout(sub, ctx.RD, rasm.Loose(0)).Preferred()
-	require.Equal(t, scalar.IRound(max(0, 300-sw)), sub.Box().X)
-	require.Equal(t, max(0, min(100, 300-sub.Box().H)), sub.Box().Y)
+	sw, _ := rasm.Natural(sub, ctx.RD)
+	require.Equal(t, scalar.IRound(max(0, 300-sw)), sub.X)
+	require.Equal(t, max(0, min(100, 300-sub.H)), sub.Y)
 }
 
 func TestMenuFitPath(t *testing.T) {
@@ -705,8 +705,8 @@ func TestMenuItems(t *testing.T) {
 	(&Menu{Items: items}).OpenAt(ctx, root, 20, 20)
 
 	menu := rasm.As[*Menu](ctx.Popups.At(ctx.Popups.Len() - 1))
-	w, h := rasm.Layout(menu, rd, rasm.Loose(0)).Preferred()
-	rasm.Layout(menu, rd, rasm.Tight(w, h)).At(rd, menu.Box().LayoutRect.Xmin, menu.Box().LayoutRect.Ymin)
+	w, h := rasm.Natural(menu, rd)
+	rasm.Arrange(menu, menu.LayoutRect.Xmin, menu.LayoutRect.Ymin, w, h, rd)
 
 	nodes, _ := a11y.Tree(ctx, "")
 	coretest.A11yByRole(t, nodes, a11y.RoleMenu)
@@ -871,7 +871,7 @@ func TestOpenContextMenu(t *testing.T) {
 		field := rasm.Init(&textfield.TextField{Text: "abc", Live: true})
 		panel := rasm.Init(&column.Column{Content: []rasm.Widget{field}})
 		s.Ctx.Popups.Open(panel, s.Ctx.Root, nil)
-		rasm.Layout(panel, s.Ctx.RD, rasm.Tight(300, 100)).At(s.Ctx.RD, 10, 10)
+		rasm.Arrange(panel, 10, 10, 300, 100, s.Ctx.RD)
 		s.Ctx.FocusNode(field)
 		s.Ctx.ContextMenu(30, 20, 0)
 		require.Equal(t, 2, s.Ctx.Popups.Len())
@@ -998,7 +998,7 @@ func TestOpenContextMenu(t *testing.T) {
 		s := menuSession(t, rasm.Init(&column.Column{Content: []rasm.Widget{field}}))
 		s.Frame()
 
-		x, y := field.Box().X+s.Ctx.RD.Pad(), field.Box().Y+field.Box().H/2
+		x, y := field.X+s.Ctx.RD.Pad(), field.Y+field.H/2
 		s.Press(x, y, 0)
 		s.Motion(x+scalar.IRound(s.Ctx.RD.TextWidth("one", false)), y, input.Button1)
 		s.Release(x+scalar.IRound(s.Ctx.RD.TextWidth("one", false)), y, 0)
@@ -1071,12 +1071,8 @@ func TestOpenContextMenu(t *testing.T) {
 		defer ctx.Free()
 
 		ctx.WinW, ctx.WinH = 400, 300
-
-		rd := rasm.RendererOf(ctx.Root)
-		rasm.Layout(ctx.Root, rd, rasm.Tight(float32(ctx.WinW), float32(ctx.WinH))).At(rd, 0, 0)
-
-		layoutRD := rasm.RendererOf(value)
-		rasm.Layout(value, layoutRD, rasm.Tight(120, 30)).At(layoutRD, 0, 0)
+		ctx.Root.W, ctx.Root.H = ctx.WinW, ctx.WinH
+		value.W, value.H = 120, 30
 
 		rasm.Bind(ctx)
 		Bind(ctx)

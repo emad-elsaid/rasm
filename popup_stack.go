@@ -46,6 +46,7 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 		}
 
 		body.parent = popup
+		body.relative = false
 
 		owner.Relayout()
 		popup.ResetMeasurement()
@@ -244,18 +245,18 @@ func (s *PopupStack) closeTo(keep int, suppressed *Base) {
 
 			if i := slices.Index(s.unplaced, body); i >= 0 {
 				s.unplaced = slices.Delete(s.unplaced, i, i+1)
-				body.geometry().Bounds = Bounds{Corners: body.Corners}
+				body.LayoutRect = Rect{}
+				body.X, body.Y, body.W, body.H = 0, 0, 0, 0
 			}
 
 			if body.parent == p {
 				body.parent = owner
+				body.relative = false
 				body.Relayout()
 			}
 
 			p.ResetMeasurement()
 		}
-
-		p.detachLayout()
 
 		p.parent = nil
 		ctx.stopTreeMotions(p)

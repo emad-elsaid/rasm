@@ -56,21 +56,20 @@ func headerItem(rd *rasm.Renderer, _, c, _ *rasm.Base, item flex.Item) flex.Item
 }
 
 // Layout adds the scaled toolbar border.
-func (n *Areaheader) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
-	p, h := 8*rd.Scale(), 26*rd.Scale()
-	_, ch := c.Clamp(0, h)
-	l := n.layout
-	gap := (ch - rd.LayoutUnit()) / 2
+func (n *Areaheader) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	width, _ = n.layout.Measure(rd, 0)
 
-	l.Insets = flex.Insets{Left: p, Right: p, Top: gap, Bottom: gap}
-	c.MinHeight, c.MaxHeight = ch, ch
-	width, _ = l.Layout(rd, c)
+	return width + 16*rd.Scale(), 26 * rd.Scale()
+}
 
-	return width, h
+// Placed centers the toolbar between the header insets.
+func (n *Areaheader) Placed(rd *rasm.Renderer) {
+	r, u, p := n.LayoutRect, rd.LayoutUnit(), 8*rd.Scale()
+	n.layout.ArrangeIn(rd, rasm.R(r.Xmin+p, r.Ymin+(r.H()-u)/2, max(0, r.W()-2*p), u))
 }
 
 // Draw fills the header band with the theme background.
 func (n *Areaheader) Draw(rd *rasm.Renderer) {
 	rd.Background = rd.Theme.AreaHeader
-	rd.Fill(float32(rd.Bounds.X), float32(rd.Bounds.Y), float32(rd.Bounds.W), float32(rd.Bounds.H), rd.Background)
+	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Background)
 }

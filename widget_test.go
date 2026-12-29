@@ -116,13 +116,7 @@ func (d *dot) Layout(_ *rasm.Renderer, _ rasm.Constraints) (width, height float3
 }
 
 func (d *dot) Draw(rd *rasm.Renderer) {
-	rd.Fill(
-		float32(rd.Bounds.X),
-		float32(rd.Bounds.Y),
-		float32(rd.Bounds.W),
-		float32(rd.Bounds.H),
-		color.NRGBA{255, 0, 0, 255},
-	)
+	rd.Fill(float32(d.X), float32(d.Y), float32(d.W), float32(d.H), color.NRGBA{255, 0, 0, 255})
 }
 
 func TestBase_Children(t *testing.T) {
@@ -171,13 +165,13 @@ func TestBase_Children(t *testing.T) {
 
 			s.Frame()
 
-			original := body.Box().LayoutRect
+			original := body.LayoutRect
 			panel := rasm.Init(&popoverpanel.PopoverPanel{Owner: owner, Body: &body.Base})
 
 			panel.Placement().AtX, panel.Placement().AtY = 36, 0
 			s.Ctx.Popups.Open(panel, owner, nil)
 
-			bounds := body.Box().LayoutRect
+			bounds := body.LayoutRect
 			require.NotEqual(t, original, bounds)
 			require.Same(t, body, owner.Child(0))
 			require.Equal(t, 0, owner.ChildIndex(&body.Base))
@@ -207,13 +201,13 @@ func TestBase_Children(t *testing.T) {
 			require.Equal(t, 1, draws)
 			require.Equal(t, 1, body.frames-before)
 			require.Equal(t, 1, ids)
-			require.Equal(t, bounds, body.Box().LayoutRect)
+			require.Equal(t, bounds, body.LayoutRect)
 			require.Equal(t, sibling.Accessibility.ID(-1), coretest.A11yByName(t, nodes, "After").ID)
-			require.NotSame(t, &body.Base, rasm.Hit(owner, body.Box().X+2, body.Box().Y+2))
+			require.NotSame(t, &body.Base, rasm.Hit(owner, body.X+2, body.Y+2))
 
 			s.Ctx.Popups.CloseAll()
 			s.Frame()
-			require.Equal(t, original, body.Box().LayoutRect)
+			require.Equal(t, original, body.LayoutRect)
 			require.Same(t, owner, body.Parent())
 		})
 	}
@@ -304,15 +298,15 @@ func TestBase_ChildBases(t *testing.T) {
 		s.Ctx.Trace = &rasm.Trace{Draw: func(b *rasm.Base, _ image.Rectangle) { painted = append(painted, b.Widget()) }}
 
 		r := s.Frame()
-		width, height := rasm.Layout(&w.Base, s.Ctx.RD, rasm.Loose(0)).Preferred()
+		width, height := rasm.Natural(&w.Base, s.Ctx.RD)
 		require.InDelta(t, 100, width, 0)
 		require.InDelta(t, 30+s.Ctx.RD.LayoutUnit(), height, 0)
-		require.Equal(t, w.title.Box().Y+30, top.Box().Y)
-		require.Equal(t, bottom.Box().LayoutRect, top.Box().LayoutRect)
+		require.Equal(t, w.title.Y+30, top.Y)
+		require.Equal(t, bottom.LayoutRect, top.LayoutRect)
 		require.Equal(t, []rasm.Widget{&w.title, bottom, top}, painted)
 		require.Equal(t, 1, top.frames)
 
-		x, y := top.Box().X+3, top.Box().Y+3
+		x, y := top.X+3, top.Y+3
 		require.Same(t, &top.Base, s.Ctx.InspectAt(x, y))
 		require.Same(t, &top.Base, s.Ctx.HitAt(x, y))
 		s.Click(x, y, 0)
@@ -408,8 +402,7 @@ func TestContainer_Add(t *testing.T) {
 		}{f, &tabs.Tabs{}, &sidebar.Sidebar{}, &timeline.Timeline{}, &canvas.Canvas{}} {
 			n := rasm.InitWidget(owner)
 			t.Run(n.Type(), func(t *testing.T) {
-				rd := rasm.NewRenderer()
-				rasm.Layout(owner, rd, rasm.Tight(200, 80)).At(rd, 0, 0)
+				rasm.Arrange(owner, 0, 0, 200, 80, rasm.NewRenderer())
 				require.Equal(t, 1, n.ChildCount())
 
 				caption := n.Child(0)
@@ -435,9 +428,7 @@ func TestContainer_Add(t *testing.T) {
 		other := rasm.Init(&column.Column{})
 		selector := strip.Child(1)
 		require.True(t, other.Add(selector))
-
-		rd := rasm.NewRenderer()
-		rasm.Layout(strip, rd, rasm.Tight(200, 80)).At(rd, 0, 0)
+		rasm.Arrange(strip, 0, 0, 200, 80, rasm.NewRenderer())
 		require.Equal(t, 1, strip.PageCount())
 		require.NotNil(t, strip.Child(1))
 		require.NotSame(t, selector, strip.Child(1))
@@ -538,8 +529,8 @@ func TestContainer_Add(t *testing.T) {
 		ctx.Configure(200, 100)
 		ctx.Layout()
 
-		require.Equal(t, 1, ctx.Press(first.Box().X+1, first.Box().Y+1, 0))
-		ctx.Release(first.Box().X+1, first.Box().Y+1, 0)
+		require.Equal(t, 1, ctx.Press(first.X+1, first.Y+1, 0))
+		ctx.Release(first.X+1, first.Y+1, 0)
 		require.Equal(t, 2, first.clicks)
 		require.Zero(t, second.clicks)
 
@@ -563,7 +554,7 @@ func TestContext_StartHover(t *testing.T) {
 	s.Ctx.StartHover(true)
 	s.Frame()
 	require.Same(t, owner, owner.hint.ParentWidget())
-	require.Equal(t, 40, owner.hint.Box().W)
+	require.Equal(t, 40, owner.hint.W)
 
 	s.Ctx.DismissHover()
 	s.Ctx.StartHover(true)
@@ -641,7 +632,7 @@ func TestContext_SetHeader(t *testing.T) {
 		_, drawErr := ctx.Render(r, 300, 200, true)
 		require.NoError(t, drawErr)
 
-		x, y := old.Box().X+old.Box().W/2, old.Box().Y+old.Box().H/2
+		x, y := old.X+old.W/2, old.Y+old.H/2
 		ctx.Press(x, y, 0)
 		ctx.SetHeader(old)
 		require.Same(t, &old.Base, ctx.Grab)
@@ -859,7 +850,7 @@ func TestContext_PreservesFocus(t *testing.T) {
 			s.Ctx.Popups.Open(panel, owner, parent)
 			s.Frame()
 
-			x, y := button.Box().X+button.Box().W/2, button.Box().Y+button.Box().H/2
+			x, y := button.X+button.W/2, button.Y+button.H/2
 			require.Same(t, &button.Base, s.Ctx.HitAt(x, y))
 
 			trigger := s.Ctx.Popups.CloseAll
@@ -1242,7 +1233,7 @@ func TestContext_TakeFocus(t *testing.T) {
 
 		s.Ctx.FocusNode(a)
 		s.Key("x", "x", 0)
-		s.Ctx.ContextMenu(b.Box().X+5, b.Box().Y+5, 0)
+		s.Ctx.ContextMenu(b.X+5, b.Y+5, 0)
 		require.Same(t, &c.Base, s.Focus())
 		require.Zero(t, s.Ctx.Popups.Len())
 	})
@@ -1261,7 +1252,7 @@ func TestContext_TakeFocus(t *testing.T) {
 		rasm.PopupPlaceOf(s.Ctx.Popups.At(0)).CaptureKeys = true
 		s.Frame()
 
-		x, y := area.Box().X+10, area.Box().Y+10
+		x, y := area.X+10, area.Y+10
 		require.Same(t, &area.Base, s.Ctx.HitAt(x, y))
 		s.Press(x, y, 0)
 		s.Motion(x+40, y, input.Button1)
@@ -1361,7 +1352,7 @@ func TestContext_TakeFocus(t *testing.T) {
 			s.Frame()
 			require.Equal(t, 2, s.Ctx.Popups.Len())
 
-			x, y := field.Box().X+field.Box().W/2, field.Box().Y+field.Box().H/2
+			x, y := field.X+field.W/2, field.Y+field.H/2
 			require.Same(t, &field.Base, s.Ctx.HitAt(x, y))
 			s.Click(x, y, 0)
 			s.Key("y", "y", 0)
@@ -2475,7 +2466,7 @@ func (b *inlineButton) Draw(rd *rasm.Renderer) {
 		ink = color.NRGBA{0, 255, 0, 255}
 	}
 
-	rd.Fill(float32(rd.Bounds.X), float32(rd.Bounds.Y), float32(rd.Bounds.W), float32(rd.Bounds.H), ink)
+	rd.Fill(float32(b.X), float32(b.Y), float32(b.W), float32(b.H), ink)
 }
 
 func (b *inlineButton) Destroy() {
@@ -2507,8 +2498,7 @@ func (p *overlappingButtons) Layout(rd *rasm.Renderer, _ rasm.Constraints) (widt
 
 func (p *overlappingButtons) Placed(rd *rasm.Renderer) {
 	for child := range p.Children() {
-		rasm.Layout(child, rd, rasm.Tight(float32(p.Box().W), float32(p.Box().H))).
-			At(rd, float32(p.Box().X), float32(p.Box().Y))
+		rasm.Arrange(child, float32(p.X), float32(p.Y), float32(p.W), float32(p.H), rd)
 	}
 }
 
@@ -2557,7 +2547,7 @@ func (w *hoverProbe) HoverOverlay(*rasm.Base, bool) rasm.HoverLayer {
 }
 
 func (w *hoverProbe) PlaceHover(rd *rasm.Renderer) {
-	rasm.Layout(w, rd, rasm.Tight(40, 20)).At(rd, 10, 10)
+	rasm.Arrange(w, 10, 10, 40, 20, rd)
 }
 
 func (w *closingInit) Init() {

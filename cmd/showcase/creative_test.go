@@ -28,8 +28,8 @@ func TestDemo_CreativePage(t *testing.T) {
 
 		n := coretest.FindWidget(creative, func(n *rasm.Base) bool { return n.Type() == name })
 		require.NotNil(t, n, name)
-		require.Positive(t, n.Box().W, name)
-		require.Positive(t, n.Box().H, name)
+		require.Positive(t, n.W, name)
+		require.Positive(t, n.H, name)
 
 		return n
 	}
@@ -54,8 +54,8 @@ func TestDemo_CreativePage(t *testing.T) {
 				return ok && b.TextValue() == "Show notification"
 			})
 			require.NotNil(t, show)
-			d.app.Ctx.Press(show.Box().X+5, show.Box().Y+5, 0)
-			d.app.Ctx.Release(show.Box().X+5, show.Box().Y+5, 0)
+			d.app.Ctx.Press(show.X+5, show.Y+5, 0)
+			d.app.Ctx.Release(show.X+5, show.Y+5, 0)
 			d.app.RenderRaster(0, 0, false)
 			require.True(t, find(t, "toast").Visible())
 		}
@@ -66,7 +66,7 @@ func TestDemo_CreativePage(t *testing.T) {
 		d.app.RenderRaster(0, 0, true)
 
 		s := find(t, "rangeslider")
-		x, y := s.Box().X+s.Box().W/4, s.Box().Y+s.Box().H*3/4
+		x, y := s.X+s.W/4, s.Y+s.H*3/4
 		d.app.Ctx.Press(x, y, 0)
 		d.app.Ctx.Release(x, y, 0)
 

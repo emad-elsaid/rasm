@@ -22,12 +22,3 @@ func Tight(width, height float32) Constraints {
 func (c Constraints) Clamp(width, height float32) (w, h float32) {
 	return max(c.MinWidth, min(width, c.MaxWidth)), max(c.MinHeight, min(height, c.MaxHeight))
 }
-
-// Loose lets a child choose its size within a proposed width, or without a limit for zero.
-func Loose(width float32) Constraints {
-	if width <= 0 {
-		width = Unbounded
-	}
-
-	return Constraints{MaxWidth: width, MaxHeight: Unbounded}
-}

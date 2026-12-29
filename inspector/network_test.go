@@ -87,8 +87,8 @@ func TestWindow_Transport(t *testing.T) {
 		require.NoError(t, drawErr)
 
 		rows := tools.view.network.rows
-		p.Press(rows.Box().X+10, rows.RowY(1)+5, 0)
-		p.Release(rows.Box().X+10, rows.RowY(1)+5, 0)
+		p.Press(rows.X+10, rows.RowY(1)+5, 0)
+		p.Release(rows.X+10, rows.RowY(1)+5, 0)
 
 		require.Equal(t, 1, int(rows.ScalarValue()))
 		send()
@@ -101,7 +101,7 @@ func TestWindow_Transport(t *testing.T) {
 		_, drawErr = p.Render(gpu.NewRaster(1040, 720), 1040, 720, true)
 		require.NoError(t, drawErr)
 
-		x, y := chart.Box().X+chart.Box().W-2, chart.Box().Y+chart.Box().H/4
+		x, y := chart.X+chart.W-2, chart.Y+chart.H/4
 		p.Press(x, y, 0)
 		p.Release(x, y, 0)
 		require.Equal(t, 0, int(rows.ScalarValue()))
@@ -114,15 +114,15 @@ func TestWindow_Transport(t *testing.T) {
 		}
 
 		tools.view.updateNetwork()
-		p.Press(chart.Box().X+chart.Box().W-1, chart.Box().Y+5, input.Shift)
-		p.Motion(chart.Box().X+chart.Box().W*3/4, chart.Box().Y+5, input.Shift)
+		p.Press(chart.X+chart.W-1, chart.Y+5, input.Shift)
+		p.Motion(chart.X+chart.W*3/4, chart.Y+5, input.Shift)
 
 		tools.view.network.records = append(tools.view.network.records, request{
 			id: 100, started: time.Unix(0, 0), elapsed: time.Second,
 		})
 		tools.view.updateNetwork()
-		p.Motion(chart.Box().X+chart.Box().W/2, chart.Box().Y+5, input.Shift)
-		p.Release(chart.Box().X+chart.Box().W/2, chart.Box().Y+5, input.Shift)
+		p.Motion(chart.X+chart.W/2, chart.Y+5, input.Shift)
+		p.Release(chart.X+chart.W/2, chart.Y+5, input.Shift)
 		require.Contains(t, tools.view.network.info.String, "Overlapping requests: 2")
 		require.Equal(t, 1, chart.Selected())
 	})
@@ -135,8 +135,8 @@ func TestWindow_Transport(t *testing.T) {
 		require.NoError(t, drawErr)
 
 		btn := tools.view.tabs.ChildBase(7).ChildBase(0).ChildBase(2)
-		p.Press(btn.Box().X+5, btn.Box().Y+5, 0)
-		p.Release(btn.Box().X+5, btn.Box().Y+5, 0)
+		p.Press(btn.X+5, btn.Y+5, 0)
+		p.Release(btn.X+5, btn.Y+5, 0)
 
 		require.Empty(t, tools.view.network.records)
 		require.NotContains(t, tools.view.network.info.String, "Selection:")

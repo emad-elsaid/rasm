@@ -185,24 +185,17 @@ func (w *Swatch) DrawTree(rd *rasm.Renderer) {
 	lw := 0
 	if w.Label.Visible() && w.Label.String != "" {
 		lw = int(w.Label.Width(rd, w.Label.String)) + 2*rd.Pad()
-		w.Label.Paint(
-			rd,
-			rasm.Pixels(rd.Bounds.X, rd.Bounds.Y, lw, rd.Bounds.H),
-			w.Label.String,
-			rd.Theme.Text,
-			rasm.AlignLeft,
-			rd.Pad(),
-		)
+		w.Label.Paint(rd, rasm.Pixels(w.X, w.Y, lw, w.H), w.Label.String, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 	}
 
-	r := rasm.Pixels(rd.Bounds.X+lw, rd.Bounds.Y, rd.Bounds.W-lw, rd.Bounds.H)
+	r := rasm.Pixels(w.X+lw, w.Y, w.W-lw, w.H)
 	st := rasm.StateOf(w)
 	col := rd.WidgetState(&rd.Theme.Regular, st)
-	drawColor(rd, &col, r, st, rd.Bounds.Corners, w.Color.WithAlpha(1))
+	drawColor(rd, &col, r, st, w.Corners, w.Color.WithAlpha(1))
 
 	if w.Color[3] < 1 {
 		rd.ClipPush(r.Min.X+r.Dx()/2, r.Min.Y-2, r.Dx(), r.Dy()+4)
-		drawColor(rd, &col, r, st, rd.Bounds.Corners, w.Color)
+		drawColor(rd, &col, r, st, w.Corners, w.Color)
 		rd.ClipPop()
 	}
 }

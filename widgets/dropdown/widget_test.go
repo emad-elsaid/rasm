@@ -27,7 +27,7 @@ func TestDropdown_DrawTree(t *testing.T) {
 
 	dd.Label = "Mode"
 
-	w, h := rasm.Layout(dd, rd, rasm.Loose(0)).Preferred()
+	w, h := rasm.Natural(dd, rd)
 	widest := text.PlainWidth(rd, "Beta") + 16*rd.Scale() + rd.LayoutUnit()/4
 	expected := int(widest + rd.TextWidth("Mode", false) + rd.TextWidth(": ", false) + 2.5*float32(rasm.Unit()))
 	require.InDelta(t, expected, w, 1)
@@ -37,23 +37,20 @@ func TestDropdown_DrawTree(t *testing.T) {
 	iconOnly.SetIconOnly(true)
 
 	iconOnly.Items = []string{"A"}
-	w, h = rasm.Layout(iconOnly, rd, rasm.Loose(0)).Preferred()
+	w, h = rasm.Natural(iconOnly, rd)
 	require.InDelta(t, 1.6*rd.LayoutUnit(), w, 0)
 	require.InDelta(t, rd.LayoutUnit(), h, 0)
 
 	r := coretest.Frame(rd, 160, 40)
 
-	layoutRD := rasm.RendererOf(dd)
-	rasm.Layout(dd, layoutRD, rasm.Tight(120, float32(rasm.Unit()))).At(layoutRD, 10, 5)
-
+	dd.X, dd.Y, dd.W, dd.H = 10, 5, 120, rasm.Unit()
 	dd.Value = 1
-	rd.Bounds = dd.Box()
 	dd.DrawTree(rd)
 
 	ink := 0
 
-	for y := dd.Box().Y; y < dd.Box().Y+dd.Box().H; y++ {
-		for x := dd.Box().X; x < dd.Box().X+dd.Box().W/2; x++ {
+	for y := dd.Y; y < dd.Y+dd.H; y++ {
+		for x := dd.X; x < dd.X+dd.W/2; x++ {
 			if coretest.Pixel(r, x, y) != 0 {
 				ink++
 			}
@@ -64,8 +61,8 @@ func TestDropdown_DrawTree(t *testing.T) {
 
 	chevron := 0
 
-	for y := dd.Box().Y; y < dd.Box().Y+dd.Box().H; y++ {
-		for x := dd.Box().X + dd.Box().W - 6*dd.Box().H/10; x < dd.Box().X+dd.Box().W; x++ {
+	for y := dd.Y; y < dd.Y+dd.H; y++ {
+		for x := dd.X + dd.W - 6*dd.H/10; x < dd.X+dd.W; x++ {
 			if coretest.Pixel(r, x, y) != 0 {
 				chevron++
 			}
@@ -121,7 +118,7 @@ func TestDropdown_Press(t *testing.T) {
 		s.Ctx.SetAnimationClock(s.Now)
 
 		before := s.Frame()
-		s.Click(dd.Box().X+dd.Box().W/2, dd.Box().Y+dd.Box().H/2, 0)
+		s.Click(dd.X+dd.W/2, dd.Y+dd.H/2, 0)
 
 		start := s.Frame()
 		require.Equal(t, 1, s.Ctx.Popups.Len())

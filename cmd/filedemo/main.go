@@ -230,7 +230,7 @@ func selectSample(ctx *rasm.Context, list *filelist.Filelist) {
 			mods = input.Ctrl
 		}
 
-		x, y := list.Box().X+100, r.Min.Y+r.Dy()/2
+		x, y := list.X+100, r.Min.Y+r.Dy()/2
 		ctx.Press(x, y, mods)
 		ctx.Release(x, y, mods)
 	}
@@ -255,7 +255,7 @@ func checkBrowser(
 
 	fmt.Printf("window=0x%x size=%dx%d frames=%d dir=%s\n", demoutil.Handle(win), W, H, win.Frames(), dir)
 	fmt.Printf("browser=%d,%d,%d,%d list=%d,%d,%d,%d\n",
-		fb.Box().X, fb.Box().Y, fb.Box().W, fb.Box().H, list.Box().X, list.Box().Y, list.Box().W, list.Box().H)
+		fb.X, fb.Y, fb.W, fb.H, list.X, list.Y, list.W, list.H)
 	fmt.Printf("listing: count=%d selected=%d item_h=%d header_h=%d\n", count, selected, itemH, headerH)
 
 	ok := checkColors(r, list, sample)
@@ -353,31 +353,26 @@ func checkInk(
 
 	th := list.Ctx().ThemeSnapshot()
 	inkChecks := []inkCheck{
-		{
-			"path ink",
-			rasm.Pixels(pathNode.Box().X, pathNode.Box().Y, pathNode.Box().W, pathNode.Box().H),
-			th.Textfield.Text,
-			20,
-		},
-		{"side ink", rasm.Pixels(fb.Box().X, fb.Box().Y, int(10*float32(u)), fb.Box().H), th.Text, 40},
+		{"path ink", rasm.Pixels(pathNode.X, pathNode.Y, pathNode.W, pathNode.H), th.Textfield.Text, 20},
+		{"side ink", rasm.Pixels(fb.X, fb.Y, int(10*float32(u)), fb.H), th.Text, 40},
 	}
 
 	if sample {
 		borderX := int(0.4 * float32(u))
-		tileW := list.Box().W - 2*borderX
+		tileW := list.W - 2*borderX
 		colPad := int(0.5 * float32(u))
 		dateW := int(rasm.NewRenderer().TextWidth("30 Sep 2099 03:59", false) + 2*float32(colPad) + 0.5*float32(u))
 		sizeW := int(rasm.NewRenderer().TextWidth("098.7 MiB", false) + 2*float32(colPad))
 
 		nameW := tileW - dateW - sizeW
-		dateX := list.Box().X + nameW
-		sizeX := list.Box().X + nameW + dateW
+		dateX := list.X + nameW
+		sizeX := list.X + nameW + dateW
 		y, h := list.RowRect(2).Min.Y+2, tileH-4
 
 		inkChecks = append(inkChecks,
 			inkCheck{"date ink", rasm.Pixels(dateX+colPad, y, dateW-2*colPad, h), th.FileText, 20},
 			inkCheck{"size ink", rasm.Pixels(sizeX+colPad, y, sizeW-2*colPad, h), th.FileText, 8},
-			inkCheck{"selected name ink", rasm.Pixels(list.Box().X+30, y, nameW-40, h), th.ListItem.TextSel, 20},
+			inkCheck{"selected name ink", rasm.Pixels(list.X+30, y, nameW-40, h), th.ListItem.TextSel, 20},
 		)
 	}
 

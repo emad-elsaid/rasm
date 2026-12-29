@@ -176,7 +176,7 @@ func panelDragOffset(n *Panel) (dx, dy int) {
 		return 0, 0 // a detached panel keeps no float
 	}
 
-	return st.drawn.X - n.Box().X, st.drawn.Y - n.Box().Y
+	return st.drawn.X - n.X, st.drawn.Y - n.Y
 }
 
 // panelDragDamage redraws the panel's old and new drawn places.
@@ -189,20 +189,20 @@ func panelDragDamage(n *Panel, places ...dragPoint) {
 	const m = 6 // the panel outline and its text shadow
 
 	for _, p := range places {
-		ctx.DirtyRect(rasm.Pixels(p.X-m, p.Y-m, n.Box().W+2*m, n.Box().H+2*m))
+		ctx.DirtyRect(rasm.Pixels(p.X-m, p.Y-m, n.W+2*m, n.H+2*m))
 	}
 }
 
 // panelLiftRect includes floating margins so the whole panel can be redrawn after a move.
 func panelLiftRect(n *Panel) image.Rectangle {
-	p := dragPoint{n.Box().X, n.Box().Y}
+	p := dragPoint{n.X, n.Y}
 	if st := panelDragState(n); st != nil {
 		p = st.drawn
 	}
 
 	const m = 6 // the panel outline and its text shadow
 
-	return rasm.Pixels(p.X-m, p.Y-m, n.Box().W+2*m, n.Box().H+2*m)
+	return rasm.Pixels(p.X-m, p.Y-m, n.W+2*m, n.H+2*m)
 }
 
 // panelLift records the drawn rect the toolkit damages when the float drops.
@@ -235,7 +235,7 @@ func panelEndDrag(n *Panel) {
 
 	n.DragMode = 0
 	if st != nil {
-		panelDragDamage(n, drawn, dragPoint{n.Box().X, n.Box().Y})
+		panelDragDamage(n, drawn, dragPoint{n.X, n.Y})
 	}
 }
 
@@ -247,8 +247,8 @@ func panelIsSub(n *Panel) bool {
 }
 
 func panelHeaderH(n *Panel) int {
-	if n.Body.Box().LayoutRect != (rasm.Rect{}) {
-		return n.Body.Box().Y - n.Box().Y
+	if n.Body.LayoutRect != (rasm.Rect{}) {
+		return n.Body.Y - n.Y
 	}
 
 	return scalar.IRound(1.25 * rasm.RendererOf(n).LayoutUnit())
@@ -264,7 +264,7 @@ func panelGripW(n *Panel) int {
 
 // Layout combines the header with the visible body height.
 func (n *Panel) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
-	bw, bh := rasm.Layout(&n.Body, rd, rasm.Loose(limits.MaxWidth)).Preferred()
+	bw, bh := rasm.NaturalAtWidth(&n.Body, rd, limits.MaxWidth)
 	controls := panelHeaderWidgetsW(rd, n)
 	hw := n.Title.Width(
 		rd,
@@ -284,43 +284,40 @@ func (n *Panel) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, heigh
 		open = n.Anim
 	}
 
-	u := rd.LayoutUnit()
-	hh, hx := 1.25*u, u
-
-	if panelIsSub(n) {
-		hx += .7 * u
-	}
-
-	width, height = max(bw, hw), hh+bh*open
-
-	cw, _ := limits.Clamp(width, height)
-
-	if limits.MinWidth == limits.MaxWidth {
-		header := flex.Layouter{GapUnits: .4, Insets: flex.Insets{Left: hx, Top: (hh - u) / 2, Bottom: (hh - u) / 2}}
-		header.Layout(rd, rasm.Tight(cw, hh), n.headerChildren()...)
-		rd.Place(rasm.Layout(&n.Body, rd, rasm.Tight(cw, bh)), 0, hh)
-	}
-
-	return width, height
+	return max(bw, hw), 1.25*rd.LayoutUnit() + bh*open
 }
 
-// Placed updates visibility and drag damage as the panel opens or moves.
+// Placed positions the header controls and body within the panel.
 func (n *Panel) Placed(rd *rasm.Renderer) {
+	r := n.LayoutRect
+	u := rd.LayoutUnit()
+	hh := 1.25 * u
+	hx := r.Xmin + u
+
+	if panelIsSub(n) {
+		hx += 0.7 * u
+	}
+
+	header := rasm.R(hx, r.Ymin+(hh-u)/2, max(0, r.Xmax-hx), u)
+	flex.Arrange(rd, header, flex.Layouter{GapUnits: 0.4}, n.headerChildren()...)
+
 	animating := false
 
 	if ctx := n.Ctx(); ctx != nil {
 		animating = ctx.AnimRunning(n)
 		if lift := ctx.Overlay(); lift.Node == &n.Base {
 			ctx.DirtyRect(lift.Bounds.Union(panelLiftRect(n)))
-			panelLift(n)
 		}
 	}
 
 	n.Body.SetLayoutVisible(!n.Collapsed || animating)
+
+	_, bh := rasm.NaturalAtWidth(&n.Body, rd, r.W())
+	rasm.Arrange(&n.Body, r.Xmin, r.Ymin+hh, r.W(), bh, rd) // clipped while animating
 }
 
 func panelHeaderWidgetsW(rd *rasm.Renderer, n *Panel) float32 {
-	width, _ := (&flex.Layouter{GapUnits: 0.4}).Layout(rd, rasm.Loose(0), n.headerChildren()...)
+	width, _ := flex.Measure(rd, 0, flex.Layouter{GapUnits: 0.4}, n.headerChildren()...)
 
 	return width
 }
@@ -332,12 +329,12 @@ func panelTitleX(rd *rasm.Renderer, n *Panel) float32 {
 		sub = 0.7
 	}
 
-	return float32(rd.Bounds.X) + (sub+1.1)*rd.LayoutUnit() + panelHeaderWidgetsW(rd, n)
+	return float32(n.X) + (sub+1.1)*rd.LayoutUnit() + panelHeaderWidgetsW(rd, n)
 }
 
 // Hit routes pointer hits between header controls and visible content.
 func (n *Panel) Hit(x, y int) *rasm.Base {
-	if y < n.Box().Y+panelHeaderH(n) {
+	if y < n.Y+panelHeaderH(n) {
 		for i := n.headers.ChildCount() - 1; i >= 0; i-- {
 			v := n.headers.ChildBase(i)
 			if v.Parent() != &n.Base {
@@ -360,18 +357,18 @@ func (n *Panel) Hit(x, y int) *rasm.Base {
 }
 
 func panelYInHeader(n *Panel, y int) bool {
-	return y < n.Box().Y+panelHeaderH(n)
+	return y < n.Y+panelHeaderH(n)
 }
 
 func panelOnGrip(n *Panel, x, y int) bool {
 	gw := panelGripW(n)
 
-	return gw != 0 && x >= n.Box().X+n.Box().W-gw && y < n.Box().Y+panelHeaderH(n)
+	return gw != 0 && x >= n.X+n.W-gw && y < n.Y+panelHeaderH(n)
 }
 
 // panelIconY is the header icon center: y + hh/2.
 func panelIconY(n *Panel) float32 {
-	return float32(n.Box().Y) + float32(panelHeaderH(n))*0.5
+	return float32(n.Y) + float32(panelHeaderH(n))*0.5
 }
 
 // CursorAt requests the move cursor only over the drag grip.
@@ -467,8 +464,8 @@ func panelUsePin(n *Panel) bool {
 func panelOnPin(n *Panel, x, y int) bool {
 	uu := float32(rasm.RendererOf(n).Unit())
 
-	return panelUsePin(n) && n.Pinned && y < n.Box().Y+panelHeaderH(n) &&
-		x >= n.Box().X+n.Box().W-int(2.2*uu) && x < n.Box().X+n.Box().W-int(1.2*uu)
+	return panelUsePin(n) && n.Pinned && y < n.Y+panelHeaderH(n) &&
+		x >= n.X+n.W-int(2.2*uu) && x < n.X+n.W-int(1.2*uu)
 }
 
 func panelTogglePin(n *Panel) {
@@ -497,7 +494,7 @@ func (n *Panel) Press(e *input.Event) int {
 	if n.DragMode != 0 {
 		n.dragOrig = panelIndex(n) // where it was, for EvMove
 
-		at := dragPoint{n.Box().X, n.Box().Y}
+		at := dragPoint{n.X, n.Y}
 
 		n.drag = dragState{active: true, origin: at, drawn: at}
 		if p := n.Parent(); p != nil {
@@ -652,15 +649,8 @@ func (n *Panel) Draw(rd *rasm.Renderer) {
 			rd.Background = rd.Theme.PanelSubBack
 		}
 
-		rd.RoundBox(
-			float32(rd.Bounds.X)+pad,
-			float32(rd.Bounds.Y+hh),
-			float32(rd.Bounds.W)-2*pad,
-			float32(rd.Bounds.H-hh)-pad,
-			rad,
-			rasm.CnrBL|rasm.CnrBR,
-			colors.RGBA(rd.Background),
-		)
+		rd.RoundBox(float32(n.X)+pad, float32(n.Y+hh), float32(n.W)-2*pad, float32(n.H-hh)-pad, rad,
+			rasm.CnrBL|rasm.CnrBR, colors.RGBA(rd.Background))
 	}
 
 	if !sub {
@@ -669,7 +659,7 @@ func (n *Panel) Draw(rd *rasm.Renderer) {
 			corners = rasm.CnrTL | rasm.CnrTR
 		}
 
-		rd.RoundBox(float32(rd.Bounds.X), float32(rd.Bounds.Y), float32(rd.Bounds.W), float32(hh), rad, corners,
+		rd.RoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(hh), rad, corners,
 			colors.RGBA(rd.Theme.PanelHeader))
 	}
 
@@ -683,39 +673,39 @@ func (n *Panel) Draw(rd *rasm.Renderer) {
 }
 
 func panelDrawHeader(rd *rasm.Renderer, n *Panel, hh int, uu float32, sub, open bool) {
-	wx := float32(rd.Bounds.X)
+	wx := float32(n.X)
 	if sub {
 		wx += 0.7 * uu
 	}
 
 	alpha := float32(0.8)
-	if float32(rd.Bounds.W) < 4*uu { // dim as its space shrinks to nothing
-		alpha *= max((float32(rd.Bounds.W)-uu)/(3*uu), 0)
+	if float32(n.W) < 4*uu { // dim as its space shrinks to nothing
+		alpha *= max((float32(n.W)-uu)/(3*uu), 0)
 	}
 
 	isz := float32(rasm.RendererOf(n).IconSize())
-	icy := float32(rd.Bounds.Y+hh) - float32(hh)*0.17 - isz*0.5
+	icy := float32(n.Y+hh) - float32(hh)*0.17 - isz*0.5
 
 	if open {
-		icy = float32(rd.Bounds.Y+hh) - float32(hh)*0.14 - isz*0.5
+		icy = float32(n.Y+hh) - float32(hh)*0.14 - isz*0.5
 	}
 
 	rd.DisclosureArrow("panel", open, wx+float32(hh)*0.2+isz*0.5, icy, rd.Theme.Text, alpha, 0)
 
 	tx := panelTitleX(rd, n)
 	if n.Title.Visible() && !n.Icon.IsZero() {
-		rd.Icon(n.Icon, tx+isz*0.5, float32(rd.Bounds.Y)+float32(hh)*0.5, nil, 1, 0)
+		rd.Icon(n.Icon, tx+isz*0.5, panelIconY(n), nil, 1, 0)
 
 		tx += isz + 0.25*uu
 	}
 
 	// The title extends two pixels below the header and uses a shadow only for top-level panels.
-	end := float32(rd.Bounds.X + rd.Bounds.W)
+	end := float32(n.X + n.W)
 	if !sub {
 		end -= uu
 	}
 
-	tr := rasm.Pixels(int(tx)-rasm.RendererOf(n).Pad(), rd.Bounds.Y, int(end)-int(tx)+rasm.RendererOf(n).Pad(), hh+2)
+	tr := rasm.Pixels(int(tx)-rasm.RendererOf(n).Pad(), n.Y, int(end)-int(tx)+rasm.RendererOf(n).Pad(), hh+2)
 	old := rd.Shadow
 
 	if sub {
@@ -730,8 +720,8 @@ func panelDrawHeader(rd *rasm.Renderer, n *Panel, hh int, uu float32, sub, open 
 
 	if n.Pinned && panelUsePin(n) {
 		// the pin icon: xmax - 2.2 units
-		rd.Icon(icons.Pinned(), float32(rd.Bounds.X+rd.Bounds.W)-2.2*uu+isz*0.5,
-			float32(rd.Bounds.Y)+float32(hh)*0.5, &rd.Theme.Text, 1, 0)
+		rd.Icon(icons.Pinned(), float32(n.X+n.W)-2.2*uu+isz*0.5,
+			panelIconY(n), &rd.Theme.Text, 1, 0)
 	}
 }
 
@@ -739,22 +729,22 @@ func panelDrawGripAndBorder(rd *rasm.Renderer, n *Panel, hh int, uu, rad float32
 	isz := float32(rasm.RendererOf(n).IconSize())
 	// the grip: x = xmax - 1.15 units, alpha 0.5, the title color
 	ga := float32(0.5)
-	if float32(rd.Bounds.W) < 5*uu {
-		ga *= max((float32(rd.Bounds.W)-uu)/(4*uu), 0)
+	if float32(n.W) < 5*uu {
+		ga *= max((float32(n.W)-uu)/(4*uu), 0)
 	}
 
-	rd.Icon(icons.Grip(), float32(rd.Bounds.X+rd.Bounds.W)-1.15*uu+isz*0.5,
-		float32(rd.Bounds.Y)+float32(hh)*0.5, &rd.Theme.Text, ga, 0)
+	rd.Icon(icons.Grip(), float32(n.X+n.W)-1.15*uu+isz*0.5,
+		panelIconY(n), &rd.Theme.Text, ga, 0)
 
 	c := colors.RGBA(rd.Theme.PanelOutline)
 	if c[3] > 0 {
-		bh := float32(rd.Bounds.H)
+		bh := float32(n.H)
 		if !open {
 			bh = float32(hh)
 		}
 
 		rd.R.WidgetBase(&gpu.WidgetBase{
-			Rect: [4]float32{float32(rd.Bounds.X), float32(rd.Bounds.Y), float32(rd.Bounds.W), bh},
+			Rect: [4]float32{float32(n.X), float32(n.Y), float32(n.W), bh},
 			Rad:  rad, Radi: rad - 1, Corners: rasm.CnrAll,
 			Outline: c, Pixelsize: 1,
 		})
@@ -768,17 +758,21 @@ func (n *Panel) DrawTree(rd *rasm.Renderer) {
 	}
 
 	if dx, dy := panelDragOffset(n); dx != 0 || dy != 0 { // the drag floats; layout stays put
-		rd.Translate(dx, dy)
-		defer rd.Translate(-dx, -dy)
+		n.ShiftTree(dx, dy)
+		defer n.ShiftTree(-dx, -dy)
 	}
 
-	r := rasm.Pixels(rd.Bounds.X-3, rd.Bounds.Y-3, rd.Bounds.W+6, rd.Bounds.H+6)
+	if ctx := n.Ctx(); ctx != nil && ctx.Overlay().Node == &n.Base {
+		panelLift(n)
+	}
+
+	r := rasm.Pixels(n.X-3, n.Y-3, n.W+6, n.H+6)
 	if !rd.ClipVisible(r) {
 		return
 	}
 
 	n.Draw(rd)
-	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H) // the body slides under the panel edge
+	rd.ClipPush(n.X, n.Y, n.W, n.H) // the body slides under the panel edge
 	rasm.DrawFilteredKids(&n.Base, rd, func(c *rasm.Base) bool { return c != &n.Title.Base })
 	rd.ClipPop()
 }
@@ -835,9 +829,9 @@ func (n *Panel) crossedPanel(e *input.Event, horizontal, reverse bool) *rasm.Bas
 			continue
 		}
 
-		mid := c.Box().Y + c.Box().H/2
+		mid := c.Y + c.H/2
 		if horizontal {
-			mid = c.Box().X + c.Box().W/2
+			mid = c.X + c.W/2
 		}
 
 		other := panelOrder(c)

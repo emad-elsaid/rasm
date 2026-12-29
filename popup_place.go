@@ -36,7 +36,7 @@ func PopupPlace(widget Widget, width, height int) {
 	rd := CtxRenderer(p.Ctx())
 
 	if IsFullWindowPopup(p) {
-		Layout(p, rd, Tight(winW, winH)).At(rd, 0, 0)
+		Arrange(p, 0, 0, winW, winH, rd)
 
 		return
 	}
@@ -46,18 +46,18 @@ func PopupPlace(widget Widget, width, height int) {
 		return
 	}
 
-	w := Layout(p, rd, Loose(0)).PreferredWidth
+	w := NaturalW(p, rd)
 	o := p.parent
 
 	if pl.SideX == PlaceNone && pl.AtX == PlaceNone && o != nil {
-		w = max(w, float32(o.Box().W))
+		w = max(w, float32(o.W))
 	}
 
 	if pl.FitWindow {
 		w = min(w, max(0, winW))
 	}
 
-	_, h := Layout(p, rd, Loose(w)).Preferred()
+	_, h := NaturalAtWidth(p, rd, w)
 
 	var x, y float32
 
@@ -79,11 +79,11 @@ func PopupPlace(widget Widget, width, height int) {
 		}
 
 	case o != nil: // below the owner; flipped above when there is no room
-		x = max(0, min(float32(o.Box().X), winW-w))
-		y = float32(o.Box().Y) + float32(o.Box().H)
+		x = max(0, min(float32(o.X), winW-w))
+		y = float32(o.Y) + float32(o.H)
 
-		if y+h > winH && float32(o.Box().Y) >= h {
-			y = float32(o.Box().Y) - h
+		if y+h > winH && float32(o.Y) >= h {
+			y = float32(o.Y) - h
 		}
 	}
 
@@ -92,5 +92,5 @@ func PopupPlace(widget Widget, width, height int) {
 		x, y = max(0, min(x, winW-w)), max(0, min(y, winH-h))
 	}
 
-	Layout(p, rd, Tight(w, h)).At(rd, x, y)
+	Arrange(p, x, y, w, h, rd)
 }

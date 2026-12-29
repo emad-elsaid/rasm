@@ -55,17 +55,17 @@ func (n *Histogram) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height
 // Draw plots the channel bins over a quarter-interval grid.
 func (n *Histogram) Draw(rd *rasm.Renderer) {
 	back := [4]float32{0.12, 0.12, 0.12, 1}
-	rd.RoundBox(float32(rd.Bounds.X), float32(rd.Bounds.Y), float32(rd.Bounds.W), float32(rd.Bounds.H),
+	rd.RoundBox(float32(n.X), float32(n.Y), float32(n.W), float32(n.H),
 		rasm.WidgetRadius(&rd.Theme.Regular), rasm.CnrAll, back)
-	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H)
+	rd.ClipPush(n.X, n.Y, n.W, n.H)
 
 	for k := 1; k < 4; k++ {
 		g := [4]float32{1, 1, 1, 0.06}
-		rd.FillF(scalar.FloorF(float32(rd.Bounds.X)+float32(rd.Bounds.W)*float32(k)/4+0.5),
-			float32(rd.Bounds.Y), 1, float32(rd.Bounds.H), g)
-		rd.FillF(float32(rd.Bounds.X),
-			scalar.FloorF(float32(rd.Bounds.Y)+float32(rd.Bounds.H)*float32(k)/4+0.5),
-			float32(rd.Bounds.W), 1, g)
+		rd.FillF(scalar.FloorF(float32(n.X)+float32(n.W)*float32(k)/4+0.5),
+			float32(n.Y), 1, float32(n.H), g)
+		rd.FillF(float32(n.X),
+			scalar.FloorF(float32(n.Y)+float32(n.H)*float32(k)/4+0.5),
+			float32(n.W), 1, g)
 	}
 
 	channels := scalar.Clamp(n.Channels, 1, 3)
@@ -81,16 +81,15 @@ func (n *Histogram) Draw(rd *rasm.Renderer) {
 				col = Channel(0)
 			}
 
-			pts[0] = [2]float32{float32(rd.Bounds.X), float32(rd.Bounds.Y + rd.Bounds.H)}
-
+			pts[0] = [2]float32{float32(n.X), float32(n.Y + n.H)}
 			for i := range count {
 				v := scalar.Clamp(float32(n.Bins[i*channels+ch]), 0, 1)
 
-				pts[i+1][0] = float32(rd.Bounds.X) + float32(rd.Bounds.W)*float32(i)/float32(count-1)
-				pts[i+1][1] = float32(rd.Bounds.Y) + float32(rd.Bounds.H)*(1-v)
+				pts[i+1][0] = float32(n.X) + float32(n.W)*float32(i)/float32(count-1)
+				pts[i+1][1] = float32(n.Y) + float32(n.H)*(1-v)
 			}
 
-			pts[count+1] = [2]float32{float32(rd.Bounds.X + rd.Bounds.W), float32(rd.Bounds.Y + rd.Bounds.H)}
+			pts[count+1] = [2]float32{float32(n.X + n.W), float32(n.Y + n.H)}
 
 			fill := [4]float32{col[0], col[1], col[2], 0.35}
 			line := [4]float32{col[0], col[1], col[2], 0.9}
@@ -104,7 +103,7 @@ func (n *Histogram) Draw(rd *rasm.Renderer) {
 	}
 
 	rd.ClipPop()
-	rd.OutlineRect()
+	rd.OutlineRect(&n.Base)
 }
 
 // SetHistogramBins copies the bins and sets the number of interleaved channels.

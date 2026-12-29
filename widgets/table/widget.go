@@ -165,10 +165,10 @@ func (w *Table[T]) SetHeaders(titles []string) {
 	w.Viewport.SetHeaders(headers)
 }
 
-// Placed aligns the header and visible cells after scrollbar visibility is known.
-func (w *Table[T]) Placed(rd *rasm.Renderer) {
-	w.Viewport.Placed(rd)
+// DrawTree aligns the header and visible cells to the same column boundaries.
+func (w *Table[T]) DrawTree(rd *rasm.Renderer) {
 	w.layout()
+	w.Viewport.DrawTree(rd)
 }
 
 // Select silently selects a source index, clearing selection for hidden or missing rows.
@@ -186,7 +186,7 @@ func (w *Table[T]) Select(index int) {
 // Press sorts a header, starts a divider drag or selects a body row.
 func (w *Table[T]) Press(e *input.Event) int {
 	w.divider = 0
-	if w.HeaderHeight() == 0 || e.Y >= w.Box().Y+w.Top() {
+	if w.HeaderHeight() == 0 || e.Y >= w.Y+w.Top() {
 		return w.Viewport.Press(e)
 	}
 
@@ -224,7 +224,6 @@ func (w *Table[T]) Drag(e *input.Event) int {
 	f := max(minimum, min(1-minimum, w.startLeft/total+float64(e.Dx)/float64(span)))
 
 	w.Columns[d-1].Weight, w.Columns[d].Weight = f*total, (1-f)*total
-	w.layout()
 	w.Invalidate()
 
 	return 1
@@ -242,7 +241,6 @@ func (w *Table[T]) Cancel() {
 	if d := w.divider; d > 0 {
 		w.Columns[d-1].Weight, w.Columns[d].Weight = w.startLeft, w.startRight
 		w.divider = 0
-		w.layout()
 		w.Invalidate()
 	}
 }
@@ -253,7 +251,7 @@ func (w *Table[T]) CursorAt(x, y int) int {
 		return input.CursorEW
 	}
 
-	if w.HeaderHeight() != 0 && y < w.Box().Y+w.Top() {
+	if w.HeaderHeight() != 0 && y < w.Y+w.Top() {
 		col, d := w.headerAt(x)
 		if d > 0 {
 			return input.CursorEW
@@ -284,7 +282,6 @@ func (w *Table[T]) refresh() {
 	w.Select(selected)
 
 	w.Scroll = scalar.Clamp(w.Scroll, 0, max(0, w.Len()-w.VisibleRows()))
-	w.layout()
 	w.Invalidate()
 }
 
@@ -350,7 +347,7 @@ func (w *Table[T]) headerAt(x int) (col, divider int) {
 
 func (w *Table[T]) layout() {
 	pad := w.RowPad()
-	x, width := w.Box().X+pad, w.Box().W-2*pad-w.BarWidth()
+	x, width := w.X+pad, w.W-2*pad-w.BarWidth()
 
 	var total, used float64
 
@@ -432,7 +429,7 @@ func (m model[T]) DrawHeader(rd *rasm.Renderer, r image.Rectangle) {
 	rd.FillF(float32(r.Min.X), float32(r.Max.Y-1), float32(r.Dx()), 1, line)
 
 	for j, c := range w.Columns {
-		cell := rasm.Pixels(w.edges[j]+rd.Offset().X, r.Min.Y, w.edges[j+1]-w.edges[j], r.Dy())
+		cell := rasm.Pixels(w.edges[j], r.Min.Y, w.edges[j+1]-w.edges[j], r.Dy())
 		if j > 0 {
 			rd.FillF(float32(cell.Min.X), float32(cell.Min.Y+2), 1, float32(cell.Dy()-4), line)
 		}
@@ -447,7 +444,10 @@ func (m model[T]) DrawHeader(rd *rasm.Renderer, r image.Rectangle) {
 			}
 		}
 
-		w.RowLabel(-1).PaintStyled(rd, cell, title, rd.Theme.Text, c.Align, rd.Pad(), j == w.sortBy)
+		caption := w.RowLabel(-1)
+
+		caption.Bold = j == w.sortBy
+		caption.Paint(rd, cell, title, rd.Theme.Text, c.Align, rd.Pad())
 	}
 }
 
@@ -456,7 +456,7 @@ func (m model[T]) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, ink col
 
 	record := w.Row(row)
 	for j, c := range w.Columns {
-		cell := rasm.Pixels(w.edges[j]+rd.Offset().X, r.Min.Y, w.edges[j+1]-w.edges[j], r.Dy())
+		cell := rasm.Pixels(w.edges[j], r.Min.Y, w.edges[j+1]-w.edges[j], r.Dy())
 		caption := w.RowLabel(row)
 		caption.Paint(rd, cell, c.Text(record), ink, c.Align, rd.Pad())
 	}

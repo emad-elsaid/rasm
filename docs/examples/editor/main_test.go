@@ -33,11 +33,11 @@ func TestNewEditor(t *testing.T) {
 			require.Len(t, e.panes, 2)
 
 			d := e.active.doc
-			require.Greater(t, d.input.Box().H, 250)
-			require.Greater(t, d.input.Box().W, 450)
+			require.Greater(t, d.input.H, 250)
+			require.Greater(t, d.input.W, 450)
 			e.app.Ctx.Key("β", "b", 0)
 
-			x, y := first.doc.input.Box().X+30, first.doc.input.Box().Y+25
+			x, y := first.doc.input.X+30, first.doc.input.Y+25
 			e.app.Ctx.Press(x, y, 0)
 			e.app.Ctx.Release(x, y, 0)
 			require.Same(t, first, e.active)

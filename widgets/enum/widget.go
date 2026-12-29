@@ -136,11 +136,13 @@ func (n *Enum) Leave() int {
 func (n *Enum) DrawTree(rd *rasm.Renderer) {
 	if n.Label != "" {
 		pickerEnumDrawLabel(rd, n)
+	} else {
+		rasm.As[*text.Text](n.labels.Child(0)).String = ""
 	}
 
 	align := rasm.AlignCenter
-	firstC := rd.Bounds.Corners & (rasm.CnrTL | rasm.CnrBL)
-	lastC := rd.Bounds.Corners & (rasm.CnrTR | rasm.CnrBR)
+	firstC := n.Corners & (rasm.CnrTL | rasm.CnrBL)
+	lastC := n.Corners & (rasm.CnrTR | rasm.CnrBR)
 
 	if n.Vertical {
 		align = rasm.AlignLeft
@@ -150,7 +152,7 @@ func (n *Enum) DrawTree(rd *rasm.Renderer) {
 
 	last := len(n.Items) - 1
 	for i, label := range n.Items {
-		s := pickerEnumSegment(rd, n, rd.Bounds, i)
+		s := pickerEnumSegment(rd, n, i)
 		corners := 0
 
 		if i == 0 {
@@ -196,9 +198,9 @@ func pickerEnumDrawLabel(rd *rasm.Renderer, n *Enum) {
 	var lr image.Rectangle
 
 	if n.Vertical {
-		lr = rasm.Pixels(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Unit())
+		lr = rasm.Pixels(n.X, n.Y, n.W, rasm.RendererOf(n).Unit())
 	} else {
-		lr = rasm.Pixels(rd.Bounds.X, rd.Bounds.Y, scalar.IRound(pickerEnumLabelW(rd, n)), rd.Bounds.H)
+		lr = rasm.Pixels(n.X, n.Y, scalar.IRound(pickerEnumLabelW(rd, n)), n.H)
 	}
 
 	c := rd.Theme.Text
@@ -216,7 +218,7 @@ func (n *Enum) A11yItem(i int, r *a11y.Node) bool {
 		return false
 	}
 
-	s := pickerEnumSegment(rasm.RendererOf(n), n, n.Box(), i)
+	s := pickerEnumSegment(rasm.RendererOf(n), n, i)
 
 	r.ID = a11y.ItemID(&labels[0], i)
 	r.Role = a11y.RoleRadio
@@ -267,24 +269,24 @@ func pickerEnumSegW(rd *rasm.Renderer, n *Enum, i int) float32 {
 	return text.PlainWidth(rd, n.Items[i]) + picture.IconWidth(rd, n.ItemIcon(i), n.Items[i]) + 2*rd.LayoutPad()
 }
 
-func pickerEnumSegment(rd *rasm.Renderer, n *Enum, box rasm.Bounds, i int) image.Rectangle {
+func pickerEnumSegment(rd *rasm.Renderer, n *Enum, i int) image.Rectangle {
 	if n.Vertical {
-		y := float32(box.Y) + pickerEnumLabelH(rd, n) + float32(i)*rd.LayoutUnit()
+		y := float32(n.Y) + pickerEnumLabelH(rd, n) + float32(i)*rd.LayoutUnit()
 
-		return rasm.R(float32(box.X), y, float32(box.W), rd.LayoutUnit()).Snap()
+		return rasm.R(float32(n.X), y, float32(n.W), rd.LayoutUnit()).Snap()
 	}
 
-	x0 := float32(box.X) + pickerEnumLabelW(rd, n)
-	sw := (float32(box.X+box.W) - x0) / float32(max(1, len(n.Items)))
+	x0 := float32(n.X) + pickerEnumLabelW(rd, n)
+	sw := (float32(n.X+n.W) - x0) / float32(max(1, len(n.Items)))
 	a := scalar.IRound(x0 + float32(i)*sw)
 	b := scalar.IRound(x0 + float32(i+1)*sw)
 
-	return rasm.Pixels(a, box.Y, b-a, box.H)
+	return rasm.Pixels(a, n.Y, b-a, n.H)
 }
 
 func pickerEnumSegAt(rd *rasm.Renderer, n *Enum, x, y int) int {
 	for i := range n.Items {
-		if image.Pt(x, y).In(pickerEnumSegment(rd, n, n.Box(), i)) {
+		if image.Pt(x, y).In(pickerEnumSegment(rd, n, i)) {
 			return i
 		}
 	}

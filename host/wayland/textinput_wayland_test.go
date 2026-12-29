@@ -341,14 +341,14 @@ func imeTestWindow(t *testing.T, content string) (*Window, *textfield.TextField)
 	root := rasm.Init(&column.Column{})
 	ctx := rasm.NewContext(root)
 
-	rasm.Layout(root, ctx.RD, rasm.Tight(200, 100)).At(ctx.RD, 0, 0)
+	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
 
 	n := rasm.Init(&textfield.TextField{})
 
 	n.Text = content
 	root.Add(n)
 
-	rasm.Layout(n, ctx.RD, rasm.Tight(200, 20)).At(ctx.RD, 0, 0)
+	n.X, n.Y, n.W, n.H = 0, 0, 200, 20
 
 	ctx.Configure(200, 100)
 	t.Cleanup(n.Free)

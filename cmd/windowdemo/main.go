@@ -90,8 +90,8 @@ func printScene(win rasm.HostWindow, scene demoscene.Scene) {
 	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", demoutil.Handle(win), w, h, win.Frames())
 	fmt.Printf(
 		"panel1=%d,%d,%d,%d progress=%d,%d,%d,%d button=%d,%d,%d,%d\n",
-		scene.Panel.Box().X, scene.Panel.Box().Y, scene.Panel.Box().W, scene.Panel.Box().H,
-		scene.Progress.Box().X, scene.Progress.Box().Y, scene.Progress.Box().W, scene.Progress.Box().H,
-		scene.Button.Box().X, scene.Button.Box().Y, scene.Button.Box().W, scene.Button.Box().H,
+		scene.Panel.X, scene.Panel.Y, scene.Panel.W, scene.Panel.H,
+		scene.Progress.X, scene.Progress.Y, scene.Progress.W, scene.Progress.H,
+		scene.Button.X, scene.Button.Y, scene.Button.W, scene.Button.H,
 	)
 }

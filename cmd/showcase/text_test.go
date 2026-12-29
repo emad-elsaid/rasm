@@ -33,10 +33,10 @@ func TestTextPage(t *testing.T) {
 
 			a, b := c.samples[0], c.samples[1]
 			require.False(t, slices.Equal(a.PX, b.PX), c.title)
-			require.GreaterOrEqual(t, n.Box().H, 27+b.H)
-			t.Log(c.title, c.times, n.Box().X, n.Box().Y, n.Box().W, n.Box().H)
+			require.GreaterOrEqual(t, n.H, 27+b.H)
+			t.Log(c.title, c.times, n.X, n.Y, n.W, n.H)
 
-			start := (n.Box().Y+27)*frame.Width() + n.Box().X + 232 + b.W + 8
+			start := (n.Y+27)*frame.Width() + n.X + 232 + b.W + 8
 			for y := range b.H {
 				offset := start + y*frame.Width()
 				require.True(t, slices.EqualFunc(b.PX[y*b.W:][:b.W], frame.Pixels()[offset:][:b.W],

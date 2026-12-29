@@ -23,7 +23,7 @@ func TestPickerEnumSegment(t *testing.T) {
 		root.Add(e)
 		ctx.Layout()
 
-		rasm.Layout(e, rd, rasm.Tight(90, float32(rasm.Unit()))).At(rd, 10, 10)
+		e.X, e.Y, e.W, e.H = 10, 10, 90, rasm.Unit()
 
 		w, h := e.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 
@@ -40,17 +40,14 @@ func TestPickerEnumSegment(t *testing.T) {
 		s0, s1, s2 := pickerEnumSegment(
 			rd,
 			e,
-			e.Box(),
 			0,
 		), pickerEnumSegment(
 			rd,
 			e,
-			e.Box(),
 			1,
 		), pickerEnumSegment(
 			rd,
 			e,
-			e.Box(),
 			2,
 		)
 		require.Equal(t, 10, s0.Min.X)
@@ -79,7 +76,7 @@ func TestPickerEnumSegment(t *testing.T) {
 		ev.Label = "Mode"
 		ev.Items = []string{"A", "B"}
 
-		vw, vh := rasm.Layout(ev, rd, rasm.Loose(0)).Preferred()
+		vw, vh := rasm.Natural(ev, rd)
 		require.GreaterOrEqual(t, vw, float32(int(rd.TextWidth("Mode", false))))
 		require.InDelta(t, 2*rasm.Unit()+rasm.Unit(), vh, 0)
 	})
@@ -94,8 +91,7 @@ func TestPickerEnumSegment(t *testing.T) {
 
 		enum.Items = []string{"Low", "Mid", "High"}
 		enum.Value = 1
-
-		rasm.Layout(enum, rd, rasm.Tight(150, 20)).At(rd, 5, 6)
+		enum.X, enum.Y, enum.W, enum.H = 5, 6, 150, 20
 		root.Add(enum)
 
 		nodes, _ := a11y.Tree(ctx, "")
@@ -103,7 +99,7 @@ func TestPickerEnumSegment(t *testing.T) {
 		coretest.A11yByRole(t, nodes, a11y.RoleRadioGroup)
 
 		for i, name := range enum.Items {
-			s := pickerEnumSegment(rd, enum, enum.Box(), i)
+			s := pickerEnumSegment(rd, enum, i)
 			item := coretest.A11yByName(t, nodes, name)
 			require.Equal(t, uint16(a11y.RoleRadio), item.Role)
 			require.InDelta(t, float32(s.Min.X), item.X, 0)
@@ -132,11 +128,11 @@ func TestEnum_Press(t *testing.T) {
 
 	en.Value = 2
 
-	w, h := rasm.Layout(en, rd, rasm.Loose(0)).Preferred()
+	w, h := rasm.Natural(en, rd)
 	require.InDelta(t, 3*rasm.Unit(), h, 0)
 
 	// a vertical press picks by y
-	rasm.Layout(en, rd, rasm.Tight(w, h)).At(rd, 0, 0)
+	rasm.Arrange(en, 0, 0, w, h, rd)
 	require.Equal(t, 1, en.Press(&input.Event{Y: rasm.Unit() + 2}))
 	require.InDelta(t, 1.0, en.Value, 0)
 }

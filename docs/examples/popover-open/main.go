@@ -34,7 +34,7 @@ func main() {
 	)
 	window.RenderRaster(520, 260, true)
 
-	x, y := pop.Box().X+pop.Box().W/2, pop.Box().Y+pop.Box().H/2
+	x, y := pop.X+pop.W/2, pop.Y+pop.H/2
 	window.Ctx.Press(x, y, 0)
 	window.Ctx.Release(x, y, 0)
 	// #endregion popover-open

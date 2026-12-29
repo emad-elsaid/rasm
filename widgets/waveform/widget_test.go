@@ -51,7 +51,7 @@ func TestWaveform_Init(t *testing.T) {
 
 		s.Frame()
 
-		for _, y := range []int{5, w.Box().Y + 1} {
+		for _, y := range []int{5, w.Y + 1} {
 			s.Press(40, y, 0)
 
 			white := s.Frame().Pixels()[40]
@@ -61,7 +61,7 @@ func TestWaveform_Init(t *testing.T) {
 
 			pixels := s.Frame().Pixels()
 			require.Equal(t, white, pixels[330])
-			require.Equal(t, uint32(0xffc863), pixels[(w.Box().Y+1)*401+330])
+			require.Equal(t, uint32(0xffc863), pixels[(w.Y+1)*401+330])
 		}
 	})
 	t.Run("asymmetric peaks survive downsampling and source reuse", func(t *testing.T) {
@@ -78,9 +78,7 @@ func TestWaveform_Init(t *testing.T) {
 		r := gpu.NewRaster(100, 41)
 		rd.BeginFrame(r, 100, 41)
 		rd.ClipReset(100, 41)
-		rasm.Layout(w, rd, rasm.Tight(100, 41)).At(rd, 0, 0)
-
-		rd.Bounds = w.Box()
+		rasm.Arrange(w, 0, 0, 100, 41, rd)
 		w.Draw(rd)
 
 		at := func(x, y int) uint32 {
@@ -94,14 +92,11 @@ func TestWaveform_Init(t *testing.T) {
 		require.Equal(t, uint32(0xffffff), at(27, 40))
 		require.NotEqual(t, uint32(0xffffff), at(27, 19))
 		w.SetSamples([]float32{float32(math.NaN())})
-
-		rd.Bounds = w.Box()
 		w.Draw(rd)
 		require.NotEqual(t, uint32(0xffffff), at(13, 0))
 		require.Equal(t, uint32(0xffffff), at(13, 20))
 
 		w.Color = color.NRGBA{}
-		rd.Bounds = w.Box()
 		w.Draw(rd)
 		require.Equal(t, uint32(0x51d0ca), at(13, 20))
 	})

@@ -572,10 +572,8 @@ func TestWindow_Touch(t *testing.T) {
 	ctx := rasm.NewContext(root)
 
 	ctx.WinW, ctx.WinH = 300, 200
-
-	rasm.Layout(root, ctx.RD, rasm.Tight(300, 200)).At(ctx.RD, 0, 0)
-
-	rasm.Layout(n, ctx.RD, rasm.Tight(300, 200)).At(ctx.RD, 0, 0)
+	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
+	n.X, n.Y, n.W, n.H = 0, 0, 300, 200
 
 	w := &Window{ctx: ctx}
 	require.Equal(t, 0, w.Touch(1, input.TouchDown, 20, 20, time.Second, 0))

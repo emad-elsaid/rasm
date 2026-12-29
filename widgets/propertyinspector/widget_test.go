@@ -52,7 +52,7 @@ func TestPropertyInspector_Init(t *testing.T) {
 			s.Frame()
 
 			n := &w.rows[0].editor
-			x, y := n.Box().X+n.Box().W/2, n.Box().Y+n.Box().H/2
+			x, y := n.X+n.W/2, n.Y+n.H/2
 
 			switch action {
 			case "cancel scrub":
@@ -150,8 +150,8 @@ func TestPropertyInspector_Release(t *testing.T) {
 			a, b := &w.rows[0], &w.rows[1]
 			require.Equal(t, "Mixed", a.editor.Label.String)
 
-			x, y := b.editor.Box().X+10, b.editor.Box().Y+b.editor.Box().H/2
-			s.Press(a.name.Box().X+5, a.name.Box().Y+a.name.Box().H/2, 0)
+			x, y := b.editor.X+10, b.editor.Y+b.editor.H/2
+			s.Press(a.name.X+5, a.name.Y+a.name.H/2, 0)
 			s.Motion(x, y, 0)
 			s.Frame()
 			require.Empty(t, changes)
@@ -170,15 +170,15 @@ func TestPropertyInspector_Release(t *testing.T) {
 			require.Equal(t, fields[0].Values, fields[1].Values)
 			require.False(t, b.editor.Enabled())
 			require.False(t, w.Link(1, 0))
-			s.Click(a.editor.Box().X+a.editor.Box().W-2, a.editor.Box().Y+a.editor.Box().H/2, 0)
+			s.Click(a.editor.X+a.editor.W-2, a.editor.Y+a.editor.H/2, 0)
 
 			require.False(t, fields[0].Mixed())
 			require.Greater(t, fields[0].Values[0], 1.0)
 			require.Equal(t, fields[0].Values, fields[1].Values)
 			require.Empty(t, b.editor.Label.String)
-			s.Click(b.key.Box().X+b.key.Box().W/2, b.key.Box().Y+b.key.Box().H/2, 0)
+			s.Click(b.key.X+b.key.W/2, b.key.Y+b.key.H/2, 0)
 			require.True(t, fields[1].Keyed)
-			s.Click(b.name.Box().X+5, y, 0)
+			s.Click(b.name.X+5, y, 0)
 
 			require.Equal(t, -1, w.Source(1))
 			require.True(t, b.editor.Enabled())

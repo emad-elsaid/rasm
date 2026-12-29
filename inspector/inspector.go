@@ -1142,7 +1142,7 @@ func (i *Inspector) selectionText() string {
 	}
 
 	if n := i.current(); n != nil {
-		return fmt.Sprintf("%s    %d × %d", caption(n), n.Box().W, n.Box().H)
+		return fmt.Sprintf("%s    %d × %d", caption(n), n.W, n.H)
 	}
 
 	return "No selection"
@@ -1180,10 +1180,7 @@ func (i *Inspector) updateProperties() {
 	i.setPath(n)
 	setLabel(i.info, fmt.Sprintf("%T", n.Widget()))
 	setLabel(i.description, tooltip.Of(n))
-	setLabel(
-		i.geometry,
-		fmt.Sprintf("Position    %d, %d px     Size    %d × %d px", n.Box().X, n.Box().Y, n.Box().W, n.Box().H),
-	)
+	setLabel(i.geometry, fmt.Sprintf("Position    %d, %d px     Size    %d × %d px", n.X, n.Y, n.W, n.H))
 
 	nw, nh := n.CachedSize()
 	setLabel(i.natural, fmt.Sprintf("Natural    %g × %g px     Children    %d", nw, nh, n.ChildCount()))
@@ -1333,8 +1330,8 @@ func (i *Inspector) eventRows() {
 	e.rows.NoUndo = true
 	e.rows.NoRename = true
 	rasm.On(e.rows, rasm.Handlers{Release: func(_ rasm.Widget, _, button, x, y int) {
-		index := e.rows.RowAt(e.rows.Box().Y + y)
-		if button != 1 || !e.rows.Contains(e.rows.Box().X+x, e.rows.Box().Y+y) {
+		index := e.rows.RowAt(e.rows.Y + y)
+		if button != 1 || !e.rows.Contains(e.rows.X+x, e.rows.Y+y) {
 			return
 		}
 
@@ -1815,7 +1812,7 @@ func (i *Inspector) drawOverlay(rd *rasm.Renderer) {
 	tint(rd, b, [4]float32{0.15, 0.55, 1, 0.32})
 
 	if s := guttersOf(n); s != nil && s.Padding > 0 {
-		content := rasm.Pixels(n.Box().X+s.Padding, n.Box().Y+s.Padding, n.Box().W-2*s.Padding, n.Box().H-2*s.Padding)
+		content := rasm.Pixels(n.X+s.Padding, n.Y+s.Padding, n.W-2*s.Padding, n.H-2*s.Padding)
 		inside := content.Intersect(b)
 
 		if !inside.Empty() {
@@ -1828,7 +1825,7 @@ func (i *Inspector) drawOverlay(rd *rasm.Renderer) {
 }
 
 func (i *Inspector) drawTag(rd *rasm.Renderer, n *rasm.Base, b image.Rectangle) {
-	s := fmt.Sprintf("%s   %d × %d", name(n), n.Box().W, n.Box().H)
+	s := fmt.Sprintf("%s   %d × %d", name(n), n.W, n.H)
 	h := rd.Unit() + 6
 	w := int(i.tag.Width(rd, s)) + 20
 	x := max(0, min(b.Min.X, i.ctx.WinW-w))
@@ -1841,7 +1838,7 @@ func (i *Inspector) drawTag(rd *rasm.Renderer, n *rasm.Base, b image.Rectangle) 
 	tag := rasm.Pixels(x, y, w, h)
 	tint(rd, tag, [4]float32{0.06, 0.1, 0.16, 0.98})
 	i.tag.SetText(s)
-	rasm.Layout(i.tag, rd, rasm.Tight(float32(w-2*rd.Pad()), float32(h))).At(rd, float32(x+rd.Pad()), float32(y))
+	rasm.Arrange(i.tag, float32(x+rd.Pad()), float32(y), float32(w-2*rd.Pad()), float32(h), rd)
 	i.tag.Draw(rd)
 }
 

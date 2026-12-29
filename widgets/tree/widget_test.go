@@ -27,13 +27,13 @@ func TestTreeIndent(t *testing.T) {
 	require.Equal(t, rasm.Unit(), tr.RowHeight())
 	require.Equal(t, scalar.IRound(0.7*float32(rasm.Unit())), treeIndent(tr))
 
-	_, h := rasm.Layout(tr, rd, rasm.Loose(0)).Preferred()
+	_, h := rasm.Natural(tr, rd)
 	require.InDelta(t, 8*tr.RowHeight()+2*tr.RowPad(), h, 0)
 
 	tr.SetRowHeight(24)
 	require.Equal(t, 24, tr.RowHeight())
 
-	_, h = rasm.Layout(tr, rd, rasm.Loose(0)).Preferred()
+	_, h = rasm.Natural(tr, rd)
 	require.InDelta(t, 8*24+2*tr.RowPad(), h, 0)
 
 	tr.SetIndent(22)
@@ -129,7 +129,7 @@ func TestTreeFlatten(t *testing.T) {
 	// clicking the disclosure of the mesh row collapses it
 	ind := treeIndent(tr)
 	y := tr.RowY(2) + tr.RowHeight()/2
-	x := tr.Box().X + tr.RowPad() + ind + ind/2 // the mesh row sits at depth 1
+	x := tr.X + tr.RowPad() + ind + ind/2 // the mesh row sits at depth 1
 	tr.Press(&input.Event{X: x, Y: y})
 	require.False(t, mesh.IsExpanded())
 	require.Equal(t, 3, tr.RowCount())
@@ -138,7 +138,7 @@ func TestTreeFlatten(t *testing.T) {
 	// Click to select, Right to expand, Left to collapse and Left again to select the parent.
 	require.Equal(t, -1, model{tr}.Selected())
 
-	lx := tr.Box().X + tr.RowPad() + 2*ind
+	lx := tr.X + tr.RowPad() + 2*ind
 	tr.Press(&input.Event{X: lx, Y: y})
 	require.Equal(t, 2, model{tr}.Selected())
 	require.Equal(t, 1, ctx.Key("", "Right", 0))
@@ -276,7 +276,7 @@ func TestTree_ContextItems(t *testing.T) {
 	}
 
 	ind := treeIndent(tr)
-	openX, openY := tr.Box().X+tr.RowPad()+ind/2, tr.RowY(0)+tr.RowHeight()/2
+	openX, openY := tr.X+tr.RowPad()+ind/2, tr.RowY(0)+tr.RowHeight()/2
 	tr.Press(&input.Event{X: openX, Y: openY})
 	require.False(t, root.IsExpanded())
 	require.Len(t, toggles, 1)
@@ -441,11 +441,11 @@ func TestNode_Toggle(t *testing.T) {
 
 		// the row label starts past the indent; a values column follows
 		rect := tr.RowBounds(0)
-		require.Equal(t, tr.Box().X+tr.RowPad(), rect.Min.X)
+		require.Equal(t, tr.X+tr.RowPad(), rect.Min.X)
 		require.Equal(t, tr.RowY(0), rect.Min.Y)
 		require.Equal(t, tr.RowHeight(), rect.Dy())
 		require.Equal(t, rasm.Unit(), tr.HeaderHeight())
-		require.Equal(t, tr.RowY(0), tr.Box().Y+tr.Top())
+		require.Equal(t, tr.RowY(0), tr.Y+tr.Top())
 
 		// the toggle column appears at the right edge and a click flips it
 		require.False(t, root.Toggle(0))
@@ -699,7 +699,7 @@ func TestTree_Guides(t *testing.T) {
 		rasm.DrawTree(tr, rd)
 
 		ind := treeIndent(tr)
-		bandX := tr.Box().X + tr.RowPad()
+		bandX := tr.X + tr.RowPad()
 		parentY := tr.RowY(0)
 		childY := tr.RowY(1)
 		tri := brightPixels(r, bandX, ind, parentY, parentY+tr.RowHeight())
@@ -741,7 +741,7 @@ func TestTree_Guides(t *testing.T) {
 		// the collapsed row still draws its right-pointing triangle
 		ind := treeIndent(tr)
 		y := tr.RowY(0)
-		bright := brightPixels(r, tr.Box().X+tr.RowPad(), ind, y, y+tr.RowHeight())
+		bright := brightPixels(r, tr.X+tr.RowPad(), ind, y, y+tr.RowHeight())
 		require.Greater(t, bright, 3)
 	})
 }
@@ -1282,8 +1282,8 @@ func TestTree_ClearSelection(t *testing.T) {
 
 	tree := rasm.Init(&Tree{})
 
-	rd := rasm.RendererOf(tree)
-	rasm.Layout(tree, rd, rasm.Tight(150, float32(4*tree.RowPad()+4*tree.RowHeight()))).At(rd, 20, 140)
+	tree.X, tree.Y, tree.W = 20, 140, 150
+	tree.H = 4*tree.RowPad() + 4*tree.RowHeight()
 
 	r := &Node{Label: "Scene"}
 	cam := &Node{Label: "Camera"}
@@ -1316,8 +1316,7 @@ func TestTree_A11yItem(t *testing.T) {
 	parent := &Node{Label: "parent", Children: []*Node{{Label: "child"}}}
 	tr := rasm.Init(&Tree{Roots: []*Node{parent}})
 
-	rd := rasm.RendererOf(tr)
-	rasm.Layout(tr, rd, rasm.Tight(150, 100)).At(rd, 0, 0)
+	tr.W, tr.H = 150, 100
 	root.Add(tr)
 
 	nodes, _ := a11y.Tree(ctx, "")
@@ -1344,8 +1343,7 @@ func TestTree_A11yDo(t *testing.T) {
 			},
 		})
 
-		rd := rasm.RendererOf(tr)
-		rasm.Layout(tr, rd, rasm.Tight(150, float32(tr.Top()+tr.RowPad()+tr.RowHeight()))).At(rd, 0, 0)
+		tr.W, tr.H = 150, tr.Top()+tr.RowPad()+tr.RowHeight()
 		root.Add(tr)
 
 		nodes, _ := a11y.Tree(ctx, "")
@@ -1365,8 +1363,7 @@ func TestTree_A11yDo(t *testing.T) {
 		beta := &Node{Label: "Beta", Children: []*Node{{Label: "b"}}}
 		tr := rasm.Init(&Tree{Roots: []*Node{alpha, beta}})
 
-		layoutRD := rasm.RendererOf(tr)
-		rasm.Layout(tr, layoutRD, rasm.Tight(150, float32(tr.Top()+tr.RowPad()+4*tr.RowHeight()))).At(layoutRD, 0, 0)
+		tr.W, tr.H = 150, tr.Top()+tr.RowPad()+4*tr.RowHeight()
 		root.Add(tr)
 
 		nodes, _ := a11y.Tree(ctx, "")
@@ -1396,8 +1393,7 @@ func TestTree_A11yDo(t *testing.T) {
 		},
 	})
 
-	rd := rasm.RendererOf(tr)
-	rasm.Layout(tr, rd, rasm.Tight(150, float32(tr.Top()+tr.RowPad()+2*tr.RowHeight()))).At(rd, 0, 0)
+	tr.W, tr.H = 150, tr.Top()+tr.RowPad()+2*tr.RowHeight()
 	root.Add(tr)
 	tr.SetScroll(1)
 

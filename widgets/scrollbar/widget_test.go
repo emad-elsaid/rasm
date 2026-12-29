@@ -13,12 +13,12 @@ import (
 func TestScrollbar_SetVertical(t *testing.T) {
 	rd := rasm.NewRenderer()
 	sb := rasm.Init(&Scrollbar{})
-	width, height := rasm.Layout(sb, rd, rasm.Loose(0)).Preferred()
+	width, height := rasm.Natural(sb, rd)
 	require.Greater(t, height, width)
 
 	sb.SetVertical(false)
 
-	w, h := rasm.Layout(sb, rd, rasm.Loose(0)).Preferred()
+	w, h := rasm.Natural(sb, rd)
 	require.InDelta(t, height, w, 0)
 	require.InDelta(t, width, h, 0)
 }
@@ -37,16 +37,13 @@ func TestScrollbar_Drag(t *testing.T) {
 			}
 		}
 
-		rd := rasm.RendererOf(sb)
-		rasm.Layout(sb, rd, rasm.Tight(12, 102)).At(rd, 0, 0)
+		sb.W, sb.H = 12, 102
 
 		press := input.Event{X: 6, Y: 51}
 		drag := input.Event{Dy: 10}
 
 		if horizontal {
-			rd := rasm.RendererOf(sb)
-			rasm.Layout(sb, rd, rasm.Tight(float32(sb.Box().H), float32(sb.Box().W))).At(rd, 0, 0)
-
+			sb.W, sb.H = sb.H, sb.W
 			press.X, press.Y = press.Y, press.X
 			drag.Dx, drag.Dy = drag.Dy, drag.Dx
 		}
@@ -61,9 +58,7 @@ func TestScrollbar_Wheel(t *testing.T) {
 	sb := rasm.Init(&Scrollbar{})
 	require.NotNil(t, sb)
 
-	rd := rasm.RendererOf(sb)
-	rasm.Layout(sb, rd, rasm.Tight(12, 200)).At(rd, 0, 0)
-
+	sb.X, sb.Y, sb.W, sb.H = 0, 0, 12, 200
 	sb.Value, sb.Factor = 0.25, 0.5
 
 	track, thumb, length := sb.rects()
@@ -97,9 +92,7 @@ func TestScrollbar_Wheel(t *testing.T) {
 func TestScrollbar_MoveTo(t *testing.T) {
 	sb := rasm.Init(&Scrollbar{})
 
-	rd := rasm.RendererOf(sb)
-	rasm.Layout(sb, rd, rasm.Tight(12, 100)).At(rd, 0, 0)
-
+	sb.X, sb.Y, sb.W, sb.H = 0, 0, 12, 100
 	sb.Value, sb.Factor = 0.8, 1.0
 
 	var got float64

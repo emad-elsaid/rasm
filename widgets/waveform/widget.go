@@ -24,15 +24,11 @@ type Waveform struct {
 	Color   color.NRGBA
 	OnSeek  func(float64)
 
-	source *envelope
-	cursor float64
-	lastX  int
-}
-
-type envelope struct {
 	channel      []float32
-	width, first int
+	cursor       float64
 	peaks        [][2]float32
+	width, first int
+	lastX        int
 }
 
 // Init binds the waveform at its final address.
@@ -61,15 +57,16 @@ func (w *Waveform) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 
 // SetSamples copies the channel, clipping to [-1,1] and replacing NaN with silence.
 func (w *Waveform) SetSamples(samples []float32) {
-	w.source = &envelope{channel: make([]float32, len(samples))}
+	w.channel = make([]float32, len(samples))
 	for i, v := range samples {
 		if math.IsNaN(float64(v)) {
 			v = 0
 		}
 
-		w.source.channel[i] = scalar.Clamp(v, -1, 1)
+		w.channel[i] = scalar.Clamp(v, -1, 1)
 	}
 
+	w.width = 0
 	w.Invalidate()
 }
 
@@ -92,7 +89,7 @@ func (w *Waveform) Press(e *input.Event) int {
 // Drag maps the full clip width to [0,1], reaching 1 at or beyond the right edge.
 func (w *Waveform) Drag(e *input.Event) int {
 	w.lastX = e.X
-	w.SetCursor(float64(float32(e.X)-w.Box().LayoutRect.Xmin) / float64(max(1, w.Box().LayoutRect.W())))
+	w.SetCursor(float64(float32(e.X)-w.LayoutRect.Xmin) / float64(max(1, w.LayoutRect.W())))
 
 	if w.OnSeek != nil {
 		w.OnSeek(w.cursor)
@@ -112,63 +109,60 @@ func (w *Waveform) Release(e *input.Event) int {
 
 // Draw plots visible peaks, a zero line and the playhead.
 func (w *Waveform) Draw(rd *rasm.Renderer) {
-	if rd.Bounds.W <= 0 || rd.Bounds.H <= 0 {
+	if w.W <= 0 || w.H <= 0 {
 		return
 	}
 
-	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H)
+	rd.ClipPush(w.X, w.Y, w.W, w.H)
 
 	defer rd.ClipPop()
 
-	x, y, width, height := float32(rd.Bounds.X), float32(rd.Bounds.Y), float32(rd.Bounds.W), float32(rd.Bounds.H)
+	x, y, width, height := float32(w.X), float32(w.Y), float32(w.W), float32(w.H)
 	rd.Fill(x, y, width, height, color.NRGBA{16, 26, 37, 255})
-	rd.Fill(x, y+float32(rd.Bounds.H/2), width, 1, color.NRGBA{61, 82, 96, 255})
+	rd.Fill(x, y+float32(w.H/2), width, 1, color.NRGBA{61, 82, 96, 255})
 
-	if rd.Bounds.H >= 32 {
+	if w.H >= 32 {
 		for _, i := range []int{1, 3} {
-			rd.Fill(x, y+float32(rd.Bounds.H*i/4), width, 1, color.NRGBA{31, 47, 60, 255})
+			rd.Fill(x, y+float32(w.H*i/4), width, 1, color.NRGBA{31, 47, 60, 255})
 		}
 	}
 
-	if len(w.source.channel) > 0 {
+	if len(w.channel) > 0 {
 		w.trace(rd)
 	}
 
 	if !math.IsNaN(w.cursor) {
-		pos := rd.Bounds.LayoutRect.Xmin + float32(w.cursor*float64(rd.Bounds.LayoutRect.W()))
-		at := float32(min(rd.Bounds.X+rd.Bounds.W-1, scalar.IRound(pos)))
+		pos := w.LayoutRect.Xmin + float32(w.cursor*float64(w.LayoutRect.W()))
+		at := float32(min(w.X+w.W-1, scalar.IRound(pos)))
 		rd.Fill(x, y, at-x, height, color.NRGBA{104, 195, 250, 25})
 		rd.Fill(at, y, 1, height, color.NRGBA{255, 200, 99, 255})
 	}
 }
 
 func (w *Waveform) trace(rd *rasm.Renderer) {
-	b := rd.Bounds
-	first, last := max(0, rd.Clip.Min.X-b.X-1), min(b.W, rd.Clip.Max.X-b.X)
-
+	first, last := max(0, rd.Clip.Min.X-w.X-1), min(w.W, rd.Clip.Max.X-w.X)
 	if first >= last {
 		return
 	}
 
-	e := w.source
-	if e.width != b.W || e.first != first || len(e.peaks) != last-first {
-		e.sample(b.W, first, last)
+	if w.width != w.W || w.first != first || len(w.peaks) != last-first {
+		w.envelope(first, last)
 	}
 
 	row := func(v float32) float32 {
-		return float32(b.Y + int((1-v)*float32(b.H-1)/2+0.5))
+		return float32(w.Y + int((1-v)*float32(w.H-1)/2+0.5))
 	}
 
 	tint := colors.RGBA(cmp.Or(w.Color, colors.ARGB(0xff51d0ca)))
 
 	var prev float32
 
-	for i, p := range e.peaks {
-		x := float32(b.X + first + i)
+	for i, p := range w.peaks {
+		x := float32(w.X + first + i)
 		top, bottom := row(p[1]), row(p[0])
 		rd.FillF(x, top, 1, bottom-top+1, tint)
 
-		if i > 0 && len(e.channel) <= b.W && prev != top {
+		if i > 0 && len(w.channel) <= w.W && prev != top {
 			rd.R.Line(x-0.5, prev+0.5, x+0.5, top+0.5, 1, tint)
 		}
 
@@ -176,35 +170,33 @@ func (w *Waveform) trace(rd *rasm.Renderer) {
 	}
 }
 
-func (e *envelope) sample(width, first, last int) {
-	channel := e.channel
-
-	e.first, e.width = first, width
-	e.peaks = slices.Grow(e.peaks[:0], last-first)[:last-first]
+func (w *Waveform) envelope(first, last int) {
+	w.first, w.width = first, w.W
+	w.peaks = slices.Grow(w.peaks[:0], last-first)[:last-first]
 
 	index := func(x int) int {
-		return int(int64(x) * int64(len(channel)) / int64(width))
+		return int(int64(x) * int64(len(w.channel)) / int64(w.W))
 	}
 
-	for i := range e.peaks {
-		if len(channel) < width {
-			at := float64(first+i) * float64(len(channel)-1) / float64(width-1)
+	for i := range w.peaks {
+		if len(w.channel) < w.W {
+			at := float64(first+i) * float64(len(w.channel)-1) / float64(w.W-1)
 			j := int(at)
-			a, b := channel[j], channel[min(j+1, len(channel)-1)]
+			a, b := w.channel[j], w.channel[min(j+1, len(w.channel)-1)]
 			v := a + (b-a)*float32(at-float64(j))
 
-			e.peaks[i] = [2]float32{v, v}
+			w.peaks[i] = [2]float32{v, v}
 
 			continue
 		}
 
 		start, end := index(first+i), index(first+i+1)
 
-		lo, hi := channel[start], channel[start]
-		for _, v := range channel[start+1 : end] {
+		lo, hi := w.channel[start], w.channel[start]
+		for _, v := range w.channel[start+1 : end] {
 			lo, hi = min(lo, v), max(hi, v)
 		}
 
-		e.peaks[i] = [2]float32{lo, hi}
+		w.peaks[i] = [2]float32{lo, hi}
 	}
 }

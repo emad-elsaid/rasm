@@ -201,6 +201,8 @@ func (w *CurveMapping) Child(i int) rasm.Widget {
 
 // Layout returns the preferred size of the controls.
 func (w *CurveMapping) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	w.syncHeight()
+
 	return w.layout.Layout(rd, limits)
 }
 
@@ -212,13 +214,6 @@ func (w *CurveMapping) Detached(child *rasm.Base) {
 // Metadata identifies the curvemapping composite.
 func (*CurveMapping) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "curvemapping"}
-}
-
-// SetHeight changes the graph height in layout units.
-func (w *CurveMapping) SetHeight(units float32) {
-	w.HeightUnits = units
-	w.syncHeight()
-	w.Relayout()
 }
 
 // InvalidateContent applies the graph height and channel names on redraw.
