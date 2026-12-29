@@ -34,7 +34,7 @@ func BenchmarkContext_Layout(b *testing.B) {
 		}
 	})
 
-	for _, name := range []string{"column", "flex", "grid", "scroll", "list"} {
+	for _, name := range []string{"column", "flex", "table", "grid", "scroll", "list"} {
 		b.Run(name, func(b *testing.B) {
 			ctx := rasm.NewContext(resizeTree(name))
 			defer ctx.Free()
@@ -77,6 +77,15 @@ func resizeTree(name string) rasm.Widget {
 	switch name {
 	case "column":
 		return rasm.Init(&column.Column{Content: children})
+	case "table":
+		for i, first := range children {
+			children[i] = &flex.Flex{
+				Spacing: flex.NoGap, Content: []rasm.Widget{first, row(i + 1), row(i + 2)},
+				Items: []flex.Item{{Basis: 65}, {Basis: 72}, flex.Portion(1)},
+			}
+		}
+
+		return rasm.Init(&column.Column{Spacing: flex.NoGap, DefaultItem: flex.Item{Basis: 48}, Content: children})
 	case "grid":
 		return rasm.Init(&grid.Grid{Columns: 3, Content: children})
 	case "flex":
