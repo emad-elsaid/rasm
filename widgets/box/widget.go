@@ -27,8 +27,8 @@ func (w *Box) Init() {
 	}
 }
 
-// WidgetInfo returns the box widget's class metadata.
-func (*Box) WidgetInfo() rasm.Metadata {
+// Metadata returns the box widget's class metadata.
+func (*Box) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "box"}
 }
 

@@ -58,8 +58,8 @@ func (*Decorator) ContextItems() []rasm.MenuItem {
 	return nil
 }
 
-// WidgetInfo groups the keyframe button with other draggable toggles.
-func (*Decorator) WidgetInfo() rasm.Metadata {
+// Metadata groups the keyframe button with other draggable toggles.
+func (*Decorator) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "decorator",
 		A11yRole: a11y.RoleButton,

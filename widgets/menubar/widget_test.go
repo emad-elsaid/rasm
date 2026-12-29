@@ -20,7 +20,7 @@ import (
 
 type popupFixture struct{ rasm.Base }
 
-func (*popupFixture) WidgetInfo() rasm.Metadata {
+func (*popupFixture) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "test-popup", Flags: rasm.ClsPopup}
 }
 

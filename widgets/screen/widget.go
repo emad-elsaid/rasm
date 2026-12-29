@@ -736,8 +736,8 @@ func (screen *Screen) SaveLayout() string {
 	return screen.serializeLayout()
 }
 
-// WidgetInfo identifies an interactive screen with a 0.1-second animation.
-func (*Screen) WidgetInfo() rasm.Metadata {
+// Metadata identifies an interactive screen with a 0.1-second animation.
+func (*Screen) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "screen", Flags: rasm.ClsInteractive, AnimTime: 100 * time.Millisecond}
 }
 

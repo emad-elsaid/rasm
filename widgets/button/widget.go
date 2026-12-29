@@ -150,8 +150,8 @@ func (b *Button) Draw(rd *rasm.Renderer) {
 	b.Present(r, w.Text, rasm.AlignCenter)
 }
 
-// WidgetInfo identifies a clickable button without a value.
-func (*Button) WidgetInfo() rasm.Metadata {
+// Metadata identifies a clickable button without a value.
+func (*Button) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "button", A11yRole: a11y.RoleButton, Flags: rasm.ClsInteractive}
 }
 

@@ -477,8 +477,8 @@ func (w *Gridview) Activate() {
 	rasm.Emit(w, rasm.EvActivate, nil, w.Value, 0)
 }
 
-// WidgetInfo exposes the selectable tiles as a list box.
-func (w *Gridview) WidgetInfo() rasm.Metadata {
+// Metadata exposes the selectable tiles as a list box.
+func (w *Gridview) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "gridview", Flags: rasm.ClsInteractive | rasm.ClsValue, A11yRole: a11y.RoleListBox}
 }
 

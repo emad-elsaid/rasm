@@ -530,7 +530,7 @@ func (w *wrapProbe) Layout(_ *rasm.Renderer, limits rasm.Constraints) (width, he
 	return max(available, float32(w.fullW)), float32(h)
 }
 
-func (w *wrapProbe) WidgetInfo() rasm.Metadata {
+func (w *wrapProbe) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "scroll-wrap-probe"}
 }
 

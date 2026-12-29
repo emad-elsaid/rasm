@@ -146,8 +146,8 @@ func (n *Panel) SetPinned(on bool) {
 	n.Invalidate()
 }
 
-// WidgetInfo identifies a panel with interactive header controls.
-func (*Panel) WidgetInfo() rasm.Metadata {
+// Metadata identifies a panel with interactive header controls.
+func (*Panel) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "panel",
 		A11yRole: a11y.RoleGroup,

@@ -25,8 +25,8 @@ func (n *Histogram) Init() {
 	rasm.InitBase(n)
 }
 
-// WidgetInfo exposes the plot as a noninteractive image.
-func (*Histogram) WidgetInfo() rasm.Metadata {
+// Metadata exposes the plot as a noninteractive image.
+func (*Histogram) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "histogram", A11yRole: a11y.RoleImage}
 }
 

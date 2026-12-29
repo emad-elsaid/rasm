@@ -266,8 +266,8 @@ func (w *Hotkey) Draw(rd *rasm.Renderer) {
 	w.caption.Plain(r, v, colors.Text, rasm.AlignCenter, rd.Pad())
 }
 
-// WidgetInfo identifies a key capture field with IME disabled.
-func (*Hotkey) WidgetInfo() rasm.Metadata {
+// Metadata identifies a key capture field with IME disabled.
+func (*Hotkey) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "hotkey",
 		A11yRole: a11y.RoleTextInput,

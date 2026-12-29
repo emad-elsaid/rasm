@@ -20,8 +20,8 @@ func (w *Eyedropper) Init() {
 	rasm.InitBase(w)
 }
 
-// WidgetInfo requests a crosshair while sampling.
-func (*Eyedropper) WidgetInfo() rasm.Metadata {
+// Metadata requests a crosshair while sampling.
+func (*Eyedropper) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "eyedropper", Cursor: input.CursorCrosshair}
 }
 

@@ -70,8 +70,8 @@ func (n *Sidebar) SetCurrent(i int) {
 	n.Invalidate()
 }
 
-// WidgetInfo exposes a pane with a current category index.
-func (*Sidebar) WidgetInfo() rasm.Metadata {
+// Metadata exposes a pane with a current category index.
+func (*Sidebar) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "sidebar", A11yRole: a11y.RolePane, Flags: rasm.ClsInteractive}
 }
 

@@ -775,8 +775,8 @@ func (area *Area) Accept(child *rasm.Base) bool {
 	return area.canAssign(child, area.regionType(child))
 }
 
-// WidgetInfo exposes the area as an interactive pane.
-func (*Area) WidgetInfo() rasm.Metadata {
+// Metadata exposes the area as an interactive pane.
+func (*Area) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "area", A11yRole: a11y.RolePane, Flags: rasm.ClsInteractive}
 }
 

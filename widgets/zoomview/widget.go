@@ -104,8 +104,8 @@ func (v *ZoomView) Child(i int) rasm.Widget {
 	return v.scene.Child(i)
 }
 
-// WidgetInfo enables middle-button navigation over interactive descendants.
-func (*ZoomView) WidgetInfo() rasm.Metadata {
+// Metadata enables middle-button navigation over interactive descendants.
+func (*ZoomView) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "zoomview",
 		A11yRole: a11y.RoleGroup,

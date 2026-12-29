@@ -242,8 +242,8 @@ func (w *Tooltip) Init() {
 	}
 }
 
-// WidgetInfo identifies the passive hint.
-func (*Tooltip) WidgetInfo() rasm.Metadata {
+// Metadata identifies the passive hint.
+func (*Tooltip) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "tooltip", A11yRole: a11y.RoleTooltip}
 }
 

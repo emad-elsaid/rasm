@@ -161,8 +161,8 @@ func (n *Sidetabs) SetGroups(groups []string) {
 	n.Relayout()
 }
 
-// WidgetInfo exposes the sidebar as a tab list with a current page index.
-func (*Sidetabs) WidgetInfo() rasm.Metadata {
+// Metadata exposes the sidebar as a tab list with a current page index.
+func (*Sidetabs) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "sidetabs",
 		A11yRole: a11y.RoleTabList,

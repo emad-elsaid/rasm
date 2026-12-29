@@ -97,8 +97,8 @@ func (b *Checkbox) Draw(rd *rasm.Renderer) {
 	b.Label.PresentPadded(r, w.Text, rasm.AlignLeft, 0)
 }
 
-// WidgetInfo places the checkbox in the shared toggle drag group.
-func (*Checkbox) WidgetInfo() rasm.Metadata {
+// Metadata places the checkbox in the shared toggle drag group.
+func (*Checkbox) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "checkbox",
 		A11yRole: a11y.RoleCheckbox,

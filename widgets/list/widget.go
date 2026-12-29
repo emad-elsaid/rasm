@@ -139,8 +139,8 @@ func (w *List) ToText() (string, bool) {
 	return w.ItemText(int(w.Value)), true
 }
 
-// WidgetInfo exposes the rows as an interactive list box.
-func (w *List) WidgetInfo() rasm.Metadata {
+// Metadata exposes the rows as an interactive list box.
+func (w *List) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "list", Flags: rasm.ClsInteractive | rasm.ClsValue, A11yRole: a11y.RoleListBox}
 }
 

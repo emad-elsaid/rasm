@@ -40,8 +40,8 @@ func (l *Lamp) Init() {
 	rasm.InitBase(l)
 }
 
-// WidgetInfo marks the lamp as interactive.
-func (*Lamp) WidgetInfo() rasm.Metadata {
+// Metadata marks the lamp as interactive.
+func (*Lamp) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:  "lamp",
 		Flags: rasm.ClsInteractive,

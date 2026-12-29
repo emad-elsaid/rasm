@@ -51,8 +51,8 @@ func (w *Vectorscope) Child(i int) rasm.Widget {
 	return nil
 }
 
-// WidgetInfo exposes the plot as a read-only image.
-func (*Vectorscope) WidgetInfo() rasm.Metadata {
+// Metadata exposes the plot as a read-only image.
+func (*Vectorscope) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "vectorscope", A11yRole: a11y.RoleImage}
 }
 

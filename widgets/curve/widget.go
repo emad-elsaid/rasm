@@ -57,8 +57,8 @@ func (n *Curve) Init() {
 	}
 }
 
-// WidgetInfo marks the curve as an interactive group with drag support.
-func (*Curve) WidgetInfo() rasm.Metadata {
+// Metadata marks the curve as an interactive group with drag support.
+func (*Curve) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "curve", A11yRole: a11y.RoleGroup, Flags: rasm.ClsInteractive | rasm.ClsDrags}
 }
 

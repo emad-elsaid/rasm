@@ -51,7 +51,7 @@ import (
 
 type contextMenuTestWidget struct{ rasm.Base }
 
-func (*contextMenuTestWidget) WidgetInfo() rasm.Metadata {
+func (*contextMenuTestWidget) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "menu-test", Flags: rasm.ClsInteractive}
 }
 

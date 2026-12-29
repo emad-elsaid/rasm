@@ -211,8 +211,8 @@ func (w *CurveMapping) Detached(child *rasm.Base) {
 	w.layout.Detached(child)
 }
 
-// WidgetInfo identifies the curvemapping composite.
-func (*CurveMapping) WidgetInfo() rasm.Metadata {
+// Metadata identifies the curvemapping composite.
+func (*CurveMapping) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "curvemapping"}
 }
 

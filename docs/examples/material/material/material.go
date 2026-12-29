@@ -44,8 +44,8 @@ func (m *Material) SetFactor(f func(float64, float64) float64) {
 	m.update()
 }
 
-// WidgetInfo identifies the material preview.
-func (*Material) WidgetInfo() rasm.Metadata {
+// Metadata identifies the material preview.
+func (*Material) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "material"}
 }
 

@@ -30,8 +30,8 @@ func (w *Search) Init() {
 	w.InitFor(w)
 }
 
-// WidgetInfo identifies a searchable text input with drag selection.
-func (*Search) WidgetInfo() rasm.Metadata {
+// Metadata identifies a searchable text input with drag selection.
+func (*Search) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "search",
 		A11yRole: a11y.RoleSearchInput,

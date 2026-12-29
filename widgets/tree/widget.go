@@ -1102,8 +1102,8 @@ func (w *Tree) SetRowIcon(draw RowIconFn) {
 	w.Invalidate()
 }
 
-// WidgetInfo exposes hierarchical rows as a selectable tree.
-func (w *Tree) WidgetInfo() rasm.Metadata {
+// Metadata exposes hierarchical rows as a selectable tree.
+func (w *Tree) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "tree", Flags: rasm.ClsInteractive | rasm.ClsValue, A11yRole: a11y.RoleTree}
 }
 

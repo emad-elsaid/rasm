@@ -160,8 +160,8 @@ func (w *VectorField) Placed(rd *rasm.Renderer) {
 	}
 }
 
-// WidgetInfo identifies the vectorfield composite.
-func (*VectorField) WidgetInfo() rasm.Metadata {
+// Metadata identifies the vectorfield composite.
+func (*VectorField) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "vectorfield"}
 }
 

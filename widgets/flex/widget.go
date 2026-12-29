@@ -295,8 +295,8 @@ func (f *Flex) Destroy() {
 	f.lines = nil
 }
 
-// WidgetInfo identifies the container.
-func (*Flex) WidgetInfo() rasm.Metadata {
+// Metadata identifies the container.
+func (*Flex) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "flex"}
 }
 

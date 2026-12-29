@@ -44,8 +44,8 @@ func (w *Waveform) Init() {
 	w.Samples = nil
 }
 
-// WidgetInfo enables captured scrubbing across the full clip.
-func (*Waveform) WidgetInfo() rasm.Metadata {
+// Metadata enables captured scrubbing across the full clip.
+func (*Waveform) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "waveform", A11yRole: a11y.RoleSlider, Flags: rasm.ClsInteractive | rasm.ClsDrags}
 }
 

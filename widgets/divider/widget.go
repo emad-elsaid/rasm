@@ -25,8 +25,8 @@ func (d *Divider) Init() {
 	rasm.InitBase(d)
 }
 
-// WidgetInfo reserves touch drags only over the handle.
-func (*Divider) WidgetInfo() rasm.Metadata {
+// Metadata reserves touch drags only over the handle.
+func (*Divider) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:       "divider",
 		Flags:      rasm.ClsInteractive | rasm.ClsDrags,

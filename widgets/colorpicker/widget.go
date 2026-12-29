@@ -98,8 +98,8 @@ func (p *ColorPicker) Child(i int) rasm.Widget {
 	return p.optional.Child(i - 6)
 }
 
-// WidgetInfo marks the picker as an interactive popup dialog.
-func (*ColorPicker) WidgetInfo() rasm.Metadata {
+// Metadata marks the picker as an interactive popup dialog.
+func (*ColorPicker) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "colorpicker",
 		A11yRole: a11y.RoleDialog,

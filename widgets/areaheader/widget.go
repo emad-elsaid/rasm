@@ -36,8 +36,8 @@ func (n *Areaheader) Detached(child *rasm.Base) {
 	n.layout.Detached(child)
 }
 
-// WidgetInfo exposes the header as a toolbar.
-func (*Areaheader) WidgetInfo() rasm.Metadata {
+// Metadata exposes the header as a toolbar.
+func (*Areaheader) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "areaheader", A11yRole: a11y.RoleToolbar}
 }
 

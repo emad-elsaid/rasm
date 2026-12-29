@@ -46,8 +46,8 @@ func (n *Badge) SetBackgroundColor(c *colors.Color) {
 	n.Invalidate()
 }
 
-// WidgetInfo exposes the status role to accessibility clients.
-func (*Badge) WidgetInfo() rasm.Metadata {
+// Metadata exposes the status role to accessibility clients.
+func (*Badge) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "badge", A11yRole: a11y.RoleStatus}
 }
 

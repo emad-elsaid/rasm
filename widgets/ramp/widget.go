@@ -55,8 +55,8 @@ func (n *Ramp) Init() {
 	}
 }
 
-// WidgetInfo enables selection and dragging of color stops.
-func (*Ramp) WidgetInfo() rasm.Metadata {
+// Metadata enables selection and dragging of color stops.
+func (*Ramp) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "ramp", A11yRole: a11y.RoleGroup, Flags: rasm.ClsInteractive | rasm.ClsDrags}
 }
 

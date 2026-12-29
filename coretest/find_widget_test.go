@@ -17,7 +17,7 @@ type findWidget struct {
 	name string
 }
 
-func (w *findWidget) WidgetInfo() rasm.Metadata {
+func (w *findWidget) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: w.name}
 }
 

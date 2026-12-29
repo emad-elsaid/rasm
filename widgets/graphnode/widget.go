@@ -192,8 +192,8 @@ func (n *GraphNode) Placed(rd *rasm.Renderer) {
 	rd.ViewScale = prev
 }
 
-// WidgetInfo exposes the node as an accessibility group.
-func (*GraphNode) WidgetInfo() rasm.Metadata {
+// Metadata exposes the node as an accessibility group.
+func (*GraphNode) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "graphnode", A11yRole: a11y.RoleGroup, Flags: rasm.ClsCollapsible}
 }
 

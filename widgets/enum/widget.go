@@ -57,8 +57,8 @@ func (n *Enum) SetVertical(on bool) {
 	n.Invalidate()
 }
 
-// WidgetInfo exposes the choices as a radio group.
-func (*Enum) WidgetInfo() rasm.Metadata {
+// Metadata exposes the choices as a radio group.
+func (*Enum) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "enum",
 		A11yRole: a11y.RoleRadioGroup,

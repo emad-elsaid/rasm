@@ -70,8 +70,8 @@ func (w *SelectionMenu) Child(i int) rasm.Widget {
 	return nil
 }
 
-// WidgetInfo identifies the touch toolbar.
-func (*SelectionMenu) WidgetInfo() rasm.Metadata {
+// Metadata identifies the touch toolbar.
+func (*SelectionMenu) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "selectionmenu"}
 }
 

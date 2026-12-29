@@ -82,8 +82,8 @@ func (w *Richtext) Init() {
 	w.SetRuns(w.Runs)
 }
 
-// WidgetInfo identifies an interactive label with pointer selection.
-func (*Richtext) WidgetInfo() rasm.Metadata {
+// Metadata identifies an interactive label with pointer selection.
+func (*Richtext) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name: "richtext", A11yRole: a11y.RoleLabel,
 		Flags: rasm.ClsInteractive | rasm.ClsDrags, Cursor: input.CursorText,

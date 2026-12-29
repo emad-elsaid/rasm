@@ -192,8 +192,8 @@ func (w *Frame) SetBackgroundColor(c colors.Color) {
 	w.Invalidate()
 }
 
-// WidgetInfo returns the frame widget's class metadata.
-func (*Frame) WidgetInfo() rasm.Metadata {
+// Metadata returns the frame widget's class metadata.
+func (*Frame) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "frame"}
 }
 

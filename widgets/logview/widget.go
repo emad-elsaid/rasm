@@ -71,8 +71,8 @@ func (w *LogView) Child(i int) rasm.Widget {
 	return nil
 }
 
-// WidgetInfo exposes a scrollable log to accessibility clients.
-func (*LogView) WidgetInfo() rasm.Metadata {
+// Metadata exposes a scrollable log to accessibility clients.
+func (*LogView) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "logview", A11yRole: a11y.RoleLog, Flags: rasm.ClsInteractive}
 }
 

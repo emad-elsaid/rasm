@@ -203,8 +203,8 @@ func captionWidth(rd *rasm.Renderer, s string, icon icons.Icon, bold bool) float
 	return w
 }
 
-// WidgetInfo identifies static text as an accessible label.
-func (*Text) WidgetInfo() rasm.Metadata {
+// Metadata identifies static text as an accessible label.
+func (*Text) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "text", A11yRole: a11y.RoleLabel}
 }
 

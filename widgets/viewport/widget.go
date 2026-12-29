@@ -38,8 +38,8 @@ func (v *Viewport) Init() {
 	rasm.InitBase(v)
 }
 
-// WidgetInfo requests captured pointer motion and precise wheel deltas.
-func (v *Viewport) WidgetInfo() rasm.Metadata {
+// Metadata requests captured pointer motion and precise wheel deltas.
+func (v *Viewport) Metadata() rasm.Metadata {
 	flags := rasm.ClsInteractive | rasm.ClsButtons
 	if v.OnMove != nil {
 		flags |= rasm.ClsDrags
@@ -59,7 +59,7 @@ func (v *Viewport) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 
 // InvalidateContent refreshes touch drag handling and marks the scene stale.
 func (v *Viewport) InvalidateContent() {
-	v.Meta.Flags = v.Meta.Flags&^rasm.ClsDrags | v.WidgetInfo().Flags&rasm.ClsDrags
+	v.Meta.Flags = v.Meta.Flags&^rasm.ClsDrags | v.Metadata().Flags&rasm.ClsDrags
 	v.dirty = true
 }
 

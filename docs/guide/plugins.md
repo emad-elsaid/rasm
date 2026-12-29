@@ -14,7 +14,7 @@ implement the methods that handle layout, drawing, and input.
 | Lamp behavior | Effect |
 |---|---|
 | `On` | Starts `false`. Set it to `true` before mounting to start lit. |
-| `WidgetInfo` | Names the widget `lamp` and marks it interactive. |
+| `Metadata` | Names the widget `lamp` and marks it interactive. |
 | `Layout` | Chooses a size within the parent's pixel limits and sets child positions. |
 | `Draw` | Paints the bulb in the space assigned by its parent. |
 | `Press` | Toggles this instance and calls `Invalidate` to schedule a redraw. |

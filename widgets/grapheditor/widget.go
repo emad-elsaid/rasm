@@ -85,8 +85,8 @@ func (w *GraphEditor) Child(i int) rasm.Widget {
 	return nil
 }
 
-// WidgetInfo enables pointer capture for edits and panning.
-func (*GraphEditor) WidgetInfo() rasm.Metadata {
+// Metadata enables pointer capture for edits and panning.
+func (*GraphEditor) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "grapheditor", A11yRole: a11y.RoleGroup, Flags: rasm.ClsInteractive | rasm.ClsDrags}
 }
 

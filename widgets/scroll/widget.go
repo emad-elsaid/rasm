@@ -61,8 +61,8 @@ func (n *Scroll) Init() {
 	}
 }
 
-// WidgetInfo returns the scroll widget's class metadata.
-func (*Scroll) WidgetInfo() rasm.Metadata {
+// Metadata returns the scroll widget's class metadata.
+func (*Scroll) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "scroll", Flags: rasm.ClsInteractive}
 }
 

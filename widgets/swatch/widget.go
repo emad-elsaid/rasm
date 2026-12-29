@@ -103,8 +103,8 @@ func (w *Swatch) SquarePicker() bool {
 	return w.Square
 }
 
-// WidgetInfo exposes the well as a draggable color value.
-func (*Swatch) WidgetInfo() rasm.Metadata {
+// Metadata exposes the well as a draggable color value.
+func (*Swatch) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "swatch",
 		A11yRole: a11y.RoleColorWell,

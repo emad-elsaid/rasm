@@ -766,7 +766,7 @@ func (closeDevice testBackend) Close() {
 	closeDevice()
 }
 
-func (*touchbot) WidgetInfo() rasm.Metadata {
+func (*touchbot) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "touchbot", Flags: rasm.ClsInteractive}
 }
 

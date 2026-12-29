@@ -170,8 +170,8 @@ func (editor *NodeEditor) Gesture(e *input.Event, k int, a float32) int {
 	return editorGesture(editor, e, k, a)
 }
 
-// WidgetInfo identifies an interactive group handling buttons and drags.
-func (*NodeEditor) WidgetInfo() rasm.Metadata {
+// Metadata identifies an interactive group handling buttons and drags.
+func (*NodeEditor) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "nodeeditor",
 		A11yRole: a11y.RoleGroup,

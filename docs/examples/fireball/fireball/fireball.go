@@ -60,8 +60,8 @@ func (f *Fireball) Child(i int) rasm.Widget {
 	return nil
 }
 
-// WidgetInfo identifies the flame preview.
-func (*Fireball) WidgetInfo() rasm.Metadata {
+// Metadata identifies the flame preview.
+func (*Fireball) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "fireball"}
 }
 

@@ -180,7 +180,7 @@ func TestHandleKey(t *testing.T) {
 	require.Equal(t, 1, w.Edit.Caret)
 }
 
-func TestTextField_WidgetInfo(t *testing.T) {
+func TestTextField_Metadata(t *testing.T) {
 	field := rasm.Init(&TextField{})
 	require.Equal(t, rasm.ClsInteractive|rasm.ClsValue|rasm.ClsDrags, field.Meta.Flags)
 	require.Equal(t, input.CursorText, field.Meta.Cursor)

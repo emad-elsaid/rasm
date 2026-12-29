@@ -76,8 +76,8 @@ func (g *Gizmo) Init() {
 	}})
 }
 
-// WidgetInfo requests captured pointer motion outside the handles.
-func (*Gizmo) WidgetInfo() rasm.Metadata {
+// Metadata requests captured pointer motion outside the handles.
+func (*Gizmo) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "gizmo",
 		A11yRole: a11y.RoleGroup,

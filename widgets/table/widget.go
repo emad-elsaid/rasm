@@ -83,8 +83,8 @@ func (w *Table[T]) Init() {
 	w.SetData(w.Data)
 }
 
-// WidgetInfo identifies an interactive table to accessibility clients.
-func (*Table[T]) WidgetInfo() rasm.Metadata {
+// Metadata identifies an interactive table to accessibility clients.
+func (*Table[T]) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "table", Flags: rasm.ClsInteractive, A11yRole: a11y.RoleTable}
 }
 

@@ -67,8 +67,8 @@ func (w *SelectionHandles) Child(i int) rasm.Widget {
 	return nil
 }
 
-// WidgetInfo identifies the selection overlay.
-func (*SelectionHandles) WidgetInfo() rasm.Metadata {
+// Metadata identifies the selection overlay.
+func (*SelectionHandles) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "selectionhandles"}
 }
 

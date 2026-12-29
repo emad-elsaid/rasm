@@ -88,8 +88,8 @@ func (w *Split) Child(i int) rasm.Widget {
 	return w.dynamic.Child(i - 1)
 }
 
-// WidgetInfo identifies the layout container.
-func (*Split) WidgetInfo() rasm.Metadata {
+// Metadata identifies the layout container.
+func (*Split) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "split"}
 }
 

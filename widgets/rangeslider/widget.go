@@ -79,8 +79,8 @@ func (w *RangeSlider) Child(i int) rasm.Widget {
 	return nil
 }
 
-// WidgetInfo makes the range a focusable slider.
-func (*RangeSlider) WidgetInfo() rasm.Metadata {
+// Metadata makes the range a focusable slider.
+func (*RangeSlider) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "rangeslider",
 		A11yRole: a11y.RoleSlider,
