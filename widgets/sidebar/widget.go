@@ -128,8 +128,8 @@ func (n *Sidebar) TabsVisible() bool {
 }
 
 // Layout includes active panels and the category strip.
-func (n *Sidebar) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	return flex.Measure(rd, n.panelLayout(rd), n.panels(false)...)
+func (n *Sidebar) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+	return flex.Measure(rd, c.MaxWidth, n.panelLayout(rd), n.panels(false)...)
 }
 
 // Placed fits the caption and panels to the sidebar.
@@ -330,10 +330,10 @@ func (n *Sidebar) panels(place bool) []*rasm.Base {
 	return children
 }
 
-func (n *Sidebar) panelLayout(rd *rasm.Renderer) flex.Rules {
+func (n *Sidebar) panelLayout(rd *rasm.Renderer) flex.Layouter {
 	mx, my := rd.LayoutPad(), 0.1*rd.LayoutUnit()
 
-	return flex.Rules{
+	return flex.Layouter{
 		Direction: flex.Column,
 		GapUnits:  0.1,
 		Insets:    flex.Insets{Left: mx, Right: mx + sidebarTabsW(rd, n), Top: my, Bottom: my},

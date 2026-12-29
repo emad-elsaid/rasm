@@ -23,7 +23,7 @@ type Toast struct {
 	Message     text.Text
 	Duration    time.Duration
 	OnDismiss   func()
-	layout      flex.Rules
+	layout      flex.Layouter
 	closeButton button.Button
 	started     time.Time
 }

@@ -72,6 +72,48 @@ func TestFrame_DrawTree(t *testing.T) {
 }
 
 func TestFrame_Layout(t *testing.T) {
+	t.Run("loose grid uses its chosen width for wrapping", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		label := &text.Text{String: "one two three four five six", Wrap: true}
+		f := rasm.Init(&Frame{Content: []rasm.Widget{label}})
+		label.SetGeometry(rasm.Geom{Reqw: 40})
+		f.SetChildLayout(label, Item{Manager: GeomGrid, Sticky: rasm.AnchorW | rasm.AnchorE})
+		f.SetGridWeight(1, 0, 1, 0)
+
+		width, height := rasm.Layout(f, rd, rasm.Constraints{MaxWidth: 480, MaxHeight: rasm.Unbounded})
+		_, want := rasm.NaturalAtWidth(label, rd, 40)
+
+		require.InDelta(t, 40, width, 0.001)
+		require.InDelta(t, want, height, 0.001)
+	})
+
+	for name, item := range map[string]Item{
+		"pack": {Manager: GeomPack, Fill: 1},
+		"grid": {Manager: GeomGrid, Sticky: rasm.AnchorW | rasm.AnchorE},
+	} {
+		t.Run("wrap at allocated width "+name, func(t *testing.T) {
+			rd := rasm.NewRenderer()
+			label := &text.Text{String: "one two three four five six seven eight", Wrap: true}
+			f := rasm.Init(&Frame{Content: []rasm.Widget{label}})
+
+			item.Padx = [2]int{3, 5}
+			f.SetChildLayout(label, item)
+
+			if item.Manager == GeomGrid {
+				label.SetGeometry(rasm.Geom{Reqw: 40})
+				f.SetGridWeight(1, 0, 1, 0)
+			}
+
+			rasm.Arrange(f, 0, 0, 480, 200, rd)
+
+			_, height := rasm.NaturalAtWidth(f, rd, 68)
+			_, want := rasm.NaturalAtWidth(label, rd, 60)
+			rasm.Arrange(f, 0, 0, 68, 200, rd)
+			require.Equal(t, rasm.R(3, 0, 60, want), label.LayoutRect)
+			require.InDelta(t, want, height, 0.001)
+		})
+	}
+
 	t.Run("an unmanaged child loses its former parent's offset", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		child := geomNode(t, 12, 14)

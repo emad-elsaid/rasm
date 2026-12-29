@@ -19,7 +19,7 @@ type SelectionMenu struct {
 	rasm.Base
 
 	Editor  rasm.Widget
-	layout  flex.Rules
+	layout  flex.Layouter
 	buttons [4]button.Button
 }
 
@@ -52,7 +52,7 @@ func (w *SelectionMenu) Init() {
 		}
 	}
 
-	w.layout = flex.Rules{Spacing: flex.NoGap, Resolve: actionSize}
+	w.layout = flex.Layouter{Spacing: flex.NoGap, Resolve: actionSize}
 	w.layout.Bind(w, nil)
 }
 

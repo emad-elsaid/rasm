@@ -21,7 +21,7 @@ type PathField struct {
 	Directory bool
 	OnBrowse  func() string
 	browse    button.Button
-	layout    flex.Rules
+	layout    flex.Layouter
 	suspended [2]bool
 }
 
@@ -35,7 +35,7 @@ func (w *PathField) Init() {
 	w.browse.Tooltip = tooltip.Text("Open the file browser")
 	w.browse.OnClick = w.Browse
 
-	w.layout = flex.Rules{Align: true, Items: []flex.Item{flex.Portion(1)}}
+	w.layout = flex.Layouter{Align: true, Items: []flex.Item{flex.Portion(1)}}
 	w.layout.Bind(w, nil)
 
 	if w.Disabled {

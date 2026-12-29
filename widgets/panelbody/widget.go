@@ -14,7 +14,7 @@ type PanelBody struct {
 	rasm.Container
 
 	Content []rasm.Widget
-	layout  flex.Rules
+	layout  flex.Layouter
 }
 
 // Init binds the panelbody at its final address.
@@ -23,7 +23,7 @@ func (w *PanelBody) Init() {
 		return
 	}
 
-	w.layout = flex.Rules{Direction: flex.Column, Spacing: flex.NoGap, Resolve: contentMargins}
+	w.layout = flex.Layouter{Direction: flex.Column, Spacing: flex.NoGap, Resolve: contentMargins}
 	w.layout.Bind(w, w.Content, w.Component())
 
 	w.Content = nil

@@ -21,6 +21,15 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestReorderable_Layout(t *testing.T) {
+	rd := rasm.NewRenderer()
+	label := &text.Text{String: "one two three four five six seven eight", Wrap: true}
+	n := rasm.Init(&Reorderable{Content: []rasm.Widget{label}})
+	_, height := rasm.NaturalAtWidth(n, rd, 60+rd.LayoutUnit())
+	_, want := rasm.NaturalAtWidth(label, rd, 60)
+	require.InDelta(t, want, height, 0.001)
+}
+
 func TestReorderable_Init(t *testing.T) {
 	t.Run("Layout", func(t *testing.T) {
 		row := rasm.Init(&badge.Badge{String: "A", Tooltip: tooltip.Text("Row A")})

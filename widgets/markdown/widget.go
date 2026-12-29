@@ -89,11 +89,20 @@ func (w *Markdown) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, he
 		available = float32(ctx.WinW)
 	}
 
-	if available == rasm.Unbounded {
+	if !rd.Probing() && limits.MinWidth != limits.MaxWidth {
+		natural, _ := rasm.NaturalAtWidth(w, rd, available)
+
+		available, _ = limits.Clamp(natural, 0)
+	} else if available == rasm.Unbounded {
 		available, _ = w.layoutRows(rd, 0)
 	}
 
-	return w.layoutRows(rd, available)
+	width, height = w.layoutRows(rd, available)
+	if !rd.Probing() {
+		width = available
+	}
+
+	return width, height
 }
 
 // Draw shades table headers and separates rows.

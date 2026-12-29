@@ -257,11 +257,11 @@ func tabsReveal(rd *rasm.Renderer, n *Tabs, i int) {
 }
 
 // Layout reserves space for the largest page to avoid resizing on selection.
-func (n *Tabs) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+func (n *Tabs) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	var pw, ph float32
 
 	for _, c := range n.activePages { // the largest page: switching keeps the size
-		w, h := rasm.Natural(c, rd)
+		w, h := rasm.NaturalAtWidth(c, rd, limits.MaxWidth)
 
 		pw = max(pw, w)
 		ph = max(ph, h)

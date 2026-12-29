@@ -15,36 +15,30 @@ import (
 // Flex owns layout rules for its direct children, independent of tree order.
 type Flex struct {
 	rasm.Base
-	Rules
+	Layouter
 
 	Content []rasm.Widget
 	growing map[*rasm.Base]bool
 }
 
-// Rules control how Flex sizes and positions a widget's direct children.
-type Rules struct {
-	flow
-
-	Items    []Item
-	placed   bool
-	lastMain float32
-}
-
-// flow is shared by containers and explicit groups of existing children.
-type flow struct {
+// Layouter sizes and positions a widget's children or an explicit group using Flex.
+type Layouter struct {
 	Gutters
 
-	mask                              int
+	Items                             []Item
+	DefaultItem                       Item
 	Resolve                           ResolveItem
 	Direction                         Direction
 	Wrap                              Wrapping
 	Justify, AlignItems, AlignContent Alignment
 	Insets                            Insets
-	items                             []Item
-	index                             map[*rasm.Base]int
-	revision                          uint64
-	DefaultItem                       Item
 
+	boundItems   []Item
+	index        map[*rasm.Base]int
+	revision     uint64
+	mask         int
+	placed       bool
+	lastMain     float32
 	boxItem      Item
 	boxDirection Direction
 	boxAlign     Alignment
@@ -122,7 +116,7 @@ type ResolveItem func(rd *rasm.Renderer, prev, child, next *rasm.Base, item Item
 
 // Item describes a direct child. Zero grow and shrink keep its preferred size.
 type Item struct {
-	Widget                                   rasm.Widget // Declare a child alongside its rules in Rules.Items.
+	Widget                                   rasm.Widget // Declare a child alongside its rules in Layouter.Items.
 	Grow, Shrink                             float32
 	Basis                                    float32 // Zero uses the natural size; ZeroBasis starts at zero pixels.
 	MinWidth, MaxWidth, MinHeight, MaxHeight float32 // Zero maximum means unlimited.
@@ -183,7 +177,7 @@ func (f *Flex) InitFor(owner rasm.Widget, parts ...rasm.Component) {
 }
 
 // Bind attaches a layout to its owner and associates rules with the initial children.
-func (f *Rules) Bind(owner rasm.Widget, children []rasm.Widget, parts ...rasm.Component) {
+func (f *Layouter) Bind(owner rasm.Widget, children []rasm.Widget, parts ...rasm.Component) {
 	paired := len(f.Items) > 0 && f.Items[0].Widget != nil
 	for _, item := range f.Items {
 		if (item.Widget != nil) != paired || paired && len(children) > 0 {
@@ -191,7 +185,7 @@ func (f *Rules) Bind(owner rasm.Widget, children []rasm.Widget, parts ...rasm.Co
 		}
 	}
 
-	f.items = make([]Item, 0, len(f.Items))
+	f.boundItems = make([]Item, 0, len(f.Items))
 
 	f.Gutters.Bind(owner, children, parts...)
 
@@ -208,25 +202,17 @@ func (f *Rules) Bind(owner rasm.Widget, children []rasm.Widget, parts ...rasm.Co
 	f.Items = nil
 }
 
-// Measure returns the intrinsic size of an explicit group without changing ownership.
-func Measure(rd *rasm.Renderer, o Rules, children ...*rasm.Base) (width, height float32) {
-	f := o.flow
-
-	f.mask = rasm.CnrAll
-	f.collect(rd, children, o.Items, nil)
-
-	return f.measure(f.axes(rd, rasm.Rect{}), false)
+// Measure sizes a group with an unbound Layouter at the proposed width, or its intrinsic width for zero.
+func Measure(rd *rasm.Renderer, available float32, f Layouter, children ...*rasm.Base) (width, height float32) {
+	return f.preferredSize(rd, available, children)
 }
 
-// Arrange places the supplied group inside bounds without reparenting it.
-// The caller selects the children and owns visibility and reflow.
-func Arrange(rd *rasm.Renderer, bounds rasm.Rect, o Rules, children ...*rasm.Base) {
-	f := o.flow
-
+// Arrange uses an unbound Layouter to place children; the caller owns visibility and reflow.
+func Arrange(rd *rasm.Renderer, bounds rasm.Rect, f Layouter, children ...*rasm.Base) {
 	f.mask = rasm.CnrAll
 
 	a := f.axes(rd, bounds)
-	_, cross := f.sizeLines(rd, a, children, o.Items)
+	_, cross := f.sizeLines(rd, a, children)
 	f.placeLines(rd, a, cross)
 }
 
@@ -302,7 +288,7 @@ func (f *Flex) Destroy() {
 
 	f.growing = nil
 	f.Resolve = nil
-	f.items = nil
+	f.boundItems = nil
 	f.index = nil
 	f.boxes = nil
 	f.lines = nil
@@ -326,12 +312,103 @@ func (f *Flex) Placed(rd *rasm.Renderer) {
 }
 
 // Layout resolves flexible lines and positions children relative to this container.
-func (f *Rules) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+func (f *Layouter) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	return f.layoutLines(rd, c, !rd.Probing())
 }
 
-func (f *flow) sizeLines(rd *rasm.Renderer, a axes, kids []*rasm.Base, items []Item) (main, cross float32) {
-	f.collect(rd, kids, items, &a)
+func rowSize(rd *rasm.Renderer, boxes []box) (extra, height float32) {
+	for i := range boxes {
+		b := &boxes[i]
+		if b.collapsed {
+			continue
+		}
+
+		w, h := rasm.NaturalAtWidth(b.child, rd, b.size)
+		if b.portion {
+			extra += b.main.clamp(w) - b.main.clamp(0)
+		}
+
+		b.height = b.cross.clamp(h)
+		height = max(height, b.height+b.inset.total())
+	}
+
+	return extra, height
+}
+
+// SetItem stores a child's layout rules on its owner, even while a popup borrows it.
+func (f *Layouter) SetItem(w rasm.Widget, item Item) {
+	c := rasm.BaseOf(w)
+	if !f.owns(c) {
+		return
+	}
+
+	f.storeItem(c, item)
+}
+
+// Item returns a copy of the child's layout rules.
+func (f *Layouter) Item(w rasm.Widget) Item {
+	c := rasm.BaseOf(w)
+	if !f.owns(c) {
+		return Item{}
+	}
+
+	return f.rules(c)
+}
+
+// Detached releases layout state when a child leaves the container.
+func (f *Layouter) Detached(child *rasm.Base) {
+	if i := f.itemIndex(child); i >= 0 {
+		last := len(f.boundItems) - 1
+		f.swapItems(i, last)
+		delete(f.index, child)
+
+		f.boundItems[last] = Item{}
+		f.boundItems = f.boundItems[:last]
+		f.revision = 0
+	}
+
+	f.owner.Stale()
+}
+
+// Measure reports the preferred size at the proposed width, or the last placement for zero.
+func (f *Layouter) Measure(rd *rasm.Renderer, available float32) (width, height float32) {
+	defer f.reset()
+
+	return f.preferredSize(rd, available, nil)
+}
+
+// Arrange places children within the assigned rectangle.
+func (f *Layouter) Arrange(rd *rasm.Renderer) {
+	f.ArrangeIn(rd, f.owner.LayoutRect)
+}
+
+// ArrangeIn reserves space for decorations such as a reorder grip outside the content rectangle.
+func (f *Layouter) ArrangeIn(rd *rasm.Renderer, r rasm.Rect) {
+	defer f.reset()
+
+	a := f.axes(rd, r)
+
+	f.mask = f.owner.Corners
+
+	_, cross := f.sizeLines(rd, a, nil)
+	if f.Wrap != NoWrap && (!f.placed || f.lastMain != a.size) {
+		f.placed = true
+		f.lastMain = a.size
+
+		if f.vertical() || !f.owner.MeasuredForPlacement() {
+			f.owner.Reflow()
+		}
+	}
+
+	f.placeLines(rd, a, cross)
+
+	if w, ok := f.owner.Widget().(*Flex); ok && f.canTranslate(a) {
+		rasm.AllowScrollTranslation(w)
+	}
+}
+
+func (f *Layouter) sizeLines(rd *rasm.Renderer, a axes, kids []*rasm.Base) (main, cross float32) {
+	f.collect(rd, kids, &a)
 
 	main, cross = f.breakLines(a, true)
 	if !f.vertical() {
@@ -369,116 +446,38 @@ func (f *flow) sizeLines(rd *rasm.Renderer, a axes, kids []*rasm.Base, items []I
 	return main, cross
 }
 
-func rowSize(rd *rasm.Renderer, boxes []box) (extra, height float32) {
-	for i := range boxes {
-		b := &boxes[i]
-		if b.collapsed {
-			continue
-		}
+func (f *Layouter) preferredSize(rd *rasm.Renderer, width float32, kids []*rasm.Base) (w, h float32) {
+	if width > 0 && width < rasm.Unbounded {
+		a := f.axes(rd, rasm.R(0, 0, width, rasm.Unbounded))
+		main, cross := f.sizeLines(rd, a, kids)
 
-		w, h := rasm.NaturalAtWidth(b.child, rd, b.size)
-		if b.portion {
-			extra += b.main.clamp(w) - b.main.clamp(0)
-		}
-
-		b.height = b.cross.clamp(h)
-		height = max(height, b.height+b.inset.total())
+		return f.xy(main+a.main.total(), cross+a.cross.total())
 	}
 
-	return extra, height
-}
+	var bounds rasm.Rect
 
-// SetItem stores a child's layout rules on its owner, even while a popup borrows it.
-func (f *Rules) SetItem(w rasm.Widget, item Item) {
-	c := rasm.BaseOf(w)
-	if !f.owns(c) {
-		return
+	if f.owner != nil {
+		bounds = f.owner.LayoutRect
 	}
 
-	f.storeItem(c, item)
-}
+	a := f.axes(rd, bounds)
+	f.collect(rd, kids, nil)
 
-// Item returns a copy of the child's layout rules.
-func (f *Rules) Item(w rasm.Widget) Item {
-	c := rasm.BaseOf(w)
-	if !f.owns(c) {
-		return Item{}
-	}
-
-	return f.rules(c)
-}
-
-// Detached releases layout state when a child leaves the container.
-func (f *Rules) Detached(child *rasm.Base) {
-	if i := f.itemIndex(child); i >= 0 {
-		last := len(f.items) - 1
-		f.swapItems(i, last)
-		delete(f.index, child)
-
-		f.items[last] = Item{}
-		f.items = f.items[:last]
-		f.revision = 0
-	}
-
-	f.owner.Stale()
-}
-
-// Measure reports the preferred size, using the last assigned extent for line breaks.
-func (f *Rules) Measure(rd *rasm.Renderer) (width, height float32) {
-	defer f.reset()
-
-	a := f.axes(rd, f.owner.LayoutRect)
-	f.collect(rd, nil, nil, nil)
-
-	return f.measure(a, f.placed)
-}
-
-func (f *flow) measure(a axes, constrained bool) (width, height float32) {
-	main, cross := f.breakLines(a, constrained)
+	main, cross := f.breakLines(a, f.placed)
 
 	return f.xy(main+a.main.total(), cross+a.cross.total())
 }
 
-// Arrange places children within the assigned rectangle.
-func (f *Rules) Arrange(rd *rasm.Renderer) {
-	f.ArrangeIn(rd, f.owner.LayoutRect)
-}
-
-// ArrangeIn reserves space for decorations such as a reorder grip outside the content rectangle.
-func (f *Rules) ArrangeIn(rd *rasm.Renderer, r rasm.Rect) {
-	defer f.reset()
-
-	a := f.axes(rd, r)
-
-	f.mask = f.owner.Corners
-
-	_, cross := f.sizeLines(rd, a, nil, nil)
-	if f.Wrap != NoWrap && (!f.placed || f.lastMain != a.size) {
-		f.placed = true
-		f.lastMain = a.size
-
-		if f.vertical() || !f.owner.MeasuredForPlacement() {
-			f.owner.Reflow()
-		}
-	}
-
-	f.placeLines(rd, a, cross)
-
-	if w, ok := f.owner.Widget().(*Flex); ok && f.canTranslate(a) {
-		rasm.AllowScrollTranslation(w)
-	}
-}
-
-func (f *Rules) layoutLines(rd *rasm.Renderer, c rasm.Constraints, relative bool) (width, height float32) {
+func (f *Layouter) layoutLines(rd *rasm.Renderer, c rasm.Constraints, relative bool) (width, height float32) {
 	if !relative && (c.MaxWidth <= 0 || f.vertical() && f.Wrap != NoWrap) {
-		return f.Measure(rd)
+		return f.Measure(rd, 0)
 	}
 
 	defer f.reset()
 
 	w, h := c.MaxWidth, c.MaxHeight
 	if w == rasm.Unbounded {
-		w, _ = f.Measure(rd)
+		w, _ = f.Measure(rd, 0)
 		w = max(w, c.MinWidth)
 	}
 
@@ -487,7 +486,7 @@ func (f *Rules) layoutLines(rd *rasm.Renderer, c rasm.Constraints, relative bool
 	a.relative = relative
 	a.minSize = max(0, c.MinHeight-a.main.total())
 
-	main, cross := f.sizeLines(rd, a, nil, nil)
+	main, cross := f.sizeLines(rd, a, nil)
 
 	width, height = f.xy(main+a.main.total(), cross+a.cross.total())
 
@@ -516,23 +515,23 @@ func (f *Rules) layoutLines(rd *rasm.Renderer, c rasm.Constraints, relative bool
 	return w, h
 }
 
-func (f *Rules) owns(c *rasm.Base) bool {
+func (f *Layouter) owns(c *rasm.Base) bool {
 	return c != nil && f.owner != nil && (c.Parent() == f.owner || f.owner.ChildIndex(c) >= 0)
 }
 
-func (f *Rules) storeItem(c *rasm.Base, item Item) {
+func (f *Layouter) storeItem(c *rasm.Base, item Item) {
 	f.ruleRevision++
 
 	item.Widget = c
 
 	if i := f.itemIndex(c); i >= 0 {
-		f.items[i] = item
+		f.boundItems[i] = item
 	} else {
 		if f.index != nil {
-			f.index[c] = len(f.items)
+			f.index[c] = len(f.boundItems)
 		}
 
-		f.items = append(f.items, item)
+		f.boundItems = append(f.boundItems, item)
 		f.revision = 0
 	}
 
@@ -540,7 +539,7 @@ func (f *Rules) storeItem(c *rasm.Base, item Item) {
 }
 
 // Restrict vertical additions to exact pixel steps; centering may add a half pixel.
-func (f *Rules) canTranslate(a axes) bool {
+func (f *Layouter) canTranslate(a axes) bool {
 	if f.Resolve != nil || f.Wrap != NoWrap || a.reverse {
 		return false
 	}
@@ -588,12 +587,12 @@ func (f *Flex) flexAxis() (horizontal, reverse bool) {
 	return !f.vertical(), f.reversed()
 }
 
-func (f *flow) itemIndex(c *rasm.Base) int {
+func (f *Layouter) itemIndex(c *rasm.Base) int {
 	// Small rows can scan their rules without allocating an edit index.
-	if f.index == nil && len(f.items) > 8 {
-		f.index = make(map[*rasm.Base]int, len(f.items))
-		for i := range f.items {
-			f.index[rasm.BaseOf(f.items[i].Widget)] = i
+	if f.index == nil && len(f.boundItems) > 8 {
+		f.index = make(map[*rasm.Base]int, len(f.boundItems))
+		for i := range f.boundItems {
+			f.index[rasm.BaseOf(f.boundItems[i].Widget)] = i
 		}
 	}
 
@@ -605,8 +604,8 @@ func (f *flow) itemIndex(c *rasm.Base) int {
 		return -1
 	}
 
-	for i := range f.items {
-		if f.items[i].Widget == c {
+	for i := range f.boundItems {
+		if f.boundItems[i].Widget == c {
 			return i
 		}
 	}
@@ -614,20 +613,20 @@ func (f *flow) itemIndex(c *rasm.Base) int {
 	return -1
 }
 
-func (f *flow) swapItems(i, j int) {
+func (f *Layouter) swapItems(i, j int) {
 	f.ruleRevision++
 
-	f.items[i], f.items[j] = f.items[j], f.items[i]
+	f.boundItems[i], f.boundItems[j] = f.boundItems[j], f.boundItems[i]
 
 	if f.index != nil {
-		f.index[rasm.BaseOf(f.items[i].Widget)] = i
-		f.index[rasm.BaseOf(f.items[j].Widget)] = j
+		f.index[rasm.BaseOf(f.boundItems[i].Widget)] = i
+		f.index[rasm.BaseOf(f.boundItems[j].Widget)] = j
 	}
 }
 
-func (f *flow) rules(c *rasm.Base) Item {
+func (f *Layouter) rules(c *rasm.Base) Item {
 	if i := f.itemIndex(c); i >= 0 {
-		item := f.items[i]
+		item := f.boundItems[i]
 
 		item.Widget = nil
 
@@ -638,10 +637,10 @@ func (f *flow) rules(c *rasm.Base) Item {
 }
 
 // Keep only explicit rules, in logical child order including hidden and borrowed slots.
-func (f *flow) orderedItems() []Item {
+func (f *Layouter) orderedItems() []Item {
 	revision := f.ChildRevision()
-	if len(f.items) < 2 || revision != 0 && revision == f.revision {
-		return f.items
+	if len(f.boundItems) < 2 || revision != 0 && revision == f.revision {
+		return f.boundItems
 	}
 
 	f.revision = revision
@@ -650,7 +649,7 @@ func (f *flow) orderedItems() []Item {
 
 	for i := range f.owner.ChildCount() {
 		child := f.owner.ChildBase(i)
-		if f.items[next].Widget != child {
+		if f.boundItems[next].Widget != child {
 			j := f.itemIndex(child)
 			if j < 0 {
 				continue
@@ -660,15 +659,15 @@ func (f *flow) orderedItems() []Item {
 		}
 
 		next++
-		if next == len(f.items) {
+		if next == len(f.boundItems) {
 			break
 		}
 	}
 
-	return f.items
+	return f.boundItems
 }
 
-func (f *flow) reset() {
+func (f *Layouter) reset() {
 	for i := range f.boxes {
 		f.boxes[i].child = nil
 	}
@@ -677,15 +676,15 @@ func (f *flow) reset() {
 	f.lines = f.lines[:0]
 }
 
-func (f *flow) reversed() bool {
+func (f *Layouter) reversed() bool {
 	return f.Direction == RowReverse || f.Direction == ColumnReverse
 }
 
-func (f *flow) vertical() bool {
+func (f *Layouter) vertical() bool {
 	return f.Direction == Column || f.Direction == ColumnReverse
 }
 
-func (f *flow) xy(x, y float32) (main, cross float32) {
+func (f *Layouter) xy(x, y float32) (main, cross float32) {
 	if f.vertical() {
 		return y, x
 	}
@@ -697,7 +696,7 @@ func (e edges) total() float32 {
 	return e.before + e.after
 }
 
-func (f *flow) edges(p Insets) (main, cross edges) {
+func (f *Layouter) edges(p Insets) (main, cross edges) {
 	x, y := edges{p.Left, p.Right}, edges{p.Top, p.Bottom}
 	if f.vertical() {
 		return y, x
@@ -706,7 +705,7 @@ func (f *flow) edges(p Insets) (main, cross edges) {
 	return x, y
 }
 
-func (f *flow) axes(rd *rasm.Renderer, r rasm.Rect) axes {
+func (f *Layouter) axes(rd *rasm.Renderer, r rasm.Rect) axes {
 	p := f.Inset(rd)
 	main, cross := f.edges(f.Insets)
 
@@ -739,7 +738,7 @@ func (l limits) clamp(v float32) float32 {
 	return max(0, l.low, v)
 }
 
-func (f *flow) active(c *rasm.Base) bool {
+func (f *Layouter) active(c *rasm.Base) bool {
 	if f.owner == nil {
 		return c != nil && !c.Borrowed()
 	}
@@ -747,7 +746,7 @@ func (f *flow) active(c *rasm.Base) bool {
 	return c != nil && c.Parent() == f.owner && c.Visible()
 }
 
-func (f *flow) nextVisible(start, count int, child func(int) *rasm.Base) *rasm.Base {
+func (f *Layouter) nextVisible(start, count int, child func(int) *rasm.Base) *rasm.Base {
 	for i := start; i < count; i++ {
 		if c := child(i); f.active(c) {
 			return c
@@ -757,7 +756,7 @@ func (f *flow) nextVisible(start, count int, child func(int) *rasm.Base) *rasm.B
 	return nil
 }
 
-func (f *flow) reserveBoxes(count int) {
+func (f *Layouter) reserveBoxes(count int) {
 	if f.boxItem != f.DefaultItem || f.boxDirection != f.Direction || f.boxAlign != f.AlignItems {
 		f.boxes = nil
 		f.boxItem, f.boxDirection, f.boxAlign = f.DefaultItem, f.Direction, f.AlignItems
@@ -766,9 +765,10 @@ func (f *flow) reserveBoxes(count int) {
 	f.boxes = slices.Grow(f.boxes, count)
 }
 
-func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item, a *axes) {
+func (f *Layouter) collect(rd *rasm.Renderer, kids []*rasm.Base, a *axes) {
 	ordered := false
 
+	items := f.Items
 	count := len(kids)
 	child := func(i int) *rasm.Base { return kids[i] }
 
@@ -821,9 +821,19 @@ func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item, a *ax
 	}
 }
 
-func (f *flow) childSize(rd *rasm.Renderer, c *rasm.Base, item *Item, a *axes) (width, height float32, resolved bool) {
+func (f *Layouter) childSize(
+	rd *rasm.Renderer,
+	c *rasm.Base,
+	item *Item,
+	a *axes,
+) (width, height float32, resolved bool) {
 	if a == nil || f.vertical() && f.Wrap != NoWrap {
-		width, height = rasm.Natural(c, rd)
+		proposal := c.LayoutRect.W()
+		if !f.vertical() && item.Basis > 0 {
+			proposal = limits{item.MinWidth, item.MaxWidth}.clamp(item.Basis)
+		}
+
+		width, height = rasm.NaturalAtWidth(c, rd, proposal)
 
 		return width, height, false
 	}
@@ -875,7 +885,7 @@ func fixedHeight(item *Item) bool {
 	return !flexible && item.MinHeight == 0 && item.MaxHeight == 0
 }
 
-func (f *flow) prepareBox(b *box, rd *rasm.Renderer, c *rasm.Base, item *Item, rule int, a *axes) {
+func (f *Layouter) prepareBox(b *box, rd *rasm.Renderer, c *rasm.Base, item *Item, rule int, a *axes) {
 	if item.Collapsed {
 		*b = box{child: c, collapsed: true, order: item.Order}
 
@@ -938,7 +948,7 @@ func (l line) resolve(boxes []box, size float32) float32 {
 	return free
 }
 
-func (f *flow) breakLines(a axes, constrained bool) (mainSize, crossSize float32) {
+func (f *Layouter) breakLines(a axes, constrained bool) (mainSize, crossSize float32) {
 	var main, cross, extra float32
 
 	l := line{}
@@ -1100,7 +1110,7 @@ func distribute(mode Alignment, space float32, n int, reverse bool) (offset, gap
 	return 0, 0
 }
 
-func (f *flow) placeLines(rd *rasm.Renderer, a axes, cross float32) {
+func (f *Layouter) placeLines(rd *rasm.Renderer, a axes, cross float32) {
 	if len(f.lines) == 0 {
 		return
 	}
@@ -1136,7 +1146,7 @@ func (f *flow) placeLines(rd *rasm.Renderer, a axes, cross float32) {
 	}
 }
 
-func (f *flow) placeLine(rd *rasm.Renderer, a axes, l line, top, height float32) {
+func (f *Layouter) placeLine(rd *rasm.Renderer, a axes, l line, top, height float32) {
 	boxes := f.boxes[l.start:l.end]
 	free := l.free
 
@@ -1181,7 +1191,7 @@ func (f *flow) placeLine(rd *rasm.Renderer, a axes, l line, top, height float32)
 	}
 }
 
-func (f *flow) corners(i, count int) int {
+func (f *Layouter) corners(i, count int) int {
 	if f.vertical() {
 		return f.joinCorners(i, count, rasm.CnrTL|rasm.CnrTR, rasm.CnrBL|rasm.CnrBR)
 	}
@@ -1189,7 +1199,7 @@ func (f *flow) corners(i, count int) int {
 	return f.joinCorners(i, count, rasm.CnrTL|rasm.CnrBL, rasm.CnrTR|rasm.CnrBR)
 }
 
-func (f *flow) joinCorners(i, count, first, last int) int {
+func (f *Layouter) joinCorners(i, count, first, last int) int {
 	if !f.Align || count == 1 {
 		return f.mask
 	}
@@ -1206,7 +1216,7 @@ func (f *flow) joinCorners(i, count, first, last int) int {
 	return c & f.mask
 }
 
-func (f *flow) place(rd *rasm.Renderer, b *box, x, top, height float32, relative bool) {
+func (f *Layouter) place(rd *rasm.Renderer, b *box, x, top, height float32, relative bool) {
 	available := height - b.inset.total()
 	h := b.height
 

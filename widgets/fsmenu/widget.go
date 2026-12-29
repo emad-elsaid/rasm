@@ -18,7 +18,7 @@ import (
 type Fsmenu struct {
 	rasm.Base
 
-	layout   flex.Rules
+	layout   flex.Layouter
 	buttons  rasm.ChildList
 	browser  *filelist.Browser
 	places   *filelist.FBPlaces
@@ -32,7 +32,7 @@ func (w *Fsmenu) Init() {
 		return
 	}
 
-	w.layout = flex.Rules{
+	w.layout = flex.Layouter{
 		Direction: flex.Column, Spacing: flex.NoGap,
 		Resolve: func(rd *rasm.Renderer, _, _, _ *rasm.Base, item flex.Item) flex.Item {
 			item.MinHeight, item.MaxHeight = rd.LayoutUnit(), rd.LayoutUnit()

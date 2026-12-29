@@ -23,7 +23,7 @@ type TagInput struct {
 	Initial     []string
 	Placeholder string
 	OnChange    func([]string)
-	layout      flex.Rules
+	layout      flex.Layouter
 	chips       rasm.ChildList
 	tags        map[*rasm.Base]string
 	editor      row.Row
@@ -53,7 +53,7 @@ func (w *TagInput) Init() {
 		return [...]rasm.Widget{&w.field, &w.add}[i]
 	})
 
-	w.layout = flex.Rules{Wrap: flex.Wrap, AlignContent: flex.Start, DefaultItem: flex.Item{Shrink: 1}}
+	w.layout = flex.Layouter{Wrap: flex.Wrap, AlignContent: flex.Start, DefaultItem: flex.Item{Shrink: 1}}
 	w.layout.Bind(w, nil, &w.chips)
 
 	w.editor.Align = true

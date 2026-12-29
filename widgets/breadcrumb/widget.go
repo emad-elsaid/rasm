@@ -17,7 +17,7 @@ type Breadcrumb struct {
 	rasm.Base
 
 	Path       []string
-	layout     flex.Rules
+	layout     flex.Layouter
 	trail      rasm.ChildList
 	OnNavigate func(int)
 }
@@ -28,7 +28,7 @@ func (w *Breadcrumb) Init() {
 		return
 	}
 
-	w.layout = flex.Rules{Spacing: flex.NoGap, DefaultItem: flex.Item{Shrink: 1}}
+	w.layout = flex.Layouter{Spacing: flex.NoGap, DefaultItem: flex.Item{Shrink: 1}}
 	w.layout.Bind(w, nil, &w.trail)
 	w.InvalidateContent()
 }

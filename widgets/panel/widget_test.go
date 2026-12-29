@@ -61,6 +61,20 @@ var dragCases = []struct {
 }
 
 func TestPanel_Layout(t *testing.T) {
+	t.Run("narrow body fits above the next panel", func(t *testing.T) {
+		label := &text.Text{String: "one two three four five six seven eight", Wrap: true}
+		p := rasm.Init(&Panel{})
+		p.Body.Add(label)
+
+		rd := rasm.NewRenderer()
+		rasm.Arrange(p, 0, 0, 400, 100, rd)
+
+		_, height := rasm.NaturalAtWidth(p, rd, 80)
+		rasm.Arrange(p, 0, 0, 80, height, rd)
+		require.LessOrEqual(t, label.LayoutRect.Ymax, p.Body.LayoutRect.Ymax)
+		require.InDelta(t, p.LayoutRect.Ymax, p.Body.LayoutRect.Ymax, 0.001)
+	})
+
 	t.Run("header gaps", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		a, b := labelNode("A"), labelNode("B")

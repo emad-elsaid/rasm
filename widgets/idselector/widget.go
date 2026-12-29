@@ -30,7 +30,7 @@ type IDSelector struct {
 	OnUnlink  func()
 	duplicate button.Button
 	unlink    button.Button
-	layout    flex.Rules
+	layout    flex.Layouter
 	initial   string
 	committed string // Name before either child runs BeforeChange.
 	unlisted  string // Browser value when its index has no matching item.
@@ -76,7 +76,7 @@ func (w *IDSelector) Init() {
 	w.unlink.Tooltip = tooltip.Text("Unlink the data-block")
 	w.unlink.OnClick = w.Unlink
 
-	w.layout = flex.Rules{Align: true, Items: []flex.Item{{}, flex.Portion(1)}}
+	w.layout = flex.Layouter{Align: true, Items: []flex.Item{{}, flex.Portion(1)}}
 	w.layout.Bind(w, nil)
 
 	w.initial = w.Name.Text

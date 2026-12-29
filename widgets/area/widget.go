@@ -560,18 +560,12 @@ func (area *Area) Destroy() {
 }
 
 // Layout combines the main view with visible nonoverlapping regions.
-func (area *Area) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	// the main region's natural size plus the regions around it
+func (area *Area) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	var w, h, sideW, sideH float32
 
 	for _, c := range area.ChildBases() {
 		r := regionProps(c)
-		cw, ch := rasm.Natural(c, rd)
-
 		if r == nil {
-			w = max(w, cw)
-			h = max(h, ch)
-
 			continue
 		}
 
@@ -590,7 +584,18 @@ func (area *Area) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height f
 		case info.FixedHeight:
 			sideH += headerHeight(rd)
 		default:
+			_, ch := rasm.NaturalAtWidth(c, rd, limits.MaxWidth)
+
 			sideH += ch
+		}
+	}
+
+	for _, c := range area.ChildBases() {
+		if regionProps(c) == nil {
+			cw, ch := rasm.NaturalAtWidth(c, rd, max(0, limits.MaxWidth-sideW))
+
+			w = max(w, cw)
+			h = max(h, ch)
 		}
 	}
 

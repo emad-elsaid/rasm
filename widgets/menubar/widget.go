@@ -17,7 +17,7 @@ type Menubar struct {
 
 	Right   []rasm.Widget
 	Content []rasm.Widget
-	layout  flex.Rules
+	layout  flex.Layouter
 }
 
 // Init binds the menubar at its final address.
@@ -26,7 +26,7 @@ func (n *Menubar) Init() {
 		return
 	}
 
-	n.layout = flex.Rules{Spacing: flex.NoGap, Resolve: menuItem}
+	n.layout = flex.Layouter{Spacing: flex.NoGap, Resolve: menuItem}
 	n.layout.Bind(n, n.Content, n.Component())
 
 	n.Content = nil

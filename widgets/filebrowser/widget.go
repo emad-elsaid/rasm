@@ -417,7 +417,7 @@ func fbArrangeHeader(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	flex.Arrange(
 		rd,
 		r,
-		flex.Rules{Align: true, DefaultItem: square},
+		flex.Layouter{Align: true, DefaultItem: square},
 		&f.BPrev.Base,
 		&f.BNext.Base,
 		&f.BParent.Base,
@@ -430,7 +430,7 @@ func fbArrangeHeader(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	flex.Arrange(
 		rd,
 		r,
-		flex.Rules{GapUnits: fbSpace, Justify: flex.End, Items: []flex.Item{{Basis: searchW}, square}},
+		flex.Layouter{GapUnits: fbSpace, Justify: flex.End, Items: []flex.Item{{Basis: searchW}, square}},
 		&f.SearchF.Base,
 		&f.BHidden.Base,
 	)
@@ -440,7 +440,13 @@ func fbArrangeHeader(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	path := flex.Portion(1)
 
 	path.MinWidth = 2 * u
-	flex.Arrange(rd, r, flex.Rules{GapUnits: fbSpace, Items: []flex.Item{square, path}}, &f.BNewDir.Base, &f.Path.Base)
+	flex.Arrange(
+		rd,
+		r,
+		flex.Layouter{GapUnits: fbSpace, Items: []flex.Item{square, path}},
+		&f.BNewDir.Base,
+		&f.Path.Base,
+	)
 }
 
 // fbArrangeExec places Cancel before the execution button.
@@ -454,7 +460,7 @@ func fbArrangeExec(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 
 	var fields []*rasm.Base
 
-	o := flex.Rules{GapUnits: fbSpace, Justify: flex.End}
+	o := flex.Layouter{GapUnits: fbSpace, Justify: flex.End}
 
 	f.Fname.SetLayoutVisible(f.Mode != FBModeDirectory)
 	f.FilterDD.SetLayoutVisible(len(f.FilterDD.Items) > 0)

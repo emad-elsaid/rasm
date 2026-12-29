@@ -475,6 +475,16 @@ func TestSidetabs_SetGroups(t *testing.T) {
 }
 
 func TestSidetabs_Layout(t *testing.T) {
+	t.Run("page wraps beside the strip", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		page := &text.Text{String: "one two three four five six seven eight", Wrap: true}
+		n := rasm.Init(&Sidetabs{Tabs: []SideTab{{Page: page}}})
+		strip, _ := sideMetrics(rd)
+		_, want := rasm.NaturalAtWidth(page, rd, 60)
+		_, height := rasm.NaturalAtWidth(n, rd, 60+strip)
+		require.InDelta(t, want, height, 0.001)
+	})
+
 	n := rasm.Init(&Sidetabs{})
 	s := coretest.New(n, 320, 240)
 

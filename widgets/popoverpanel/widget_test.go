@@ -65,6 +65,24 @@ func (b *editBody) ClearEdit() {
 }
 
 func TestPopoverPanel_BorrowedBody(t *testing.T) {
+	t.Run("window fit wraps the borrowed body", func(t *testing.T) {
+		label := &text.Text{String: "one two three four five six seven eight", Wrap: true}
+		body := &column.Column{Content: []rasm.Widget{label}}
+		owner := &column.Column{Content: []rasm.Widget{body}}
+		s := coretest.New(owner, 480, 300)
+
+		defer s.Close()
+
+		popup := rasm.Init(&PopoverPanel{Owner: &owner.Base, Body: &body.Base})
+
+		popup.Placement().FitWindow = true
+		s.Ctx.Popups.Open(popup, owner, nil)
+		s.Resize(100, 300)
+		s.Frame()
+		require.Equal(t, 100, popup.W)
+		require.Equal(t, label.H, body.H)
+	})
+
 	t.Run("motion cleanup cannot borrow during context shutdown", func(t *testing.T) {
 		body := &text.Text{String: "Body"}
 		owner := &column.Column{Content: []rasm.Widget{body}}

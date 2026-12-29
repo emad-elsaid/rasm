@@ -34,7 +34,7 @@ type ColorRamp struct {
 	Initial              []ColorStop
 	InitialInterpolation string
 	OnChange             func([]ColorStop)
-	layout               flex.Rules
+	layout               flex.Layouter
 	tools                row.Row
 	add, remove          button.Button
 	gap                  separator.Separator

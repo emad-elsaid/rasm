@@ -41,7 +41,7 @@ type PropertyInspector struct {
 	rasm.Base
 
 	Fields       []Field
-	layout       flex.Rules
+	layout       flex.Layouter
 	rows         []fieldRow
 	drag, target int
 	OnChange     func(int)

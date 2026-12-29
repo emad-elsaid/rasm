@@ -571,6 +571,14 @@ func TestSupport_SetTooltip(t *testing.T) {
 }
 
 func TestTooltip_Layout(t *testing.T) {
+	t.Run("loose width wraps at the tooltip cap", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		w := rasm.Init(&tooltip.Tooltip{Content: tooltip.Text(strings.Repeat("long hint ", 30))})
+		width, height := rasm.Layout(w, rd, rasm.Constraints{MaxWidth: 3000, MaxHeight: rasm.Unbounded})
+		_, want := rasm.NaturalAtWidth(w, rd, width)
+		require.InDelta(t, want, height, 0.001)
+	})
+
 	w := rasm.Init(&tooltip.Tooltip{Content: tooltip.Text(strings.Repeat("long hint ", 15))})
 	s := coretest.New(w, 240, 200)
 

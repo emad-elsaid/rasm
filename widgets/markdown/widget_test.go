@@ -17,6 +17,21 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type loosePage struct{ column.Column }
+
+func (p *loosePage) Init() {
+	p.InitFor(p)
+}
+
+func (p *loosePage) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+	c.MinWidth = 0
+
+	width, height = rasm.Layout(p.Child(0), rd, c)
+	rd.Position(p.Child(0), 0, 0)
+
+	return width, height
+}
+
 func TestMarkdown_SetSource(t *testing.T) {
 	t.Run("links use the handler at release", func(t *testing.T) {
 		var calls []string
@@ -221,6 +236,14 @@ func TestMarkdown_SetSource(t *testing.T) {
 }
 
 func TestMarkdown_Layout(t *testing.T) {
+	t.Run("loose width keeps the cell inside the document", func(t *testing.T) {
+		w := &Markdown{Source: "short"}
+		page := rasm.Init(&loosePage{Content: []rasm.Widget{w}})
+		rasm.Arrange(page, 0, 0, 200, 100, rasm.NewRenderer())
+		require.Less(t, w.W, page.W)
+		require.Equal(t, w.W, w.ChildBase(0).W)
+	})
+
 	t.Run("borrowed code follows the document line limit", func(t *testing.T) {
 		w := rasm.Init(&Markdown{Source: "```\n1\n2\n3\n4\n5\n```"})
 		s := coretest.New(w, 480, 320)

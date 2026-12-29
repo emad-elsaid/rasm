@@ -19,6 +19,10 @@ type track struct {
 	minimum int
 }
 
+type packParcel struct {
+	width, childWidth, childHeight float32
+}
+
 type gridAxis struct {
 	indices []uint
 	sizes   []float32
@@ -267,17 +271,27 @@ func padSum(p [2]int) float32 {
 	return float32(p[0] + p[1])
 }
 
-// packRequest measures the space needed by packed children.
-func packRequest(rd *rasm.Renderer, n *Frame) (requestedWidth, requestedHeight float32) {
+// packRequest resolves widths before distributing vertical space.
+func packRequest(
+	rd *rasm.Renderer,
+	n *Frame,
+	available float32,
+	parcels []packParcel,
+) (requestedWidth, requestedHeight float32) {
 	var width, height, maxw, maxh float32
 
-	for _, c := range n.ChildBases() {
+	for i, c := range n.ChildBases() {
 		if !n.layout.Managed(c, GeomPack) {
 			continue
 		}
 
-		cw, ch := n.layout.childSize(rd, c)
 		g := n.layout.items[c]
+		cw, parcel, allocated := packWidth(rd, n, i, c, available)
+		ch := g.heightAt(rd, c, allocated)
+
+		if parcels != nil {
+			parcels[i] = packParcel{parcel, allocated, ch}
+		}
 
 		if g.Side <= 1 { // top / bottom
 			maxw = max(maxw, cw+padSum(g.Padx)+width)
@@ -287,14 +301,40 @@ func packRequest(rd *rasm.Renderer, n *Frame) (requestedWidth, requestedHeight f
 			maxh = max(maxh, ch+padSum(g.Pady)+height)
 
 			width += cw + padSum(g.Padx)
+
+			available -= parcel
 		}
 	}
 
 	return max(maxw, width), max(maxh, height)
 }
 
-func packExpansion(rd *rasm.Renderer, n *Frame, from int, cavity float32, horizontal bool) float32 {
+func packWidth(rd *rasm.Renderer, n *Frame, i int, c *rasm.Base, available float32) (request, parcel, width float32) {
+	g := n.layout.items[c]
+
+	request = g.requestWidth(rd, c)
+	parcel = available
+
+	if g.Side > 1 {
+		parcel = request + padSum(g.Padx)
+		if g.Expand != 0 && available < rasm.Unbounded {
+			parcel += packExpansion(rd, n, i, available, nil)
+		}
+
+		parcel = min(parcel, available)
+	}
+
+	width = max(0, parcel-padSum(g.Padx))
+	if g.Fill&1 == 0 || available == rasm.Unbounded {
+		width = min(request, width)
+	}
+
+	return request, parcel, width
+}
+
+func packExpansion(rd *rasm.Renderer, n *Frame, from int, cavity float32, parcels []packParcel) float32 {
 	num, minExp := float32(0), cavity
+	horizontal := parcels == nil
 
 	for i := from; i < n.ChildCount(); i++ {
 		c := n.ChildBase(i)
@@ -303,11 +343,13 @@ func packExpansion(rd *rasm.Renderer, n *Frame, from int, cavity float32, horizo
 		}
 
 		item := n.layout.items[c]
-		w, h := n.layout.childSize(rd, c)
-		size := h + padSum(item.Pady)
+
+		var size float32
 
 		if horizontal {
-			size = w + padSum(item.Padx)
+			size = item.requestWidth(rd, c) + padSum(item.Padx)
+		} else {
+			size = parcels[i].childHeight + padSum(item.Pady)
 		}
 
 		if (item.Side <= 1) == horizontal {
@@ -341,6 +383,9 @@ func packAxis(origin, available, size float32, leading bool) (position, extent, 
 
 // doPack allocates each child a share of the remaining space.
 func doPack(rd *rasm.Renderer, n *Frame, x0, y0, w, h float32) {
+	parcels := make([]packParcel, n.ChildCount())
+	packRequest(rd, n, w, parcels)
+
 	cx, cy, cw, ch := x0, y0, w, h
 
 	for i, c := range n.ChildBases() {
@@ -349,16 +394,15 @@ func doPack(rd *rasm.Renderer, n *Frame, x0, y0, w, h float32) {
 		}
 
 		g := n.layout.items[c]
-		rw, rh := n.layout.childSize(rd, c)
+		fw, ww, rh := parcels[i].width, parcels[i].childWidth, parcels[i].childHeight
 
-		var fx, fy, fw, fh float32
+		var fx, fy, fh float32
 
 		if g.Side <= 1 {
-			fw = cw
 			fh = rh + padSum(g.Pady)
 
 			if g.Expand != 0 {
-				fh += packExpansion(rd, n, i, ch, false)
+				fh += packExpansion(rd, n, i, ch, parcels)
 			}
 
 			fx = cx
@@ -366,13 +410,7 @@ func doPack(rd *rasm.Renderer, n *Frame, x0, y0, w, h float32) {
 
 			ch -= fh
 		} else {
-			fw = rw + padSum(g.Padx)
 			fh = ch
-
-			if g.Expand != 0 {
-				fw += packExpansion(rd, n, i, cw, true)
-			}
-
 			fy = cy
 			fx, fw, cx = packAxis(cx, cw, fw, g.Side == 2)
 
@@ -381,11 +419,6 @@ func doPack(rd *rasm.Renderer, n *Frame, x0, y0, w, h float32) {
 
 		aw := max(0, fw-padSum(g.Padx))
 		ah := max(0, fh-padSum(g.Pady))
-		ww := rw
-
-		if g.Fill&1 != 0 || rw > aw {
-			ww = aw
-		}
 
 		hh := rh
 		if g.Fill&2 != 0 || rh > ah {
@@ -473,9 +506,7 @@ func (a *gridAxis) measure(config map[uint]track) {
 	}
 }
 
-func (a *gridAxis) positions(origin, available float32) []float32 {
-	distribute(a.sizes, a.weights, available-a.total)
-
+func (a *gridAxis) positions(origin float32) []float32 {
 	pos := make([]float32, len(a.sizes)+1)
 
 	pos[0] = origin
@@ -486,7 +517,7 @@ func (a *gridAxis) positions(origin, available float32) []float32 {
 	return pos
 }
 
-func gridSizes(rd *rasm.Renderer, n *Frame) (cols, rows gridAxis) {
+func gridSizes(rd *rasm.Renderer, n *Frame, width float32) (cols, rows gridAxis) {
 	for _, c := range n.ChildBases() {
 		if n.layout.Managed(c, GeomGrid) {
 			g := n.layout.items[c]
@@ -507,23 +538,48 @@ func gridSizes(rd *rasm.Renderer, n *Frame) (cols, rows gridAxis) {
 
 			g := n.layout.items[c]
 			c0, c1 := cols.span(g.Column, g.Columnspan)
-			r0, r1 := rows.span(g.Row, g.Rowspan)
-			cw, ch := n.layout.childSize(rd, c)
-			growGridSpan(cols.sizes[c0:c1], cw+padSum(g.Padx), pass)
-			growGridSpan(rows.sizes[r0:r1], ch+padSum(g.Pady), pass)
+			growGridSpan(cols.sizes[c0:c1], g.requestWidth(rd, c)+padSum(g.Padx), pass)
 		}
 	}
 
 	cols.measure(n.columns)
+
+	if width < rasm.Unbounded {
+		distribute(cols.sizes, cols.weights, width-cols.total)
+	}
+
+	for pass := range 2 {
+		for _, c := range n.ChildBases() {
+			if !n.layout.Managed(c, GeomGrid) {
+				continue
+			}
+
+			g := n.layout.items[c]
+			r0, r1 := rows.span(g.Row, g.Rowspan)
+			_, _, h := g.gridSize(rd, c, &cols)
+			growGridSpan(rows.sizes[r0:r1], h+padSum(g.Pady), pass)
+		}
+	}
+
 	rows.measure(n.rows)
 
 	return cols, rows
 }
 
-func gridRequest(rd *rasm.Renderer, n *Frame) (width, height float32) {
-	cols, rows := gridSizes(rd, n)
+func (g Item) gridSize(rd *rasm.Renderer, c *rasm.Base, cols *gridAxis) (cell, width, height float32) {
+	start, end := cols.span(g.Column, g.Columnspan)
+	for _, size := range cols.sizes[start:end] {
+		cell += size
+	}
 
-	return cols.total, rows.total
+	cell = max(0, cell-padSum(g.Padx))
+	width = cell
+
+	if g.Sticky&rasm.AnchorW == 0 || g.Sticky&rasm.AnchorE == 0 {
+		width = min(cell, g.requestWidth(rd, c))
+	}
+
+	return cell, width, g.heightAt(rd, c, width)
 }
 
 func distribute(sizes, weights []float32, extra float32) {
@@ -557,13 +613,15 @@ func distribute(sizes, weights []float32, extra float32) {
 }
 
 func doGrid(rd *rasm.Renderer, n *Frame, x0, y0, w, h float32) {
-	cols, rows := gridSizes(rd, n)
+	cols, rows := gridSizes(rd, n, w)
 	if len(cols.indices) == 0 {
 		return
 	}
 
-	colx := cols.positions(x0, w)
-	rowy := rows.positions(y0, h)
+	distribute(rows.sizes, rows.weights, h-rows.total)
+
+	colx := cols.positions(x0)
+	rowy := rows.positions(y0)
 
 	for _, c := range n.ChildBases() {
 		if !n.layout.Managed(c, GeomGrid) {
@@ -571,18 +629,12 @@ func doGrid(rd *rasm.Renderer, n *Frame, x0, y0, w, h float32) {
 		}
 
 		g := n.layout.items[c]
-		c0, c1 := cols.span(g.Column, g.Columnspan)
+		c0, _ := cols.span(g.Column, g.Columnspan)
 		r0, r1 := rows.span(g.Row, g.Rowspan)
 		cx, cy := colx[c0]+float32(g.Padx[0]), rowy[r0]+float32(g.Pady[0])
-		cw := max(0, colx[c1]-colx[c0]-padSum(g.Padx))
+		cw, ww, rh := g.gridSize(rd, c, &cols)
 		ch := max(0, rowy[r1]-rowy[r0]-padSum(g.Pady))
-		rw, rh := n.layout.childSize(rd, c)
 		st := g.Sticky
-		ww := min(rw, cw)
-
-		if st&rasm.AnchorW != 0 && st&rasm.AnchorE != 0 {
-			ww = cw
-		}
 
 		hh := min(rh, ch)
 		if st&rasm.AnchorN != 0 && st&rasm.AnchorS != 0 {
@@ -604,17 +656,28 @@ func (w *Frame) IndependentSize(child *rasm.Base) bool {
 }
 
 // Layout accounts for the header, padding, and propagated child sizes.
-func (w *Frame) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+func (w *Frame) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+	if !rd.Probing() && c.MinWidth != c.MaxWidth {
+		c.MaxWidth, _ = c.Clamp(rasm.NaturalW(w, rd), 0)
+	}
+
 	l, t, r, b := frameInsets(rd, w)
+	available := max(0, c.MaxWidth-l-r)
+
+	if c.MaxWidth == 0 && rd.Probing() {
+		available = rasm.Unbounded
+	}
 
 	var pw, ph, gw, gh float32
 
 	if !w.NoPropagate && w.layout.managed[GeomPack] != 0 {
-		pw, ph = packRequest(rd, w)
+		pw, ph = packRequest(rd, w, available, nil)
 	}
 
 	if !w.NoPropagate && w.layout.managed[GeomGrid] != 0 {
-		gw, gh = gridRequest(rd, w)
+		cols, rows := gridSizes(rd, w, available)
+
+		gw, gh = cols.total, rows.total
 	}
 
 	width, height = max(pw, gw), max(ph, gh)
@@ -754,18 +817,17 @@ func (l *Layout) Place(rd *rasm.Renderer, c *rasm.Base, x0, y0, pw, ph float32) 
 		return
 	}
 
-	rw, rh := l.childSize(rd, c)
 	x := g.Relx*pw + g.X
 	y := g.Rely*ph + g.Y
 	ww := g.Relwidth*pw + g.Width
 	hh := g.Relheight*ph + g.Height
 
 	if !g.HasWidth && g.Width == 0 && g.Relwidth == 0 {
-		ww = rw
+		ww = g.requestWidth(rd, c)
 	}
 
 	if !g.HasHeight && g.Height == 0 && g.Relheight == 0 {
-		hh = rh
+		hh = g.heightAt(rd, c, ww)
 	}
 
 	// place defaults to nw
@@ -828,15 +890,14 @@ func (l *Layout) count(manager, delta int) {
 	}
 }
 
-// childSize measures a child including internal padding.
-func (l *Layout) childSize(rd *rasm.Renderer, c *rasm.Base) (width, height float32) {
-	w, h := rasm.Natural(c, rd)
-	if g, ok := l.items[c]; ok {
-		w += 2 * float32(g.Ipadx)
-		h += 2 * float32(g.Ipady)
-	}
+func (g Item) requestWidth(rd *rasm.Renderer, c *rasm.Base) float32 {
+	return rasm.NaturalW(c, rd) + 2*float32(g.Ipadx)
+}
 
-	return w, h
+func (g Item) heightAt(rd *rasm.Renderer, c *rasm.Base, width float32) float32 {
+	_, height := rasm.NaturalAtWidth(c, rd, width)
+
+	return height + 2*float32(g.Ipady)
 }
 
 func (l *Layout) geomShown(c *rasm.Base) bool {

@@ -17,6 +17,15 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestSidebar_Layout(t *testing.T) {
+	rd := rasm.NewRenderer()
+	label := &text.Text{String: "one two three four five six seven eight", Wrap: true}
+	n := rasm.Init(&Sidebar{Content: []rasm.Widget{label}})
+	_, height := rasm.NaturalAtWidth(n, rd, 60+2*rd.LayoutPad())
+	_, want := rasm.NaturalAtWidth(label, rd, 60)
+	require.InDelta(t, want+0.2*rd.LayoutUnit(), height, 0.001)
+}
+
 func TestSidebarCategories(t *testing.T) {
 	regionSetup()
 

@@ -29,7 +29,7 @@ type CurveMapping struct {
 	Initial  []CurvePoint
 	Channels []string
 	OnChange func(string, []CurvePoint)
-	layout   flex.Rules
+	layout   flex.Layouter
 	tools    row.Row
 	selector enum.Enum
 	reset    button.Button

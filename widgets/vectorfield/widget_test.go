@@ -16,6 +16,17 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestVectorField_Layout(t *testing.T) {
+	rd := rasm.NewRenderer()
+	w := rasm.Init(&VectorField{
+		Title:  text.Text{String: "one two three four five six", Wrap: true},
+		Fields: []number.Number{{}},
+	})
+	_, height := rasm.NaturalAtWidth(w, rd, 60)
+	rasm.Arrange(w, 0, 0, 60, height, rd)
+	require.InDelta(t, height, w.Fields[0].LayoutRect.Ymax, 0.001)
+}
+
 func TestVectorField_Init(t *testing.T) {
 	t.Run("Axis events are independent", func(t *testing.T) {
 		w := rasm.Init(&VectorField{

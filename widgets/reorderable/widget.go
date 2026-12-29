@@ -38,8 +38,8 @@ func (*Reorderable) WidgetInfo() rasm.Metadata {
 }
 
 // Layout reserves one theme unit for the grips.
-func (w *Reorderable) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	width, height = w.Measure(rd)
+func (w *Reorderable) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+	width, height = w.Measure(rd, max(0, c.MaxWidth-rd.LayoutUnit()))
 
 	return width + rd.LayoutUnit(), height
 }

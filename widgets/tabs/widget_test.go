@@ -618,6 +618,15 @@ func TestStrip_ArrangePage(t *testing.T) {
 }
 
 func TestTabs_Layout(t *testing.T) {
+	t.Run("inactive page wraps at the new width", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		page := &text.Text{String: "one two three four five six", Wrap: true}
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Page: labelNode("A")}, {Page: page}}})
+		_, want := rasm.NaturalAtWidth(page, rd, 60)
+		_, height := rasm.NaturalAtWidth(n, rd, 60)
+		require.InDelta(t, want+1.25*rd.LayoutUnit(), height, 0.001)
+	})
+
 	t.Run("strip width and cap after rename", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "Files", Page: labelNode("I")}}})
