@@ -141,8 +141,14 @@ func (n *Normal) ForgetDrag(subtree *rasm.Base) {
 	}
 }
 
-// Measure requests a square that defaults to four layout units.
-func (n *Normal) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget requests a square that defaults to four layout units.
+func (n *Normal) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		rasm.AllowScrollTranslation(n)
+
+		return 0, 0
+	}
+
 	s := float32(n.Size()) * rd.LayoutUnit()
 
 	return s, s

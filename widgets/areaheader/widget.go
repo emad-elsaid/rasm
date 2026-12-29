@@ -55,17 +55,18 @@ func headerItem(rd *rasm.Renderer, _, c, _ *rasm.Base, item flex.Item) flex.Item
 	return item
 }
 
-// Measure adds the scaled toolbar border.
-func (n *Areaheader) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget adds the scaled toolbar border.
+func (n *Areaheader) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		r, u, p := n.LayoutRect, rd.LayoutUnit(), 8*rd.Scale()
+		n.layout.ArrangeIn(rd, rasm.R(r.Xmin+p, r.Ymin+(r.H()-u)/2, max(0, r.W()-2*p), u))
+
+		return 0, 0
+	}
+
 	width, _ = n.layout.Measure(rd)
 
 	return width + 16*rd.Scale(), 26 * rd.Scale()
-}
-
-// Arrange centers a single control band inside the header.
-func (n *Areaheader) Arrange(rd *rasm.Renderer) {
-	r, u, p := n.LayoutRect, rd.LayoutUnit(), 8*rd.Scale()
-	n.layout.ArrangeIn(rd, rasm.R(r.Xmin+p, r.Ymin+(r.H()-u)/2, max(0, r.W()-2*p), u))
 }
 
 // Draw fills the header band with the theme background.

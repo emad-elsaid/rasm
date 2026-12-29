@@ -1060,7 +1060,7 @@ func FuzzParseLayout(f *testing.F) {
 	})
 }
 
-func TestScreen_Arrange(t *testing.T) {
+func TestScreen_LayoutWidget(t *testing.T) {
 	t.Run("FractionalOuterEdges", func(t *testing.T) {
 		r := newScreenRig(t, 600)
 		a := r.scr.area(0)

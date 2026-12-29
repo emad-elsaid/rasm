@@ -199,17 +199,11 @@ func (w *CurveMapping) Child(i int) rasm.Widget {
 	return nil
 }
 
-// Measure returns the preferred size of the controls.
-func (w *CurveMapping) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget returns the preferred size of the controls.
+func (w *CurveMapping) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available float32) (width, height float32) {
 	w.syncHeight()
 
-	return w.layout.Measure(rd)
-}
-
-// Arrange places the controls in the assigned bounds.
-func (w *CurveMapping) Arrange(rd *rasm.Renderer) {
-	w.syncHeight()
-	w.layout.Arrange(rd)
+	return w.layout.LayoutWidget(rd, phase, available)
 }
 
 // Detached clears the removed control's layout rules and cached size.

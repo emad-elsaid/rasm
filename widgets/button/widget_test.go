@@ -349,7 +349,7 @@ func TestButton_SetActiveDefault(t *testing.T) {
 	require.InDelta(t, w, h, 0)
 }
 
-func TestButton_Measure(t *testing.T) {
+func TestButton_LayoutWidget(t *testing.T) {
 	t.Run("Caption weight affects the measured width", func(t *testing.T) {
 		b := rasm.Init(&Button{String: "Save all open documents", Icon: icons.Play()})
 		s := coretest.New(b, 400, 32)

@@ -225,13 +225,24 @@ func TestLayout_Arrange(t *testing.T) {
 }
 
 func TestLayout_Measure(t *testing.T) {
+	t.Run("non-stretched column clamps before wrapping", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		label := &text.Text{String: "Word wrap", Wrap: true}
+		f := rasm.Init(&Flex{
+			Direction: Column, AlignItems: Start,
+			Items: []Item{{Widget: label, MaxWidth: rd.TextWidth("Word ", false)}},
+		})
+		_, h := rasm.NaturalAtWidth(f, rd, 200)
+		require.InDelta(t, 2*rd.LineHeight(), h, 0)
+	})
+
 	t.Run("retry after interrupted child measurement", func(t *testing.T) {
 		c := child()
 		f := rasm.Init(&Flex{Content: []rasm.Widget{c}})
 		rd := rasm.NewRenderer()
 		r := rasm.R(0, 0, 20, 10)
 
-		for _, run := range []func(){func() { f.Measure(rd) }, func() { f.ArrangeIn(rd, r) }} {
+		for _, run := range []func(){func() { f.LayoutWidget(rd, rasm.PhaseMeasure, 20) }, func() { f.ArrangeIn(rd, r) }} {
 			c.ResetMeasurement()
 
 			c.ParagraphStyle = func(*rasm.Renderer, int) ([4]uint8, float32) { panic("measure") }

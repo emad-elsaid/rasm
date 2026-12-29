@@ -306,8 +306,14 @@ func (n *Curve) Key(e *input.Event) int {
 	return 0
 }
 
-// Measure returns a six-unit width and the configured height in pixels.
-func (n *Curve) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget returns a six-unit width and the configured height in pixels.
+func (n *Curve) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		rasm.AllowScrollTranslation(n)
+
+		return 0, 0
+	}
+
 	return 6 * rd.LayoutUnit(), n.HeightUnits * rd.LayoutUnit()
 }
 

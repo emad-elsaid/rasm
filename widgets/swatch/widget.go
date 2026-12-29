@@ -167,8 +167,14 @@ func (w *Swatch) Press(e *input.Event) int {
 	return 1
 }
 
-// Measure reserves three units for the well plus any padded label.
-func (w *Swatch) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget reserves three units for the well plus any padded label.
+func (w *Swatch) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		w.Label.Fit(rd)
+
+		return 0, 0
+	}
+
 	var lw float32
 
 	if w.Label.Visible() && w.Label.String != "" {
@@ -176,11 +182,6 @@ func (w *Swatch) Measure(rd *rasm.Renderer) (width, height float32) {
 	}
 
 	return lw + 3*rd.LayoutUnit(), rd.LayoutUnit()
-}
-
-// Arrange fits the label to the control.
-func (w *Swatch) Arrange(rd *rasm.Renderer) {
-	w.Label.Fit(rd)
 }
 
 // Draw shows opaque color on the left and transparency on the right.

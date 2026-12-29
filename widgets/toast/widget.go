@@ -82,18 +82,19 @@ func (w *Toast) Draw(rd *rasm.Renderer) {
 	box.DrawBackground(rd, &w.Base)
 }
 
-// Measure returns the preferred size of the controls.
-func (w *Toast) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget returns the preferred size of the controls.
+func (w *Toast) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		r := w.LayoutRect
+		_, height := w.layout.Measure(rd)
+
+		r.Ymax = r.Ymin + height
+		w.layout.ArrangeIn(rd, r)
+
+		return 0, 0
+	}
+
 	return w.layout.Measure(rd)
-}
-
-// Arrange keeps the controls at their natural height even in a taller notification.
-func (w *Toast) Arrange(rd *rasm.Renderer) {
-	r := w.LayoutRect
-	_, height := w.layout.Measure(rd)
-
-	r.Ymax = r.Ymin + height
-	w.layout.ArrangeIn(rd, r)
 }
 
 // Detached clears the removed control's layout rules and cached size.

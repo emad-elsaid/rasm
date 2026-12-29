@@ -169,7 +169,13 @@ func (*layoutRendererProbe) WidgetInfo() Metadata {
 	return Metadata{Name: "layout renderer probe"}
 }
 
-func (w *layoutRendererProbe) Measure(rd *Renderer) (width, height float32) {
+func (w *layoutRendererProbe) LayoutWidget(rd *Renderer, phase Phase, _ float32) (width, height float32) {
+	if phase == PhaseArrange {
+		w.arrange(rd)
+
+		return 0, 0
+	}
+
 	w.measured = rd
 	if w.onMeasure != nil {
 		w.onMeasure(rd)
@@ -178,7 +184,11 @@ func (w *layoutRendererProbe) Measure(rd *Renderer) (width, height float32) {
 	return 20, 10
 }
 
-func (w *layoutRendererProbe) Arrange(rd *Renderer) {
+func pxAt(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
+}
+
+func (w *layoutRendererProbe) arrange(rd *Renderer) {
 	w.arranged = rd
 	if w.onArrange != nil {
 		w.onArrange(rd)
@@ -188,8 +198,4 @@ func (w *layoutRendererProbe) Arrange(rd *Renderer) {
 		w.reflows--
 		w.Reflow()
 	}
-}
-
-func pxAt(r *gpu.Raster, x, y int) uint32 {
-	return r.Pixels()[y*r.Width()+x]
 }

@@ -81,7 +81,7 @@ func TestZoomView_Gesture(t *testing.T) {
 	}
 }
 
-func TestZoomView_Arrange(t *testing.T) {
+func TestZoomView_LayoutWidget(t *testing.T) {
 	t.Run("late content receives clicks", func(t *testing.T) {
 		v := rasm.Init(&ZoomView{})
 		s := coretest.New(v, 320, 160)

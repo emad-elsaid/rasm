@@ -47,8 +47,14 @@ func (w *Separator) SetFactor(f float64) {
 	w.Invalidate()
 }
 
-// Measure reserves thickness perpendicular to the divider.
-func (w *Separator) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget reserves thickness perpendicular to the divider.
+func (w *Separator) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		rasm.AllowScrollTranslation(w)
+
+		return 0, 0
+	}
+
 	size := max(1, float32(w.Factor)*rd.LayoutUnit())
 	if w.Vertical {
 		return size, 0

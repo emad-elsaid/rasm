@@ -258,8 +258,14 @@ func (n *Ramp) Key(e *input.Event) int {
 	return 0
 }
 
-// Measure returns a six-unit width and rounded 1.6-unit height.
-func (n *Ramp) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget returns a six-unit width and rounded 1.6-unit height.
+func (n *Ramp) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		rasm.AllowScrollTranslation(n)
+
+		return 0, 0
+	}
+
 	return 6 * rd.LayoutUnit(), 1.6 * rd.LayoutUnit()
 }
 

@@ -29,8 +29,14 @@ func (b *Decorator) Init() {
 	b.Configure()
 }
 
-// Measure reserves a one-unit square for the keyframe icon.
-func (b *Decorator) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget reserves a one-unit square for the keyframe icon.
+func (b *Decorator) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		rasm.AllowScrollTranslation(b)
+
+		return 0, 0
+	}
+
 	return rd.LayoutUnit(), rd.LayoutUnit()
 }
 

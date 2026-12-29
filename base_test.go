@@ -1218,7 +1218,13 @@ func newTestCaption(label string) *captionFixture {
 	return w
 }
 
-func (w *captionFixture) Measure(rd *Renderer) (width, height float32) {
+func (w *captionFixture) LayoutWidget(rd *Renderer, phase Phase, _ float32) (width, height float32) {
+	if phase == PhaseArrange {
+		AllowScrollTranslation(w)
+
+		return 0, 0
+	}
+
 	return rd.TextWidth(w.Text, false) + 2*rd.LayoutPad(), rd.LayoutUnit()
 }
 

@@ -308,7 +308,7 @@ func TestNormal_Value(t *testing.T) {
 	require.InDelta(t, 1, got[2], 1e-6)
 }
 
-func TestNormal_Measure(t *testing.T) {
+func TestNormal_LayoutWidget(t *testing.T) {
 	rd := rasm.NewRenderer()
 	u := rd.Unit()
 	normal := rasm.Init(&Normal{Direction: [3]float64{0, 0, 1}})
@@ -319,12 +319,12 @@ func TestNormal_Measure(t *testing.T) {
 	require.InDelta(t, 4*u, h, 0)
 
 	normal.HeightUnits = 7
-	w, h = normal.Measure(rd)
+	w, h = normal.LayoutWidget(rd, rasm.PhaseMeasure, 0)
 	require.InDelta(t, 7*u, w, 0)
 	require.InDelta(t, 7*u, h, 0)
 
 	normal.HeightUnits = 0
-	w, h = normal.Measure(rd)
+	w, h = normal.LayoutWidget(rd, rasm.PhaseMeasure, 0)
 	require.InDelta(t, 4*u, w, 0)
 	require.InDelta(t, 4*u, h, 0)
 	require.InDelta(t, 4, normal.Size(), 0)

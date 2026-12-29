@@ -278,15 +278,16 @@ func (w *RangeSlider) ForgetDrag(subtree *rasm.Base) {
 	}
 }
 
-// Measure reserves a caption row above the track.
-func (*RangeSlider) Measure(rd *rasm.Renderer) (width, height float32) {
-	return 10 * rd.LayoutUnit(), 2 * rd.LayoutUnit()
-}
+// LayoutWidget reserves a caption row above the track.
+func (w *RangeSlider) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		w.Label.Fit(rd)
+		w.valueCaption.Fit(rd)
 
-// Arrange fits the captions to the control.
-func (w *RangeSlider) Arrange(rd *rasm.Renderer) {
-	w.Label.Fit(rd)
-	w.valueCaption.Fit(rd)
+		return 0, 0
+	}
+
+	return 10 * rd.LayoutUnit(), 2 * rd.LayoutUnit()
 }
 
 // Draw paints the selected interval and rings the active thumb.

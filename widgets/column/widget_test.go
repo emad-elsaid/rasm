@@ -67,7 +67,7 @@ func (s *sidebar) Press(*input.Event) int {
 func (a *sidebarAction) AttachTo(owner *rasm.Base) {
 	a.attachments++
 
-	a.width, _ = rasm.As[*sidebar](owner).Measure(rasm.NewRenderer())
+	a.width, _ = rasm.As[*sidebar](owner).LayoutWidget(rasm.NewRenderer(), rasm.PhaseMeasure, 0)
 	rasm.On(owner, rasm.Handlers{Click: a.click})
 }
 
@@ -180,7 +180,7 @@ func TestColumn_Init(t *testing.T) {
 
 		// the aligned stack rounds only the ends
 		col.SetAlign(true)
-		col.Arrange(rd)
+		col.LayoutWidget(rd, rasm.PhaseArrange, col.LayoutRect.W())
 		require.Equal(t, rasm.CnrTL|rasm.CnrTR, a.Corners)
 		require.Equal(t, rasm.CnrBL|rasm.CnrBR, b.Corners)
 		col.SetAlign(false)

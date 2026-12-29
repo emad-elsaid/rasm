@@ -225,15 +225,41 @@ func (w *Split) SetItem(child rasm.Widget, item flex.Item) {
 	w.Flex.SetItem(child, item)
 }
 
-// Measure restores both pane weights before measuring a replacement.
-func (w *Split) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget restores both pane weights before measuring a replacement.
+func (w *Split) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		w.arrange(rd)
+
+		return 0, 0
+	}
+
 	w.restore()
 
-	return w.Flex.Measure(rd)
+	return w.Measure(rd)
 }
 
-// Arrange places the handle in the gap left by the two pane weights.
-func (w *Split) Arrange(rd *rasm.Renderer) {
+// Factor returns the first pane's share of the combined weights.
+func (w *Split) Factor() float32 {
+	weights := w.weights()
+	total := weights[0] + weights[1]
+
+	if total <= 0 {
+		return 0
+	}
+
+	return weights[0] / total
+}
+
+// SetSplit sets the fraction allocated to the first pane.
+func (w *Split) SetSplit(f float32) {
+	f = min(1, max(0, f))
+	w.pending = [2]float32{f, 1 - f}
+	w.weightsDue = 2
+	w.restore()
+}
+
+// arrange places the handle in the gap left by the two pane weights.
+func (w *Split) arrange(rd *rasm.Renderer) {
 	previous := w.grip
 	w.updateDivider()
 
@@ -242,7 +268,7 @@ func (w *Split) Arrange(rd *rasm.Renderer) {
 	}
 
 	w.restore()
-	w.Flex.Arrange(rd)
+	w.Arrange(rd)
 
 	grip := w.grip
 	if grip == nil || grip.Parent() != &w.Base {
@@ -265,26 +291,6 @@ func (w *Split) Arrange(rd *rasm.Renderer) {
 
 	x := left.X + left.W
 	rasm.Arrange(grip, float32(x), float32(w.Y), float32(max(0, right.X-x)), float32(w.H), rd)
-}
-
-// Factor returns the first pane's share of the combined weights.
-func (w *Split) Factor() float32 {
-	weights := w.weights()
-	total := weights[0] + weights[1]
-
-	if total <= 0 {
-		return 0
-	}
-
-	return weights[0] / total
-}
-
-// SetSplit sets the fraction allocated to the first pane.
-func (w *Split) SetSplit(f float32) {
-	f = min(1, max(0, f))
-	w.pending = [2]float32{f, 1 - f}
-	w.weightsDue = 2
-	w.restore()
 }
 
 func (w *Split) weights() [2]float32 {

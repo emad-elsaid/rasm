@@ -73,7 +73,7 @@ func TestFsmenu_Key(t *testing.T) {
 	}
 }
 
-func TestFsmenu_Arrange(t *testing.T) {
+func TestFsmenu_LayoutWidget(t *testing.T) {
 	t.Run("Bulk clear removes mounted places", func(t *testing.T) {
 		menu := rasm.Init(&Fsmenu{})
 		f, cat := menu.Places()

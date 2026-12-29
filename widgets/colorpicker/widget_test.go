@@ -305,7 +305,7 @@ func TestColorPicker_SetRGB(t *testing.T) {
 	require.InDelta(t, float64(1), p.Sliders[0].Value, 0)
 }
 
-func TestColorPicker_Arrange(t *testing.T) {
+func TestColorPicker_LayoutWidget(t *testing.T) {
 	for i, name := range []string{"area", "strip", "tabs", "hue", "saturation", "value", "alpha", "hex", "dropper"} {
 		t.Run("Borrowed "+name+" keeps popup bounds", func(t *testing.T) {
 			sw := &swatch.Swatch{Color: colors.Color{1, 0, 0, 1}}

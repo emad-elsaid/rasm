@@ -449,8 +449,19 @@ func menuHasIcons(items []Item) bool {
 	return false
 }
 
-// Measure sizes the popup for its header and visible rows.
-func (n *Menu) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget sizes the popup for its header and visible rows.
+func (n *Menu) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		n.caption.Fit(rd)
+
+		n.unit = rd.LayoutUnit()
+		n.offsets = n.offsets[:0]
+		n.scroll = min(n.scroll, n.scrollLimit())
+		n.reveal(n.Hot)
+
+		return 0, 0
+	}
+
 	items := menuItems(n)
 	uu := rd.LayoutUnit()
 	textW, scW := float32(0), float32(0)
@@ -1705,16 +1716,6 @@ func readRecentTail(path string, budget int) ([]byte, error) {
 	}
 
 	return nil, nil
-}
-
-// Arrange keeps the highlighted row in view when the window or menu changes size.
-func (n *Menu) Arrange(rd *rasm.Renderer) {
-	n.caption.Fit(rd)
-
-	n.unit = rd.LayoutUnit()
-	n.offsets = n.offsets[:0]
-	n.scroll = min(n.scroll, n.scrollLimit())
-	n.reveal(n.Hot)
 }
 
 // Wheel scrolls the rows beneath a fixed header and closes displaced submenus.

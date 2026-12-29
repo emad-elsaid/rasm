@@ -147,7 +147,7 @@ implements `rasm.Surface` when you need presentation without a window. See
 
 ## Custom drawing
 
-Embed `rasm.Base` and implement `Measure` and `Draw` on the widget itself:
+Embed `rasm.Base` and implement `LayoutWidget` and `Draw` on the widget itself:
 
 ```go
 type tile struct{ rasm.Base }
@@ -159,7 +159,9 @@ func newTile() *tile {
 	return w
 }
 
-func (*tile) Measure(rd *rasm.Renderer) (float32, float32) {
+func (*tile) LayoutWidget(
+	rd *rasm.Renderer, _ rasm.Phase, _ float32,
+) (float32, float32) {
 	return 4 * rd.LayoutUnit(), 2 * rd.LayoutUnit()
 }
 
@@ -172,8 +174,16 @@ func (w *tile) Draw(rd *rasm.Renderer) {
 }
 ```
 
-For child placement, use `w.LayoutRect` and pass fractional coordinates to
-`rasm.Arrange`. Use `rd.LayoutUnit()` and `rd.LayoutPad()` for scaled sizes.
+The tile requests a fixed size. For a container, use the `phase` and `available`
+arguments to `LayoutWidget`:
+
+- During `rasm.PhaseMeasure`, return the preferred width and the height at the
+  proposed width in pixels. Use `rasm.NaturalAtWidth(child, rd, width)` to check
+  a child's size without moving it. Rasm can try several widths before placement.
+- During `rasm.PhaseArrange`, use `w.LayoutRect` and pass fractional coordinates
+  to `rasm.Arrange` for each child. Rasm ignores the returned size.
+
+Use `rd.LayoutUnit()` and `rd.LayoutPad()` for scaled sizes.
 Rasm rounds the edges of each `rasm.Rect` to get `X`, `Y`, `W`, and `H`
 for drawing and input. Adjacent children share the same rounded edge.
 Call `rect.Snap()` when you need an `image.Rectangle` for custom drawing.

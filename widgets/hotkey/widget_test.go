@@ -136,13 +136,13 @@ func TestHotkey_Draw(t *testing.T) {
 	})
 }
 
-func TestHotkey_Measure(t *testing.T) {
+func TestHotkey_LayoutWidget(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	hk := rasm.Init(&Hotkey{})
 	require.Equal(t, rasm.ClsInteractive|rasm.ClsValue, hk.Meta.Flags)
 
-	w, h := hk.Measure(rd)
+	w, h := hk.LayoutWidget(rd, rasm.PhaseMeasure, 0)
 	require.InDelta(t, 6*rd.Unit(), w, 0)
 	require.InDelta(t, rd.Unit(), h, 0)
 }

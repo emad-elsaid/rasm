@@ -71,11 +71,6 @@ func (w *TextField) InitFor(owner rasm.Widget) {
 	}})
 }
 
-// Arrange fits the caption to its field.
-func (w *TextField) Arrange(rd *rasm.Renderer) {
-	w.caption.Fit(rd)
-}
-
 // LabelValue returns the control's label.
 func (w *TextField) LabelValue() string {
 	return w.Label
@@ -374,8 +369,14 @@ func (w *TextField) CursorAt(x, y int) int {
 	return input.CursorText
 }
 
-// Measure reserves seven widget units by one.
-func (w *TextField) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget reserves seven widget units by one.
+func (w *TextField) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		w.caption.Fit(rd)
+
+		return 0, 0
+	}
+
 	return 7 * rd.LayoutUnit(), rd.LayoutUnit()
 }
 

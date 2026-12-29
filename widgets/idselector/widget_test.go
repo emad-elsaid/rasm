@@ -2130,7 +2130,7 @@ func TestIDSelector_Child(t *testing.T) {
 	}
 }
 
-func TestIDSelector_Arrange(t *testing.T) {
+func TestIDSelector_LayoutWidget(t *testing.T) {
 	sel := rasm.Init(&IDSelector{
 		Browse: dropdown.Dropdown{Items: []string{"Metal"}},
 		Name:   textfield.TextField{Text: "Metal"},

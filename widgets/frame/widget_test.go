@@ -70,7 +70,7 @@ func TestFrame_DrawTree(t *testing.T) {
 	}
 }
 
-func TestFrame_Arrange(t *testing.T) {
+func TestFrame_LayoutWidget(t *testing.T) {
 	t.Run("switch geometry managers", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		c := geomNode(t, 12, 14)
@@ -116,7 +116,7 @@ func TestFrame_Arrange(t *testing.T) {
 		f.SetGridWeight(1, math.MaxInt, 1, 20)
 		f.SetGridWeight(0, 64, 1, 15)
 
-		w, h := f.Measure(rd)
+		w, h := f.LayoutWidget(rd, rasm.PhaseMeasure, 0)
 		require.InDelta(t, 35, w, 0)
 		require.InDelta(t, 25, h, 0)
 
@@ -130,7 +130,7 @@ func TestFrame_Arrange(t *testing.T) {
 		item.Sticky = rasm.AnchorW | rasm.AnchorE
 		f.SetChildLayout(a, item)
 
-		f.Arrange(rd)
+		f.LayoutWidget(rd, rasm.PhaseArrange, f.LayoutRect.W())
 		require.Equal(t, 100, a.W)
 	})
 

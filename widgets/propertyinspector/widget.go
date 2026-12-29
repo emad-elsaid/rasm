@@ -90,14 +90,13 @@ func (w *PropertyInspector) Child(i int) rasm.Widget {
 	return &w.rows[i].group
 }
 
-// Measure returns the preferred size of the controls.
-func (w *PropertyInspector) Measure(rd *rasm.Renderer) (width, height float32) {
-	return w.layout.Measure(rd)
-}
-
-// Arrange places the controls in the assigned bounds.
-func (w *PropertyInspector) Arrange(rd *rasm.Renderer) {
-	w.layout.Arrange(rd)
+// LayoutWidget returns the preferred size of the controls.
+func (w *PropertyInspector) LayoutWidget(
+	rd *rasm.Renderer,
+	phase rasm.Phase,
+	available float32,
+) (width, height float32) {
+	return w.layout.LayoutWidget(rd, phase, available)
 }
 
 // WidgetInfo lets passive property labels start link drags.

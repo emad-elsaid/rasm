@@ -29,14 +29,10 @@ type Finalizer interface {
 	Destroy()
 }
 
-// Measurer computes the natural width and height in pixels.
-type Measurer interface {
-	Measure(rd *Renderer) (float32, float32)
-}
-
-// Arranger positions children within the space assigned to their parent.
-type Arranger interface {
-	Arrange(rd *Renderer)
+// Layouter sizes a widget on PhaseMeasure and places its children on PhaseArrange.
+type Layouter interface {
+	// Only measurement returns a preferred width and height at the proposed pixel width.
+	LayoutWidget(rd *Renderer, phase Phase, available float32) (float32, float32)
 }
 
 // Drawer paints the widget itself.

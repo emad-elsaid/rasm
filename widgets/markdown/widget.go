@@ -81,19 +81,13 @@ func (w *Markdown) InvalidateContent() {
 	w.appliedNumbers, w.appliedLimit = w.LineNumbers, w.MaxCodeLines
 }
 
-// Measure uses the placed width, falling back to the window width on first layout.
-func (w *Markdown) Measure(rd *rasm.Renderer) (width, height float32) {
-	available := w.LayoutRect.W()
-	if ctx := w.Ctx(); available <= 0 && ctx != nil {
+// LayoutWidget sizes each table row to its tallest wrapped cell.
+func (w *Markdown) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available float32) (width, height float32) {
+	if ctx := w.Ctx(); phase == rasm.PhaseMeasure && available <= 0 && ctx != nil {
 		available = float32(ctx.WinW)
 	}
 
-	return w.layout(rd, available, false)
-}
-
-// Arrange gives each table row the height of its tallest wrapped cell.
-func (w *Markdown) Arrange(rd *rasm.Renderer) {
-	w.layout(rd, w.LayoutRect.W(), true)
+	return w.layout(rd, available, phase == rasm.PhaseArrange)
 }
 
 // Draw shades table headers and separates rows.

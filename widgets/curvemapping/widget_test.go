@@ -100,7 +100,7 @@ func TestCurveMapping_InvalidateContent(t *testing.T) {
 	require.Equal(t, "C", CurveChannel(w))
 }
 
-func TestCurveMapping_Measure(t *testing.T) {
+func TestCurveMapping_LayoutWidget(t *testing.T) {
 	w := &CurveMapping{}
 	s := coretest.New(&column.Column{Content: []rasm.Widget{w}}, 320, 480)
 

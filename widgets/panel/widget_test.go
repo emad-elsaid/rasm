@@ -60,7 +60,7 @@ var dragCases = []struct {
 	{"split backward", "split", 1, 0},
 }
 
-func TestPanel_Measure(t *testing.T) {
+func TestPanel_LayoutWidget(t *testing.T) {
 	t.Run("header gaps", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		a, b := labelNode("A"), labelNode("B")

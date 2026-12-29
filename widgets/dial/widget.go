@@ -282,15 +282,16 @@ func (w *Dial) Cancel() {
 	}
 }
 
-// Measure reserves a round face above the caption.
-func (*Dial) Measure(rd *rasm.Renderer) (width, height float32) {
-	return 5 * rd.LayoutUnit(), 6 * rd.LayoutUnit()
-}
+// LayoutWidget reserves a round face above the caption.
+func (w *Dial) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		w.Label.Fit(rd)
+		w.valueCaption.Fit(rd)
 
-// Arrange fits the captions to the control.
-func (w *Dial) Arrange(rd *rasm.Renderer) {
-	w.Label.Fit(rd)
-	w.valueCaption.Fit(rd)
+		return 0, 0
+	}
+
+	return 5 * rd.LayoutUnit(), 6 * rd.LayoutUnit()
 }
 
 // Draw paints a graduated arc, a radial needle and the numeric readout.

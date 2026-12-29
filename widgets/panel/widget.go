@@ -260,8 +260,14 @@ func panelGripW(n *Panel) int {
 	return scalar.IRound(1.15 * float32(rasm.RendererOf(n).Unit())) // from xmax - 1.15 units
 }
 
-// Measure combines the header with the visible body height.
-func (n *Panel) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget combines the header with the visible body height.
+func (n *Panel) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		n.arrange(rd)
+
+		return 0, 0
+	}
+
 	var bw, bh float32
 
 	if n.Body.Parent() == &n.Base {
@@ -297,46 +303,6 @@ func panelTitleX(rd *rasm.Renderer, n *Panel) float32 {
 	}
 
 	return float32(n.X) + (sub+1.1)*rd.LayoutUnit() + panelHeaderWidgetsW(rd, n)
-}
-
-// Arrange positions the header controls and body within the panel.
-func (n *Panel) Arrange(rd *rasm.Renderer) {
-	n.Title.Fit(rd)
-
-	r := n.LayoutRect
-	u := rd.LayoutUnit()
-	hh := 1.25 * u
-	hx := r.Xmin + u
-
-	if panelIsSub(n) {
-		hx += 0.7 * u
-	}
-
-	header := rasm.R(hx, r.Ymin+(hh-u)/2, max(0, r.Xmax-hx), u)
-	flex.Arrange(rd, header, flex.Layout{GapUnits: 0.4}, n.headerChildren()...)
-
-	body := &n.Body.Base
-	if body.Parent() != &n.Base {
-		return
-	}
-
-	animating := false
-
-	if ctx := n.Ctx(); ctx != nil {
-		animating = ctx.AnimRunning(n)
-		if lift := ctx.Overlay(); lift.Node == &n.Base {
-			ctx.DirtyRect(lift.Bounds.Union(panelLiftRect(n)))
-		}
-	}
-
-	if n.Collapsed && !animating {
-		body.SetLayoutVisible(false)
-	} else {
-		body.SetLayoutVisible(true)
-	}
-
-	_, bh := rasm.Natural(body, rd)
-	rasm.Arrange(body, r.Xmin, r.Ymin+hh, r.W(), bh, rd) // clipped while animating
 }
 
 // Hit routes pointer hits between header controls and visible content.
@@ -801,6 +767,46 @@ func (n *Panel) SetCategory(name string) {
 // SidebarCategory identifies the sidebar tab containing this panel.
 func (n *Panel) SidebarCategory() string {
 	return n.Category
+}
+
+// arrange positions the header controls and body within the panel.
+func (n *Panel) arrange(rd *rasm.Renderer) {
+	n.Title.Fit(rd)
+
+	r := n.LayoutRect
+	u := rd.LayoutUnit()
+	hh := 1.25 * u
+	hx := r.Xmin + u
+
+	if panelIsSub(n) {
+		hx += 0.7 * u
+	}
+
+	header := rasm.R(hx, r.Ymin+(hh-u)/2, max(0, r.Xmax-hx), u)
+	flex.Arrange(rd, header, flex.Layout{GapUnits: 0.4}, n.headerChildren()...)
+
+	body := &n.Body.Base
+	if body.Parent() != &n.Base {
+		return
+	}
+
+	animating := false
+
+	if ctx := n.Ctx(); ctx != nil {
+		animating = ctx.AnimRunning(n)
+		if lift := ctx.Overlay(); lift.Node == &n.Base {
+			ctx.DirtyRect(lift.Bounds.Union(panelLiftRect(n)))
+		}
+	}
+
+	if n.Collapsed && !animating {
+		body.SetLayoutVisible(false)
+	} else {
+		body.SetLayoutVisible(true)
+	}
+
+	_, bh := rasm.Natural(body, rd)
+	rasm.Arrange(body, r.Xmin, r.Ymin+hh, r.W(), bh, rd) // clipped while animating
 }
 
 // Compare the pointer to rendered midpoints, but use the current layout order

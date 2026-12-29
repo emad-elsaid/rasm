@@ -16,7 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestGridview_Measure(t *testing.T) {
+func TestGridview_LayoutWidget(t *testing.T) {
 	rd := rasm.NewRenderer()
 	g := rasm.Init(&Gridview{})
 	require.NotNil(t, g)

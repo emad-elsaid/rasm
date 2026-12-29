@@ -21,7 +21,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNodeEditor_Arrange(t *testing.T) {
+func TestNodeEditor_LayoutWidget(t *testing.T) {
 	ctx, editor := nodeRig(t, 700, 500)
 	defer ctx.Free()
 

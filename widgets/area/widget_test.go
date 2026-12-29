@@ -450,18 +450,18 @@ func TestArea_AddRegion(t *testing.T) {
 	require.Same(t, footer, a.Region(RgnFooter))
 }
 
-func TestArea_Measure(t *testing.T) {
+func TestArea_LayoutWidget(t *testing.T) {
 	rd := rasm.NewRenderer()
 	child := &sidebar.Sidebar{}
 	a := rasm.Init(&Area{Regions: []*Region{{Content: child}}})
-	before, _ := a.Measure(rd)
+	before, _ := a.LayoutWidget(rd, rasm.PhaseMeasure, 0)
 	rasm.Arrange(a, 0, 0, 600, 400, rd)
 
-	after, _ := a.Measure(rd)
+	after, _ := a.LayoutWidget(rd, rasm.PhaseMeasure, 0)
 	require.InDelta(t, before, after, 0.001)
 	require.True(t, RegionSetOverlap(child, false))
 
-	reserved, _ := a.Measure(rd)
+	reserved, _ := a.LayoutWidget(rd, rasm.PhaseMeasure, 0)
 	require.Greater(t, reserved, after)
 }
 

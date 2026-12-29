@@ -241,10 +241,14 @@ func (w *CodeEditor) Press(e *input.Event) int {
 	return w.Textarea.Press(e)
 }
 
-// Arrange fits the diagnostic to the editor viewport.
-func (w *CodeEditor) Arrange(rd *rasm.Renderer) {
-	w.Textarea.Arrange(rd)
-	w.hint.Fit(rd)
+// LayoutWidget fits the diagnostic to the editor viewport.
+func (w *CodeEditor) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available float32) (width, height float32) {
+	width, height = w.Textarea.LayoutWidget(rd, phase, available)
+	if phase == rasm.PhaseArrange {
+		w.hint.Fit(rd)
+	}
+
+	return width, height
 }
 
 // Draw overlays the selected completion or the diagnostic under the caret.

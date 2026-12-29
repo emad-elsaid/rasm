@@ -15,7 +15,7 @@ implement the methods that handle layout, drawing, and input.
 |---|---|
 | `On` | Starts `false`. Set it to `true` before mounting to start lit. |
 | `WidgetInfo` | Names the widget `lamp` and marks it interactive. |
-| `Measure` | Requests a size in the renderer's UI units. |
+| `LayoutWidget` | Requests a size in the renderer's UI units during `rasm.PhaseMeasure`. |
 | `Draw` | Paints the bulb in the space assigned by its parent. |
 | `Press` | Toggles this instance and calls `Invalidate` to schedule a redraw. |
 
@@ -125,7 +125,7 @@ The split manages the optional divider. To change the pane width, call `SetSplit
 Implement only the methods you need. For example, `DrawTree` takes over
 subtree traversal, so omit it to let the kernel draw children normally.
 
-- Layout: `Measure`, `Arrange`.
+- Layout: `LayoutWidget` handles measurement and child placement.
 - Drawing: `Draw`, `DrawTree`.
 - Pointer: `Hit`, `Press`, `Dbl`, `Drag`, `Release`, `Cancel`, `PointerMove`, `Leave`,
   `Wheel`, `Gesture`, `CursorAt`.

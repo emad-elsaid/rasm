@@ -1261,7 +1261,13 @@ func (*sparseRows) A11yItem(i int, r *a11y.Node) bool {
 	return i <= 65536
 }
 
-func (*nestedFrame) Measure(*rasm.Renderer) (width, height float32) {
+func (f *nestedFrame) LayoutWidget(_ *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		rasm.AllowScrollTranslation(f)
+
+		return 0, 0
+	}
+
 	return 20, 20
 }
 

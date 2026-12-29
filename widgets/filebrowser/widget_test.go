@@ -29,7 +29,7 @@ type dialogWindow struct {
 	freed  int
 }
 
-func TestFilebrowser_Arrange(t *testing.T) {
+func TestFilebrowser_LayoutWidget(t *testing.T) {
 	fb := rasm.Init(&Filebrowser{Directory: t.TempDir()})
 	defer fb.Free()
 

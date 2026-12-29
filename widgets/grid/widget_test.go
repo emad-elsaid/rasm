@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestGrid_Arrange(t *testing.T) {
+func TestGrid_LayoutWidget(t *testing.T) {
 	t.Run("reset columns on redraw", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		g := rasm.Init(&Grid{Columns: 1, Content: []rasm.Widget{&text.Text{String: "a"}, &text.Text{String: "b"}}})

@@ -87,16 +87,11 @@ func (w *SelectionMenu) SetSelected(selected bool) {
 	w.Invalidate()
 }
 
-// Measure reserves half a row of horizontal padding per caption.
-func (w *SelectionMenu) Measure(rd *rasm.Renderer) (width, height float32) {
-	width, _ = w.layout.Measure(rd)
+// LayoutWidget reserves half a row of horizontal padding per caption.
+func (w *SelectionMenu) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available float32) (width, height float32) {
+	width, _ = w.layout.LayoutWidget(rd, phase, available)
 
 	return width, float32(scalar.IRound(40 * rd.Scale()))
-}
-
-// Arrange fits the visible actions into one row.
-func (w *SelectionMenu) Arrange(rd *rasm.Renderer) {
-	w.layout.Arrange(rd)
 }
 
 // DrawTree paints the common surface and the button captions in menu colors.

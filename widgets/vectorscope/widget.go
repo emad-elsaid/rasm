@@ -65,14 +65,15 @@ func (w *Vectorscope) SetImage(frame image.Image) {
 	w.Invalidate()
 }
 
-// Measure reserves a square of twelve layout units.
-func (*Vectorscope) Measure(rd *rasm.Renderer) (width, height float32) {
-	return 12 * rd.LayoutUnit(), 12 * rd.LayoutUnit()
-}
+// LayoutWidget reserves a square of twelve layout units.
+func (w *Vectorscope) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		w.caption.Fit(rd)
 
-// Arrange fits the caption to the viewport.
-func (w *Vectorscope) Arrange(rd *rasm.Renderer) {
-	w.caption.Fit(rd)
+		return 0, 0
+	}
+
+	return 12 * rd.LayoutUnit(), 12 * rd.LayoutUnit()
 }
 
 // DrawTree centers the trace over rings, axes and 75 percent color bar targets.

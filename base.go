@@ -33,7 +33,8 @@ type Base struct {
 	X, Y, W, H               int             // snapped edges for painting and input
 	shown                    image.Rectangle // where the last layout put it (empty: not shown)
 	Reach                    int             // how far past its rect it and its kids draw
-	natW, natH               float32
+	natW, natH, natWidth     float32
+	basisWidth               float32 // Negative until NaturalW measures the current placement.
 	natGen                   *LayoutEpoch
 	paintRevision            uint64
 	natScale                 float32
@@ -790,6 +791,13 @@ func (n *Base) ShiftTree(dx, dy int) {
 // CachedSize reports the last measured size without triggering layout.
 func (n *Base) CachedSize() (width, height float32) {
 	return n.natW, n.natH
+}
+
+// MeasuredForPlacement reports whether the last measurement used the assigned width.
+func (n *Base) MeasuredForPlacement() bool {
+	r := n.LayoutRect
+
+	return n.natGen != nil && (n.natWidth == r.W() || r.Xmin+n.natWidth == r.Xmax)
 }
 
 // ResetMeasurement forces the next Natural call to measure this node at its new width.

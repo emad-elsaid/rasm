@@ -284,8 +284,18 @@ func (w *Gridview) SetColors(palette []colors.Color) {
 	w.Invalidate()
 }
 
-// Measure reserves two columns and HeightUnits padded rows.
-func (w *Gridview) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget reserves two columns and HeightUnits padded rows.
+func (w *Gridview) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		w.Scroll = scalar.Clamp(w.Scroll, 0, max(0, gridContentRows(w)-gridVisibleRows(w)))
+
+		count := (gridVisibleRows(w) + 1) * gridCols(w)
+
+		text.Recycle(rd, &w.labels, min(len(w.Items), count))
+
+		return 0, 0
+	}
+
 	t, p := w.tileSize(rd), rd.LayoutPad()
 
 	return t*2 + 3*p, w.HeightUnits*(t+p) + p
@@ -382,15 +392,6 @@ func (w *Gridview) Key(e *input.Event) int {
 	}
 
 	return 0
-}
-
-// Arrange reserves captions for visible tiles including the partial row.
-func (w *Gridview) Arrange(rd *rasm.Renderer) {
-	w.Scroll = scalar.Clamp(w.Scroll, 0, max(0, gridContentRows(w)-gridVisibleRows(w)))
-
-	count := (gridVisibleRows(w) + 1) * gridCols(w)
-
-	text.Recycle(rd, &w.labels, min(len(w.Items), count))
 }
 
 // DrawTree paints visible tile previews and labels.

@@ -732,20 +732,21 @@ func (w *Textarea) SetView(axis, first int) {
 	}
 }
 
-// Arrange invalidates content height when wrapping follows the allocated width.
-func (w *Textarea) Arrange(rd *rasm.Renderer) {
-	if w.grow && w.measureW <= 0 && taWrapPx(w, w.W) != w.wrappedPx {
-		taReindex(rd, w)
-		w.Reflow()
-	}
-}
+// LayoutWidget sizes growing fields to wrapped content and fixed fields to their row count.
+func (w *Textarea) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		if w.grow && w.measureW <= 0 && taWrapPx(w, w.W) != w.wrappedPx {
+			taReindex(rd, w)
+			w.Reflow()
+		}
 
-// Measure sizes growing fields to wrapped content and fixed fields to their row count.
-func (w *Textarea) Measure(rd *rasm.Renderer) (width, height float32) {
+		return 0, 0
+	}
+
 	if w.grow {
 		wrapWidth := w.measureW
 		if wrapWidth <= 0 {
-			wrapWidth = w.W
+			wrapWidth = scalar.IRound(w.LayoutRect.Xmin+available) - w.X
 		}
 
 		wrap := taWrapPx(w, wrapWidth)

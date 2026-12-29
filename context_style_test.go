@@ -94,10 +94,16 @@ func (p *popupProbe) Placement() *rasm.PopupPlacement {
 	return p.placement()
 }
 
-func (p *popupProbe) Arrange(*rasm.Renderer) {
-	if p.arrange != nil {
-		p.arrange()
+func (p *popupProbe) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		if p.arrange != nil {
+			p.arrange()
+		}
+
+		return 0, 0
 	}
+
+	return 4 * rd.LayoutUnit(), rd.LayoutUnit()
 }
 
 func (p *popupProbe) Draw(*rasm.Renderer) {

@@ -114,35 +114,15 @@ func (*ZoomView) WidgetInfo() rasm.Metadata {
 	}
 }
 
-// Measure reserves a viewport independent of the content extent.
-func (*ZoomView) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget reserves a viewport independent of the content extent.
+func (v *ZoomView) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		v.arrange(rd)
+
+		return 0, 0
+	}
+
 	return 16 * rd.LayoutUnit(), 10 * rd.LayoutUnit()
-}
-
-// Arrange scales both child bounds and renderer-local widget metrics.
-func (v *ZoomView) Arrange(rd *rasm.Renderer) {
-	v.caption.Fit(rd)
-
-	v.viewport = v.LayoutRect
-	if v.Rulers {
-		v.viewport.Xmin += min(v.viewport.W(), 2*rd.LayoutUnit())
-		v.viewport.Ymin += min(v.viewport.H(), rd.LayoutUnit())
-	}
-
-	child := v.contentChild()
-	if child == nil {
-		return
-	}
-
-	w, h := rasm.Natural(child, rd)
-	x, y := v.viewport.Xmin+float32(v.offset.X), v.viewport.Ymin+float32(v.offset.Y)
-
-	prev := rd.ViewScale
-
-	rd.ViewScale = rd.Scale() * float32(v.Scale)
-	rasm.Arrange(child, x, y, max(1, w*float32(v.Scale)), max(1, h*float32(v.Scale)), rd)
-
-	rd.ViewScale = prev
 }
 
 // Hit reserves ruler strips for guide creation and lets interactive children take ordinary clicks.
@@ -397,6 +377,32 @@ func (v *ZoomView) Cancel() {
 	v.mode = idle
 	v.path = nil
 	v.Invalidate()
+}
+
+// arrange scales both child bounds and renderer-local widget metrics.
+func (v *ZoomView) arrange(rd *rasm.Renderer) {
+	v.caption.Fit(rd)
+
+	v.viewport = v.LayoutRect
+	if v.Rulers {
+		v.viewport.Xmin += min(v.viewport.W(), 2*rd.LayoutUnit())
+		v.viewport.Ymin += min(v.viewport.H(), rd.LayoutUnit())
+	}
+
+	child := v.contentChild()
+	if child == nil {
+		return
+	}
+
+	w, h := rasm.Natural(child, rd)
+	x, y := v.viewport.Xmin+float32(v.offset.X), v.viewport.Ymin+float32(v.offset.Y)
+
+	prev := rd.ViewScale
+
+	rd.ViewScale = rd.Scale() * float32(v.Scale)
+	rasm.Arrange(child, x, y, max(1, w*float32(v.Scale)), max(1, h*float32(v.Scale)), rd)
+
+	rd.ViewScale = prev
 }
 
 func (v *ZoomView) zoomAt(e *input.Event, factor float64) int {

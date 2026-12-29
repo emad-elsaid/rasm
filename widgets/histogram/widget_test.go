@@ -149,7 +149,7 @@ func TestHistogram_Draw(t *testing.T) {
 	})
 }
 
-func TestHistogram_Measure(t *testing.T) {
+func TestHistogram_LayoutWidget(t *testing.T) {
 	rd := rasm.NewRenderer()
 	u := rd.Unit()
 	hist := rasm.Init(&Histogram{})
@@ -160,11 +160,11 @@ func TestHistogram_Measure(t *testing.T) {
 	require.InDelta(t, 5*u, h, 0)
 
 	hist.HeightUnits = 7
-	_, h = hist.Measure(rd)
+	_, h = hist.LayoutWidget(rd, rasm.PhaseMeasure, 0)
 	require.InDelta(t, 7*u, h, 0)
 
 	hist.HeightUnits = 0
-	_, h = hist.Measure(rd)
+	_, h = hist.LayoutWidget(rd, rasm.PhaseMeasure, 0)
 	require.InDelta(t, 5*u, h, 0)
 }
 

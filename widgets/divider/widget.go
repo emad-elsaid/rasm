@@ -35,8 +35,14 @@ func (*Divider) WidgetInfo() rasm.Metadata {
 	}
 }
 
-// Measure requests a half-unit grip across the gap.
-func (*Divider) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget requests a half-unit grip across the gap.
+func (d *Divider) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		rasm.AllowScrollTranslation(d)
+
+		return 0, 0
+	}
+
 	return rd.LayoutUnit() / 2, rd.LayoutUnit()
 }
 

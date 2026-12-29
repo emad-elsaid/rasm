@@ -47,8 +47,14 @@ func Set(n *Histogram, bins []float32, count, channels int) {
 	n.Invalidate()
 }
 
-// Measure requests a six-unit width and defaults to five units of height.
-func (n *Histogram) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget requests a six-unit width and defaults to five units of height.
+func (n *Histogram) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		rasm.AllowScrollTranslation(n)
+
+		return 0, 0
+	}
+
 	return 6 * rd.LayoutUnit(), cmp.Or(n.HeightUnits, 5) * rd.LayoutUnit()
 }
 

@@ -34,7 +34,13 @@ type trackedRow struct {
 	clear, destroy func()
 }
 
-func (r *testRow) Measure(rd *rasm.Renderer) (width, height float32) {
+func (r *testRow) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		rasm.AllowScrollTranslation(r)
+
+		return 0, 0
+	}
+
 	*r.measures++
 
 	h := r.height
@@ -43,11 +49,11 @@ func (r *testRow) Measure(rd *rasm.Renderer) (width, height float32) {
 		h = int(rd.FontSize())
 	}
 
-	if r.W < 100 {
+	if available < 100 {
 		h *= 2
 	}
 
-	return r.LayoutRect.W(), float32(h)
+	return available, float32(h)
 }
 
 func TestVirtualList_Init(t *testing.T) {
@@ -57,7 +63,7 @@ func TestVirtualList_Init(t *testing.T) {
 		v.Init()
 
 		rd := rasm.NewRenderer()
-		_, h := v.Measure(rd)
+		_, h := v.LayoutWidget(rd, rasm.PhaseMeasure, 0)
 		require.InDelta(t, 8*rd.LayoutUnit(), h, 0)
 		rasm.Arrange(&v, 0, 0, 200, h, rd)
 		require.Zero(t, v.ChildCount())
@@ -101,7 +107,7 @@ func TestVirtualList_Init(t *testing.T) {
 	})
 }
 
-func TestVirtualList_Arrange(t *testing.T) {
+func TestVirtualList_LayoutWidget(t *testing.T) {
 	t.Run("fills the space assigned by a column", func(t *testing.T) {
 		v := trackedList(false)
 		parent := &column.Column{Items: []flex.Item{flex.Portion(1)}, Content: []rasm.Widget{v}}
@@ -412,7 +418,7 @@ func TestVirtualList_Arrange(t *testing.T) {
 				Estimate: tc.estimate,
 			})
 			rd := rasm.NewRenderer()
-			_, h := v.Measure(rd)
+			_, h := v.LayoutWidget(rd, rasm.PhaseMeasure, 0)
 			require.InDelta(t, 8*rd.LayoutUnit(), h, 0)
 			require.Zero(t, built)
 			require.Zero(t, v.ChildCount())

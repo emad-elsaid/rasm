@@ -241,8 +241,14 @@ func sideMetrics(rd *rasm.Renderer) (size, gap float32) {
 	return 1.4 * rd.LayoutUnit(), rd.LayoutUnit() / 2
 }
 
-// Measure combines the current page size with the full grouped strip.
-func (n *Sidetabs) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget combines the current page size with the full grouped strip.
+func (n *Sidetabs) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		n.arrange(rd)
+
+		return 0, 0
+	}
+
 	var pw, ph float32
 
 	if page := n.CurrentPage(); page != nil {
@@ -260,37 +266,6 @@ func (n *Sidetabs) Measure(rd *rasm.Renderer) (width, height float32) {
 	}
 
 	return size + pw, max(ph, height)
-}
-
-// Arrange places the current page to the right of the icon strip.
-func (n *Sidetabs) Arrange(rd *rasm.Renderer) {
-	titles := n.syncButtons()
-
-	r := n.LayoutRect
-	bw, _ := sideMetrics(rd)
-
-	for i, child := range n.activeButtons {
-		child.SetLayoutVisible(true)
-
-		b := rasm.As[*button.Button](child)
-
-		b.Icon = n.iconAt(i)
-		if title := titles[i]; b.TooltipText() != title {
-			b.SetTooltip(tooltip.Text(title))
-		}
-	}
-
-	flex.Arrange(rd, rasm.R(r.Xmin, r.Ymin, bw, r.H()), n.stripLayout(rd), n.buttons...)
-
-	if off := tabs.Offset(n.Scroll, sideTotal(n), n.H); off != n.Scroll {
-		n.SetStrip(&n.Scroll, off)
-	}
-
-	n.SyncReveal()
-
-	n.ArrangePage(rd, rasm.R(r.Xmin+bw, r.Ymin, r.W()-bw, r.H()))
-
-	n.positionButtons(sideOff(n), sideTotal(n), true)
 }
 
 // Hit routes hits to the icon strip or current page.
@@ -392,6 +367,37 @@ func (n *Sidetabs) DrawTree(rd *rasm.Renderer) {
 	if page := n.CurrentPage(); page != nil {
 		rasm.DrawTree(page, rd)
 	}
+}
+
+// arrange places the current page to the right of the icon strip.
+func (n *Sidetabs) arrange(rd *rasm.Renderer) {
+	titles := n.syncButtons()
+
+	r := n.LayoutRect
+	bw, _ := sideMetrics(rd)
+
+	for i, child := range n.activeButtons {
+		child.SetLayoutVisible(true)
+
+		b := rasm.As[*button.Button](child)
+
+		b.Icon = n.iconAt(i)
+		if title := titles[i]; b.TooltipText() != title {
+			b.SetTooltip(tooltip.Text(title))
+		}
+	}
+
+	flex.Arrange(rd, rasm.R(r.Xmin, r.Ymin, bw, r.H()), n.stripLayout(rd), n.buttons...)
+
+	if off := tabs.Offset(n.Scroll, sideTotal(n), n.H); off != n.Scroll {
+		n.SetStrip(&n.Scroll, off)
+	}
+
+	n.SyncReveal()
+
+	n.ArrangePage(rd, rasm.R(r.Xmin+bw, r.Ymin, r.W()-bw, r.H()))
+
+	n.positionButtons(sideOff(n), sideTotal(n), true)
 }
 
 func (n *Sidetabs) activeButton(i int) bool {

@@ -570,19 +570,19 @@ func TestSupport_SetTooltip(t *testing.T) {
 	require.False(t, tooltip.Visible(s.Ctx))
 }
 
-func TestTooltip_Measure(t *testing.T) {
+func TestTooltip_LayoutWidget(t *testing.T) {
 	w := rasm.Init(&tooltip.Tooltip{Content: tooltip.Text(strings.Repeat("long hint ", 15))})
 	s := coretest.New(w, 240, 200)
 
 	defer s.Close()
 
 	rd := s.Ctx.RD
-	width, height := w.Measure(rd)
+	width, height := w.LayoutWidget(rd, rasm.PhaseMeasure, 0)
 	require.LessOrEqual(t, width, float32(241))
 	require.Greater(t, height, 3*rd.LineHeight())
 	require.Equal(t, 1, w.ChildCount())
 
-	_, height = rasm.Init(&tooltip.Tooltip{Content: tooltip.Text("one\ntwo\nthree")}).Measure(rd)
+	_, height = rasm.Natural(rasm.Init(&tooltip.Tooltip{Content: tooltip.Text("one\ntwo\nthree")}), rd)
 	require.InDelta(t, (3+0.3+1.28)*rd.LineHeight(), height, 0.01)
 }
 

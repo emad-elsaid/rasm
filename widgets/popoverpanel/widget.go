@@ -58,8 +58,19 @@ func (n *PopoverPanel) Placement() *rasm.PopupPlacement {
 	return &n.place
 }
 
-// Measure reserves at least ten units of inner width for the borrowed body.
-func (n *PopoverPanel) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget reserves at least ten units of inner width for the borrowed body.
+func (n *PopoverPanel) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		p := rd.LayoutPad()
+
+		if n.Body != nil && n.Body.Parent() == &n.Base {
+			r := n.LayoutRect
+			rasm.Arrange(n.Body, r.Xmin+p, r.Ymin+p, r.W()-2*p, r.H()-2*p, rd)
+		}
+
+		return 0, 0
+	}
+
 	var bw, bh float32
 
 	if n.Body != nil && n.Body.Parent() == &n.Base {
@@ -69,16 +80,6 @@ func (n *PopoverPanel) Measure(rd *rasm.Renderer) (width, height float32) {
 	p := rd.LayoutPad()
 
 	return max(bw, 10*rd.LayoutUnit()) + 2*p, bh + 2*p
-}
-
-// Arrange fits the borrowed body inside the popup padding.
-func (n *PopoverPanel) Arrange(rd *rasm.Renderer) {
-	p := rd.LayoutPad()
-
-	if n.Body != nil && n.Body.Parent() == &n.Base {
-		r := n.LayoutRect
-		rasm.Arrange(n.Body, r.Xmin+p, r.Ymin+p, r.W()-2*p, r.H()-2*p, rd)
-	}
 }
 
 // Hit targets the body first and falls back to the popup itself.

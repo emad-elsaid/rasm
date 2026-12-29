@@ -116,11 +116,6 @@ func (b *Button) Key(e *input.Event) int {
 	return 0
 }
 
-// Arrange fits the caption to the control.
-func (b *Button) Arrange(rd *rasm.Renderer) {
-	b.Fit(rd)
-}
-
 // DrawRow paints the caption on a list row supplied by the parent.
 func (b *Button) DrawRow(rd *rasm.Renderer, ink [4]uint8) {
 	b.Present(rasm.NodeRect(b), ink, rasm.AlignLeft)
@@ -160,8 +155,14 @@ func (*Button) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "button", A11yRole: a11y.RoleButton, Flags: rasm.ClsInteractive}
 }
 
-// Measure sizes to the image if present, otherwise to the button text.
-func (b *Button) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget sizes to the image if present, otherwise to the button text.
+func (b *Button) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		b.Fit(rd)
+
+		return 0, 0
+	}
+
 	if iw, ih, ok := b.ImageSize(); ok { // The image replaces the text.
 		return float32(iw) + rd.LayoutPad(), max(rd.LayoutUnit(), float32(ih)+rd.LayoutPad()/2)
 	}

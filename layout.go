@@ -7,14 +7,32 @@ type LayoutEpoch byte
 
 // NaturalW is the width of Natural.
 func NaturalW(widget Widget, rd *Renderer) float32 {
+	if rd.Ctx != nil && rd.Ctx.closed {
+		return 0
+	}
+
 	n := BaseOf(widget)
+	if n.basisWidth >= 0 && n.natGen == rd.LayoutEpoch() && n.natScale == rd.ViewScale {
+		return n.basisWidth
+	}
+
 	w, _ := Natural(n, rd)
+	if n.natGen == rd.LayoutEpoch() && n.natScale == rd.ViewScale {
+		n.basisWidth = w
+	}
 
 	return w
 }
 
-// Natural caches the measured size for the current layout epoch and view scale.
+// Natural returns the preferred size at the widget's current width.
 func Natural(widget Widget, rd *Renderer) (w, h float32) {
+	n := BaseOf(widget)
+
+	return NaturalAtWidth(n, rd, n.LayoutRect.W())
+}
+
+// NaturalAtWidth returns the preferred width and the height at the proposed width without placing the widget.
+func NaturalAtWidth(widget Widget, rd *Renderer, width float32) (w, h float32) {
 	if rd.Ctx != nil && rd.Ctx.closed {
 		return 0, 0
 	}
@@ -23,32 +41,16 @@ func Natural(widget Widget, rd *Renderer) (w, h float32) {
 	scale := rd.ViewScale
 	epoch := rd.LayoutEpoch()
 
-	if n.natGen == epoch && n.natScale == scale {
+	if n.natGen != epoch || n.natScale != scale {
+		n.basisWidth = -1
+		n.translatable = false
+	} else if width == n.natWidth {
 		return n.natW, n.natH
 	}
 
-	n.translatable = false
-	w, h = 4*rd.LayoutUnit(), rd.LayoutUnit()
-
-	if c, ok := n.widget.(Measurer); ok {
-		ts := rd.TextScale
-
-		rd.TextScale = 1
-
-		if n.FontScale > 0 {
-			rd.TextScale = n.FontScale
-		}
-
-		w, h = c.Measure(rd)
-		rd.TextScale = ts
-
-		if rd.Ctx != nil && rd.Ctx.closed {
-			return 0, 0
-		}
-
-		if n.FontScale > 1 { // taller text needs a taller widget
-			h *= n.FontScale
-		}
+	w, h = measureWidget(n, rd, width)
+	if rd.Ctx != nil && rd.Ctx.closed {
+		return 0, 0
 	}
 
 	if n.Geom != nil { // Tk width=/height=, Qt fixed size
@@ -62,6 +64,7 @@ func Natural(widget Widget, rd *Renderer) (w, h float32) {
 	}
 
 	n.natW, n.natH = w, h
+	n.natWidth = width
 	n.natScale = scale
 	n.natGen = epoch
 	n.measurePending = false
@@ -101,23 +104,46 @@ func Arrange(widget Widget, x, y, w, h float32, rd *Renderer) {
 		}
 	}
 
+	if n.LayoutRect.W() != bounds.W() {
+		n.basisWidth = -1
+	}
+
 	n.LayoutRect = bounds
 
 	pixels := bounds.Snap()
 
 	n.X, n.Y, n.W, n.H = pixels.Min.X, pixels.Min.Y, pixels.Dx(), pixels.Dy()
 
-	if c, ok := n.widget.(Arranger); ok {
-		c.Arrange(rd)
+	if c, ok := n.widget.(Layouter); ok {
+		c.LayoutWidget(rd, PhaseArrange, bounds.W())
 	} else {
 		n.translatable = n.ChildCount() == 0
 	}
 }
 
-// AllowScrollTranslation lets Arrange opt in when vertical scrolling only translates every child's bounds.
+// AllowScrollTranslation opts in when vertical scrolling only translates every child's bounds.
 func AllowScrollTranslation(w Widget) {
 	n := w.BaseWidget()
 	if n.widget == w {
 		n.translatable = true
 	}
+}
+
+func measureWidget(n *Base, rd *Renderer, width float32) (w, h float32) {
+	c, ok := n.widget.(Layouter)
+	if !ok {
+		return 4 * rd.LayoutUnit(), rd.LayoutUnit()
+	}
+
+	scale := rd.TextScale
+	defer func() { rd.TextScale = scale }()
+
+	rd.TextScale = 1
+	if n.FontScale > 0 {
+		rd.TextScale = n.FontScale
+	}
+
+	w, h = c.LayoutWidget(rd, PhaseMeasure, width)
+
+	return w, h * max(1, n.FontScale)
 }

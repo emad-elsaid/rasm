@@ -21,12 +21,14 @@ type motionProbe struct {
 	color         [4]uint8
 }
 
-func (*motionProbe) Measure(*rasm.Renderer) (width, height float32) {
-	return 100, 40
-}
+func (p *motionProbe) LayoutWidget(_ *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		p.layouts++
 
-func (p *motionProbe) Arrange(*rasm.Renderer) {
-	p.layouts++
+		return 0, 0
+	}
+
+	return 100, 40
 }
 
 func (p *motionProbe) Draw(rd *rasm.Renderer) {

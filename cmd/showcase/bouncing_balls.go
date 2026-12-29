@@ -47,7 +47,13 @@ func (state *bounceState) Init() {
 	}
 }
 
-func (*bounceState) Measure(*rasm.Renderer) (width, height float32) {
+func (state *bounceState) LayoutWidget(_ *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		rasm.AllowScrollTranslation(state)
+
+		return 0, 0
+	}
+
 	return 600, 150
 }
 

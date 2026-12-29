@@ -144,8 +144,14 @@ func (w *LogView) Line(i int) (string, bool) {
 	return w.lines[w.matches[i]].text, true
 }
 
-// Measure requests the configured row count.
-func (w *LogView) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget requests the configured row count.
+func (w *LogView) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		w.caption.Fit(rd)
+
+		return 0, 0
+	}
+
 	return 20 * rd.LayoutUnit(), float32(w.Rows) * rd.LayoutUnit()
 }
 
@@ -167,11 +173,6 @@ func (w *LogView) Wheel(e *input.Event) int {
 	w.Invalidate()
 
 	return 1
-}
-
-// Arrange fits the caption to the viewport.
-func (w *LogView) Arrange(rd *rasm.Renderer) {
-	w.caption.Fit(rd)
 }
 
 // DrawTree paints only records intersecting the viewport.

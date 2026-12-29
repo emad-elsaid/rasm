@@ -157,8 +157,14 @@ func (n *GraphNode) Destroy() {
 	n.State = State{}
 }
 
-// Measure reports zero size because the editor draws nodes in graph coordinates.
-func (*GraphNode) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget reports zero size because the editor draws nodes in graph coordinates.
+func (n *GraphNode) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		n.arrange(rd)
+
+		return 0, 0
+	}
+
 	return 0, 0
 }
 
@@ -196,36 +202,6 @@ func (n *GraphNode) Body() *rasm.Base {
 	}
 
 	return nil
-}
-
-// Arrange places the body after the output sockets and before the inputs.
-func (n *GraphNode) Arrange(rd *rasm.Renderer) {
-	editor := rasm.As[view](n.ParentWidget())
-	n.Label.Fit(rd)
-	n.SocketLabel.Fit(rd)
-
-	body := n.Body()
-
-	if body == nil || !body.Visible() || n.Collapsed || editor == nil {
-		return
-	}
-
-	s := scaleOf(editor)
-	margin := nodeDYS * s
-	top := nodeDY + .75*nodeDYS + float32(n.SocketCount(false))*(nodeDY+nodeItemSpacingY)
-
-	if inlineOutput(n) {
-		top = nodeDY + nodeDYS/2
-	}
-
-	r := n.LayoutRect
-	h := n.State.BodyHeight * s
-	prev := rd.ViewScale
-
-	rd.ViewScale = s
-	rasm.Arrange(body, r.Xmin+margin, r.Ymin+top*s, max(0, r.W()-2*margin), h, rd)
-
-	rd.ViewScale = prev
 }
 
 // SocketPos is the screen position of a node's k-th socket.
@@ -781,4 +757,34 @@ func encodedSocketCount(n *GraphNode, input bool) int {
 	}
 
 	return count
+}
+
+// arrange places the body after the output sockets and before the inputs.
+func (n *GraphNode) arrange(rd *rasm.Renderer) {
+	editor := rasm.As[view](n.ParentWidget())
+	n.Label.Fit(rd)
+	n.SocketLabel.Fit(rd)
+
+	body := n.Body()
+
+	if body == nil || !body.Visible() || n.Collapsed || editor == nil {
+		return
+	}
+
+	s := scaleOf(editor)
+	margin := nodeDYS * s
+	top := nodeDY + .75*nodeDYS + float32(n.SocketCount(false))*(nodeDY+nodeItemSpacingY)
+
+	if inlineOutput(n) {
+		top = nodeDY + nodeDYS/2
+	}
+
+	r := n.LayoutRect
+	h := n.State.BodyHeight * s
+	prev := rd.ViewScale
+
+	rd.ViewScale = s
+	rasm.Arrange(body, r.Xmin+margin, r.Ymin+top*s, max(0, r.W()-2*margin), h, rd)
+
+	rd.ViewScale = prev
 }

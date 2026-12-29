@@ -133,31 +133,17 @@ func (w *VectorField) SetTooltip(content rasm.Widget) {
 	}
 }
 
-// Measure returns the preferred size of the controls.
-func (w *VectorField) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget returns the preferred size of the controls.
+func (w *VectorField) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		w.arrange(rd)
+
+		return 0, 0
+	}
+
 	w.Title.SetLayoutHidden(w.Title.String == "")
 
 	return w.layout.Measure(rd)
-}
-
-// Arrange places the controls in the assigned bounds.
-func (w *VectorField) Arrange(rd *rasm.Renderer) {
-	w.Title.SetLayoutHidden(w.Title.String == "")
-	w.layout.Arrange(rd)
-
-	if !w.Title.Visible() {
-		return
-	}
-
-	w.Title.Corners = w.Corners
-
-	for i := range w.Fields {
-		if w.Fields[i].Visible() {
-			w.Fields[i].Corners |= w.Corners & (rasm.CnrTL | rasm.CnrTR)
-
-			return
-		}
-	}
 }
 
 // WidgetInfo identifies the vectorfield composite.
@@ -240,6 +226,26 @@ func (w *VectorField) Key(e *input.Event) int {
 	}
 
 	return 1
+}
+
+// arrange places the controls in the assigned bounds.
+func (w *VectorField) arrange(rd *rasm.Renderer) {
+	w.Title.SetLayoutHidden(w.Title.String == "")
+	w.layout.Arrange(rd)
+
+	if !w.Title.Visible() {
+		return
+	}
+
+	w.Title.Corners = w.Corners
+
+	for i := range w.Fields {
+		if w.Fields[i].Visible() {
+			w.Fields[i].Corners |= w.Corners & (rasm.CnrTL | rasm.CnrTR)
+
+			return
+		}
+	}
 }
 
 func (w *VectorField) axisItem(rd *rasm.Renderer, _, child, _ *rasm.Base, item flex.Item) flex.Item {

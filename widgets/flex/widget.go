@@ -76,7 +76,7 @@ type box struct {
 	margin, inset                     edges
 	main, cross                       limits
 	basis, size, height, grow, shrink float32
-	autoStart, collapsed              bool
+	autoStart, collapsed, portion     bool
 	rule                              int
 	revision                          uint64
 	order                             int
@@ -88,7 +88,7 @@ type box struct {
 
 type line struct {
 	start, end, count, auto int
-	size, height            float32
+	size, height, free      float32
 	grow, shrink            bool
 }
 
@@ -212,7 +212,7 @@ func Measure(rd *rasm.Renderer, o Layout, children ...*rasm.Base) (width, height
 	f := o.flow
 
 	f.mask = rasm.CnrAll
-	f.collect(rd, children, o.Items)
+	f.collect(rd, children, o.Items, nil)
 
 	return f.measure(f.axes(rd, rasm.Rect{}), false)
 }
@@ -223,10 +223,9 @@ func Arrange(rd *rasm.Renderer, bounds rasm.Rect, o Layout, children ...*rasm.Ba
 	f := o.flow
 
 	f.mask = rasm.CnrAll
-	f.collect(rd, children, o.Items)
 
 	a := f.axes(rd, bounds)
-	_, cross := f.breakLines(a, true)
+	_, cross := f.sizeLines(rd, a, children, o.Items)
 	f.placeLines(rd, a, cross)
 }
 
@@ -313,6 +312,82 @@ func (*Flex) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "flex"}
 }
 
+// LayoutWidget resolves line heights at the proposed width before placement.
+func (f *Layout) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		f.Arrange(rd)
+
+		return 0, 0
+	}
+
+	if available <= 0 || f.vertical() && f.Wrap != NoWrap {
+		return f.Measure(rd)
+	}
+
+	defer f.reset()
+
+	a := f.axes(rd, rasm.R(0, 0, available, 0))
+	main, cross := f.sizeLines(rd, a, nil, nil)
+
+	return f.xy(main+a.main.total(), cross+a.cross.total())
+}
+
+func (f *flow) sizeLines(rd *rasm.Renderer, a axes, kids []*rasm.Base, items []Item) (main, cross float32) {
+	f.collect(rd, kids, items, &a)
+
+	main, cross = f.breakLines(a, true)
+	if !f.vertical() {
+		main, cross = 0, 0
+	}
+
+	for i := range f.lines {
+		l := &f.lines[i]
+		boxes := f.boxes[l.start:l.end]
+
+		if a.reverse {
+			slices.Reverse(boxes)
+		}
+
+		l.free = l.resolve(boxes, a.size)
+
+		if f.vertical() {
+			continue
+		}
+
+		extra, height := rowSize(rd, boxes)
+
+		l.height = height
+		main = max(main, l.size+extra)
+
+		if i > 0 {
+			cross += a.lineGap
+		}
+
+		cross += l.height
+	}
+
+	return main, cross
+}
+
+func rowSize(rd *rasm.Renderer, boxes []box) (extra, height float32) {
+	for i := range boxes {
+		b := &boxes[i]
+		if b.collapsed {
+			continue
+		}
+
+		w, h := rasm.NaturalAtWidth(b.child, rd, b.size)
+		if b.portion {
+			extra += b.main.clamp(w) - b.main.clamp(0)
+		}
+
+		b.height = b.cross.clamp(h)
+		height = max(height, b.height+b.inset.total())
+	}
+
+	return extra, height
+}
+
 // SetItem stores a child's layout rules on its owner, even while a popup borrows it.
 func (f *Layout) SetItem(w rasm.Widget, item Item) {
 	c := rasm.BaseOf(w)
@@ -353,7 +428,7 @@ func (f *Layout) Measure(rd *rasm.Renderer) (width, height float32) {
 	defer f.reset()
 
 	a := f.axes(rd, f.owner.LayoutRect)
-	f.collect(rd, nil, nil)
+	f.collect(rd, nil, nil, nil)
 
 	return f.measure(a, f.placed)
 }
@@ -376,13 +451,15 @@ func (f *Layout) ArrangeIn(rd *rasm.Renderer, r rasm.Rect) {
 	a := f.axes(rd, r)
 
 	f.mask = f.owner.Corners
-	f.collect(rd, nil, nil)
 
-	_, cross := f.breakLines(a, true)
+	_, cross := f.sizeLines(rd, a, nil, nil)
 	if f.Wrap != NoWrap && (!f.placed || f.lastMain != a.size) {
 		f.placed = true
 		f.lastMain = a.size
-		f.owner.Reflow()
+
+		if f.vertical() || !f.owner.MeasuredForPlacement() {
+			f.owner.Reflow()
+		}
 	}
 
 	f.placeLines(rd, a, cross)
@@ -642,7 +719,7 @@ func (f *flow) reserveBoxes(count int) {
 	f.boxes = slices.Grow(f.boxes, count)
 }
 
-func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
+func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item, a *axes) {
 	ordered := false
 
 	count := len(kids)
@@ -686,7 +763,7 @@ func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
 		f.boxes = f.boxes[:n+1]
 
 		b := &f.boxes[n]
-		f.prepareBox(b, rd, c, item, rule)
+		f.prepareBox(b, rd, c, item, rule, a)
 
 		prev = c
 		ordered = ordered || b.order != 0
@@ -697,14 +774,38 @@ func (f *flow) collect(rd *rasm.Renderer, kids []*rasm.Base, items []Item) {
 	}
 }
 
-func (f *flow) prepareBox(b *box, rd *rasm.Renderer, c *rasm.Base, item *Item, rule int) {
+func (f *flow) childSize(rd *rasm.Renderer, c *rasm.Base, item *Item, a *axes) (width, height float32) {
+	if a == nil || f.vertical() && f.Wrap != NoWrap {
+		return rasm.Natural(c, rd)
+	}
+
+	if !f.vertical() {
+		if item.Basis != 0 {
+			return 0, 0
+		}
+
+		return rasm.NaturalW(c, rd), 0
+	}
+
+	bounds := limits{item.MinWidth, item.MaxWidth}
+	if cmp.Or(item.AlignSelf, f.AlignItems, Stretch) == Stretch {
+		return rasm.NaturalAtWidth(c, rd, bounds.clamp(a.height-item.Margin.Left-item.Margin.Right))
+	}
+
+	width = rasm.NaturalW(c, rd)
+	_, height = rasm.NaturalAtWidth(c, rd, bounds.clamp(width))
+
+	return width, height
+}
+
+func (f *flow) prepareBox(b *box, rd *rasm.Renderer, c *rasm.Base, item *Item, rule int, a *axes) {
 	if item.Collapsed {
 		*b = box{child: c, collapsed: true, order: item.Order}
 
 		return
 	}
 
-	w, h := rasm.Natural(c, rd)
+	w, h := f.childSize(rd, c, item, a)
 
 	current := rule == 1 || b.revision == f.ruleRevision
 	if f.owner == nil || f.Resolve != nil {
@@ -738,6 +839,7 @@ func (f *flow) prepareBox(b *box, rd *rasm.Renderer, c *rasm.Base, item *Item, r
 		// A proportional child breaks lines at its zero basis, but contributes
 		// its intrinsic size to the preferred width of the resulting line.
 		if item.Grow > 0 && item.Basis == ZeroBasis {
+			b.portion = true
 			b.intrinsicExtra = b.main.clamp(b.basis) - b.main.clamp(0)
 		}
 
@@ -746,6 +848,15 @@ func (f *flow) prepareBox(b *box, rd *rasm.Renderer, c *rasm.Base, item *Item, r
 
 	b.size = b.main.clamp(b.basis)
 	b.height = b.cross.clamp(b.height)
+}
+
+func (l line) resolve(boxes []box, size float32) float32 {
+	free := size - l.size
+	if free > 0 && l.grow || free < 0 && l.shrink {
+		return resolve(boxes, free)
+	}
+
+	return free
 }
 
 func (f *flow) breakLines(a axes, constrained bool) (mainSize, crossSize float32) {
@@ -948,14 +1059,7 @@ func (f *flow) placeLines(rd *rasm.Renderer, a axes, cross float32) {
 
 func (f *flow) placeLine(rd *rasm.Renderer, a axes, l line, top, height float32) {
 	boxes := f.boxes[l.start:l.end]
-	if a.reverse {
-		slices.Reverse(boxes)
-	}
-
-	free := a.size - l.size
-	if free > 0 && l.grow || free < 0 && l.shrink {
-		free = resolve(boxes, free)
-	}
+	free := l.free
 
 	var auto float32
 

@@ -88,8 +88,16 @@ func (w *Viewport) SetView(axis, first int) {
 	}
 }
 
-// Measure reserves eight units of width and room for the requested rows and header.
-func (w *Viewport) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget reserves eight units of width and room for the requested rows and header.
+func (w *Viewport) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		count := 2 + max(0, w.base.H)/w.RowHeight()
+
+		text.Recycle(rd, &w.labels, count)
+
+		return 0, 0
+	}
+
 	row := float32(w.model.RowH())
 	if row <= 0 {
 		row = rd.LayoutUnit()
@@ -340,13 +348,6 @@ func (w *Viewport) DrawTree(rd *rasm.Renderer) {
 			c,
 		)
 	}
-}
-
-// Arrange recycles one caption per visible row plus the header.
-func (w *Viewport) Arrange(rd *rasm.Renderer) {
-	count := 2 + max(0, w.base.H)/w.RowHeight()
-
-	text.Recycle(rd, &w.labels, count)
 }
 
 // RowLabel returns the visible row's child, with -1 reserved for the header.

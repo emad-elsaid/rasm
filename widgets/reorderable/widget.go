@@ -37,20 +37,21 @@ func (*Reorderable) WidgetInfo() rasm.Metadata {
 	}
 }
 
-// Measure reserves one theme unit for the grips.
-func (w *Reorderable) Measure(rd *rasm.Renderer) (width, height float32) {
-	width, height = w.Column.Measure(rd)
+// LayoutWidget reserves one theme unit for the grips.
+func (w *Reorderable) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		r := w.LayoutRect
+
+		r.Xmin += min(rd.LayoutUnit(), max(0, r.W()-2*w.Inset(rd)))
+
+		w.ArrangeIn(rd, r)
+
+		return 0, 0
+	}
+
+	width, height = w.Measure(rd)
 
 	return width + rd.LayoutUnit(), height
-}
-
-// Arrange lays out children to the right of the grip gutter.
-func (w *Reorderable) Arrange(rd *rasm.Renderer) {
-	r := w.LayoutRect
-
-	r.Xmin += min(rd.LayoutUnit(), max(0, r.W()-2*w.Inset(rd)))
-
-	w.ArrangeIn(rd, r)
 }
 
 // DrawTree tracks the dragged child directly and slides its neighbors into place.

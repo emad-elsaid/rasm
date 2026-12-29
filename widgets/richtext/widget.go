@@ -35,7 +35,7 @@ type Richtext struct {
 	OnLink             func(string)
 	pressed            int
 	anchor, start, end int
-	measured           float32
+	placedWidth        float32
 	page               layout
 }
 
@@ -142,29 +142,27 @@ func (w *Richtext) SelectedText() string {
 	return strings.Join(parts, "\n")
 }
 
-// Arrange clears stale selection before painting a visibility change.
-func (w *Richtext) Arrange(*rasm.Renderer) {
-	w.discardBlurred()
-}
+// LayoutWidget wraps the document at the proposed width.
+func (w *Richtext) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		w.discardBlurred()
 
-// Measure uses the last placed width or the window width before first placement.
-func (w *Richtext) Measure(rd *rasm.Renderer) (width, height float32) {
-	w.measured = w.LayoutRect.W()
-	if ctx := w.Ctx(); w.measured <= 0 && ctx != nil {
-		w.measured = float32(ctx.WinW)
+		if w.placedWidth != available && !w.MeasuredForPlacement() {
+			w.Reflow()
+		}
+
+		w.placedWidth = available
+
+		return 0, 0
 	}
 
-	p := w.wrap(rd, w.measured)
+	if ctx := w.Ctx(); available <= 0 && ctx != nil {
+		available = float32(ctx.WinW)
+	}
+
+	p := w.wrap(rd, available)
 
 	return p.width, p.height
-}
-
-// Frame updates the parent's natural height when placement changes the wrap width.
-func (w *Richtext) Frame() {
-	if w.measured != w.LayoutRect.W() {
-		w.measured = w.LayoutRect.W()
-		w.Relayout()
-	}
 }
 
 // HeightForWidth measures the document in pixels, without wrapping for nonpositive widths.

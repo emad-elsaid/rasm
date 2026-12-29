@@ -90,8 +90,14 @@ func (*GraphEditor) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "grapheditor", A11yRole: a11y.RoleGroup, Flags: rasm.ClsInteractive | rasm.ClsDrags}
 }
 
-// Measure reserves the configured height in theme units.
-func (w *GraphEditor) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget reserves the configured height in theme units.
+func (w *GraphEditor) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		w.caption.Fit(rd)
+
+		return 0, 0
+	}
+
 	return 16 * rd.LayoutUnit(), w.HeightUnits * rd.LayoutUnit()
 }
 
@@ -263,11 +269,6 @@ func (w *GraphEditor) Wheel(e *input.Event) int {
 	w.SetView(zoom(w.lo), zoom(w.hi))
 
 	return 1
-}
-
-// Arrange fits the caption to the viewport.
-func (w *GraphEditor) Arrange(rd *rasm.Renderer) {
-	w.caption.Fit(rd)
 }
 
 // DrawTree paints labeled axes, cubic segments, tangent arms and keyframes.

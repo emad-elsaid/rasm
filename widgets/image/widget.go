@@ -68,8 +68,14 @@ func (n *Image) SetHeldFrame(frame *int) {
 	n.SetImageFrame(index)
 }
 
-// Measure uses the source size or one widget unit if unavailable.
-func (n *Image) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget uses the source size or one widget unit if unavailable.
+func (n *Image) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		rasm.AllowScrollTranslation(n)
+
+		return 0, 0
+	}
+
 	if w, h, ok := n.ImageSize(); ok {
 		return float32(w), float32(h)
 	}

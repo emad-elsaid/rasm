@@ -474,7 +474,7 @@ func TestSidetabs_SetGroups(t *testing.T) {
 	require.True(t, sideGroupStart(n, 1))
 }
 
-func TestSidetabs_Measure(t *testing.T) {
+func TestSidetabs_LayoutWidget(t *testing.T) {
 	n := rasm.Init(&Sidetabs{})
 	s := coretest.New(n, 320, 240)
 
@@ -521,7 +521,7 @@ func TestSidetabs_SetScroll(t *testing.T) {
 	require.Equal(t, -1, n.HoveredIndex())
 
 	n.SetScroll(8)
-	n.Arrange(rasm.RendererOf(n))
+	n.arrange(rasm.RendererOf(n))
 	require.Equal(t, 8, n.Scroll)
 	require.Zero(t, n.Current)
 }
@@ -1379,7 +1379,7 @@ func TestSidetabs_Press(t *testing.T) {
 		s.Press(n.X+8, y-1, 0)
 		require.IsType(t, &button.Button{}, s.Ctx.Grab.Widget())
 		s.Motion(n.X+8, y+1, 0)
-		n.Arrange(s.Ctx.RD)
+		n.arrange(s.Ctx.RD)
 		s.Release(n.X+8, y+1, 0)
 		require.Zero(t, n.Current)
 	})
@@ -1459,11 +1459,11 @@ func TestSideBarW(t *testing.T) {
 	require.Less(t, n.Scroll, mid)
 
 	n.Scroll = 100000
-	n.Arrange(rd)
+	n.arrange(rd)
 	require.Equal(t, total-n.H, n.Scroll)
 
 	n.H = 2000
-	n.Arrange(rd)
+	n.arrange(rd)
 	require.Zero(t, n.Scroll)
 }
 

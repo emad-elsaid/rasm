@@ -127,18 +127,19 @@ func (n *Sidebar) TabsVisible() bool {
 	return n != nil && sidebarTabsW(rasm.RendererOf(n), n) > 0
 }
 
-// Measure includes active panels and the category strip.
-func (n *Sidebar) Measure(rd *rasm.Renderer) (width, height float32) {
-	return flex.Measure(rd, n.panelLayout(rd), n.panels(false)...)
-}
+// LayoutWidget includes active panels and the category strip.
+func (n *Sidebar) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		if n.caption.Parent() == &n.Base {
+			n.caption.Fit(rd)
+		}
 
-// Arrange shows the active category and pinned panels.
-func (n *Sidebar) Arrange(rd *rasm.Renderer) {
-	if n.caption.Parent() == &n.Base {
-		n.caption.Fit(rd)
+		flex.Arrange(rd, n.LayoutRect, n.panelLayout(rd), n.panels(true)...)
+
+		return 0, 0
 	}
 
-	flex.Arrange(rd, n.LayoutRect, n.panelLayout(rd), n.panels(true)...)
+	return flex.Measure(rd, n.panelLayout(rd), n.panels(false)...)
 }
 
 // sidebarTabRects returns tab rectangles from top to bottom.

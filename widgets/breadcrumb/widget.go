@@ -97,8 +97,14 @@ func (w *Breadcrumb) SetEnabled(on bool) {
 	w.syncButtons()
 }
 
-// Measure includes ancestors temporarily hidden by a narrow layout.
-func (w *Breadcrumb) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget includes ancestors temporarily hidden by a narrow layout.
+func (w *Breadcrumb) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		w.arrange(rd)
+
+		return 0, 0
+	}
+
 	for child := range w.Children() {
 		cw, ch := rasm.Natural(child, rd)
 
@@ -110,8 +116,8 @@ func (w *Breadcrumb) Measure(rd *rasm.Renderer) (width, height float32) {
 	return width, height
 }
 
-// Arrange keeps the deepest complete trail that fits, always showing the current location.
-func (w *Breadcrumb) Arrange(rd *rasm.Renderer) {
+// arrange keeps the deepest complete trail that fits, always showing the current location.
+func (w *Breadcrumb) arrange(rd *rasm.Renderer) {
 	r := w.LayoutRect
 	start := w.ChildCount() - 1
 

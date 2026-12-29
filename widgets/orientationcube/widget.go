@@ -85,8 +85,14 @@ func (*OrientationCube) WidgetInfo() rasm.Metadata {
 	}
 }
 
-// Measure requests a square seven units across by default.
-func (w *OrientationCube) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget requests a square seven units across by default.
+func (w *OrientationCube) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		w.caption.Fit(rd)
+
+		return 0, 0
+	}
+
 	s := w.HeightUnits * rd.LayoutUnit()
 
 	return s, s
@@ -203,11 +209,6 @@ func (w *OrientationCube) Cancel() {
 		w.pressed, w.hot, w.dragging = 0, 0, false
 		w.update(w.initial)
 	}
-}
-
-// Arrange fits the caption to the viewport.
-func (w *OrientationCube) Arrange(rd *rasm.Renderer) {
-	w.caption.Fit(rd)
 }
 
 // DrawTree fills only front-facing faces and labels them by signed model axis.

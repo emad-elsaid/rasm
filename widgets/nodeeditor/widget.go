@@ -506,8 +506,14 @@ func (editor *NodeEditor) Detached(*rasm.Base) {
 	linksSetEx(editor, links, notify)
 }
 
-// Measure defaults to 20 by 14 UI units and caps custom height at 1000 units.
-func (editor *NodeEditor) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget defaults to 20 by 14 UI units and caps custom height at 1000 units.
+func (editor *NodeEditor) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		editor.arrange(rd)
+
+		return 0, 0
+	}
+
 	u := rd.LayoutUnit()
 	h := editor.HeightUnits
 
@@ -520,36 +526,6 @@ func (editor *NodeEditor) Measure(rd *rasm.Renderer) (width, height float32) {
 	}
 
 	return 20 * u, 14 * u
-}
-
-// Arrange frames the initial view and places widget bodies in window coordinates.
-func (editor *NodeEditor) Arrange(rd *rasm.Renderer) {
-	d := &editor.data
-	measureBodies(editor, rd)
-
-	if d.panx < -1e29 && editor.LayoutRect.W() > 0 {
-		zoom := d.zoom
-
-		viewAll(editor)
-
-		if d.zoom != zoom {
-			measureBodies(editor, rd)
-		}
-	}
-
-	for _, kid := range editor.nodes {
-		if kid.Parent() != &editor.Base {
-			continue
-		}
-
-		x, y, w, h := graphnode.ScreenRect(editor, kid)
-		oldH := kid.LayoutRect.H()
-		rasm.Arrange(kid, x, y, w, h, rd)
-
-		if kid.LayoutRect.H() != oldH {
-			editor.Invalidate()
-		}
-	}
 }
 
 // Hit gives the topmost node's interactive descendants priority over the canvas.
@@ -629,6 +605,36 @@ func (editor *NodeEditor) ViewAll() {
 	viewAll(editor)
 	editor.Relayout()
 	editor.Invalidate()
+}
+
+// arrange frames the initial view and places widget bodies in window coordinates.
+func (editor *NodeEditor) arrange(rd *rasm.Renderer) {
+	d := &editor.data
+	measureBodies(editor, rd)
+
+	if d.panx < -1e29 && editor.LayoutRect.W() > 0 {
+		zoom := d.zoom
+
+		viewAll(editor)
+
+		if d.zoom != zoom {
+			measureBodies(editor, rd)
+		}
+	}
+
+	for _, kid := range editor.nodes {
+		if kid.Parent() != &editor.Base {
+			continue
+		}
+
+		x, y, w, h := graphnode.ScreenRect(editor, kid)
+		oldH := kid.LayoutRect.H()
+		rasm.Arrange(kid, x, y, w, h, rd)
+
+		if kid.LayoutRect.H() != oldH {
+			editor.Invalidate()
+		}
+	}
 }
 
 func (editor *NodeEditor) node(i int) *graphnode.GraphNode {

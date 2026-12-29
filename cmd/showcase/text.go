@@ -155,7 +155,13 @@ func textSwitches(sample *rasm.Base) rasm.Widget {
 	})
 }
 
-func (*textComparison) Measure(*rasm.Renderer) (width, height float32) {
+func (c *textComparison) LayoutWidget(_ *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		rasm.AllowScrollTranslation(c)
+
+		return 0, 0
+	}
+
 	return 940, 90
 }
 

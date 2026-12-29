@@ -205,14 +205,9 @@ func (w *IDSelector) ChildRedo(child *rasm.Base) func() {
 	}
 }
 
-// Measure returns the preferred size of the controls.
-func (w *IDSelector) Measure(rd *rasm.Renderer) (width, height float32) {
-	return w.layout.Measure(rd)
-}
-
-// Arrange places the controls in the assigned bounds.
-func (w *IDSelector) Arrange(rd *rasm.Renderer) {
-	w.layout.Arrange(rd)
+// LayoutWidget returns the preferred size of the controls.
+func (w *IDSelector) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available float32) (width, height float32) {
+	return w.layout.LayoutWidget(rd, phase, available)
 }
 
 // WidgetInfo identifies the idselector composite.

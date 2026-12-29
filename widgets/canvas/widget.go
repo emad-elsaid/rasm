@@ -576,8 +576,14 @@ func (n *Canvas) Count() int {
 	return len(n.data.items)
 }
 
-// Measure requests a ten-by-five unit drawing area.
-func (n *Canvas) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget requests a ten-by-five unit drawing area.
+func (n *Canvas) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		n.arrange(rd)
+
+		return 0, 0
+	}
+
 	return 10 * rd.LayoutUnit(), 5 * rd.LayoutUnit()
 }
 
@@ -868,20 +874,6 @@ func (n *Canvas) Draw(rd *rasm.Renderer) {
 	rd.ClipPop()
 }
 
-// Arrange places managed children at scrolled canvas coordinates.
-func (n *Canvas) Arrange(rd *rasm.Renderer) {
-	r := n.LayoutRect
-	for _, c := range n.ChildBases() {
-		if c == &n.caption.Base {
-			n.caption.Fit(rd)
-
-			continue
-		}
-
-		n.layout.Place(rd, c, r.Xmin-float32(n.ScrollX), r.Ymin-float32(n.Scroll), r.W(), r.H())
-	}
-}
-
 // Hit checks managed children first and optionally restricts picking to items.
 func (n *Canvas) Hit(x, y int) *rasm.Base {
 	f := n.layout.HitManaged(x, y)
@@ -941,6 +933,20 @@ func (n *Canvas) SetHitItems(on bool) {
 // DrawTree paints the canvas and clips managed children to its bounds.
 func (n *Canvas) DrawTree(rd *rasm.Renderer) {
 	n.layout.DrawManaged(rd)
+}
+
+// arrange places managed children at scrolled canvas coordinates.
+func (n *Canvas) arrange(rd *rasm.Renderer) {
+	r := n.LayoutRect
+	for _, c := range n.ChildBases() {
+		if c == &n.caption.Base {
+			n.caption.Fit(rd)
+
+			continue
+		}
+
+		n.layout.Place(rd, c, r.Xmin-float32(n.ScrollX), r.Ymin-float32(n.Scroll), r.W(), r.H())
+	}
 }
 
 // textItemOrigin computes the text baseline from its anchor.

@@ -110,7 +110,7 @@ func TestPathField_SetValueSilent(t *testing.T) {
 	require.False(t, s.Ctx.History.Undo())
 }
 
-func TestPathField_Arrange(t *testing.T) {
+func TestPathField_LayoutWidget(t *testing.T) {
 	field := rasm.Init(&PathField{Editor: textfield.TextField{Label: "Path", Text: "/tmp"}})
 	editor, browse := &field.Editor, &field.browse
 	rd := rasm.NewRenderer()

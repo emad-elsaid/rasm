@@ -69,19 +69,20 @@ func (b *Checkbox) Child(i int) rasm.Widget {
 	return nil
 }
 
-// Measure reserves 0.7 units for an unlabeled box.
-func (b *Checkbox) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget reserves 0.7 units for an unlabeled box.
+func (b *Checkbox) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		b.Label.Fit(rd)
+
+		return 0, 0
+	}
+
 	w := 0.7 * rd.LayoutUnit() // the box alone
 	if b.Label.Visible() && b.Label.String != "" {
 		w = rd.LayoutUnit() + b.Label.Width(rd, b.Label.String) + rd.LayoutPad()
 	}
 
 	return w, rd.LayoutUnit()
-}
-
-// Arrange fits the caption to the control.
-func (b *Checkbox) Arrange(rd *rasm.Renderer) {
-	b.Label.Fit(rd)
 }
 
 // Draw checks the box for nonzero values and dims disabled text.

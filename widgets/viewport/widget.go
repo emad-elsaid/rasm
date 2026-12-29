@@ -52,8 +52,14 @@ func (v *Viewport) WidgetInfo() rasm.Metadata {
 	}
 }
 
-// Measure requests an eight-by-six unit drawing area.
-func (*Viewport) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget requests an eight-by-six unit drawing area.
+func (v *Viewport) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		rasm.AllowScrollTranslation(v)
+
+		return 0, 0
+	}
+
 	return 8 * rd.LayoutUnit(), 6 * rd.LayoutUnit()
 }
 

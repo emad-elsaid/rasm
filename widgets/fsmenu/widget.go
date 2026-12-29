@@ -92,55 +92,19 @@ func (w *Fsmenu) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "fsmenu", Flags: rasm.ClsInteractive}
 }
 
-// Measure reserves six UI units of width and at least one padded row.
-func (w *Fsmenu) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget reserves six UI units of width and at least one padded row.
+func (w *Fsmenu) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		w.arrange(rd)
+
+		return 0, 0
+	}
+
 	f, cat := w.Places()
 	rows := max(1, f.Len(cat))
 	u := rd.LayoutUnit()
 
 	return 6 * u, float32(rows)*u + 2*w.layout.Inset(rd)
-}
-
-// Arrange replaces changed rows so a pending click cannot navigate to a different path.
-func (w *Fsmenu) Arrange(rd *rasm.Renderer) {
-	f, cat := w.Places()
-	count := f.Len(cat)
-
-	for w.ChildCount() > count {
-		last := w.ChildBase(w.ChildCount() - 1)
-		if !w.buttons.Remove(last) {
-			return
-		}
-
-		last.Free()
-	}
-
-	if count == 0 {
-		return
-	}
-
-	for i := range count {
-		pl := f.At(cat, i)
-		b := rasm.As[*button.Button](w.Child(i))
-
-		if b == nil || b.TooltipText() != pl.Path || b.DisplayText() != pl.Label || b.Icon != pl.Icon {
-			next := &button.Button{
-				String: pl.Label, Icon: pl.Icon,
-
-				Tooltip:   tooltip.Text(pl.Path),
-				PassEnter: true,
-				OnClick:   func() { w.navigate(i, pl.Path) },
-			}
-
-			if b == nil {
-				w.buttons.AddAt(next, i)
-			} else if w.buttons.Replace(b, next) {
-				b.Free()
-			}
-		}
-	}
-
-	w.layout.Arrange(rd)
 }
 
 // DrawTree uses the browser's list colors and left alignment for place buttons.
@@ -192,6 +156,48 @@ func (w *Fsmenu) Key(e *input.Event) int {
 	}
 
 	return 1
+}
+
+// arrange replaces changed rows so a pending click cannot navigate to a different path.
+func (w *Fsmenu) arrange(rd *rasm.Renderer) {
+	f, cat := w.Places()
+	count := f.Len(cat)
+
+	for w.ChildCount() > count {
+		last := w.ChildBase(w.ChildCount() - 1)
+		if !w.buttons.Remove(last) {
+			return
+		}
+
+		last.Free()
+	}
+
+	if count == 0 {
+		return
+	}
+
+	for i := range count {
+		pl := f.At(cat, i)
+		b := rasm.As[*button.Button](w.Child(i))
+
+		if b == nil || b.TooltipText() != pl.Path || b.DisplayText() != pl.Label || b.Icon != pl.Icon {
+			next := &button.Button{
+				String: pl.Label, Icon: pl.Icon,
+
+				Tooltip:   tooltip.Text(pl.Path),
+				PassEnter: true,
+				OnClick:   func() { w.navigate(i, pl.Path) },
+			}
+
+			if b == nil {
+				w.buttons.AddAt(next, i)
+			} else if w.buttons.Replace(b, next) {
+				b.Free()
+			}
+		}
+	}
+
+	w.layout.Arrange(rd)
 }
 
 func (w *Fsmenu) navigate(i int, path string) {

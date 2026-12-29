@@ -231,7 +231,20 @@ func TestScroll_Arrange(t *testing.T) {
 	require.False(t, ctx.LayoutDirty)
 }
 
-func TestScroll_Measure(t *testing.T) {
+func TestScroll_LayoutWidget(t *testing.T) {
+	t.Run("reserve the lane at the proposed width", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		sc, kid := newWrapProbe(t, 100, 200, 80, 120)
+		rasm.Arrange(sc, 0, 0, 200, 100, rd)
+
+		width, _ := rasm.NaturalAtWidth(sc, rd, 150)
+		require.InDelta(t, 200+BarWidth(rd), width, 0)
+		require.Equal(t, 200, kid.W)
+
+		width, _ = rasm.Natural(sc, rd)
+		require.InDelta(t, 200, width, 0)
+	})
+
 	rd := rasm.NewRenderer()
 	pixels := rasm.Init(&Scroll{Height: 100})
 	rows := rasm.Init(&Scroll{HeightUnits: 2.5})
@@ -393,7 +406,7 @@ func TestViewport_MaxScroll(t *testing.T) {
 		require.Positive(t, sc.laneWidth(rd))
 
 		sc.Scroll = 1
-		sc.Arrange(rd)
+		sc.arrange(rd)
 		require.Equal(t, sc.Y+sc.H, kid.Y+kid.H)
 
 		rasm.Arrange(sc, 0, 0, 200, 100, rd)
@@ -432,7 +445,7 @@ func TestViewport_MaxScroll(t *testing.T) {
 				require.Equal(t, squeezedH-tt.h, sc.maxScroll(rd))
 
 				sc.Scroll = sc.maxScroll(rd)
-				sc.Arrange(rd)
+				sc.arrange(rd)
 				require.Equal(t, sc.Y+sc.H, kid.Y+kid.H)
 
 				last := sc.Y - sc.Scroll + squeezedH - row
@@ -460,7 +473,7 @@ func TestViewport_MaxScroll(t *testing.T) {
 		rasm.Arrange(sc, 0, 0, 100, 100, rd)
 
 		sc.Scroll = 50
-		sc.Arrange(rd)
+		sc.arrange(rd)
 		require.Equal(t, 50, sc.Scroll)
 		require.Equal(t, -50, content.Y)
 		require.Equal(t, 300, content.H) // at least the content, not the view
@@ -503,13 +516,19 @@ func scrollFrames(t *testing.T, root rasm.Widget) (*rasm.Context, func(bool) []u
 	}
 }
 
-func (w *wrapProbe) Measure(_ *rasm.Renderer) (width, height float32) {
+func (w *wrapProbe) LayoutWidget(_ *rasm.Renderer, phase rasm.Phase, available float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		rasm.AllowScrollTranslation(w)
+
+		return 0, 0
+	}
+
 	h := w.fitH
-	if w.LayoutRect.W() < float32(w.fullW) {
+	if available < float32(w.fullW) {
 		h = w.wrapH
 	}
 
-	return max(w.LayoutRect.W(), float32(w.fullW)), float32(h)
+	return max(available, float32(w.fullW)), float32(h)
 }
 
 func (w *wrapProbe) WidgetInfo() rasm.Metadata {

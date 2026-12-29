@@ -1097,11 +1097,6 @@ func fbDrawColumnHeader(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 		float32(n.Y+l.headerH)-0.5, 1, divc)
 }
 
-// Arrange fits the caption to the viewport.
-func (w *Filelist) Arrange(rd *rasm.Renderer) {
-	w.caption.Fit(rd)
-}
-
 // DrawTree clamps scrolling and paints visible entries beneath a fixed header.
 func (w *Filelist) DrawTree(rd *rasm.Renderer) {
 	l := fbListLayout(rd, w)
@@ -1366,8 +1361,14 @@ func (w *Filelist) CursorAt(x, y int) int {
 	return input.CursorDefault
 }
 
-// Measure returns the pixel size of a 16 by 8 UI unit listing.
-func (w *Filelist) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget returns the pixel size of a 16 by 8 UI unit listing.
+func (w *Filelist) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		w.caption.Fit(rd)
+
+		return 0, 0
+	}
+
 	return 16 * rd.LayoutUnit(), 8 * rd.LayoutUnit()
 }
 

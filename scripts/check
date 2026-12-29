@@ -20,8 +20,8 @@ quick() {
     tree/TestTree_SetRoots/{Reading_a_row_cannot_change_who_owns_it,Mounted_edits_request_paint}
     tree/TestTree_Key/Transfer_during_rename
     screen/TestScreen_RestoreLayout/Reject_invalid_topology_before_live_edits
-    fsmenu/TestFsmenu_Arrange/Bulk_clear_removes_mounted_places
-    scroll/TestScroll_Measure
+    fsmenu/TestFsmenu_LayoutWidget/Bulk_clear_removes_mounted_places
+    scroll/TestScroll_LayoutWidget
     split/TestSplit_SetSplit/Endpoints_collapse_the_opposite_pane
     vectorfield/TestVectorField_Key/Round_trip_finite_values_only
     xypad/TestXYPad_Drag/{Undo_both_axes_after_switching,Cancel_preserves_redo}

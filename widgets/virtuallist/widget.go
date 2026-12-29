@@ -187,8 +187,14 @@ func (v *VirtualList) ScrollToEnd() {
 	v.requestLayout()
 }
 
-// Measure reports the viewport size without constructing rows.
-func (v *VirtualList) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget sizes the viewport and mounts rows only during placement.
+func (v *VirtualList) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		v.arrange(rd)
+
+		return 0, 0
+	}
+
 	unit := rd.LayoutUnit()
 	if rd.Ctx != nil && rd.Ctx.Root == &v.Base {
 		return 12 * unit, 0
@@ -197,8 +203,13 @@ func (v *VirtualList) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 12 * unit, 8 * unit
 }
 
-// Arrange fills the viewport around the current row anchor, reserving a stable scrollbar lane.
-func (v *VirtualList) Arrange(rd *rasm.Renderer) {
+// Destroy tells an in-progress mount to free its staged rows instead of inserting them.
+func (v *VirtualList) Destroy() {
+	v.discard = true
+}
+
+// arrange fills the viewport around the current row anchor, reserving a stable scrollbar lane.
+func (v *VirtualList) arrange(rd *rasm.Renderer) {
 	if v.arranging {
 		return
 	}
@@ -250,11 +261,6 @@ func (v *VirtualList) Arrange(rd *rasm.Renderer) {
 	v.Scroll = v.appliedScroll
 	v.seekEnd = false
 	v.following = v.FollowEnd && v.appliedScroll >= int(math.Round(total-float64(r.H())))
-}
-
-// Destroy tells an in-progress mount to free its staged rows instead of inserting them.
-func (v *VirtualList) Destroy() {
-	v.discard = true
 }
 
 func (v *VirtualList) queueRefresh(index int) {
@@ -457,23 +463,13 @@ func (v *VirtualList) fill(rowHeight func(int) float32) (first, last int, inset 
 
 func (v *VirtualList) rowHeight(rd *rasm.Renderer, index int, row *rasm.Base) float32 {
 	h := v.heights.rows[v.heights.origin+index]
-	if parent := row.Parent(); parent != nil && parent != &v.Base {
+	if parent := row.Parent(); parent != &v.Base && (parent != nil || h > 0) {
 		return cmp.Or(h, v.heights.estimate)
 	}
 
-	if h == 0 || row.Parent() == nil {
-		rasm.Arrange(row, v.LayoutRect.Xmin, v.LayoutRect.Ymin, v.width, cmp.Or(h, v.heights.estimate), rd)
+	_, h = rasm.NaturalAtWidth(row, rd, v.width)
 
-		if h != 0 {
-			return h
-		}
-
-		row.ResetMeasurement()
-	}
-
-	_, height := rasm.Natural(row, rd)
-
-	height = max(1, height)
+	height := max(1, h)
 	if !v.discard {
 		v.heights.set(index, height)
 	}

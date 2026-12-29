@@ -29,13 +29,13 @@ func (v *rootViewport) measure(root *Base, h int, rd *Renderer) bool {
 	var hh, ch float32
 
 	if v.header != nil {
-		_, hh = Natural(v.header, rd)
+		_, hh = NaturalAtWidth(v.header, rd, float32(rd.Ctx.WinW))
 	}
 
 	v.headerH = hh
 
 	if root != nil {
-		_, ch = Natural(root, rd)
+		_, ch = NaturalAtWidth(root, rd, float32(rd.Ctx.WinW))
 	}
 
 	v.contentH = ch

@@ -49,8 +49,14 @@ func (*Waveform) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "waveform", A11yRole: a11y.RoleSlider, Flags: rasm.ClsInteractive | rasm.ClsDrags}
 }
 
-// Measure reserves sixteen by four layout units.
-func (*Waveform) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget reserves sixteen by four layout units.
+func (w *Waveform) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		rasm.AllowScrollTranslation(w)
+
+		return 0, 0
+	}
+
 	return 16 * rd.LayoutUnit(), 4 * rd.LayoutUnit()
 }
 

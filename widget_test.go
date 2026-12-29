@@ -110,7 +110,13 @@ func (*dot) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "plugin-dot"}
 }
 
-func (*dot) Measure(*rasm.Renderer) (width, height float32) {
+func (d *dot) LayoutWidget(_ *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		rasm.AllowScrollTranslation(d)
+
+		return 0, 0
+	}
+
 	return 40, 24
 }
 
@@ -2391,7 +2397,13 @@ func (b *counterButton) Release(*input.Event) int {
 	return 1
 }
 
-func (*counterButton) Measure(*rasm.Renderer) (width, height float32) {
+func (b *counterButton) LayoutWidget(_ *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		rasm.AllowScrollTranslation(b)
+
+		return 0, 0
+	}
+
 	return 100, 30
 }
 
@@ -2468,10 +2480,16 @@ func (p *overlappingButtons) Child(i int) rasm.Widget {
 	return nil
 }
 
-func (p *overlappingButtons) Arrange(rd *rasm.Renderer) {
-	for child := range p.Children() {
-		rasm.Arrange(child, float32(p.X), float32(p.Y), float32(p.W), float32(p.H), rd)
+func (p *overlappingButtons) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		for child := range p.Children() {
+			rasm.Arrange(child, float32(p.X), float32(p.Y), float32(p.W), float32(p.H), rd)
+		}
+
+		return 0, 0
 	}
+
+	return 4 * rd.LayoutUnit(), rd.LayoutUnit()
 }
 
 func (s *fixedSidebar) Init() {

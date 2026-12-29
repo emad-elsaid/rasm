@@ -99,16 +99,17 @@ func (n *Menubutton) Key(e *input.Event) int {
 	return 0
 }
 
-// Measure adds horizontal padding to the icon and text width.
-func (n *Menubutton) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget adds horizontal padding to the icon and text width.
+func (n *Menubutton) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		n.Fit(rd)
+
+		return 0, 0
+	}
+
 	width = n.CaptionWidth(rd) + 2*rd.LayoutPad() + 0.4*rd.LayoutUnit()
 
 	return width, rd.LayoutUnit()
-}
-
-// Arrange fits the caption to the control.
-func (n *Menubutton) Arrange(rd *rasm.Renderer) {
-	n.Fit(rd)
 }
 
 // Draw highlights the label while hovered or open.

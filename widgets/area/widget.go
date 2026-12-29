@@ -559,8 +559,14 @@ func (area *Area) Destroy() {
 	area.ClearPendingRegions()
 }
 
-// Measure combines the main view with visible nonoverlapping regions.
-func (area *Area) Measure(rd *rasm.Renderer) (width, height float32) {
+// LayoutWidget combines the main view with visible nonoverlapping regions.
+func (area *Area) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
+	if phase == rasm.PhaseArrange {
+		area.arrange(rd)
+
+		return 0, 0
+	}
+
 	// the main region's natural size plus the regions around it
 	var w, h, sideW, sideH float32
 
@@ -595,27 +601,6 @@ func (area *Area) Measure(rd *rasm.Renderer) (width, height float32) {
 	}
 
 	return max(w+sideW, 4*rd.LayoutUnit()), max(h+sideH, 2*headerHeight(rd))
-}
-
-// Arrange restores pending regions and updates their rectangles and action zones.
-func (area *Area) Arrange(rd *rasm.Renderer) {
-	if len(area.pendingRegions) > 0 {
-		area.restoreRegions() // the host has had its chance to create them
-	}
-
-	screen := area.screen()
-
-	if area.W <= 0 || area.H <= 0 {
-		for _, c := range area.ChildBases() {
-			rasm.Arrange(c, area.LayoutRect.Xmin, area.LayoutRect.Ymin, 0, 0, rd)
-		}
-
-		area.zones = area.zones[:0]
-
-		return
-	}
-
-	area.updateRegionSizes(rd, screen)
 }
 
 // DrawTree paints the main view beneath auxiliary regions and any lifted panel.
@@ -1341,6 +1326,27 @@ func (area *Area) AddRegion(r *Region) bool {
 	area.Relayout()
 
 	return true
+}
+
+// arrange restores pending regions and updates their rectangles and action zones.
+func (area *Area) arrange(rd *rasm.Renderer) {
+	if len(area.pendingRegions) > 0 {
+		area.restoreRegions() // the host has had its chance to create them
+	}
+
+	screen := area.screen()
+
+	if area.W <= 0 || area.H <= 0 {
+		for _, c := range area.ChildBases() {
+			rasm.Arrange(c, area.LayoutRect.Xmin, area.LayoutRect.Ymin, 0, 0, rd)
+		}
+
+		area.zones = area.zones[:0]
+
+		return
+	}
+
+	area.updateRegionSizes(rd, screen)
 }
 
 func (r *Region) validIdentity() bool {
