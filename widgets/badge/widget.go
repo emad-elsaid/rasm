@@ -66,11 +66,11 @@ func (n *Badge) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height flo
 	height = max(rd.LayoutUnit(), rd.LineHeight())
 	width = max(n.Width(rd, n.TextValue())+2*pad, height)
 
-	for _, caption := range n.ChildBases() {
+	if n.Text.Parent() == &n.Base {
 		cw, ch := c.Clamp(width, height)
 
-		rasm.Layout(caption, rd, rasm.Tight(max(0, cw-2*pad), ch))
-		rd.Position(caption, pad, 0)
+		rasm.Layout(&n.Text, rd, rasm.Tight(max(0, cw-2*pad), ch))
+		rd.Position(&n.Text, pad, 0)
 	}
 
 	return width, height
