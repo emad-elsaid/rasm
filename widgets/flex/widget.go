@@ -469,7 +469,7 @@ func (f *Layouter) preferredSize(rd *rasm.Renderer, width float32, kids []*rasm.
 }
 
 func (f *Layouter) layoutLines(rd *rasm.Renderer, c rasm.Constraints, relative bool) (width, height float32) {
-	if !relative && (c.MaxWidth <= 0 || f.vertical() && f.Wrap != NoWrap) {
+	if !relative && c.MaxWidth <= 0 {
 		return f.Measure(rd, 0)
 	}
 
@@ -486,7 +486,15 @@ func (f *Layouter) layoutLines(rd *rasm.Renderer, c rasm.Constraints, relative b
 	a.relative = relative
 	a.minSize = max(0, c.MinHeight-a.main.total())
 
+	wrapColumn := f.vertical() && f.Wrap != NoWrap
 	main, cross := f.sizeLines(rd, a, nil)
+
+	if !relative && wrapColumn && f.placed && main > f.lastMain {
+		// A bounded column can request more width without limiting the new stack height.
+		a.size = f.lastMain
+		f.lines = f.lines[:0]
+		_, cross = f.breakLines(a, true)
+	}
 
 	width, height = f.xy(main+a.main.total(), cross+a.cross.total())
 
@@ -498,14 +506,14 @@ func (f *Layouter) layoutLines(rd *rasm.Renderer, c rasm.Constraints, relative b
 
 	final := f.axes(rd, rasm.R(0, 0, w, h))
 
-	wrapHeight := f.vertical() && f.Wrap != NoWrap && c.MaxHeight != rasm.Unbounded
+	wrapHeight := wrapColumn && c.MaxHeight != rasm.Unbounded
 	if wrapHeight && (!f.placed || f.lastMain != final.size) {
 		f.owner.Reflow()
 	}
 
 	final.relative = true
 	f.mask = f.owner.Corners
-	f.placed, f.lastMain = true, final.size
+	f.placed, f.lastMain = !f.vertical() || wrapHeight, final.size
 	f.placeLines(rd, final, cross)
 
 	if w, ok := f.owner.Widget().(*Flex); ok && f.canTranslate(final) {
@@ -827,7 +835,7 @@ func (f *Layouter) childSize(
 	item *Item,
 	a *axes,
 ) (width, height float32, resolved bool) {
-	if a == nil || f.vertical() && f.Wrap != NoWrap {
+	if a == nil {
 		proposal := c.LayoutRect.W()
 		if !f.vertical() && item.Basis > 0 {
 			proposal = limits{item.MinWidth, item.MaxWidth}.clamp(item.Basis)
@@ -847,27 +855,38 @@ func (f *Layouter) childSize(
 	}
 
 	bounds := limits{item.MinWidth, item.MaxWidth}
-	if cmp.Or(item.AlignSelf, f.AlignItems, Stretch) == Stretch {
-		width = bounds.clamp(a.height - item.Margin.Left - item.Margin.Right)
-		if a.relative && !f.Align && fixedHeight(item) {
-			setCorners(c, f.owner.Corners)
+	available := max(0, a.height-item.Margin.Left-item.Margin.Right)
+	stretch := cmp.Or(item.AlignSelf, f.AlignItems, Stretch) == Stretch
 
-			_, height = rasm.Layout(
-				c,
-				rd,
-				rasm.Constraints{MinWidth: width, MaxWidth: width, MaxHeight: rasm.Unbounded},
-			)
-
-			return width, height, true
+	if !stretch || f.Wrap != NoWrap && a.size != rasm.Unbounded {
+		width = rasm.NaturalW(c, rd)
+		if f.Wrap != NoWrap {
+			width = min(width, available)
 		}
 
-		width, height = rasm.NaturalAtWidth(c, rd, width)
+		_, height = rasm.NaturalAtWidth(c, rd, bounds.clamp(width))
 
 		return width, height, false
 	}
 
-	width = rasm.NaturalW(c, rd)
-	_, height = rasm.NaturalAtWidth(c, rd, bounds.clamp(width))
+	width = bounds.clamp(available)
+
+	if a.relative && f.Wrap == NoWrap && !f.Align && fixedHeight(item) {
+		setCorners(c, f.owner.Corners)
+
+		_, height = rasm.Layout(
+			c,
+			rd,
+			rasm.Constraints{MinWidth: width, MaxWidth: width, MaxHeight: rasm.Unbounded},
+		)
+
+		return width, height, true
+	}
+
+	width, height = rasm.NaturalAtWidth(c, rd, width)
+	if f.Wrap != NoWrap {
+		width = min(width, available)
+	}
 
 	return width, height, false
 }

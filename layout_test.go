@@ -94,29 +94,33 @@ func TestArrange(t *testing.T) {
 }
 
 func TestContext_Layout(t *testing.T) {
-	t.Run("header measurement remounts both trees", func(t *testing.T) {
-		root, header := newLayoutRendererProbe(), newLayoutRendererProbe()
-		ctx := NewContext(root)
-		ctx.SetHeader(header)
+	for name, scale := range map[string]float32{"layout": 1, "scaled probe": 2} {
+		t.Run("header measurement remounts both trees during "+name, func(t *testing.T) {
+			root, header := newLayoutRendererProbe(), newLayoutRendererProbe()
+			header.SetFontScale(scale)
 
-		header.onMeasure = func(*Renderer) {
-			header.onMeasure = nil
+			ctx := NewContext(root)
+			ctx.SetHeader(header)
 
-			ctx.Free()
+			header.onMeasure = func(*Renderer) {
+				header.onMeasure = nil
 
-			next := NewContext(root)
-			t.Cleanup(next.Free)
-			next.SetHeader(header)
-			next.Configure(200, 80)
-		}
+				ctx.Free()
 
-		_, err := ctx.Render(gpu.NewRaster(100, 50), 100, 50, true)
-		require.NoError(t, err)
-		require.True(t, ctx.closed)
-		require.Same(t, root.Ctx().RD, root.measured)
-		require.Same(t, header.Ctx().measureEpoch, header.layoutGen)
-		require.Zero(t, ctx.HeaderHeight())
-	})
+				next := NewContext(root)
+				t.Cleanup(next.Free)
+				next.SetHeader(header)
+				next.Configure(200, 80)
+			}
+
+			_, err := ctx.Render(gpu.NewRaster(100, 50), 100, 50, true)
+			require.NoError(t, err)
+			require.True(t, ctx.closed)
+			require.Same(t, root.Ctx().RD, root.measured)
+			require.Same(t, header.Ctx().measureEpoch, header.layoutGen)
+			require.Zero(t, ctx.HeaderHeight())
+		})
+	}
 
 	t.Run("arrangement remounts before next child", func(t *testing.T) {
 		root, child := newLayoutRendererProbe(), newLayoutRendererProbe()

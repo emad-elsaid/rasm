@@ -15,6 +15,60 @@ import (
 )
 
 func TestFlex_Layout(t *testing.T) {
+	t.Run("font scale grows intrinsic height before the viewport minimum", func(t *testing.T) {
+		label := child()
+		root := rasm.Init(&Flex{Content: []rasm.Widget{label}})
+		root.SetFontScale(2)
+
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		ctx.Configure(100, 200)
+		require.Equal(t, 200, root.H)
+		require.Equal(t, root.H, label.H)
+		ctx.Configure(100, 12)
+		require.Equal(t, 20, root.H)
+		require.Equal(t, root.H, label.H)
+	})
+
+	for name, item := range map[string]Item{
+		"stretch": {},
+		"center":  {AlignSelf: Center, MaxWidth: 48},
+	} {
+		t.Run("wrapped column narrows with "+name, func(t *testing.T) {
+			rd := rasm.NewRenderer()
+			label := &text.Text{String: "one two three four five six seven eight", Wrap: true}
+
+			item.Widget = label
+			item.Margin = Insets{Left: 3, Right: 5}
+
+			tail := child()
+			col := &Flex{Direction: Column, Wrap: Wrap, Spacing: NoGap, Items: []Item{item, {Widget: tail}}}
+			ctx := rasm.NewContext(rasm.Init(&Flex{Direction: Column, Align: true, Content: []rasm.Widget{col}}))
+
+			defer ctx.Free()
+
+			ctx.Configure(480, 200)
+
+			_, height := rasm.NaturalAtWidth(col, rd, 68)
+			width := float32(60)
+
+			if item.MaxWidth > 0 {
+				width = item.MaxWidth
+			}
+
+			_, want := rasm.NaturalAtWidth(label, rd, width)
+
+			ctx.Configure(68, 200)
+			require.InDelta(t, want+10, height, 0.001)
+			require.InDelta(t, want+10, col.LayoutRect.H(), 0.001)
+			require.InDelta(t, want, tail.LayoutRect.Ymin, 0.001)
+			require.Equal(t, rasm.R(3+(60-width)/2, 0, width, want), label.LayoutRect)
+			require.False(t, ctx.LayoutDirty)
+		})
+	}
+
 	t.Run("fixed basis wraps before first placement", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		label := &text.Text{String: "one two three four five", Wrap: true}

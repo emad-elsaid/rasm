@@ -53,6 +53,8 @@ func NaturalAtWidth(widget Widget, rd *Renderer, width float32) (w, h float32) {
 	rd.probing = true
 	w, h = layoutSize(n, rd, Constraints{MaxWidth: width, MaxHeight: Unbounded})
 
+	h *= max(1, n.FontScale)
+
 	if rd.Ctx != nil && rd.Ctx.closed {
 		return 0, 0
 	}
@@ -102,6 +104,15 @@ func Layout(widget Widget, rd *Renderer, c Constraints) (w, h float32) {
 			_, h = c.Clamp(0, n.Geom.Reqh)
 			c.MinHeight, c.MaxHeight = h, h
 		}
+	}
+
+	if n.FontScale > 1 && c.MinHeight != c.MaxHeight {
+		_, intrinsic := NaturalAtWidth(n, rd, c.MaxWidth)
+		if rd.Ctx != nil && rd.Ctx.closed {
+			return 0, 0
+		}
+
+		_, c.MinHeight = c.Clamp(0, intrinsic)
 	}
 
 	if rd.probing {
@@ -227,7 +238,5 @@ func layoutSize(n *Base, rd *Renderer, c Constraints) (w, h float32) {
 		rd.TextScale = n.FontScale
 	}
 
-	w, h = l.Layout(rd, c)
-
-	return w, h * max(1, n.FontScale)
+	return l.Layout(rd, c)
 }
