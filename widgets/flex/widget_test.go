@@ -14,7 +14,112 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type heightLimitedRoot struct{ Flex }
+
+func (r *heightLimitedRoot) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	width, height = rasm.Layout(r.Child(0), rd, rasm.Constraints{MaxWidth: rasm.Unbounded, MaxHeight: 10})
+	rd.Position(r.Child(0), 0, 0)
+
+	return width, height
+}
+
 func TestFlex_Layout(t *testing.T) {
+	t.Run("an unbounded width grows to fit both columns", func(t *testing.T) {
+		col := &Flex{Direction: Column, Wrap: Wrap, Spacing: NoGap, Content: []rasm.Widget{child(), child()}}
+		root := &heightLimitedRoot{Content: []rasm.Widget{col}}
+		root.InitFor(root)
+
+		ctx := rasm.NewContext(root)
+		defer ctx.Free()
+
+		ctx.Configure(100, 100)
+		require.Equal(t, 40, col.W)
+		require.False(t, ctx.LayoutDirty)
+	})
+
+	t.Run("fixed rows only probe cells that need their own height", func(t *testing.T) {
+		probes := 0
+		label := &text.Text{String: "wrapped text", Wrap: true}
+
+		label.ParagraphStyle = func(rd *rasm.Renderer, _ int) (ink [4]uint8, gap float32) {
+			if rd.Probing() {
+				probes++
+			}
+
+			return ink, gap
+		}
+
+		center := child()
+		row := &Flex{Spacing: NoGap, Items: []Item{
+			{Widget: label, Basis: 60, Margin: Insets{Top: 2, Bottom: 3}},
+			{Widget: center, Basis: 20, AlignSelf: Center},
+		}}
+		root := rasm.Init(&Flex{Direction: Column, Items: []Item{{Widget: row, Basis: 40}}})
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		ctx.Configure(80, 100)
+		require.Equal(t, rasm.R(0, 2, 60, 35), label.LayoutRect)
+		require.Equal(t, rasm.R(60, 15, 20, 10), center.LayoutRect)
+		require.Zero(t, probes)
+
+		_, height := rasm.NaturalAtWidth(row, ctx.RD, 80)
+
+		require.Positive(t, probes)
+		require.InDelta(t, 2*ctx.RD.LineHeight()+5, height, 0.001)
+	})
+
+	t.Run("bounded column only retries when wrapping can change its width", func(t *testing.T) {
+		a, b := child(), child()
+		col := &Flex{Direction: Column, Wrap: Wrap, Spacing: NoGap, Content: []rasm.Widget{a, b}}
+		root := rasm.Init(&Flex{Direction: Column, Items: []Item{{Widget: col, Basis: 40}}})
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		passes := 0
+
+		ctx.Trace = &rasm.Trace{Phase: func(phase rasm.Phase, start bool) {
+			if start && phase == rasm.PhaseMeasure {
+				passes++
+			}
+		}}
+
+		for _, h := range []float32{40, 30, 10, 0, 40, 20} {
+			passes = 0
+
+			root.SetItem(col, Item{Basis: h})
+			ctx.Configure(100, 100)
+			ctx.Layout()
+
+			width, _ := rasm.Natural(col, ctx.RD)
+			if h == 10 {
+				require.InDelta(t, 40, width, 0.001)
+				require.Greater(t, b.X, a.X)
+			} else {
+				require.InDelta(t, 20, width, 0.001)
+				require.Equal(t, a.X, b.X)
+			}
+
+			if h == 30 || h == 20 {
+				require.Equal(t, 1, passes)
+			}
+		}
+	})
+
+	t.Run("a narrower probe can wrap a previously single column", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		row := func() rasm.Widget {
+			return &Flex{Wrap: Wrap, Spacing: NoGap, Content: []rasm.Widget{child(), child()}}
+		}
+		col := rasm.Init(&Flex{Direction: Column, Wrap: Wrap, Spacing: NoGap, Content: []rasm.Widget{row(), row()}})
+		rasm.Arrange(col, 0, 0, 100, 20, rd)
+
+		width, _ := rasm.NaturalAtWidth(col, rd, 20)
+		require.InDelta(t, 40, width, 0.001)
+	})
+
 	t.Run("font scale grows intrinsic height before the viewport minimum", func(t *testing.T) {
 		label := child()
 		root := rasm.Init(&Flex{Content: []rasm.Widget{label}})

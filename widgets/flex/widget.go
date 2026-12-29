@@ -39,6 +39,7 @@ type Layouter struct {
 	mask         int
 	placed       bool
 	lastMain     float32
+	probeHeight  float32
 	boxItem      Item
 	boxDirection Direction
 	boxAlign     Alignment
@@ -60,7 +61,7 @@ type axes struct {
 	main, cross                            edges
 	start, top, size, height, gap, lineGap float32
 	minSize                                float32
-	reverse, relative                      bool
+	reverse, relative, tightRow            bool
 }
 
 type limits struct{ low, high float32 }
@@ -316,10 +317,10 @@ func (f *Layouter) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height 
 	return f.layoutLines(rd, c, !rd.Probing())
 }
 
-func rowSize(rd *rasm.Renderer, boxes []box) (extra, height float32) {
+func rowSize(rd *rasm.Renderer, boxes []box, tight bool) (extra, height float32) {
 	for i := range boxes {
 		b := &boxes[i]
-		if b.collapsed {
+		if b.collapsed || tight && b.align == Stretch {
 			continue
 		}
 
@@ -431,7 +432,7 @@ func (f *Layouter) sizeLines(rd *rasm.Renderer, a axes, kids []*rasm.Base) (main
 			continue
 		}
 
-		extra, height := rowSize(rd, boxes)
+		extra, height := rowSize(rd, boxes, a.tightRow)
 
 		l.height = height
 		main = max(main, l.size+extra)
@@ -458,6 +459,9 @@ func (f *Layouter) preferredSize(rd *rasm.Renderer, width float32, kids []*rasm.
 
 	if f.owner != nil {
 		bounds = f.owner.LayoutRect
+		if f.vertical() && f.Wrap != NoWrap {
+			f.probeHeight = rasm.Unbounded
+		}
 	}
 
 	a := f.axes(rd, bounds)
@@ -485,15 +489,19 @@ func (f *Layouter) layoutLines(rd *rasm.Renderer, c rasm.Constraints, relative b
 
 	a.relative = relative
 	a.minSize = max(0, c.MinHeight-a.main.total())
+	a.tightRow = relative && f.Wrap == NoWrap && c.MinHeight == c.MaxHeight
 
 	wrapColumn := f.vertical() && f.Wrap != NoWrap
 	main, cross := f.sizeLines(rd, a, nil)
 
-	if !relative && wrapColumn && f.placed && main > f.lastMain {
-		// A bounded column can request more width without limiting the new stack height.
-		a.size = f.lastMain
-		f.lines = f.lines[:0]
-		_, cross = f.breakLines(a, true)
+	if !relative && wrapColumn {
+		f.probeHeight = max(f.probeHeight, main)
+		if f.placed && main > f.lastMain {
+			// A bounded column can request more width without limiting the new stack height.
+			a.size = f.lastMain
+			f.lines = f.lines[:0]
+			_, cross = f.breakLines(a, true)
+		}
 	}
 
 	width, height = f.xy(main+a.main.total(), cross+a.cross.total())
@@ -506,14 +514,14 @@ func (f *Layouter) layoutLines(rd *rasm.Renderer, c rasm.Constraints, relative b
 
 	final := f.axes(rd, rasm.R(0, 0, w, h))
 
-	wrapHeight := wrapColumn && c.MaxHeight != rasm.Unbounded
-	if wrapHeight && (!f.placed || f.lastMain != final.size) {
-		f.owner.Reflow()
+	bounded := wrapColumn && c.MaxHeight != rasm.Unbounded
+	if wrapColumn {
+		f.checkWrapHeight(final.size, bounded)
 	}
 
 	final.relative = true
 	f.mask = f.owner.Corners
-	f.placed, f.lastMain = !f.vertical() || wrapHeight, final.size
+	f.placed, f.lastMain = !f.vertical() || bounded, final.size
 	f.placeLines(rd, final, cross)
 
 	if w, ok := f.owner.Widget().(*Flex); ok && f.canTranslate(final) {
@@ -521,6 +529,18 @@ func (f *Layouter) layoutLines(rd *rasm.Renderer, c rasm.Constraints, relative b
 	}
 
 	return w, h
+}
+
+func (f *Layouter) checkWrapHeight(height float32, bounded bool) {
+	if f.placed == bounded && f.lastMain == height {
+		return
+	}
+
+	// Only a probe that could wrap under the old or new limit needs a retry.
+	if f.placed && f.probeHeight > f.lastMain || bounded && f.probeHeight > height {
+		f.probeHeight = 0
+		f.owner.Reflow()
+	}
 }
 
 func (f *Layouter) owns(c *rasm.Base) bool {
@@ -871,14 +891,14 @@ func (f *Layouter) childSize(
 
 	width = bounds.clamp(available)
 
+	if a.relative && f.Wrap == NoWrap && item.Basis > 0 {
+		return width, item.Basis, false
+	}
+
 	if a.relative && f.Wrap == NoWrap && !f.Align && fixedHeight(item) {
 		setCorners(c, f.owner.Corners)
 
-		_, height = rasm.Layout(
-			c,
-			rd,
-			rasm.Constraints{MinWidth: width, MaxWidth: width, MaxHeight: rasm.Unbounded},
-		)
+		_, height = rasm.Layout(c, rd, rasm.Constraints{MinWidth: width, MaxWidth: width, MaxHeight: rasm.Unbounded})
 
 		return width, height, true
 	}
