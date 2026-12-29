@@ -24,7 +24,7 @@ func TestGraphNode_Add(t *testing.T) {
 
 	s.Frame()
 	s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &node.Base, Body: &body.Base}, node, nil)
-	require.True(t, body.Borrowed())
+	require.Same(t, s.Ctx.Popups.At(0), body.Parent())
 	require.Nil(t, node.Body())
 	require.False(t, node.Add(next))
 	require.Same(t, source, next.ParentWidget())

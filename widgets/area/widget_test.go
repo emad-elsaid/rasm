@@ -423,7 +423,7 @@ func TestArea_AddRegion(t *testing.T) {
 
 		s.Frame()
 		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &a.Base, Body: &body.Base}, a, nil)
-		require.True(t, body.Borrowed())
+		require.Same(t, s.Ctx.Popups.At(0), body.Parent())
 		require.False(t, a.Add(next))
 		require.False(t, a.AddRegion(&Region{Content: next, Type: RgnWindow}))
 		require.False(t, RegionSetName(footer, RegionWindow))

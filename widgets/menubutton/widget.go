@@ -107,9 +107,9 @@ func (n *Menubutton) Key(e *input.Event) int {
 // Layout adds horizontal padding to the icon and text width.
 func (n *Menubutton) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	width = n.Width(rd, n.String) + image.IconWidth(rd, n.Icon, n.String) + 2*rd.LayoutPad() + 0.4*rd.LayoutUnit()
-	height = rd.LayoutUnit()
+	height = max(rd.LayoutUnit(), rd.LineHeight())
 
-	if !rd.Probing() && !n.Text.Borrowed() {
+	for _, caption := range n.ChildBases() {
 		cw, ch := c.Clamp(width, height)
 		pad := rd.LayoutPad()
 
@@ -118,22 +118,18 @@ func (n *Menubutton) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, heigh
 			left += float32(image.LabelInset(rd))
 		}
 
-		rasm.Layout(&n.Text, rd, rasm.Tight(max(0, cw-left-pad), ch))
-		rd.Position(&n.Text, left, 0)
+		rasm.Layout(caption, rd, rasm.Tight(max(0, cw-left-pad), ch))
+		rd.Position(caption, left, 0)
 	}
 
 	return width, height
 }
 
-// Placed keeps the caption at the control's font scale.
+// Placed accounts for the icon extending beyond a narrow control.
 func (n *Menubutton) Placed(rd *rasm.Renderer) {
 	n.Meta.Overhang = 0
 	if !n.Icon.IsZero() {
 		n.Meta.Overhang = image.IconOverhang(rd, n.W, n.H)
-	}
-
-	if !n.Text.Borrowed() {
-		n.Text.FontScale = n.FontScale
 	}
 }
 

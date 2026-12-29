@@ -765,7 +765,7 @@ func TestContext_PauseVirtualFrames(t *testing.T) {
 
 			if name == "borrowed modal" {
 				src.Popups.Open(newBorrowedPanel(), src.Modal, nil)
-				require.True(t, child.Borrowed())
+				require.Same(t, src.Popups.At(0), child.Parent())
 			}
 
 			child.RequestFrame(time.Hour)
@@ -1944,7 +1944,7 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 
 			child.RequestFrame(time.Hour)
 
-			if child.Borrowed() {
+			if when == "borrowed on" {
 				ctx.Popups.CloseAll()
 				require.Zero(t, ctx.nextFrameWake())
 			}
@@ -1992,9 +1992,9 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 		child.RequestFrame(time.Hour)
 
 		ctx.Popups.Open(newBorrowedPanel(), ctx.Root, nil)
-		require.True(t, body.Borrowed())
+		require.Same(t, ctx.Popups.At(0), body.Parent())
 		require.True(t, other.Add(body))
-		require.False(t, body.Borrowed())
+		require.Same(t, other.BaseWidget(), body.Parent())
 		require.Equal(t, ctx.Now().Add(time.Hour), ctx.nextFrameWake())
 		ctx.refreshFrameWake()
 		require.Equal(t, ctx.Now().Add(time.Hour), ctx.nextFrameWake())

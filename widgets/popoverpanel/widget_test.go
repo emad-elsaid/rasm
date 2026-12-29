@@ -172,7 +172,7 @@ func TestPopoverPanel_BorrowedBody(t *testing.T) {
 
 			popup.Placement().AtX, popup.Placement().AtY = 32, 48
 			s.Ctx.Popups.Open(popup, owner, nil)
-			require.True(t, body.Borrowed())
+			require.Same(t, &popup.Base, body.Parent())
 
 			bounds := body.LayoutRect
 			require.NotEqual(t, original, bounds)
@@ -200,7 +200,7 @@ func TestPopoverPanel_BorrowedBody(t *testing.T) {
 
 			s.Ctx.Popups.CloseAll()
 			s.Frame()
-			require.False(t, body.Borrowed())
+			require.Same(t, owner, body.Parent())
 			require.Equal(t, original, body.LayoutRect)
 		})
 	}

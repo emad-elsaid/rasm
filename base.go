@@ -34,6 +34,7 @@ type Base struct {
 	localW, localH           float32
 	constraints              Constraints
 	layoutGen                *LayoutEpoch
+	natFont, layoutFont      float32
 	X, Y, W, H               int             // snapped edges for painting and input
 	shown                    image.Rectangle // where the last layout put it (empty: not shown)
 	Reach                    int             // how far past its rect it and its kids draw
@@ -369,11 +370,6 @@ func (n *Base) Parent() *Base {
 // ParentWidget returns the owning parent, or nil at the root.
 func (n *Base) ParentWidget() Widget {
 	return n.parent.Widget()
-}
-
-// Borrowed reports whether a popup currently presents this child for its owner.
-func (n *Base) Borrowed() bool {
-	return n.parent != nil && n.parent.borrowedBody() == n
 }
 
 // ChildIndex returns the logical slot, including a borrowed child, or -1 if absent.
@@ -735,10 +731,8 @@ func (n *Base) SetHeight(u float32) {
 	n.Relayout()
 }
 
-// SetFontScale scales text relative to the default font size.
+// SetFontScale scales text relative to the default font size. Zero inherits the parent's scale.
 func (n *Base) SetFontScale(s float32) {
-	n.Stale()
-
 	n.FontScale = s
 	n.Relayout()
 	n.Invalidate()
@@ -920,11 +914,21 @@ func (n *Base) unplacedLeaf() bool {
 }
 
 func (n *Base) logicalParent() *Base {
-	if n.Borrowed() {
+	if n.parent != nil && n.parent.borrowedBody() == n {
 		return n.parent.parent
 	}
 
 	return n.parent
+}
+
+func (n *Base) fontScale(rd *Renderer) float32 {
+	for ; n != nil; n = n.parent {
+		if n.FontScale > 0 {
+			return n.FontScale
+		}
+	}
+
+	return rd.TextScale
 }
 
 func (n *Base) borrowedBody() *Base {

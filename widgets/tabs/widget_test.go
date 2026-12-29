@@ -104,7 +104,7 @@ func TestTabs_Placed(t *testing.T) {
 		s.Frame()
 		s.Ctx.Popups.Open(rasm.Init(&popoverpanel.PopoverPanel{Owner: &n.Base, Body: first}), n, nil)
 		s.Frame()
-		require.True(t, first.Borrowed())
+		require.Same(t, s.Ctx.Popups.At(0), first.Parent())
 		require.Nil(t, n.CurrentPage())
 		require.False(t, second.Visible())
 		require.Equal(t, []*rasm.Base{first, second}, n.Pages())
@@ -1496,7 +1496,7 @@ func TestStrip_AddControl(t *testing.T) {
 
 	panel := &popoverpanel.PopoverPanel{Owner: &n.Base, Body: control}
 	s.Ctx.Popups.Open(panel, n, nil)
-	require.True(t, control.Borrowed())
+	require.Same(t, &panel.Base, control.Parent())
 
 	n.AddControl(control)
 	s.Frame()

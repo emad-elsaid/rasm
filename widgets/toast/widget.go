@@ -44,7 +44,6 @@ func (w *Toast) Init() {
 	w.label.Spacing = flex.NoGap
 	w.label.InitFixed(2, func(i int) rasm.Widget { return [...]rasm.Widget{&w.mark, &w.Message}[i] })
 	w.label.SetItem(&w.mark, flex.Item{})
-	w.layout.Bind(w, nil)
 
 	w.Duration = cmp.Or(w.Duration, defaultDuration)
 
@@ -60,6 +59,7 @@ func (w *Toast) Init() {
 	w.closeButton.Icon = icons.X()
 	w.closeButton.Flat = true
 	w.closeButton.OnClick = w.Dismiss
+	w.layout.Bind(w, nil)
 
 	w.layout.SetItem(&w.label, flex.Portion(1))
 	w.layout.SetPaddingUnits(0.25)

@@ -67,14 +67,14 @@ func (n *PopoverPanel) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, hei
 		return minWidth + 2*p, 2 * p
 	}
 
-	if rd.Probing() {
+	if c.MinWidth != c.MaxWidth {
 		bw, bh := rasm.NaturalAtWidth(n.Body, rd, max(0, c.MaxWidth-2*p))
 
 		return max(bw, minWidth) + 2*p, bh + 2*p
 	}
 
 	c.MaxWidth = max(0, c.MaxWidth-2*p)
-	c.MinWidth = max(c.MinWidth-2*p, min(minWidth, c.MaxWidth))
+	c.MinWidth = c.MaxWidth
 	c.MinHeight = max(0, c.MinHeight-2*p)
 	c.MaxHeight = max(0, c.MaxHeight-2*p)
 

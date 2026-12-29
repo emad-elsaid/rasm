@@ -85,24 +85,14 @@ func (w *Markdown) InvalidateContent() {
 func (w *Markdown) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	available := limits.MaxWidth
 
-	if ctx := w.Ctx(); available <= 0 && ctx != nil {
-		available = float32(ctx.WinW)
+	if available == rasm.Unbounded {
+		available = 0
+		if ctx := w.Ctx(); ctx != nil {
+			available = float32(ctx.WinW)
+		}
 	}
 
-	if !rd.Probing() && limits.MinWidth != limits.MaxWidth {
-		natural, _ := rasm.NaturalAtWidth(w, rd, available)
-
-		available, _ = limits.Clamp(natural, 0)
-	} else if available == rasm.Unbounded {
-		available, _ = w.layoutRows(rd, 0)
-	}
-
-	width, height = w.layoutRows(rd, available)
-	if !rd.Probing() {
-		width = available
-	}
-
-	return width, height
+	return w.layoutRows(rd, available)
 }
 
 // Draw shades table headers and separates rows.
@@ -164,7 +154,7 @@ func (w *Markdown) layoutRows(rd *rasm.Renderer, width float32) (naturalWidth, n
 		}
 
 		natural = max(natural, left+(cw+2*pad)*float32(r.count))
-		if !rd.Probing() && width > 0 {
+		if width > 0 {
 			x := left + pad
 
 			for j := range r.count {
@@ -223,7 +213,7 @@ func (w *Markdown) updateCode() {
 			code.MaxLines = w.MaxCodeLines
 		}
 
-		if code.Borrowed() {
+		if code.Parent() != &w.Base {
 			code.Redraw()
 		}
 	}

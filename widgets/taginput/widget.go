@@ -86,8 +86,8 @@ func (w *TagInput) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, he
 	return w.layout.Layout(rd, limits)
 }
 
-// Placed updates the editor prompt after a property change.
-func (w *TagInput) Placed(*rasm.Renderer) {
+// InvalidateContent updates the editor prompt after a property change.
+func (w *TagInput) InvalidateContent() {
 	w.field.Placeholder = w.Placeholder
 }
 

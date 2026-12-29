@@ -2367,7 +2367,7 @@ func walkFrames(n *Base, snapshot *Context, visit func(*Base)) {
 
 	for i := range n.ChildCount() {
 		child := n.ChildBase(i)
-		if child != nil && (child.parent == n || snapshot != nil && child.Borrowed()) {
+		if child != nil && (child.parent == n || snapshot != nil && child.logicalParent() == n) {
 			walkFrames(child, snapshot, visit)
 		}
 	}

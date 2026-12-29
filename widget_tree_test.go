@@ -15,7 +15,10 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/disclosure"
+	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/flex"
+	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/radio"
 	"github.com/emad-elsaid/rasm/widgets/reorderable"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -49,6 +52,84 @@ func (w *scaleTree) DrawTree(rd *rasm.Renderer) {
 }
 
 func TestNaturalAtWidth(t *testing.T) {
+	t.Run("labeled controls fit the inherited line height", func(t *testing.T) {
+		controls := []rasm.Widget{
+			&button.Button{String: "Open"},
+			&checkbox.Checkbox{Label: text.Text{String: "Enabled"}},
+			&radio.Radio{Label: text.Text{String: "Enabled"}},
+			&dropdown.Dropdown{Items: []string{"Enabled"}},
+			&number.Number{},
+			&textfield.TextField{Text: "File"},
+		}
+		parent := rasm.Init(&column.Column{Content: controls})
+		parent.SetFontScale(2)
+
+		rd := rasm.NewRenderer()
+		scaled := rasm.NewRenderer()
+
+		scaled.TextScale = 2
+
+		for _, control := range controls {
+			_, h := rasm.Natural(control, rd)
+			require.GreaterOrEqual(t, h, scaled.LineHeight(), "%T", control)
+		}
+	})
+
+	t.Run("inherited scale changes cached text metrics once", func(t *testing.T) {
+		label := &text.Text{String: "Open"}
+		parent := rasm.Init(&column.Column{Content: []rasm.Widget{label}})
+		rd := rasm.NewRenderer()
+		w, h := rasm.Natural(label, rd)
+		rasm.Arrange(parent, 0, 0, 240, 100, rd)
+		parent.SetFontScale(2)
+
+		scaled := rasm.NewRenderer()
+
+		scaled.TextScale = 2
+		require.InDelta(t, scaled.TextWidth("Open", false), rasm.NaturalW(label, rd), 0)
+
+		_, height := rasm.Natural(parent, rd)
+		require.InDelta(t, scaled.LineHeight(), height, 0)
+		rasm.Arrange(parent, 0, 0, 240, 100, rd)
+		require.InDelta(t, height, label.LayoutRect.H(), 0)
+		require.Zero(t, label.FontScale)
+
+		label.SetFontScale(1)
+		require.InDelta(t, w, rasm.NaturalW(label, rd), 0)
+
+		_, height = rasm.Natural(parent, rd)
+		require.InDelta(t, h, height, 0)
+	})
+
+	t.Run("measuring a virtual viewport builds no rows", func(t *testing.T) {
+		built := 0
+		list := rasm.Init(&virtuallist.VirtualList{Count: 100, Build: func(int) rasm.Widget {
+			built++
+
+			return &text.Text{String: "Row"}
+		}})
+		rd := rasm.NewRenderer()
+
+		rasm.NaturalAtWidth(list, rd, 200)
+		require.Zero(t, built)
+		rasm.Layout(list, rd, rasm.Tight(200, 80))
+		require.Zero(t, built)
+
+		list.SetFontScale(2)
+		rasm.Arrange(list, 0, 0, 200, 80, rd)
+
+		before := built
+		require.Positive(t, before)
+
+		scaled := rasm.NewRenderer()
+
+		scaled.TextScale = 2
+		require.InDelta(t, scaled.LineHeight(), list.ChildBase(0).LayoutRect.H(), 0)
+
+		rasm.NaturalAtWidth(list, rd, 90)
+		require.Equal(t, before, built)
+	})
+
 	t.Run("discarded width cannot move the next row", func(t *testing.T) {
 		for _, name := range []string{"column", "grid"} {
 			t.Run(name, func(t *testing.T) {
@@ -216,6 +297,13 @@ func TestDrawTreeIn(t *testing.T) {
 	rd.TextScale = 3
 	rasm.DrawTree(parent, rd)
 	require.InDelta(t, 2, parent.before, 0)
+	require.InDelta(t, 2, child.before, 0)
+	rasm.DrawTree(child, rd)
+	require.InDelta(t, 2, child.before, 0)
+
+	child.FontScale = 1
+
+	rasm.DrawTree(parent, rd)
 	require.InDelta(t, 1, child.before, 0)
 	require.InDelta(t, 2, parent.after, 0)
 	require.InDelta(t, 3, rd.TextScale, 0)

@@ -521,6 +521,9 @@ func scrollFrames(t *testing.T, root rasm.Widget) (*rasm.Context, func(bool) []u
 
 func (w *wrapProbe) Layout(_ *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	available := limits.MaxWidth
+	if available == rasm.Unbounded {
+		return float32(w.fullW), float32(w.fitH)
+	}
 
 	h := w.fitH
 	if available < float32(w.fullW) {

@@ -176,7 +176,7 @@ func (s *PopupStack) validateOpen(popup, owner *Base) (*Base, bool) {
 // Dismiss before detaching so only the original owner runs its hooks.
 func returnBody(child *Base) bool {
 	popup := child.parent
-	if !child.Borrowed() {
+	if popup == nil || popup.borrowedBody() != child {
 		return true
 	}
 

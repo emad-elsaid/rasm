@@ -277,7 +277,7 @@ func (n *Sidetabs) Placed(rd *rasm.Renderer) {
 
 		if icon := n.iconAt(i); b.Icon != icon {
 			b.Icon = icon
-			b.Stale()
+			b.Redraw()
 		}
 
 		if title := titles[i]; b.TooltipText() != title {
@@ -285,7 +285,7 @@ func (n *Sidetabs) Placed(rd *rasm.Renderer) {
 		}
 	}
 
-	flex.Arrange(rd, rasm.R(r.Xmin, r.Ymin, bw, r.H()), n.stripLayout(rd), n.buttons...)
+	flex.Arrange(rd, rasm.R(r.Xmin, r.Ymin, bw, r.H()), n.stripLayout(rd), n.stripButtons()...)
 
 	if off := tabs.Offset(n.Scroll, sideTotal(n), n.H); off != n.Scroll {
 		n.SetStrip(&n.Scroll, off)
@@ -636,6 +636,21 @@ func (n *Sidetabs) placeChild(child *rasm.Base, slot int) bool {
 	}
 
 	return true
+}
+
+func (n *Sidetabs) stripButtons() []*rasm.Base {
+	for _, b := range n.buttons {
+		if b.Parent() != &n.Base {
+			buttons := make([]*rasm.Base, len(n.buttons))
+			for i, child := range n.activeButtons {
+				buttons[i] = child
+			}
+
+			return buttons
+		}
+	}
+
+	return n.buttons
 }
 
 func (n *Sidetabs) stripLayout(rd *rasm.Renderer) flex.Layouter {

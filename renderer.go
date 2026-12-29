@@ -3,6 +3,7 @@
 package rasm
 
 import (
+	"cmp"
 	"errors"
 	"image"
 	"image/color"
@@ -35,7 +36,7 @@ type Renderer struct {
 	Foreground color.NRGBA // Default ink inherited by descendants.
 	Background color.NRGBA // Current surface color, without an implicit fill.
 
-	TextScale     float32 // Node font scale.
+	TextScale     float32 // Inherited font scale.
 	TextDirection int     // FontLTR or FontRTL for a wrapped paragraph, zero for automatic.
 	ViewScale     float32 // local pixels per unit in a zoomable view; zero uses the context scale
 	Shadow        int     // 0 for none, 1 for widgets, 3 for titles.
@@ -82,14 +83,17 @@ func RendererOf(widget Widget) *Renderer {
 			return current
 		}
 
-		if n.layoutScale > 0 && ctx.RD.ViewScale == 0 {
+		view := cmp.Or(ctx.RD.ViewScale, n.layoutScale)
+		font := cmp.Or(n.layoutFont, ctx.RD.TextScale)
+
+		if view != ctx.RD.ViewScale || font != ctx.RD.TextScale {
 			// Pointer and keyboard handlers need the same metrics as the last layout.
 			local := *ctx.RD
 
 			local.text = ctx.RD.TextResources()
 			local.stack = slices.Clone(ctx.RD.stack)
 			local.frameStack = nil
-			local.ViewScale = n.layoutScale
+			local.ViewScale, local.TextScale = view, font
 
 			return &local
 		}
@@ -968,11 +972,6 @@ func (rd *Renderer) ItemState(key any, target theme.WCol, state int) theme.WCol 
 	}
 
 	return t.sample(rd, target, timing, lerpPalette)
-}
-
-// Probing reports whether layout is querying a preferred size without committing geometry.
-func (rd *Renderer) Probing() bool {
-	return rd.probing
 }
 
 // Position sets the child's offset in its parent's coordinate system.

@@ -749,7 +749,9 @@ func (w *Field) Measure(rd *rasm.Renderer) (width, height float32) {
 		tw += w.Label.Width(rd, w.Label.String) + text.PlainWidth(rd, ": ")
 	}
 
-	return max(tw+2*rd.LayoutUnit(), 5*rd.LayoutUnit()), rd.LayoutUnit()
+	height = max(rd.LayoutUnit(), rd.LineHeight())
+
+	return max(tw+2*height, 5*rd.LayoutUnit()), height
 }
 
 // Layout measures the label and formatted value.

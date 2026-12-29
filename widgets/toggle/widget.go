@@ -115,17 +115,18 @@ func (*Toggle) Metadata() rasm.Metadata {
 // Layout uses the label for text sizing unless an image replaces it.
 func (b *Toggle) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	if b.Switch {
-		width, height = 2*rd.LayoutUnit()+b.Label.Width(rd, b.Label.String), rd.LayoutUnit()
+		width = 2*rd.LayoutUnit() + b.Label.Width(rd, b.Label.String)
+		height = max(rd.LayoutUnit(), rd.LineHeight())
 	} else {
 		width, height = button.Measure(rd, &b.Label, b.Icon)
 	}
 
-	if !rd.Probing() && !b.Label.Borrowed() {
+	for _, caption := range b.ChildBases() {
 		cw, ch := c.Clamp(width, height)
 		pad := rd.LayoutPad()
 
-		rasm.Layout(&b.Label, rd, rasm.Tight(max(0, cw-2*pad), ch))
-		rd.Position(&b.Label, pad, 0)
+		rasm.Layout(caption, rd, rasm.Tight(max(0, cw-2*pad), ch))
+		rd.Position(caption, pad, 0)
 	}
 
 	return width, height

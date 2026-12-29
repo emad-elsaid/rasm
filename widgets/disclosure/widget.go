@@ -37,6 +37,8 @@ func (w *Disclosure) Init() {
 
 	rasm.InitBase(w)
 	w.Title.Meta.SetDecorative()
+
+	w.Title.Meta.Overhang = 0.1 // Leave room for the filtered text shadow.
 	w.SetCollapsed(w.Collapsed)
 	rasm.On(w, rasm.Handlers{Toggle: func(open bool) {
 		if w.OnToggle != nil {
@@ -87,46 +89,46 @@ func (w *Disclosure) SetCollapsed(on bool) {
 func (w *Disclosure) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	u := rd.LayoutUnit()
 
-	width, height = u+2*rd.LayoutPad()+w.Title.Width(rd, w.Title.String), u
+	var tw, th float32
+
+	if w.Title.Parent() == &w.Base && w.Title.Visible() {
+		tw, th = rasm.NaturalAtWidth(&w.Title, rd, max(0, c.MaxWidth-u))
+	}
+
+	header := max(u, th)
+
+	width, height = u+2*rd.LayoutPad()+tw, header
 
 	if w.showsBody() {
-		if rd.Probing() {
+		if c.MinWidth != c.MaxWidth {
 			bw, bh := rasm.NaturalAtWidth(&w.Body, rd, c.MaxWidth)
 
-			return max(width, bw), u + bh
+			return max(width, bw), header + bh
 		}
 
 		body := c
 
-		body.MinHeight = max(0, c.MinHeight-u)
-		body.MaxHeight = max(0, c.MaxHeight-u)
-		body.MinWidth = max(c.MinWidth, min(c.MaxWidth, width))
+		body.MinHeight = max(0, c.MinHeight-header)
+		body.MaxHeight = max(0, c.MaxHeight-header)
 		width, height = rasm.Layout(&w.Body, rd, body)
-		rd.Position(&w.Body, 0, u)
+		rd.Position(&w.Body, 0, header)
 
-		height += u
+		height += header
 	}
 
-	if !rd.Probing() && !w.Title.Borrowed() {
+	if w.Title.Parent() == &w.Base {
 		cw, ch := c.Clamp(width, height)
 
-		rasm.Layout(&w.Title, rd, rasm.Tight(max(0, cw-u), min(u, ch)))
+		rasm.Layout(&w.Title, rd, rasm.Tight(max(0, cw-u), min(header, ch)))
 		rd.Position(&w.Title, u, 0)
 	}
 
 	return width, height
 }
 
-// Placed synchronizes the heading scale for painting.
-func (w *Disclosure) Placed(*rasm.Renderer) {
-	if !w.Title.Borrowed() {
-		w.Title.FontScale = w.FontScale
-	}
-}
-
 // Hit routes only heading clicks to the disclosure.
 func (w *Disclosure) Hit(x, y int) *rasm.Base {
-	if y < w.Y+rasm.RendererOf(w).Unit() {
+	if y < w.Y+w.headingHeight() {
 		return &w.Base
 	}
 
@@ -144,7 +146,7 @@ func (w *Disclosure) Press(*input.Event) int {
 
 // Key toggles with Enter or Space and closes or opens with the horizontal arrows.
 func (w *Disclosure) Key(e *input.Event) int {
-	if e.Ly >= rasm.RendererOf(w).Unit() {
+	if e.Ly >= w.headingHeight() {
 		return 0
 	}
 
@@ -194,16 +196,17 @@ func (w *Disclosure) DrawTree(rd *rasm.Renderer) {
 
 	f := rd.Tween("heading", float32(scalar.Btoi(!w.IsCollapsed())), rd.Theme.Motion.Expansion)
 	arrow := x + u/2
+	center := y + float32(w.headingHeight())/2
 
 	if f > 0 && f < 1 {
-		rd.TurningTriangle(f, arrow, y+u/2, colors.RGBAAlpha(col, .8), 0)
+		rd.TurningTriangle(f, arrow, center, colors.RGBAAlpha(col, .8), 0)
 	} else if arrow > 0 {
 		icon := icons.DisclosureTriRight()
 		if f == 1 {
 			icon = icons.DisclosureTriDown()
 		}
 
-		rd.Icon(icon, arrow, y+u/2, &col, .8, 0)
+		rd.Icon(icon, arrow, center, &col, .8, 0)
 	}
 
 	rasm.DrawTree(&w.Title, rd)
@@ -212,6 +215,14 @@ func (w *Disclosure) DrawTree(rd *rasm.Renderer) {
 	if w.showsBody() {
 		rasm.DrawTree(&w.Body, rd)
 	}
+}
+
+func (w *Disclosure) headingHeight() int {
+	if w.Title.Parent() == &w.Base && w.Title.Visible() {
+		return w.Title.H
+	}
+
+	return rasm.RendererOf(w).Unit()
 }
 
 func (w *Disclosure) showsBody() bool {

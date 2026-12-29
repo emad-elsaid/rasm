@@ -68,24 +68,16 @@ func (*Progress) Bounds() (lo, hi, step float64, hasMin, hasMax bool) {
 
 // Layout returns a six-unit width and one-unit height.
 func (w *Progress) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
-	width, height = 6*rd.LayoutUnit(), rd.LayoutUnit()
-	if !rd.Probing() && !w.Text.Borrowed() {
+	width, height = 6*rd.LayoutUnit(), max(rd.LayoutUnit(), rd.LineHeight())
+	for _, caption := range w.ChildBases() {
 		cw, ch := c.Clamp(width, height)
 		pad := rd.LayoutPad()
 
-		rasm.Layout(&w.Text, rd, rasm.Tight(max(0, cw-2*pad), ch))
-		rd.Position(&w.Text, pad, 0)
-		rasm.AllowScrollTranslation(w)
+		rasm.Layout(caption, rd, rasm.Tight(max(0, cw-2*pad), ch))
+		rd.Position(caption, pad, 0)
 	}
 
 	return width, height
-}
-
-// Placed synchronizes the caption scale for painting.
-func (w *Progress) Placed(*rasm.Renderer) {
-	if !w.Text.Borrowed() {
-		w.Text.FontScale = w.FontScale
-	}
 }
 
 // Draw fills the bar according to Factor and centers any text over it.

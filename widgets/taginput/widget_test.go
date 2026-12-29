@@ -35,7 +35,7 @@ func TestTagInput_Init(t *testing.T) {
 
 			panel := &popoverpanel.PopoverPanel{Owner: body.Parent(), Body: body}
 			s.Ctx.Popups.Open(panel, panel.Owner, nil)
-			require.True(t, body.Borrowed())
+			require.Same(t, &panel.Base, body.Parent())
 			w.SetEnabled(true)
 			s.Ctx.Popups.CloseAll()
 			s.Frame()

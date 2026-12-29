@@ -659,16 +659,8 @@ func (w *Frame) IndependentSize(child *rasm.Base) bool {
 
 // Layout accounts for the header, padding, and propagated child sizes.
 func (w *Frame) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
-	if !rd.Probing() && c.MinWidth != c.MaxWidth {
-		c.MaxWidth, _ = c.Clamp(rasm.NaturalW(w, rd), 0)
-	}
-
 	l, t, r, b := frameInsets(rd, w)
 	available := max(0, c.MaxWidth-l-r)
-
-	if c.MaxWidth == 0 && rd.Probing() {
-		available = rasm.Unbounded
-	}
 
 	var pw, ph, gw, gh float32
 

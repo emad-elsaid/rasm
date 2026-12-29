@@ -306,6 +306,8 @@ func (w *Filebrowser) Metadata() rasm.Metadata {
 
 func fbButton(b *button.Button, icon icons.Icon, tip string, cb func()) {
 	b.Icon = icon
+	b.InvalidateContent()
+
 	b.Tooltip = tooltip.Text(tip)
 	b.OnClick = cb
 }
@@ -414,28 +416,32 @@ func fbArrangeHeader(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	r := barContent(rd, f.RHeader)
 	size := fbBarScale * u
 	square := flex.Item{Basis: size}
-	flex.Arrange(
-		rd,
-		r,
-		flex.Layouter{Align: true, DefaultItem: square},
-		&f.BPrev.Base,
-		&f.BNext.Base,
-		&f.BParent.Base,
-		&f.BRefresh.Base,
-	)
 
-	r.Xmin = f.BRefresh.LayoutRect.Xmax + fbSpace*u
+	nav := f.controls(&f.BPrev.Base, &f.BNext.Base, &f.BParent.Base, &f.BRefresh.Base)
+	flex.Arrange(rd, r, flex.Layouter{Align: true, DefaultItem: square}, nav...)
+
+	for _, child := range nav {
+		if child != nil {
+			r.Xmin = child.LayoutRect.Xmax + fbSpace*u
+		}
+	}
 
 	searchW := min(fbSearchMaxW*u, max(fbSearchMinW*u, w/5))
+	trailing := f.controls(&f.SearchF.Base, &f.BHidden.Base)
 	flex.Arrange(
 		rd,
 		r,
 		flex.Layouter{GapUnits: fbSpace, Justify: flex.End, Items: []flex.Item{{Basis: searchW}, square}},
-		&f.SearchF.Base,
-		&f.BHidden.Base,
+		trailing...,
 	)
 
-	r.Xmax = f.SearchF.LayoutRect.Xmin - fbSpace*u
+	for _, child := range trailing {
+		if child != nil {
+			r.Xmax = child.LayoutRect.Xmin - fbSpace*u
+
+			break
+		}
+	}
 
 	path := flex.Portion(1)
 
@@ -444,8 +450,7 @@ func fbArrangeHeader(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 		rd,
 		r,
 		flex.Layouter{GapUnits: fbSpace, Items: []flex.Item{square, path}},
-		&f.BNewDir.Base,
-		&f.Path.Base,
+		f.controls(&f.BNewDir.Base, &f.Path.Base)...,
 	)
 }
 
@@ -458,32 +463,23 @@ func fbArrangeExec(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	r := barContent(rd, f.RExec)
 	buttonItem := flex.Item{MinWidth: fbButtonMinW * u}
 
-	var fields []*rasm.Base
+	name := flex.Portion(1)
 
-	o := flex.Layouter{GapUnits: fbSpace, Justify: flex.End}
+	name.MinWidth = 2 * u
 
-	f.Fname.SetLayoutVisible(f.Mode != FBModeDirectory)
-	f.FilterDD.SetLayoutVisible(len(f.FilterDD.Items) > 0)
+	minW := fbFilterMinW * u
+	filter := flex.Item{MinWidth: minW, MaxWidth: max(minW, w/3)}
+	o := flex.Layouter{GapUnits: fbSpace, Justify: flex.End, Items: []flex.Item{name, filter, buttonItem, buttonItem}}
 
-	if f.Fname.Visible() {
-		name := flex.Portion(1)
-
-		name.MinWidth = 2 * u
-
-		fields = append(fields, &f.Fname.Base)
-		o.Items = append(o.Items, name)
+	if f.Fname.Parent() == &f.Self.Base {
+		f.Fname.SetLayoutVisible(f.Mode != FBModeDirectory)
 	}
 
-	if f.FilterDD.Visible() {
-		minW := fbFilterMinW * u
-
-		fields = append(fields, &f.FilterDD.Base)
-		o.Items = append(o.Items, flex.Item{MinWidth: minW, MaxWidth: max(minW, w/3)})
+	if f.FilterDD.Parent() == &f.Self.Base {
+		f.FilterDD.SetLayoutVisible(len(f.FilterDD.Items) > 0)
 	}
 
-	fields = append(fields, &f.BCancel.Base, &f.BExec.Base)
-	o.Items = append(o.Items, buttonItem, buttonItem)
-	flex.Arrange(rd, r, o, fields...)
+	flex.Arrange(rd, r, o, f.controls(&f.Fname.Base, &f.FilterDD.Base, &f.BCancel.Base, &f.BExec.Base)...)
 }
 
 // Draw paints the region backgrounds outside the file list.
@@ -915,6 +911,16 @@ func (f *dialog) Submit() {
 	}
 
 	f.fbChoose([]string{p})
+}
+
+func (f *dialog) controls(children ...*rasm.Base) []*rasm.Base {
+	for i, child := range children {
+		if child.Parent() != &f.Self.Base || !child.Visible() {
+			children[i] = nil
+		}
+	}
+
+	return children
 }
 
 func (f *dialog) fbChoose(paths []string) {

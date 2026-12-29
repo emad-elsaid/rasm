@@ -287,11 +287,9 @@ func (w *Tooltip) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, hei
 
 	width, height = min(limit, contentW+h*1.95), contentH+h*1.28
 
-	if !rd.Probing() {
-		cw, ch := limits.Clamp(width, height)
-		rasm.Layout(content, rd, rasm.Tight(max(0, cw-h*1.95), max(0, ch-h*1.28)))
-		rd.Position(content, h*0.975, h*0.64)
-	}
+	cw, ch := limits.Clamp(width, height)
+	rasm.Layout(content, rd, rasm.Tight(max(0, cw-h*1.95), max(0, ch-h*1.28)))
+	rd.Position(content, h*0.975, h*0.64)
 
 	return width, height
 }

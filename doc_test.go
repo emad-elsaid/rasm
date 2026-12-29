@@ -170,7 +170,7 @@ func TestDrawTree(t *testing.T) {
 		"curvemapping":      "c22b812833a0cab7019481e078b0f09e0986e23b0f9a4fe831589ed4fe98e683",
 		"decorator":         "3544f0dc9700d9e73fe4effed493d22aee21e9207b1f8e30c6bd9ac06f1121fc",
 		"diffview":          "f9f7ffd30f498926b6fa3bff282452ad74a03a8af8cb47307c560d3edbd46d9b",
-		"disclosure":        "24c6b4432f069443be3c558af7f5367cfa970e9c7f18ee69c8769af0f92226ee",
+		"disclosure":        "8a4fb5225f43db2c169e8ca3f62bd8b5250a09292bdfddfad176e263833dd20f",
 		"dropdown":          "f7a4de992d8beef303e57925453bdd37768ce2204729e6cac345c8f7e43b8578",
 		"enum":              "2827c29a6ee429f0d5df9992875c71e0507877d9621743103ab0ad9a70f21fa6",
 		"eyedropper":        "20cac1a510254d59da42efdb0f7da52e1ada97f088c73419bfd81de0b9bd174f",

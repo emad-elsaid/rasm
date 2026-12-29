@@ -495,7 +495,7 @@ func TestIDSelector_RestoreChildUndo(t *testing.T) {
 		pickChoice(s, w, "End")
 		require.Equal(t, "B", w.Value())
 		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: &w.Browse.Base}, w, nil)
-		require.True(t, w.Browse.Borrowed())
+		require.Same(t, s.Ctx.Popups.At(0), w.Browse.Parent())
 		require.True(t, s.Ctx.History.Undo())
 		require.Equal(t, "A", w.Value())
 
@@ -1119,7 +1119,7 @@ func TestIDSelector_ChildUndo(t *testing.T) {
 		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: &w.Browse.Base}, w, nil)
 		s.Frame()
 		s.Wheel(w.Browse.X+2, w.Browse.Y+2, -1, input.Ctrl)
-		require.True(t, w.Browse.Borrowed())
+		require.Same(t, s.Ctx.Popups.At(0), w.Browse.Parent())
 		require.Equal(t, "B", w.Value())
 		s.Ctx.Popups.CloseAll()
 
@@ -1142,7 +1142,7 @@ func TestIDSelector_ChildUndo(t *testing.T) {
 		s.Key("", "a", input.Ctrl)
 		s.Key("Z", "Z", 0)
 		s.Key("", "Return", 0)
-		require.True(t, w.Name.Borrowed())
+		require.Same(t, s.Ctx.Popups.At(0), w.Name.Parent())
 		require.Equal(t, []string{"Z", "B"}, w.Names())
 
 		require.True(t, s.Ctx.History.Undo())

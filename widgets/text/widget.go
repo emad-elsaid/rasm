@@ -142,10 +142,9 @@ func (w *Text) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height
 	inset := w.Inset + 2*float32(w.Padding)
 
 	width, height = w.layoutText(rd, image.Rectangle{}, 0, available-inset, color.NRGBA{},
-		w.Align, false, available > 0)
+		w.Align, false, available > 0 && available != rasm.Unbounded)
 
-	// Natural scales the height again for enlarged fonts.
-	return inset + width, height / max(1, w.FontScale)
+	return inset + width, height
 }
 
 // Draw paints the content at reduced opacity when disabled.
@@ -491,6 +490,10 @@ func (w *Text) drawLine(
 	}
 
 	base := rd.TextBaseline(r)
+	if w.Meta.Overhang > 0 {
+		r = r.Inset(-int(scalar.Ceil(w.Meta.Overhang * rd.LayoutUnit())))
+	}
+
 	rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
 
 	if run.Contextual() {

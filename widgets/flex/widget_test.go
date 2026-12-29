@@ -42,10 +42,8 @@ func TestFlex_Layout(t *testing.T) {
 		probes := 0
 		label := &text.Text{String: "wrapped text", Wrap: true}
 
-		label.ParagraphStyle = func(rd *rasm.Renderer, _ int) (ink color.NRGBA, gap float32) {
-			if rd.Probing() {
-				probes++
-			}
+		label.ParagraphStyle = func(*rasm.Renderer, int) (ink color.NRGBA, gap float32) {
+			probes++
 
 			return ink, gap
 		}
@@ -121,7 +119,7 @@ func TestFlex_Layout(t *testing.T) {
 		require.InDelta(t, 40, width, 0.001)
 	})
 
-	t.Run("font scale grows intrinsic height before the viewport minimum", func(t *testing.T) {
+	t.Run("font scale leaves fixed geometry subject to the viewport minimum", func(t *testing.T) {
 		label := child()
 		root := rasm.Init(&Flex{Content: []rasm.Widget{label}})
 		root.SetFontScale(2)
@@ -134,8 +132,10 @@ func TestFlex_Layout(t *testing.T) {
 		require.Equal(t, 200, root.H)
 		require.Equal(t, root.H, label.H)
 		ctx.Configure(100, 12)
-		require.Equal(t, 20, root.H)
+		require.Equal(t, 12, root.H)
 		require.Equal(t, root.H, label.H)
+		ctx.Configure(100, 8)
+		require.Equal(t, 10, root.H)
 	})
 
 	for name, item := range map[string]Item{

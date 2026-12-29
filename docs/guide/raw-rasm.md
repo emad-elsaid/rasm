@@ -206,8 +206,14 @@ parent's window coordinates after layout. Use `Placed(rd *rasm.Renderer)`
 for work that needs the final pixel bounds.
 
 Use `rasm.NaturalAtWidth(child, rd, width)` to check a preferred size
-without moving the child. During this query, `rd.Probing()` returns true.
-Skip changes to the child list, such as adding rows to a virtual list.
+without moving the child. If the parent allows a range of widths, Rasm
+first asks for a preferred width. It then lays out the widget at the
+chosen width. Keep `Layout` free of changes to the child list. For example,
+a virtual list builds its visible rows in `Placed`.
+
+Text inherits the parent's `FontScale` during layout and drawing.
+Use `SetFontScale(1)` for the default font size or `SetFontScale(0)` to
+inherit the parent's scale.
 
 Use `rd.LayoutUnit()` and `rd.LayoutPad()` for scaled sizes.
 Rasm rounds the edges of each `rasm.Rect` to get `X`, `Y`, `W`, and `H`

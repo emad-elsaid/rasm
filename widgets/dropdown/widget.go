@@ -101,7 +101,9 @@ func (n *Dropdown) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 		lw = text.PlainWidth(rd, n.Label) + text.PlainWidth(rd, ": ")
 	}
 
-	return widest + lw + 2.5*rd.LayoutUnit(), rd.LayoutUnit()
+	height = max(rd.LayoutUnit(), rd.LineHeight())
+
+	return widest + lw + 2.5*height, height
 }
 
 // DrawTree shows the current choice and highlights an open dropdown.

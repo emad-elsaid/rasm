@@ -656,6 +656,32 @@ func TestTextField_Key(t *testing.T) {
 func TestTextField_Drag(t *testing.T) {
 	rd := rasm.NewRenderer()
 
+	t.Run("inherited font scale places both ends of a selection", func(t *testing.T) {
+		field := &TextField{Text: "MMMMMMMM"}
+		parent := rasm.Init(&column.Column{Content: []rasm.Widget{field}})
+		parent.SetFontScale(2)
+
+		s := coretest.New(parent, 360, 100)
+		defer s.Close()
+
+		s.Frame()
+
+		scaled := rasm.NewRenderer()
+
+		scaled.TextScale = 2
+
+		x, y := field.X+scaled.Pad(), field.Y+field.H/2
+		end := x + int(scaled.TextWidth("MMMM", false))
+
+		s.Press(x+int(scaled.TextWidth("MM", false)), y, 0)
+		s.Motion(end, y, 0)
+		s.Release(end, y, 0)
+		require.NotNil(t, field.Edit)
+		require.Equal(t, 2, field.Edit.Anchor)
+		require.Equal(t, 4, field.Edit.Caret)
+		require.InDelta(t, 1, s.Ctx.RD.TextScale, 0)
+	})
+
 	t.Run("masked field still selects on hold", func(t *testing.T) {
 		field := rasm.Init(&TextField{Text: "one two"})
 		field.SetMask("•")

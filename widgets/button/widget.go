@@ -39,6 +39,17 @@ func (b *Button) Init() {
 	b.Text.Meta.SetDecorative()
 
 	b.Align = rasm.AlignCenter
+	b.InvalidateContent()
+}
+
+// InvalidateContent adds a leading image when the button first receives an icon.
+func (b *Button) InvalidateContent() {
+	if !b.Icon.IsZero() && b.art.ChildCount() == 0 {
+		icon := &picture.Image{}
+		if b.art.Add(icon) {
+			icon.Meta.SetDecorative()
+		}
+	}
 }
 
 // ChildCount includes the caption even when an image covers it.
@@ -180,13 +191,6 @@ func (*Button) Metadata() rasm.Metadata {
 
 // Layout sizes to the image if present, otherwise to the button text.
 func (b *Button) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	if !b.Icon.IsZero() && b.art.ChildCount() == 0 && !rd.Probing() {
-		icon := &picture.Image{}
-		if b.art.Add(icon) {
-			icon.Meta.SetDecorative()
-		}
-	}
-
 	if iw, ih, ok := b.ImageSize(); ok { // The image replaces the text.
 		return float32(iw) + rd.LayoutPad(), max(rd.LayoutUnit(), float32(ih)+rd.LayoutPad()/2)
 	}
@@ -201,7 +205,7 @@ func (b *Button) Placed(rd *rasm.Renderer) {
 		r = image.Rectangle{}
 	}
 
-	if icon := rasm.As[*picture.Image](b.art.Child(0)); icon != nil && !icon.Borrowed() {
+	if icon := rasm.As[*picture.Image](b.art.Child(0)); icon != nil && icon.Parent() == &b.Base {
 		icon.Icon = b.Icon
 
 		x := picture.IconCX(rd, r, b.String)
@@ -218,8 +222,8 @@ func (b *Button) Placed(rd *rasm.Renderer) {
 		}
 	}
 
-	if !b.Text.Borrowed() {
-		b.Padding, b.Text.FontScale = rd.Pad(), b.FontScale
+	if b.Text.Parent() == &b.Base {
+		b.Padding = rd.Pad()
 		rasm.Arrange(&b.Text, float32(r.Min.X), float32(r.Min.Y), float32(max(0, r.Dx())), float32(r.Dy()), rd)
 	}
 }
@@ -238,15 +242,16 @@ func (b *Button) click() {
 
 // Measure sizes a button or toggle to its label and icon.
 func Measure(rd *rasm.Renderer, caption *text.Text, icon icons.Icon) (width, height float32) {
-	w := rd.LayoutUnit()
+	width, height = rd.LayoutUnit(), rd.LayoutUnit()
 	if caption.Visible() && caption.String != "" {
-		w = max(
+		height = max(height, rd.LineHeight())
+		width = max(
 			caption.Width(rd, caption.String)+picture.IconWidth(rd, icon, caption.String)+2*rd.LayoutUnit(),
 			3*rd.LayoutUnit(),
 		)
 	}
 
-	return w, rd.LayoutUnit()
+	return width, height
 }
 
 // DrawBackground paints the button surface and omits idle flat buttons.

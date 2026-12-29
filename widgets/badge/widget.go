@@ -66,22 +66,14 @@ func (n *Badge) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height flo
 	height = max(rd.LayoutUnit(), rd.LineHeight())
 	width = max(n.Width(rd, n.TextValue())+2*pad, height)
 
-	if !rd.Probing() && !n.Text.Borrowed() {
+	for _, caption := range n.ChildBases() {
 		cw, ch := c.Clamp(width, height)
 
-		rasm.Layout(&n.Text, rd, rasm.Tight(max(0, cw-2*pad), ch))
-		rd.Position(&n.Text, pad, 0)
-		rasm.AllowScrollTranslation(n)
+		rasm.Layout(caption, rd, rasm.Tight(max(0, cw-2*pad), ch))
+		rd.Position(caption, pad, 0)
 	}
 
 	return width, height
-}
-
-// Placed synchronizes the caption scale for painting.
-func (n *Badge) Placed(*rasm.Renderer) {
-	if !n.Text.Borrowed() {
-		n.Text.FontScale = n.FontScale
-	}
 }
 
 // Draw paints the pill and its centered text, dimming both when disabled.

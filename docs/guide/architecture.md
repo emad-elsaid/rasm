@@ -174,7 +174,7 @@ order while a popup borrows a child. For drawing and layout, use `Children()`
 or `ChildBases()`. They skip borrowed slots, so only the popup visits the body.
 `ChildBases()` preserves the original indices of the other children.
 When using a saved child pointer, check `child.Parent() == &w.Base` before
-placing or drawing it. `child.Borrowed()` reports whether a popup has the child.
+placing or drawing it.
 
 `rasm.Base` manages tree links, geometry, layout invalidation, input routing,
 and lifecycle. A setting belongs on `Base` only if it makes sense for every
