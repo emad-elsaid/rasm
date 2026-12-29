@@ -213,8 +213,8 @@ func fmaxFloat(a, b float64) float64 {
 	return b
 }
 
-// LayoutWidget returns a six-unit width and one-unit height.
-func (w *Meter) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout returns a six-unit width and one-unit height.
+func (w *Meter) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 6 * rd.LayoutUnit(), rd.LayoutUnit() // the progress bar's natural size
 }
 

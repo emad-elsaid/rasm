@@ -306,8 +306,8 @@ func (n *Curve) Key(e *input.Event) int {
 	return 0
 }
 
-// LayoutWidget returns a six-unit width and the configured height in pixels.
-func (n *Curve) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout returns a six-unit width and the configured height in pixels.
+func (n *Curve) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 6 * rd.LayoutUnit(), n.HeightUnits * rd.LayoutUnit()
 }
 

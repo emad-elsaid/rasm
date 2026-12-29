@@ -68,8 +68,8 @@ func (n *Image) SetHeldFrame(frame *int) {
 	n.SetImageFrame(index)
 }
 
-// LayoutWidget uses the source size or one widget unit if unavailable.
-func (n *Image) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout uses the source size or one widget unit if unavailable.
+func (n *Image) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	if w, h, ok := n.ImageSize(); ok {
 		return float32(w), float32(h)
 	}

@@ -60,7 +60,7 @@ func TestText_SetText(t *testing.T) {
 	require.True(t, ctx.LayoutDirty)
 }
 
-func TestText_LayoutWidget(t *testing.T) {
+func TestText_Layout(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	t.Run("Unpadded", func(t *testing.T) {
@@ -368,7 +368,7 @@ func TestText_Draw(t *testing.T) {
 			return [4]uint8{0, 255, 0, 255}, rd.LineHeight()
 		}
 
-		_, height := w.LayoutWidget(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
+		_, height := w.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 		require.InDelta(t, 3*rd.LineHeight(), height, 0)
 		require.Equal(t, gpu.FontLTR, rd.TextDirection)
 

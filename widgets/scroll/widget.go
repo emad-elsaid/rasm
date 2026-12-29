@@ -99,8 +99,8 @@ func (n *Viewport) SetExtent(height float32) {
 	}
 }
 
-// LayoutWidget reserves a scrollbar lane when the child exceeds the viewport.
-func (n *Scroll) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+// Layout reserves a scrollbar lane when the child exceeds the viewport.
+func (n *Scroll) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	available := limits.MaxWidth
 
 	h := float32(n.Height)

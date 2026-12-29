@@ -127,8 +127,8 @@ func (n *Sidebar) TabsVisible() bool {
 	return n != nil && sidebarTabsW(rasm.RendererOf(n), n) > 0
 }
 
-// LayoutWidget includes active panels and the category strip.
-func (n *Sidebar) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout includes active panels and the category strip.
+func (n *Sidebar) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return flex.Measure(rd, n.panelLayout(rd), n.panels(false)...)
 }
 
@@ -330,10 +330,10 @@ func (n *Sidebar) panels(place bool) []*rasm.Base {
 	return children
 }
 
-func (n *Sidebar) panelLayout(rd *rasm.Renderer) flex.Layout {
+func (n *Sidebar) panelLayout(rd *rasm.Renderer) flex.Rules {
 	mx, my := rd.LayoutPad(), 0.1*rd.LayoutUnit()
 
-	return flex.Layout{
+	return flex.Rules{
 		Direction: flex.Column,
 		GapUnits:  0.1,
 		Insets:    flex.Insets{Left: mx, Right: mx + sidebarTabsW(rd, n), Top: my, Bottom: my},

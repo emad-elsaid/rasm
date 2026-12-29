@@ -231,7 +231,7 @@ func TestScroll_Placed(t *testing.T) {
 	require.False(t, ctx.LayoutDirty)
 }
 
-func TestScroll_LayoutWidget(t *testing.T) {
+func TestScroll_Layout(t *testing.T) {
 	t.Run("reserve the lane at the proposed width", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		sc, kid := newWrapProbe(t, 100, 200, 80, 120)
@@ -519,7 +519,7 @@ func scrollFrames(t *testing.T, root rasm.Widget) (*rasm.Context, func(bool) []u
 	}
 }
 
-func (w *wrapProbe) LayoutWidget(_ *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+func (w *wrapProbe) Layout(_ *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	available := limits.MaxWidth
 
 	h := w.fitH

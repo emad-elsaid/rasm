@@ -324,8 +324,8 @@ func pieDirHot(n *Pie, x, y int) int {
 	return -1
 }
 
-// LayoutWidget clamps the menu center to leave room for radial items.
-func (n *Pie) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout clamps the menu center to leave room for radial items.
+func (n *Pie) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 4 * rd.LayoutUnit(), rd.LayoutUnit()
 }
 

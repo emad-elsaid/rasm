@@ -646,7 +646,7 @@ func renderRig(t *testing.T) (*rasm.Context, *gpu.Raster, *rasm.Base) {
 	return ctx, r, &root.Base
 }
 
-func (p *redrawProbe) LayoutWidget(_ *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+func (p *redrawProbe) Layout(_ *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	p.measures++
 
 	return 40, 20

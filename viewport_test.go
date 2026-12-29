@@ -33,7 +33,7 @@ type viewportLeaf struct {
 	reset    *viewportLeaf
 }
 
-func (w *viewportLeaf) LayoutWidget(_ *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+func (w *viewportLeaf) Layout(_ *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	w.measures++
 
 	if w.reset != nil {
@@ -282,7 +282,7 @@ func newViewportTable(count int) (*flex.Flex, []*viewportRow) {
 	return root, rows
 }
 
-func (r *viewportRow) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+func (r *viewportRow) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	r.measures++
 
 	return 300, 44

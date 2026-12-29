@@ -21,7 +21,7 @@ type motionProbe struct {
 	color         [4]uint8
 }
 
-func (p *motionProbe) LayoutWidget(_ *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+func (p *motionProbe) Layout(_ *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 100, 40
 }
 

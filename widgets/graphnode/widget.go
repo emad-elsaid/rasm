@@ -157,8 +157,8 @@ func (n *GraphNode) Destroy() {
 	n.State = State{}
 }
 
-// LayoutWidget reports zero size because the editor draws nodes in graph coordinates.
-func (n *GraphNode) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout reports zero size because the editor draws nodes in graph coordinates.
+func (n *GraphNode) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 0, 0
 }
 

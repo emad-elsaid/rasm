@@ -94,7 +94,7 @@ func (p *popupProbe) Placement() *rasm.PopupPlacement {
 	return p.placement()
 }
 
-func (p *popupProbe) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+func (p *popupProbe) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 4 * rd.LayoutUnit(), rd.LayoutUnit()
 }
 

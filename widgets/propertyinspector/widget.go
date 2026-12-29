@@ -41,7 +41,7 @@ type PropertyInspector struct {
 	rasm.Base
 
 	Fields       []Field
-	layout       flex.Layout
+	layout       flex.Rules
 	rows         []fieldRow
 	drag, target int
 	OnChange     func(int)
@@ -90,9 +90,9 @@ func (w *PropertyInspector) Child(i int) rasm.Widget {
 	return &w.rows[i].group
 }
 
-// LayoutWidget returns the preferred size of the controls.
-func (w *PropertyInspector) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
-	return w.layout.LayoutWidget(rd, limits)
+// Layout returns the preferred size of the controls.
+func (w *PropertyInspector) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	return w.layout.Layout(rd, limits)
 }
 
 // WidgetInfo lets passive property labels start link drags.

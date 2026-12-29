@@ -506,8 +506,8 @@ func (editor *NodeEditor) Detached(*rasm.Base) {
 	linksSetEx(editor, links, notify)
 }
 
-// LayoutWidget defaults to 20 by 14 UI units and caps custom height at 1000 units.
-func (editor *NodeEditor) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout defaults to 20 by 14 UI units and caps custom height at 1000 units.
+func (editor *NodeEditor) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	u := rd.LayoutUnit()
 	h := editor.HeightUnits
 

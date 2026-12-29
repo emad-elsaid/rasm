@@ -144,8 +144,8 @@ func (w *LogView) Line(i int) (string, bool) {
 	return w.lines[w.matches[i]].text, true
 }
 
-// LayoutWidget requests the configured row count.
-func (w *LogView) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout requests the configured row count.
+func (w *LogView) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	w.caption.Fit(rd)
 
 	return 20 * rd.LayoutUnit(), float32(w.Rows) * rd.LayoutUnit()

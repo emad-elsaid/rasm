@@ -20,10 +20,10 @@ type measuredRow struct {
 	measures *int
 }
 
-func (r *measuredRow) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+func (r *measuredRow) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	*r.measures++
 
-	return r.Flex.LayoutWidget(rd, limits)
+	return r.Flex.Layout(rd, limits)
 }
 
 func TestChat_View(t *testing.T) {

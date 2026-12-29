@@ -141,8 +141,8 @@ func (n *Normal) ForgetDrag(subtree *rasm.Base) {
 	}
 }
 
-// LayoutWidget requests a square that defaults to four layout units.
-func (n *Normal) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout requests a square that defaults to four layout units.
+func (n *Normal) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	s := float32(n.Size()) * rd.LayoutUnit()
 
 	return s, s

@@ -749,8 +749,8 @@ func (w *Field) Measure(rd *rasm.Renderer) (width, height float32) {
 	return max(tw+2*rd.LayoutUnit(), 5*rd.LayoutUnit()), rd.LayoutUnit()
 }
 
-// LayoutWidget fits the captions to the control.
-func (w *Number) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout fits the captions to the control.
+func (w *Number) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	w.Label.Fit(rd)
 	w.valueCaption.Fit(rd)
 

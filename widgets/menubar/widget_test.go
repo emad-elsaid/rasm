@@ -109,7 +109,7 @@ func TestMenubar_Init(t *testing.T) {
 	})
 }
 
-func TestMenubar_LayoutWidget(t *testing.T) {
+func TestMenubar_Layout(t *testing.T) {
 	t.Run("interleaved controls stay together", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		a := rasm.Init(&button.Button{String: "A"})

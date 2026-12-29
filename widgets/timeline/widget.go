@@ -188,8 +188,8 @@ func (w *Timeline) Select(index int) {
 	w.refresh()
 }
 
-// LayoutWidget reserves space for the ruler and the tallest visible set of tracks.
-func (w *Timeline) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout reserves space for the ruler and the tallest visible set of tracks.
+func (w *Timeline) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	units, peak := w.Rows, w.Rows
 	for i := range w.Tracks {
 		units += w.weight(i) - w.weight(i-w.Rows)

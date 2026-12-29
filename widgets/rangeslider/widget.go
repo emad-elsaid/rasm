@@ -278,8 +278,8 @@ func (w *RangeSlider) ForgetDrag(subtree *rasm.Base) {
 	}
 }
 
-// LayoutWidget reserves a caption row above the track.
-func (w *RangeSlider) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout reserves a caption row above the track.
+func (w *RangeSlider) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	w.Label.Fit(rd)
 	w.valueCaption.Fit(rd)
 

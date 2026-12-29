@@ -90,8 +90,8 @@ func (*GraphEditor) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "grapheditor", A11yRole: a11y.RoleGroup, Flags: rasm.ClsInteractive | rasm.ClsDrags}
 }
 
-// LayoutWidget reserves the configured height in theme units.
-func (w *GraphEditor) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout reserves the configured height in theme units.
+func (w *GraphEditor) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	w.caption.Fit(rd)
 
 	return 16 * rd.LayoutUnit(), w.HeightUnits * rd.LayoutUnit()

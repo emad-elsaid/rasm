@@ -63,7 +63,7 @@ func TestCodeview_SetSource(t *testing.T) {
 	require.Equal(t, source, s.Clipboard())
 }
 
-func TestCodeview_LayoutWidget(t *testing.T) {
+func TestCodeview_Layout(t *testing.T) {
 	w := rasm.Init(&Codeview{Source: strings.Repeat("var x = 1\n", 20), Language: "go", MaxLines: 2})
 	s := coretest.New(w, 260, 120)
 

@@ -71,7 +71,7 @@ func TestFrame_DrawTree(t *testing.T) {
 	}
 }
 
-func TestFrame_LayoutWidget(t *testing.T) {
+func TestFrame_Layout(t *testing.T) {
 	t.Run("an unmanaged child loses its former parent's offset", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		child := geomNode(t, 12, 14)
@@ -130,7 +130,7 @@ func TestFrame_LayoutWidget(t *testing.T) {
 		f.SetGridWeight(1, math.MaxInt, 1, 20)
 		f.SetGridWeight(0, 64, 1, 15)
 
-		w, h := f.LayoutWidget(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
+		w, h := f.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 		require.InDelta(t, 35, w, 0)
 		require.InDelta(t, 25, h, 0)
 

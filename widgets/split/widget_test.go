@@ -817,7 +817,7 @@ func TestSplit_ReplacePane(t *testing.T) {
 	})
 }
 
-func TestSplit_LayoutWidget(t *testing.T) {
+func TestSplit_Layout(t *testing.T) {
 	t.Run("Resizable changes move the next flex child in the same frame", func(t *testing.T) {
 		w := rasm.Init(&Split{Left: rasm.Init(&text.Text{String: "A"}), Right: rasm.Init(&text.Text{String: "B"})})
 		next := rasm.Init(&text.Text{String: "C"})

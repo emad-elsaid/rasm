@@ -34,7 +34,7 @@ type trackedRow struct {
 	clear, destroy func()
 }
 
-func (r *testRow) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+func (r *testRow) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	if limits.MinHeight == limits.MaxHeight {
 		return limits.MaxWidth, limits.MaxHeight
 	}
@@ -107,7 +107,7 @@ func TestVirtualList_Init(t *testing.T) {
 	})
 }
 
-func TestVirtualList_LayoutWidget(t *testing.T) {
+func TestVirtualList_Layout(t *testing.T) {
 	t.Run("fills the space assigned by a column", func(t *testing.T) {
 		v := trackedList(false)
 		parent := &column.Column{Items: []flex.Item{flex.Portion(1)}, Content: []rasm.Widget{v}}

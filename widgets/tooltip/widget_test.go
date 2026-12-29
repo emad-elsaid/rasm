@@ -570,7 +570,7 @@ func TestSupport_SetTooltip(t *testing.T) {
 	require.False(t, tooltip.Visible(s.Ctx))
 }
 
-func TestTooltip_LayoutWidget(t *testing.T) {
+func TestTooltip_Layout(t *testing.T) {
 	w := rasm.Init(&tooltip.Tooltip{Content: tooltip.Text(strings.Repeat("long hint ", 15))})
 	s := coretest.New(w, 240, 200)
 

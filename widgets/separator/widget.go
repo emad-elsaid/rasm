@@ -47,8 +47,8 @@ func (w *Separator) SetFactor(f float64) {
 	w.Invalidate()
 }
 
-// LayoutWidget reserves thickness perpendicular to the divider.
-func (w *Separator) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout reserves thickness perpendicular to the divider.
+func (w *Separator) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	size := max(1, float32(w.Factor)*rd.LayoutUnit())
 	if w.Vertical {
 		return size, 0

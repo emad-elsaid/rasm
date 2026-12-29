@@ -1261,7 +1261,7 @@ func (*sparseRows) A11yItem(i int, r *a11y.Node) bool {
 	return i <= 65536
 }
 
-func (f *nestedFrame) LayoutWidget(_ *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+func (f *nestedFrame) Layout(_ *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 20, 20
 }
 

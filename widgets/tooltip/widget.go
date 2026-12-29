@@ -262,8 +262,8 @@ func (w *Tooltip) Destroy() {
 	w.source, w.timer = nil, nil
 }
 
-// LayoutWidget reserves the child's natural size and the hint padding.
-func (w *Tooltip) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+// Layout reserves the child's natural size and the hint padding.
+func (w *Tooltip) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	content := w.ChildBase(0)
 	if content == nil || content.Parent() != &w.Base {
 		return 0, 0

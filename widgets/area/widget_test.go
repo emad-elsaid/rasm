@@ -450,18 +450,18 @@ func TestArea_AddRegion(t *testing.T) {
 	require.Same(t, footer, a.Region(RgnFooter))
 }
 
-func TestArea_LayoutWidget(t *testing.T) {
+func TestArea_Layout(t *testing.T) {
 	rd := rasm.NewRenderer()
 	child := &sidebar.Sidebar{}
 	a := rasm.Init(&Area{Regions: []*Region{{Content: child}}})
-	before, _ := a.LayoutWidget(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
+	before, _ := a.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	rasm.Arrange(a, 0, 0, 600, 400, rd)
 
-	after, _ := a.LayoutWidget(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
+	after, _ := a.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	require.InDelta(t, before, after, 0.001)
 	require.True(t, RegionSetOverlap(child, false))
 
-	reserved, _ := a.LayoutWidget(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
+	reserved, _ := a.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	require.Greater(t, reserved, after)
 }
 

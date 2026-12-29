@@ -308,7 +308,7 @@ func TestTextarea_SetGrow(t *testing.T) {
 	require.Equal(t, 1, unwrapped)
 }
 
-func TestTextarea_LayoutWidget(t *testing.T) {
+func TestTextarea_Layout(t *testing.T) {
 	ta := textareaRig(t, 200, 100)
 	ta.SetGrow(true)
 	SetText(ta, strings.Repeat("word ", 12))

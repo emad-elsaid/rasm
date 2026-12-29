@@ -187,8 +187,8 @@ func (v *VirtualList) ScrollToEnd() {
 	v.requestLayout()
 }
 
-// LayoutWidget fits the viewport and lays out just the rows around its anchor.
-func (v *VirtualList) LayoutWidget(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+// Layout fits the viewport and lays out just the rows around its anchor.
+func (v *VirtualList) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	unit := rd.LayoutUnit()
 
 	width, height = 12*unit, 8*unit

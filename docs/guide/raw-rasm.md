@@ -147,7 +147,7 @@ implements `rasm.Surface` when you need presentation without a window. See
 
 ## Custom drawing
 
-Embed `rasm.Base` and implement `LayoutWidget` and `Draw` on the widget itself:
+Embed `rasm.Base` and implement `Layout` and `Draw` on the widget itself:
 
 ```go
 type tile struct{ rasm.Base }
@@ -159,7 +159,7 @@ func newTile() *tile {
 	return w
 }
 
-func (*tile) LayoutWidget(
+func (*tile) Layout(
 	rd *rasm.Renderer, _ rasm.Constraints,
 ) (float32, float32) {
 	return 4 * rd.LayoutUnit(), 2 * rd.LayoutUnit()
@@ -183,7 +183,7 @@ For example, a vertical stack with a fixed width can give each child as
 much height as it needs:
 
 ```go
-func (s *stack) LayoutWidget(
+func (s *stack) Layout(
 	rd *rasm.Renderer, c rasm.Constraints,
 ) (float32, float32) {
 	childSize := rasm.Constraints{

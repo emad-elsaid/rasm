@@ -52,8 +52,8 @@ func (v *Viewport) WidgetInfo() rasm.Metadata {
 	}
 }
 
-// LayoutWidget requests an eight-by-six unit drawing area.
-func (v *Viewport) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout requests an eight-by-six unit drawing area.
+func (v *Viewport) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 8 * rd.LayoutUnit(), 6 * rd.LayoutUnit()
 }
 

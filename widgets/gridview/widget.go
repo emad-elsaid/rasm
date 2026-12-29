@@ -284,8 +284,8 @@ func (w *Gridview) SetColors(palette []colors.Color) {
 	w.Invalidate()
 }
 
-// LayoutWidget reserves two columns and HeightUnits padded rows.
-func (w *Gridview) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout reserves two columns and HeightUnits padded rows.
+func (w *Gridview) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	t, p := w.tileSize(rd), rd.LayoutPad()
 
 	return t*2 + 3*p, w.HeightUnits*(t+p) + p

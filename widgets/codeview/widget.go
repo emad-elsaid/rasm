@@ -111,8 +111,8 @@ func (w *Codeview) SetSource(source string) {
 	}
 }
 
-// LayoutWidget reserves a toolbar and up to MaxLines rows.
-func (w *Codeview) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout reserves a toolbar and up to MaxLines rows.
+func (w *Codeview) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	w.measureLines(rd)
 
 	limit := w.MaxLines

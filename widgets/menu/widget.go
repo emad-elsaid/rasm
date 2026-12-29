@@ -449,8 +449,8 @@ func menuHasIcons(items []Item) bool {
 	return false
 }
 
-// LayoutWidget sizes the popup for its header and visible rows.
-func (n *Menu) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout sizes the popup for its header and visible rows.
+func (n *Menu) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	items := menuItems(n)
 	uu := rd.LayoutUnit()
 	textW, scW := float32(0), float32(0)

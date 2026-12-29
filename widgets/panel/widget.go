@@ -260,8 +260,8 @@ func panelGripW(n *Panel) int {
 	return scalar.IRound(1.15 * float32(rasm.RendererOf(n).Unit())) // from xmax - 1.15 units
 }
 
-// LayoutWidget combines the header with the visible body height.
-func (n *Panel) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout combines the header with the visible body height.
+func (n *Panel) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	var bw, bh float32
 
 	if n.Body.Parent() == &n.Base {
@@ -297,7 +297,7 @@ func (n *Panel) Placed(rd *rasm.Renderer) {
 	}
 
 	header := rasm.R(hx, r.Ymin+(hh-u)/2, max(0, r.Xmax-hx), u)
-	flex.Arrange(rd, header, flex.Layout{GapUnits: 0.4}, n.headerChildren()...)
+	flex.Arrange(rd, header, flex.Rules{GapUnits: 0.4}, n.headerChildren()...)
 
 	body := &n.Body.Base
 	if body.Parent() != &n.Base {
@@ -324,7 +324,7 @@ func (n *Panel) Placed(rd *rasm.Renderer) {
 }
 
 func panelHeaderWidgetsW(rd *rasm.Renderer, n *Panel) float32 {
-	width, _ := flex.Measure(rd, flex.Layout{GapUnits: 0.4}, n.headerChildren()...)
+	width, _ := flex.Measure(rd, flex.Rules{GapUnits: 0.4}, n.headerChildren()...)
 
 	return width
 }

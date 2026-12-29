@@ -51,8 +51,8 @@ func (*Badge) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "badge", A11yRole: a11y.RoleStatus}
 }
 
-// LayoutWidget reserves space for the text and both rounded ends.
-func (n *Badge) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout reserves space for the text and both rounded ends.
+func (n *Badge) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	n.Fit(rd)
 	rasm.AllowScrollTranslation(n)
 

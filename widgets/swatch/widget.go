@@ -167,8 +167,8 @@ func (w *Swatch) Press(e *input.Event) int {
 	return 1
 }
 
-// LayoutWidget reserves three units for the well plus any padded label.
-func (w *Swatch) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout reserves three units for the well plus any padded label.
+func (w *Swatch) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	w.Label.Fit(rd)
 
 	var lw float32

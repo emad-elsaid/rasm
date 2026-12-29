@@ -17,7 +17,7 @@ type Menubar struct {
 
 	Right   []rasm.Widget
 	Content []rasm.Widget
-	layout  flex.Layout
+	layout  flex.Rules
 }
 
 // Init binds the menubar at its final address.
@@ -26,7 +26,7 @@ func (n *Menubar) Init() {
 		return
 	}
 
-	n.layout = flex.Layout{Spacing: flex.NoGap, Resolve: menuItem}
+	n.layout = flex.Rules{Spacing: flex.NoGap, Resolve: menuItem}
 	n.layout.Bind(n, n.Content, n.Component())
 
 	n.Content = nil
@@ -72,11 +72,11 @@ func menuItem(rd *rasm.Renderer, _, c, _ *rasm.Base, item flex.Item) flex.Item {
 	return item
 }
 
-// LayoutWidget reserves one control band plus the bar's padding.
-func (n *Menubar) LayoutWidget(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+// Layout reserves one control band plus the bar's padding.
+func (n *Menubar) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	height = rd.LayoutUnit() + 2*n.layout.Inset(rd)
 	c.MinHeight, c.MaxHeight = height, height
-	width, _ = n.layout.LayoutWidget(rd, c)
+	width, _ = n.layout.Layout(rd, c)
 
 	return width, height
 }

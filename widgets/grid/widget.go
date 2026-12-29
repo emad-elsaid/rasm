@@ -50,8 +50,8 @@ func gridGaps(rd *rasm.Renderer, s *Grid) (horizontal, vertical float32) {
 	return s.Gap(rd, rd.SpaceX()), s.Gap(rd, rd.SpaceY())
 }
 
-// LayoutWidget sizes equal-width cells and advances each row by its tallest child.
-func (n *Grid) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+// Layout sizes equal-width cells and advances each row by its tallest child.
+func (n *Grid) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	cols := max(1, n.columns())
 	gap, rowGap := gridGaps(rd, n)
 	p := n.Inset(rd)

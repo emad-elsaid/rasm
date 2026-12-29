@@ -40,7 +40,7 @@ type screenRig struct {
 
 type areaShape [4]int
 
-func TestScreen_Layout(t *testing.T) {
+func TestScreen_SaveLayout(t *testing.T) {
 	t.Run("wrapping body settles without a natural size request", func(t *testing.T) {
 		body := rasm.Init(&text.Text{String: "A paragraph across several lines", Wrap: true})
 		s := coretest.New(
@@ -69,7 +69,7 @@ func TestScreen_Layout(t *testing.T) {
 					MaximizeArea(a)
 				}
 
-				require.True(t, rasm.Init(&Screen{}).SetLayout(s.Layout()))
+				require.True(t, rasm.Init(&Screen{}).SetLayout(s.SaveLayout()))
 			})
 		}
 	})
@@ -309,7 +309,7 @@ func TestScreen_SerializeLayout(t *testing.T) {
 
 	fresh.area(0).SetEditor(editor)
 
-	again := fresh.Layout()
+	again := fresh.SaveLayout()
 	fresh.area(0).SetEditor("replacement")
 	require.True(t, fresh.SetLayout(again))
 	require.Equal(t, editor, fresh.area(0).Editor())
@@ -620,7 +620,7 @@ func TestAreaScreen(t *testing.T) {
 		require.Same(t, areas[0], AreaByEditor(s, "Viewport"))
 		require.Equal(t, []*area.Area{areas[1]}, AreasByEditor(s, "Properties"))
 		require.Nil(t, AreaByEditor(s, "Missing"))
-		require.Contains(t, s.Layout(), "\"areas\"")
+		require.Contains(t, s.SaveLayout(), "\"areas\"")
 		require.Same(t, s, areaScreen(areas[0]))
 
 		// headless layout and render
@@ -657,7 +657,7 @@ func TestAreaScreen(t *testing.T) {
 		require.True(t, CloseArea(closed))
 		require.Len(t, Areas(s), 1)
 
-		require.True(t, s.SetLayout(s.Layout()))
+		require.True(t, s.SetLayout(s.SaveLayout()))
 	})
 
 	t.Run("TwoAreaScreenVisualOrder", func(t *testing.T) {
@@ -911,7 +911,7 @@ func TestSplitArea(t *testing.T) {
 	})
 
 	require.False(t, (*Screen)(nil).SetLayout("{}"))
-	require.Empty(t, (*Screen)(nil).Layout())
+	require.Empty(t, (*Screen)(nil).SaveLayout())
 	require.Nil(t, SplitArea(nil, AxisV, 0.5))
 	require.Nil(t, CreateArea(nil, "x", AxisV, 0.5))
 	require.False(t, JoinArea(nil, nil))
@@ -983,7 +983,7 @@ func TestScreen_RestoreLayout(t *testing.T) {
 		r := newScreenRig(t, 600)
 		defer r.ctx.Free()
 
-		before := r.scr.Layout()
+		before := r.scr.SaveLayout()
 		original := r.scr.area(0)
 
 		r.ctx.Focus = original.BaseWidget()
@@ -1010,7 +1010,7 @@ func TestScreen_RestoreLayout(t *testing.T) {
 			require.Same(t, original, r.scr.area(0))
 			require.Same(t, original.BaseWidget(), r.ctx.Focus)
 			require.Zero(t, calls)
-			require.Equal(t, before, r.scr.Layout())
+			require.Equal(t, before, r.scr.SaveLayout())
 		}
 
 		require.True(t, r.scr.SetLayout(valid))
@@ -1020,7 +1020,7 @@ func TestScreen_RestoreLayout(t *testing.T) {
 	defer r.ctx.Free()
 
 	s := r.scr
-	saved := s.Layout()
+	saved := s.SaveLayout()
 	left := SplitArea(s.area(0), AxisV, 0.5)
 	require.NotNil(t, left)
 	require.NotNil(t, SplitArea(s.area(0), AxisH, 0.5))
@@ -1060,7 +1060,7 @@ func FuzzParseLayout(f *testing.F) {
 	})
 }
 
-func TestScreen_LayoutWidget(t *testing.T) {
+func TestScreen_Layout(t *testing.T) {
 	t.Run("FractionalOuterEdges", func(t *testing.T) {
 		r := newScreenRig(t, 600)
 		a := r.scr.area(0)
@@ -1410,7 +1410,7 @@ func savedScreenLayout(t *testing.T) string {
 	require.True(t, area.RegionSetHidden(hdr, true))
 	r.layout()
 
-	return r.scr.Layout()
+	return r.scr.SaveLayout()
 }
 
 func pixel(r *gpu.Raster, x, y int) uint32 {

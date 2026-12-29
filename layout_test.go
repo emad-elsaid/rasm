@@ -195,7 +195,7 @@ func (*layoutRendererProbe) WidgetInfo() Metadata {
 	return Metadata{Name: "layout renderer probe"}
 }
 
-func (w *layoutRendererProbe) LayoutWidget(rd *Renderer, _ Constraints) (width, height float32) {
+func (w *layoutRendererProbe) Layout(rd *Renderer, _ Constraints) (width, height float32) {
 	w.measured = rd
 	if w.onMeasure != nil {
 		w.onMeasure(rd)

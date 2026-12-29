@@ -34,7 +34,7 @@ type ColorRamp struct {
 	Initial              []ColorStop
 	InitialInterpolation string
 	OnChange             func([]ColorStop)
-	layout               flex.Layout
+	layout               flex.Rules
 	tools                row.Row
 	add, remove          button.Button
 	gap                  separator.Separator
@@ -127,9 +127,9 @@ func (w *ColorRamp) Child(i int) rasm.Widget {
 	return nil
 }
 
-// LayoutWidget returns the preferred size of the controls.
-func (w *ColorRamp) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
-	return w.layout.LayoutWidget(rd, limits)
+// Layout returns the preferred size of the controls.
+func (w *ColorRamp) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	return w.layout.Layout(rd, limits)
 }
 
 // Detached clears the removed control's layout rules and cached size.

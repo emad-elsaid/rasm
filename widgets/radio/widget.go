@@ -58,8 +58,8 @@ func (b *Radio) SetValue(value float64) {
 	rasm.StoreScalar(&b.Base, &b.Value, value, true, b.NoUndo)
 }
 
-// LayoutWidget adds a unit for the indicator plus padding to the label width.
-func (b *Radio) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout adds a unit for the indicator plus padding to the label width.
+func (b *Radio) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	b.Label.Fit(rd)
 
 	return rd.LayoutUnit() + b.Label.Width(rd, b.Label.String) + rd.LayoutPad(), rd.LayoutUnit()

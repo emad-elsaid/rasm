@@ -103,8 +103,8 @@ func (*Toggle) WidgetInfo() rasm.Metadata {
 	}
 }
 
-// LayoutWidget uses the label for text sizing unless an image replaces it.
-func (b *Toggle) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout uses the label for text sizing unless an image replaces it.
+func (b *Toggle) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	b.Label.Fit(rd)
 
 	if b.Switch {

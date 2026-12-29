@@ -2051,7 +2051,7 @@ func (d *demo) screenPage() rasm.Widget {
 					}
 				},
 			}),
-			rasm.Init(&text.Text{String: "layout: " + screenView.Layout(), Muted: true}),
+			rasm.Init(&text.Text{String: "layout: " + screenView.SaveLayout(), Muted: true}),
 		),
 	)
 

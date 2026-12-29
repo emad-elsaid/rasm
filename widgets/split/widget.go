@@ -225,11 +225,11 @@ func (w *Split) SetItem(child rasm.Widget, item flex.Item) {
 	w.Flex.SetItem(child, item)
 }
 
-// LayoutWidget restores both pane weights before measuring a replacement.
-func (w *Split) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+// Layout restores both pane weights before measuring a replacement.
+func (w *Split) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	w.restore()
 
-	return w.Flex.LayoutWidget(rd, limits)
+	return w.Flex.Layout(rd, limits)
 }
 
 // Placed positions the handle in the gap left by the two pane weights.

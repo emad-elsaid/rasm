@@ -559,8 +559,8 @@ func (area *Area) Destroy() {
 	area.ClearPendingRegions()
 }
 
-// LayoutWidget combines the main view with visible nonoverlapping regions.
-func (area *Area) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout combines the main view with visible nonoverlapping regions.
+func (area *Area) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	// the main region's natural size plus the regions around it
 	var w, h, sideW, sideH float32
 

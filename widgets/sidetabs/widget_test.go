@@ -474,7 +474,7 @@ func TestSidetabs_SetGroups(t *testing.T) {
 	require.True(t, sideGroupStart(n, 1))
 }
 
-func TestSidetabs_LayoutWidget(t *testing.T) {
+func TestSidetabs_Layout(t *testing.T) {
 	n := rasm.Init(&Sidetabs{})
 	s := coretest.New(n, 320, 240)
 

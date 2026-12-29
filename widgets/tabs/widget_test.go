@@ -617,7 +617,7 @@ func TestStrip_ArrangePage(t *testing.T) {
 	})
 }
 
-func TestTabs_LayoutWidget(t *testing.T) {
+func TestTabs_Layout(t *testing.T) {
 	t.Run("strip width and cap after rename", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "Files", Page: labelNode("I")}}})

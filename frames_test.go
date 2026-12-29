@@ -686,7 +686,7 @@ func newFrameProbe() *frameProbe {
 	return n
 }
 
-func (n *frameProbe) LayoutWidget(_ *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+func (n *frameProbe) Layout(_ *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 40, 24
 }
 

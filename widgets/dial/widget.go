@@ -282,8 +282,8 @@ func (w *Dial) Cancel() {
 	}
 }
 
-// LayoutWidget reserves a round face above the caption.
-func (w *Dial) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout reserves a round face above the caption.
+func (w *Dial) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	w.Label.Fit(rd)
 	w.valueCaption.Fit(rd)
 

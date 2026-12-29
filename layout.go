@@ -227,7 +227,7 @@ func layoutSize(n *Base, rd *Renderer, c Constraints) (w, h float32) {
 		rd.TextScale = n.FontScale
 	}
 
-	w, h = l.LayoutWidget(rd, c)
+	w, h = l.Layout(rd, c)
 
 	return w, h * max(1, n.FontScale)
 }

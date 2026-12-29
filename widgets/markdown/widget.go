@@ -81,8 +81,8 @@ func (w *Markdown) InvalidateContent() {
 	w.appliedNumbers, w.appliedLimit = w.LineNumbers, w.MaxCodeLines
 }
 
-// LayoutWidget sizes each table row to its tallest wrapped cell.
-func (w *Markdown) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+// Layout sizes each table row to its tallest wrapped cell.
+func (w *Markdown) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	available := limits.MaxWidth
 
 	if ctx := w.Ctx(); available <= 0 && ctx != nil {
@@ -90,10 +90,10 @@ func (w *Markdown) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (wid
 	}
 
 	if available == rasm.Unbounded {
-		available, _ = w.layout(rd, 0)
+		available, _ = w.layoutRows(rd, 0)
 	}
 
-	return w.layout(rd, available)
+	return w.layoutRows(rd, available)
 }
 
 // Draw shades table headers and separates rows.
@@ -120,7 +120,7 @@ func (w *Markdown) Draw(rd *rasm.Renderer) {
 	}
 }
 
-func (w *Markdown) layout(rd *rasm.Renderer, width float32) (naturalWidth, naturalHeight float32) {
+func (w *Markdown) layoutRows(rd *rasm.Renderer, width float32) (naturalWidth, naturalHeight float32) {
 	var height, natural float32
 
 	for i, r := range w.rows {

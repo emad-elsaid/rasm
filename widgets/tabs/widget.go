@@ -256,8 +256,8 @@ func tabsReveal(rd *rasm.Renderer, n *Tabs, i int) {
 	n.SetStrip(&n.ScrollX, n.StripReveal(g.offset(n), g.total, n.W, tab.x, tab.width, tabChevronW(n)))
 }
 
-// LayoutWidget reserves space for the largest page to avoid resizing on selection.
-func (n *Tabs) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout reserves space for the largest page to avoid resizing on selection.
+func (n *Tabs) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	var pw, ph float32
 
 	for _, c := range n.activePages { // the largest page: switching keeps the size

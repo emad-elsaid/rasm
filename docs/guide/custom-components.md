@@ -42,7 +42,7 @@ but the settings and clock belong to the individual widget.
 
 `Fireball.Init` sets the starting values and calls `rasm.InitBase(w)` to bind
 the embedded base to the concrete widget. `WidgetInfo` names it for the UI.
-`LayoutWidget` requests 320 × 240 pixels. The parent sets the actual bounds.
+`Layout` requests 320 × 240 pixels. The parent sets the actual bounds.
 
 ### 2. Put the widget in a window
 
@@ -180,7 +180,7 @@ keeps its own settings:
 
 `Lamp.Init` calls `rasm.InitBase(w)` so the
 embedded base knows which concrete widget owns it. `WidgetInfo` supplies
-the name and the interactive flag. `LayoutWidget` requests six UI units of
+the name and the interactive flag. `Layout` requests six UI units of
 width and seven of height, using `rd.Unit()` to follow the UI scale.
 
 ### 2. Handle a press

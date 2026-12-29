@@ -85,8 +85,8 @@ func (w *Disclosure) SetCollapsed(on bool) {
 	w.Body.SetVisible(!on)
 }
 
-// LayoutWidget reserves one heading row plus the visible body.
-func (w *Disclosure) LayoutWidget(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+// Layout reserves one heading row plus the visible body.
+func (w *Disclosure) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	w.Title.Fit(rd)
 
 	headerWidth := rd.LayoutUnit() + 2*rd.LayoutPad() + w.Title.Width(rd, w.Title.String)

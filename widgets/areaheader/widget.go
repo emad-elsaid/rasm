@@ -16,7 +16,7 @@ type Areaheader struct {
 	rasm.Container
 
 	Content []rasm.Widget
-	layout  flex.Layout
+	layout  flex.Rules
 }
 
 // Init binds the areaheader at its final address.
@@ -25,7 +25,7 @@ func (n *Areaheader) Init() {
 		return
 	}
 
-	n.layout = flex.Layout{Spacing: flex.NoGap, Resolve: headerItem}
+	n.layout = flex.Rules{Spacing: flex.NoGap, Resolve: headerItem}
 	n.layout.Bind(n, n.Content, n.Component())
 
 	n.Content = nil
@@ -55,8 +55,8 @@ func headerItem(rd *rasm.Renderer, _, c, _ *rasm.Base, item flex.Item) flex.Item
 	return item
 }
 
-// LayoutWidget adds the scaled toolbar border.
-func (n *Areaheader) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout adds the scaled toolbar border.
+func (n *Areaheader) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	width, _ = n.layout.Measure(rd)
 
 	return width + 16*rd.Scale(), 26 * rd.Scale()

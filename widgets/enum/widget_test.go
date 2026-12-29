@@ -25,7 +25,7 @@ func TestPickerEnumSegment(t *testing.T) {
 
 		e.X, e.Y, e.W, e.H = 10, 10, 90, rasm.Unit()
 
-		w, h := e.LayoutWidget(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
+		w, h := e.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 
 		var expected float32
 

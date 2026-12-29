@@ -1361,8 +1361,8 @@ func (w *Filelist) CursorAt(x, y int) int {
 	return input.CursorDefault
 }
 
-// LayoutWidget returns the pixel size of a 16 by 8 UI unit listing.
-func (w *Filelist) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout returns the pixel size of a 16 by 8 UI unit listing.
+func (w *Filelist) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	w.caption.Fit(rd)
 
 	return 16 * rd.LayoutUnit(), 8 * rd.LayoutUnit()

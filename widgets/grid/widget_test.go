@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestGrid_LayoutWidget(t *testing.T) {
+func TestGrid_Layout(t *testing.T) {
 	t.Run("unbounded width uses the widest cell", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		g := rasm.Init(&Grid{Content: []rasm.Widget{&text.Text{String: "a"}, &text.Text{String: "long"}}})

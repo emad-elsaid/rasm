@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestDecorator_LayoutWidget(t *testing.T) {
+func TestDecorator_Layout(t *testing.T) {
 	rd := rasm.NewRenderer()
 	d := rasm.Init(&Decorator{})
 	w, h := rasm.Natural(d, rd)

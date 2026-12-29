@@ -143,8 +143,8 @@ func (w *DiffView) SetMode(mode Mode) {
 	}
 }
 
-// LayoutWidget requests the preferred row count and room for two columns.
-func (w *DiffView) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout requests the preferred row count and room for two columns.
+func (w *DiffView) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	w.caption.Fit(rd)
 
 	return 24 * rd.LayoutUnit(), float32(w.Rows) * rd.LayoutUnit()

@@ -603,8 +603,8 @@ func (w *Frame) IndependentSize(child *rasm.Base) bool {
 	return w.NoPropagate || w.layout.items[child].Manager == GeomPlace
 }
 
-// LayoutWidget accounts for the header, padding, and propagated child sizes.
-func (w *Frame) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout accounts for the header, padding, and propagated child sizes.
+func (w *Frame) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	l, t, r, b := frameInsets(rd, w)
 
 	var pw, ph, gw, gh float32

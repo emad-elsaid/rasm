@@ -65,8 +65,8 @@ func (w *Vectorscope) SetImage(frame image.Image) {
 	w.Invalidate()
 }
 
-// LayoutWidget reserves a square of twelve layout units.
-func (w *Vectorscope) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout reserves a square of twelve layout units.
+func (w *Vectorscope) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	w.caption.Fit(rd)
 
 	return 12 * rd.LayoutUnit(), 12 * rd.LayoutUnit()

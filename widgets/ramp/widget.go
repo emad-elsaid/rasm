@@ -258,8 +258,8 @@ func (n *Ramp) Key(e *input.Event) int {
 	return 0
 }
 
-// LayoutWidget returns a six-unit width and rounded 1.6-unit height.
-func (n *Ramp) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout returns a six-unit width and rounded 1.6-unit height.
+func (n *Ramp) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 6 * rd.LayoutUnit(), 1.6 * rd.LayoutUnit()
 }
 

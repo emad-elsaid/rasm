@@ -67,8 +67,8 @@ func (*Enum) WidgetInfo() rasm.Metadata {
 	}
 }
 
-// LayoutWidget sums horizontal segment widths or stacks unit-height rows.
-func (n *Enum) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout sums horizontal segment widths or stacks unit-height rows.
+func (n *Enum) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	labels := n.Items
 	if n.Vertical {
 		var widest float32

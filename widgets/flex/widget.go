@@ -15,15 +15,14 @@ import (
 // Flex owns layout rules for its direct children, independent of tree order.
 type Flex struct {
 	rasm.Base
-	Layout
+	Rules
 
 	Content []rasm.Widget
 	growing map[*rasm.Base]bool
 }
 
-// Layout runs Flex on the direct children of a widget. Keep it in a private
-// field when the widget owns the controls and their sizing rules.
-type Layout struct {
+// Rules control how Flex sizes and positions a widget's direct children.
+type Rules struct {
 	flow
 
 	Items    []Item
@@ -123,7 +122,7 @@ type ResolveItem func(rd *rasm.Renderer, prev, child, next *rasm.Base, item Item
 
 // Item describes a direct child. Zero grow and shrink keep its preferred size.
 type Item struct {
-	Widget                                   rasm.Widget // Declare a child alongside its rules in Layout.Items.
+	Widget                                   rasm.Widget // Declare a child alongside its rules in Rules.Items.
 	Grow, Shrink                             float32
 	Basis                                    float32 // Zero uses the natural size; ZeroBasis starts at zero pixels.
 	MinWidth, MaxWidth, MinHeight, MaxHeight float32 // Zero maximum means unlimited.
@@ -184,7 +183,7 @@ func (f *Flex) InitFor(owner rasm.Widget, parts ...rasm.Component) {
 }
 
 // Bind attaches a layout to its owner and associates rules with the initial children.
-func (f *Layout) Bind(owner rasm.Widget, children []rasm.Widget, parts ...rasm.Component) {
+func (f *Rules) Bind(owner rasm.Widget, children []rasm.Widget, parts ...rasm.Component) {
 	paired := len(f.Items) > 0 && f.Items[0].Widget != nil
 	for _, item := range f.Items {
 		if (item.Widget != nil) != paired || paired && len(children) > 0 {
@@ -210,7 +209,7 @@ func (f *Layout) Bind(owner rasm.Widget, children []rasm.Widget, parts ...rasm.C
 }
 
 // Measure returns the intrinsic size of an explicit group without changing ownership.
-func Measure(rd *rasm.Renderer, o Layout, children ...*rasm.Base) (width, height float32) {
+func Measure(rd *rasm.Renderer, o Rules, children ...*rasm.Base) (width, height float32) {
 	f := o.flow
 
 	f.mask = rasm.CnrAll
@@ -221,7 +220,7 @@ func Measure(rd *rasm.Renderer, o Layout, children ...*rasm.Base) (width, height
 
 // Arrange places the supplied group inside bounds without reparenting it.
 // The caller selects the children and owns visibility and reflow.
-func Arrange(rd *rasm.Renderer, bounds rasm.Rect, o Layout, children ...*rasm.Base) {
+func Arrange(rd *rasm.Renderer, bounds rasm.Rect, o Rules, children ...*rasm.Base) {
 	f := o.flow
 
 	f.mask = rasm.CnrAll
@@ -314,8 +313,8 @@ func (*Flex) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "flex"}
 }
 
-// LayoutWidget defers origin-dependent rules until the window bounds are known.
-func (f *Flex) LayoutWidget(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+// Layout defers origin-dependent rules until the window bounds are known.
+func (f *Flex) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	return f.layoutLines(rd, c, f.Resolve == nil && !rd.Probing())
 }
 
@@ -326,8 +325,8 @@ func (f *Flex) Placed(rd *rasm.Renderer) {
 	}
 }
 
-// LayoutWidget resolves flexible lines and positions children relative to this container.
-func (f *Layout) LayoutWidget(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+// Layout resolves flexible lines and positions children relative to this container.
+func (f *Rules) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	return f.layoutLines(rd, c, !rd.Probing())
 }
 
@@ -390,7 +389,7 @@ func rowSize(rd *rasm.Renderer, boxes []box) (extra, height float32) {
 }
 
 // SetItem stores a child's layout rules on its owner, even while a popup borrows it.
-func (f *Layout) SetItem(w rasm.Widget, item Item) {
+func (f *Rules) SetItem(w rasm.Widget, item Item) {
 	c := rasm.BaseOf(w)
 	if !f.owns(c) {
 		return
@@ -400,7 +399,7 @@ func (f *Layout) SetItem(w rasm.Widget, item Item) {
 }
 
 // Item returns a copy of the child's layout rules.
-func (f *Layout) Item(w rasm.Widget) Item {
+func (f *Rules) Item(w rasm.Widget) Item {
 	c := rasm.BaseOf(w)
 	if !f.owns(c) {
 		return Item{}
@@ -410,7 +409,7 @@ func (f *Layout) Item(w rasm.Widget) Item {
 }
 
 // Detached releases layout state when a child leaves the container.
-func (f *Layout) Detached(child *rasm.Base) {
+func (f *Rules) Detached(child *rasm.Base) {
 	if i := f.itemIndex(child); i >= 0 {
 		last := len(f.items) - 1
 		f.swapItems(i, last)
@@ -425,7 +424,7 @@ func (f *Layout) Detached(child *rasm.Base) {
 }
 
 // Measure reports the preferred size, using the last assigned extent for line breaks.
-func (f *Layout) Measure(rd *rasm.Renderer) (width, height float32) {
+func (f *Rules) Measure(rd *rasm.Renderer) (width, height float32) {
 	defer f.reset()
 
 	a := f.axes(rd, f.owner.LayoutRect)
@@ -441,12 +440,12 @@ func (f *flow) measure(a axes, constrained bool) (width, height float32) {
 }
 
 // Arrange places children within the assigned rectangle.
-func (f *Layout) Arrange(rd *rasm.Renderer) {
+func (f *Rules) Arrange(rd *rasm.Renderer) {
 	f.ArrangeIn(rd, f.owner.LayoutRect)
 }
 
 // ArrangeIn reserves space for decorations such as a reorder grip outside the content rectangle.
-func (f *Layout) ArrangeIn(rd *rasm.Renderer, r rasm.Rect) {
+func (f *Rules) ArrangeIn(rd *rasm.Renderer, r rasm.Rect) {
 	defer f.reset()
 
 	a := f.axes(rd, r)
@@ -470,7 +469,7 @@ func (f *Layout) ArrangeIn(rd *rasm.Renderer, r rasm.Rect) {
 	}
 }
 
-func (f *Layout) layoutLines(rd *rasm.Renderer, c rasm.Constraints, relative bool) (width, height float32) {
+func (f *Rules) layoutLines(rd *rasm.Renderer, c rasm.Constraints, relative bool) (width, height float32) {
 	if !relative && (c.MaxWidth <= 0 || f.vertical() && f.Wrap != NoWrap) {
 		return f.Measure(rd)
 	}
@@ -517,11 +516,11 @@ func (f *Layout) layoutLines(rd *rasm.Renderer, c rasm.Constraints, relative boo
 	return w, h
 }
 
-func (f *Layout) owns(c *rasm.Base) bool {
+func (f *Rules) owns(c *rasm.Base) bool {
 	return c != nil && f.owner != nil && (c.Parent() == f.owner || f.owner.ChildIndex(c) >= 0)
 }
 
-func (f *Layout) storeItem(c *rasm.Base, item Item) {
+func (f *Rules) storeItem(c *rasm.Base, item Item) {
 	f.ruleRevision++
 
 	item.Widget = c
@@ -541,7 +540,7 @@ func (f *Layout) storeItem(c *rasm.Base, item Item) {
 }
 
 // Restrict vertical additions to exact pixel steps; centering may add a half pixel.
-func (f *Layout) canTranslate(a axes) bool {
+func (f *Rules) canTranslate(a axes) bool {
 	if f.Resolve != nil || f.Wrap != NoWrap || a.reverse {
 		return false
 	}

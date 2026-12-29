@@ -576,8 +576,8 @@ func (n *Canvas) Count() int {
 	return len(n.data.items)
 }
 
-// LayoutWidget requests a ten-by-five unit drawing area.
-func (n *Canvas) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout requests a ten-by-five unit drawing area.
+func (n *Canvas) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 10 * rd.LayoutUnit(), 5 * rd.LayoutUnit()
 }
 

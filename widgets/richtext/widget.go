@@ -141,8 +141,8 @@ func (w *Richtext) SelectedText() string {
 	return strings.Join(parts, "\n")
 }
 
-// LayoutWidget wraps the document at the proposed width.
-func (w *Richtext) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+// Layout wraps the document at the proposed width.
+func (w *Richtext) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	available := limits.MaxWidth
 
 	if ctx := w.Ctx(); available <= 0 && ctx != nil {

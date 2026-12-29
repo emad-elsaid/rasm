@@ -155,8 +155,8 @@ func (*Button) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "button", A11yRole: a11y.RoleButton, Flags: rasm.ClsInteractive}
 }
 
-// LayoutWidget sizes to the image if present, otherwise to the button text.
-func (b *Button) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout sizes to the image if present, otherwise to the button text.
+func (b *Button) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	b.Fit(rd)
 
 	if iw, ih, ok := b.ImageSize(); ok { // The image replaces the text.

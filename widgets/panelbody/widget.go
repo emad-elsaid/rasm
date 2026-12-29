@@ -14,7 +14,7 @@ type PanelBody struct {
 	rasm.Container
 
 	Content []rasm.Widget
-	layout  flex.Layout
+	layout  flex.Rules
 }
 
 // Init binds the panelbody at its final address.
@@ -23,15 +23,15 @@ func (w *PanelBody) Init() {
 		return
 	}
 
-	w.layout = flex.Layout{Direction: flex.Column, Spacing: flex.NoGap, Resolve: contentMargins}
+	w.layout = flex.Rules{Direction: flex.Column, Spacing: flex.NoGap, Resolve: contentMargins}
 	w.layout.Bind(w, w.Content, w.Component())
 
 	w.Content = nil
 }
 
-// LayoutWidget returns the preferred size of the controls.
-func (w *PanelBody) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
-	return w.layout.LayoutWidget(rd, limits)
+// Layout returns the preferred size of the controls.
+func (w *PanelBody) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	return w.layout.Layout(rd, limits)
 }
 
 // Detached clears the removed control's layout rules and cached size.

@@ -65,8 +65,8 @@ func (*Fireball) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "fireball"}
 }
 
-// LayoutWidget reserves a 320 by 240 pixel preview.
-func (f *Fireball) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout reserves a 320 by 240 pixel preview.
+func (f *Fireball) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	f.message.Fit(rd)
 
 	return 320, 240

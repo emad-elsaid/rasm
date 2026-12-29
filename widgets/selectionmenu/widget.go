@@ -19,7 +19,7 @@ type SelectionMenu struct {
 	rasm.Base
 
 	Editor  rasm.Widget
-	layout  flex.Layout
+	layout  flex.Rules
 	buttons [4]button.Button
 }
 
@@ -52,7 +52,7 @@ func (w *SelectionMenu) Init() {
 		}
 	}
 
-	w.layout = flex.Layout{Spacing: flex.NoGap, Resolve: actionSize}
+	w.layout = flex.Rules{Spacing: flex.NoGap, Resolve: actionSize}
 	w.layout.Bind(w, nil)
 }
 
@@ -87,14 +87,14 @@ func (w *SelectionMenu) SetSelected(selected bool) {
 	w.Invalidate()
 }
 
-// LayoutWidget reserves half a row of horizontal padding per caption.
-func (w *SelectionMenu) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+// Layout reserves half a row of horizontal padding per caption.
+func (w *SelectionMenu) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	height = float32(scalar.IRound(40 * rd.Scale()))
 
 	_, row := limits.Clamp(0, height)
 
 	limits.MinHeight, limits.MaxHeight = row, row
-	width, _ = w.layout.LayoutWidget(rd, limits)
+	width, _ = w.layout.Layout(rd, limits)
 
 	return width, height
 }

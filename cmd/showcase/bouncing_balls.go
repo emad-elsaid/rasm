@@ -47,7 +47,7 @@ func (state *bounceState) Init() {
 	}
 }
 
-func (state *bounceState) LayoutWidget(_ *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+func (state *bounceState) Layout(_ *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 600, 150
 }
 

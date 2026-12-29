@@ -1218,7 +1218,7 @@ func newTestCaption(label string) *captionFixture {
 	return w
 }
 
-func (w *captionFixture) LayoutWidget(rd *Renderer, _ Constraints) (width, height float32) {
+func (w *captionFixture) Layout(rd *Renderer, _ Constraints) (width, height float32) {
 	return rd.TextWidth(w.Text, false) + 2*rd.LayoutPad(), rd.LayoutUnit()
 }
 

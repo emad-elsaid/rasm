@@ -732,8 +732,8 @@ func (w *Textarea) SetView(axis, first int) {
 	}
 }
 
-// LayoutWidget sizes growing fields to wrapped content and fixed fields to their row count.
-func (w *Textarea) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+// Layout sizes growing fields to wrapped content and fixed fields to their row count.
+func (w *Textarea) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	available := limits.MaxWidth
 
 	if w.grow {

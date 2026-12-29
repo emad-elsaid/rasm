@@ -440,7 +440,7 @@ func (screen *Screen) Init() {
 		},
 		Change: func(rasm.Widget) {
 			if screen.OnChange != nil {
-				screen.OnChange(screen.Layout())
+				screen.OnChange(screen.SaveLayout())
 			}
 		},
 	})
@@ -454,8 +454,8 @@ func (screen *Screen) Destroy() {
 	screen.tiles = nil
 }
 
-// LayoutWidget returns the pixel size of a 30 by 20 UI unit screen.
-func (screen *Screen) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout returns the pixel size of a 30 by 20 UI unit screen.
+func (screen *Screen) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 30 * rd.LayoutUnit(), 20 * rd.LayoutUnit()
 }
 
@@ -725,8 +725,8 @@ func (screen *Screen) SetLayout(layout string) bool {
 	return screen.restoreLayout(layout)
 }
 
-// Layout serializes the current arrangement of areas and regions.
-func (screen *Screen) Layout() string {
+// SaveLayout serializes the current arrangement of areas and regions.
+func (screen *Screen) SaveLayout() string {
 	if screen == nil {
 		return ""
 	}

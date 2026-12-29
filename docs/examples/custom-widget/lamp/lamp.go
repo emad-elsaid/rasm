@@ -48,8 +48,8 @@ func (*Lamp) WidgetInfo() rasm.Metadata {
 	}
 }
 
-// LayoutWidget reserves six by seven UI units.
-func (l *Lamp) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout reserves six by seven UI units.
+func (l *Lamp) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	unit := rd.LayoutUnit()
 
 	return 6 * unit, 7 * unit

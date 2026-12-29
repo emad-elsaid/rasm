@@ -31,7 +31,7 @@ type Finalizer interface {
 
 // Layouter chooses a size and positions children relative to its own origin.
 type Layouter interface {
-	LayoutWidget(rd *Renderer, c Constraints) (float32, float32)
+	Layout(rd *Renderer, c Constraints) (float32, float32)
 }
 
 // Placer handles work that requires the final absolute pixel bounds.

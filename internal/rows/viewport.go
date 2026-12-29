@@ -88,8 +88,8 @@ func (w *Viewport) SetView(axis, first int) {
 	}
 }
 
-// LayoutWidget reserves eight units of width and room for the requested rows and header.
-func (w *Viewport) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout reserves eight units of width and room for the requested rows and header.
+func (w *Viewport) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	row := float32(w.model.RowH())
 	if row <= 0 {
 		row = rd.LayoutUnit()

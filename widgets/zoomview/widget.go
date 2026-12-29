@@ -114,8 +114,8 @@ func (*ZoomView) WidgetInfo() rasm.Metadata {
 	}
 }
 
-// LayoutWidget reserves a viewport independent of the content extent.
-func (v *ZoomView) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout reserves a viewport independent of the content extent.
+func (v *ZoomView) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 16 * rd.LayoutUnit(), 10 * rd.LayoutUnit()
 }
 

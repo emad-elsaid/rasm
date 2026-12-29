@@ -220,7 +220,7 @@ func TestMarkdown_SetSource(t *testing.T) {
 	require.Zero(t, w.ChildCount())
 }
 
-func TestMarkdown_LayoutWidget(t *testing.T) {
+func TestMarkdown_Layout(t *testing.T) {
 	t.Run("borrowed code follows the document line limit", func(t *testing.T) {
 		w := rasm.Init(&Markdown{Source: "```\n1\n2\n3\n4\n5\n```"})
 		s := coretest.New(w, 480, 320)

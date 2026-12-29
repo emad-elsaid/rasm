@@ -58,8 +58,8 @@ func (n *PopoverPanel) Placement() *rasm.PopupPlacement {
 	return &n.place
 }
 
-// LayoutWidget reserves at least ten units of inner width for the borrowed body.
-func (n *PopoverPanel) LayoutWidget(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+// Layout reserves at least ten units of inner width for the borrowed body.
+func (n *PopoverPanel) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	p := rd.LayoutPad()
 	minWidth := 10 * rd.LayoutUnit()
 

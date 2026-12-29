@@ -208,8 +208,8 @@ func (*Text) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "text", A11yRole: a11y.RoleLabel}
 }
 
-// LayoutWidget returns the unwrapped width and the height at the supplied wrap width.
-func (w *Text) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+// Layout returns the unwrapped width and the height at the supplied wrap width.
+func (w *Text) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	available := limits.MaxWidth
 
 	if limits.MinHeight == limits.MaxHeight && limits.MinWidth == limits.MaxWidth {
@@ -222,7 +222,7 @@ func (w *Text) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, 
 
 	inset := w.inset(rd)
 
-	width, height = w.layout(rd, image.Rectangle{}, 0, available-inset, [4]uint8{}, false, available > 0)
+	width, height = w.layoutText(rd, image.Rectangle{}, 0, available-inset, [4]uint8{}, false, available > 0)
 
 	if !w.Icon.IsZero() {
 		height = max(height, 16*rd.Scale())
@@ -272,7 +272,7 @@ func (w *Text) Draw(rd *rasm.Renderer) {
 	}
 
 	inset := w.inset(rd)
-	w.layout(rd, rect, w.LayoutRect.Xmin+inset, w.LayoutRect.W()-inset, ink, true, w.W != 0)
+	w.layoutText(rd, rect, w.LayoutRect.Xmin+inset, w.LayoutRect.W()-inset, ink, true, w.W != 0)
 	rd.ClipPop()
 }
 
@@ -485,12 +485,12 @@ func (w *Text) drawPadded(rd *rasm.Renderer, r image.Rectangle, ink [4]uint8, pa
 		defer rd.ClipPop()
 	}
 
-	width, _ := w.layout(rd, r, float32(r.Min.X+pad), float32(r.Dx()-2*pad), ink, true, w.W != 0)
+	width, _ := w.layoutText(rd, r, float32(r.Min.X+pad), float32(r.Dx()-2*pad), ink, true, w.W != 0)
 
 	return width
 }
 
-func (w *Text) layout(
+func (w *Text) layoutText(
 	rd *rasm.Renderer, r image.Rectangle, x, avail float32, ink [4]uint8, paint, constrained bool,
 ) (naturalWidth, naturalHeight float32) {
 	original := rd.TextDirection

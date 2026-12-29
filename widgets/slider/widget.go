@@ -113,8 +113,8 @@ func (w *Slider) Drag(e *input.Event) int {
 	return 1
 }
 
-// LayoutWidget fits the captions to the control.
-func (w *Slider) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout fits the captions to the control.
+func (w *Slider) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	w.Label.Fit(rd)
 	w.valueCaption.Fit(rd)
 

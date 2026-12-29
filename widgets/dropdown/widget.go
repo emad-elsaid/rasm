@@ -84,8 +84,8 @@ func (n *Dropdown) Press(e *input.Event) int {
 	return 1
 }
 
-// LayoutWidget reserves space for the widest choice unless only icons are shown.
-func (n *Dropdown) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+// Layout reserves space for the widest choice unless only icons are shown.
+func (n *Dropdown) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	n.caption.Fit(rd)
 
 	if n.IconOnly {
