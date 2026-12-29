@@ -51,8 +51,8 @@ func (w *WaveformMonitor) Child(i int) rasm.Widget {
 	return nil
 }
 
-// WidgetInfo exposes the monitor as a read-only image.
-func (*WaveformMonitor) WidgetInfo() rasm.Metadata {
+// Metadata exposes the monitor as a read-only image.
+func (*WaveformMonitor) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "waveformmonitor", A11yRole: a11y.RoleImage}
 }
 

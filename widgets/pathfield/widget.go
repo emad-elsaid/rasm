@@ -77,8 +77,8 @@ func (w *PathField) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, h
 	return w.layout.Layout(rd, limits)
 }
 
-// WidgetInfo identifies the pathfield composite.
-func (*PathField) WidgetInfo() rasm.Metadata {
+// Metadata identifies the pathfield composite.
+func (*PathField) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "pathfield"}
 }
 

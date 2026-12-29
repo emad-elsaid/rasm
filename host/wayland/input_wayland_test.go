@@ -34,7 +34,7 @@ type inputRecorderWidget struct {
 	rec *inputRecorder
 }
 
-func (*inputRecorderWidget) WidgetInfo() rasm.Metadata {
+func (*inputRecorderWidget) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "wl-input-recorder", Flags: rasm.ClsInteractive}
 }
 

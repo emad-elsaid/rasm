@@ -67,9 +67,9 @@ func (w *CodeEditor) Child(i int) rasm.Widget {
 	return nil
 }
 
-// WidgetInfo exposes the multiline editing capabilities under the codeeditor name.
-func (w *CodeEditor) WidgetInfo() rasm.Metadata {
-	info := w.Textarea.WidgetInfo()
+// Metadata exposes the multiline editing capabilities under the codeeditor name.
+func (w *CodeEditor) Metadata() rasm.Metadata {
+	info := w.Textarea.Metadata()
 
 	info.Name = "codeeditor"
 

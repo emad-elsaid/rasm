@@ -125,8 +125,8 @@ func (n *Canvas) SetScrollX(px int) {
 	n.Invalidate()
 }
 
-// WidgetInfo returns the canvas widget's class metadata.
-func (*Canvas) WidgetInfo() rasm.Metadata {
+// Metadata returns the canvas widget's class metadata.
+func (*Canvas) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "canvas", Caps: rasm.CapCanvas}
 }
 

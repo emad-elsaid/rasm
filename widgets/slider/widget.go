@@ -62,8 +62,8 @@ func (w *Slider) Child(i int) rasm.Widget {
 	return nil
 }
 
-// WidgetInfo exposes the numeric value as a slider.
-func (*Slider) WidgetInfo() rasm.Metadata {
+// Metadata exposes the numeric value as a slider.
+func (*Slider) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:       "slider",
 		A11yRole:   a11y.RoleSlider,

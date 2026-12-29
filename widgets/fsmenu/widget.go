@@ -87,8 +87,8 @@ func (w *Fsmenu) Places() (*filelist.FBPlaces, filelist.FBCategory) {
 	return w.places, w.category
 }
 
-// WidgetInfo registers the places menu as an interactive widget.
-func (w *Fsmenu) WidgetInfo() rasm.Metadata {
+// Metadata registers the places menu as an interactive widget.
+func (w *Fsmenu) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "fsmenu", Flags: rasm.ClsInteractive}
 }
 

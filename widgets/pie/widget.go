@@ -165,8 +165,8 @@ func (n *Pie) RowText(i int) string {
 	return n.Items[i].Text
 }
 
-// WidgetInfo marks the radial menu as an animated interactive popup.
-func (*Pie) WidgetInfo() rasm.Metadata {
+// Metadata marks the radial menu as an animated interactive popup.
+func (*Pie) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "pie",
 		A11yRole: a11y.RoleMenu,

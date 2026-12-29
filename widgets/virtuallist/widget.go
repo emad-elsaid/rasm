@@ -71,8 +71,8 @@ func (v *VirtualList) Init() {
 	rasm.InitBase(v, &v.Viewport, &v.mounted)
 }
 
-// WidgetInfo identifies the interactive scrolling viewport.
-func (*VirtualList) WidgetInfo() rasm.Metadata {
+// Metadata identifies the interactive scrolling viewport.
+func (*VirtualList) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "virtuallist", Flags: rasm.ClsInteractive}
 }
 

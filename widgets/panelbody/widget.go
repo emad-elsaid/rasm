@@ -39,8 +39,8 @@ func (w *PanelBody) Detached(child *rasm.Base) {
 	w.layout.Detached(child)
 }
 
-// WidgetInfo identifies the panel content layout.
-func (*PanelBody) WidgetInfo() rasm.Metadata {
+// Metadata identifies the panel content layout.
+func (*PanelBody) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "panelbody"}
 }
 

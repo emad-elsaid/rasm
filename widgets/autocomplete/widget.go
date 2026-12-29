@@ -28,9 +28,9 @@ func (w *Autocomplete) Init() {
 	w.InitFor(w)
 }
 
-// WidgetInfo preserves multiline input and accessibility behavior.
-func (w *Autocomplete) WidgetInfo() rasm.Metadata {
-	m := w.Textarea.WidgetInfo()
+// Metadata preserves multiline input and accessibility behavior.
+func (w *Autocomplete) Metadata() rasm.Metadata {
+	m := w.Textarea.Metadata()
 
 	m.Name = "autocomplete"
 

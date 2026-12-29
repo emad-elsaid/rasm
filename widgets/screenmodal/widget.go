@@ -35,8 +35,8 @@ func (w *ScreenModal) Init() {
 	rasm.InitBase(w)
 }
 
-// WidgetInfo requests a crosshair for interactive placement.
-func (*ScreenModal) WidgetInfo() rasm.Metadata {
+// Metadata requests a crosshair for interactive placement.
+func (*ScreenModal) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "screen_modal", Cursor: input.CursorCrosshair}
 }
 

@@ -83,8 +83,8 @@ func (w *Progress) Draw(rd *rasm.Renderer) {
 	w.PresentPadded(r, col.Text, rasm.AlignCenter, rd.Pad())
 }
 
-// WidgetInfo exposes the bar as a progress indicator.
-func (*Progress) WidgetInfo() rasm.Metadata {
+// Metadata exposes the bar as a progress indicator.
+func (*Progress) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "progress", A11yRole: a11y.RoleProgress}
 }
 

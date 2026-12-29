@@ -99,8 +99,8 @@ func (w *Timeline) Child(i int) rasm.Widget {
 	return w.Members().Child(i - 1)
 }
 
-// WidgetInfo enables pointer selection and scrubbing.
-func (*Timeline) WidgetInfo() rasm.Metadata {
+// Metadata enables pointer selection and scrubbing.
+func (*Timeline) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "timeline", A11yRole: a11y.RoleGroup, Flags: rasm.ClsInteractive | rasm.ClsDrags}
 }
 

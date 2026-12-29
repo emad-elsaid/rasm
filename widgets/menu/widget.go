@@ -417,8 +417,8 @@ func (n *Menu) HoveredIndex() int {
 	return n.Hot
 }
 
-// WidgetInfo marks the menu as an interactive popup.
-func (*Menu) WidgetInfo() rasm.Metadata {
+// Metadata marks the menu as an interactive popup.
+func (*Menu) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "menu", A11yRole: a11y.RoleMenu, Flags: rasm.ClsInteractive | rasm.ClsPopup}
 }
 

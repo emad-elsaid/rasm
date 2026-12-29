@@ -59,8 +59,8 @@ func (n *Normal) SetValueColor(c colors.Color) {
 	n.store(c, true)
 }
 
-// WidgetInfo requests a crosshair and unclamped dragging for the normal disk.
-func (*Normal) WidgetInfo() rasm.Metadata {
+// Metadata requests a crosshair and unclamped dragging for the normal disk.
+func (*Normal) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "normal",
 		A11yRole: a11y.RoleGroup,

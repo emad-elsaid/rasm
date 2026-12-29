@@ -1393,8 +1393,8 @@ func (w *Filelist) PointerMove(e *input.Event) int {
 	return fbListMove(w, e)
 }
 
-// WidgetInfo identifies the interactive directory listing.
-func (w *Filelist) WidgetInfo() rasm.Metadata {
+// Metadata identifies the interactive directory listing.
+func (w *Filelist) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "filelist", Flags: rasm.ClsInteractive}
 }
 

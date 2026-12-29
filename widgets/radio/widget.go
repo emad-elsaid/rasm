@@ -104,8 +104,8 @@ func (b *Radio) Draw(rd *rasm.Renderer) {
 	b.Label.PresentPadded(box, tc, rasm.AlignLeft, rd.Pad())
 }
 
-// WidgetInfo identifies an interactive radio option.
-func (*Radio) WidgetInfo() rasm.Metadata {
+// Metadata identifies an interactive radio option.
+func (*Radio) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "radio", A11yRole: a11y.RoleRadio, Flags: rasm.ClsInteractive}
 }
 

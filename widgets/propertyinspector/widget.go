@@ -95,8 +95,8 @@ func (w *PropertyInspector) Layout(rd *rasm.Renderer, limits rasm.Constraints) (
 	return w.layout.Layout(rd, limits)
 }
 
-// WidgetInfo lets passive property labels start link drags.
-func (*PropertyInspector) WidgetInfo() rasm.Metadata {
+// Metadata lets passive property labels start link drags.
+func (*PropertyInspector) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name: "propertyinspector", A11yRole: a11y.RoleGroup,
 		Flags: rasm.ClsInteractive | rasm.ClsDrags, DragCursor: input.CursorMove,

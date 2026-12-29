@@ -50,8 +50,8 @@ func (n *Dropdown) Child(i int) rasm.Widget {
 	return nil
 }
 
-// WidgetInfo identifies an interactive combo box that owns a popup.
-func (*Dropdown) WidgetInfo() rasm.Metadata {
+// Metadata identifies an interactive combo box that owns a popup.
+func (*Dropdown) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "dropdown",
 		A11yRole: a11y.RoleComboBox,

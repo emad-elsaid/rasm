@@ -195,7 +195,7 @@ func newLayoutRendererProbe() *layoutRendererProbe {
 	return w
 }
 
-func (*layoutRendererProbe) WidgetInfo() Metadata {
+func (*layoutRendererProbe) Metadata() Metadata {
 	return Metadata{Name: "layout renderer probe"}
 }
 

@@ -218,8 +218,8 @@ func (w *Meter) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height flo
 	return 6 * rd.LayoutUnit(), rd.LayoutUnit() // the progress bar's natural size
 }
 
-// WidgetInfo exposes a read-only gauge to accessibility clients.
-func (*Meter) WidgetInfo() rasm.Metadata {
+// Metadata exposes a read-only gauge to accessibility clients.
+func (*Meter) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "meter", A11yRole: a11y.RoleMeter}
 }
 

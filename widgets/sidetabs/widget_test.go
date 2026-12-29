@@ -1574,7 +1574,7 @@ func (f *touchField) showOverlay(s *coretest.Session, hover bool) bool {
 	return s.Ctx.HoverLayer() == &f.layer.Base
 }
 
-func (*externalGrab) WidgetInfo() rasm.Metadata {
+func (*externalGrab) Metadata() rasm.Metadata {
 	return rasm.Metadata{Flags: rasm.ClsInteractive}
 }
 

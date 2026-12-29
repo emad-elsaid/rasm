@@ -514,8 +514,8 @@ func (w *TextField) TouchOverlay() rasm.Widget {
 	return rasm.Init(&selectionhandles.SelectionHandles{Owner: w})
 }
 
-// WidgetInfo identifies a single-line input with drag selection.
-func (*TextField) WidgetInfo() rasm.Metadata {
+// Metadata identifies a single-line input with drag selection.
+func (*TextField) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "textfield",
 		A11yRole: a11y.RoleTextInput,

@@ -79,8 +79,8 @@ func (w *DiffView) Child(i int) rasm.Widget {
 	return nil
 }
 
-// WidgetInfo exposes the patch as a read-only document.
-func (*DiffView) WidgetInfo() rasm.Metadata {
+// Metadata exposes the patch as a read-only document.
+func (*DiffView) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "diffview", A11yRole: a11y.RoleDocument, Flags: rasm.ClsInteractive}
 }
 

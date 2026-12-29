@@ -1578,7 +1578,7 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
-func (*grabPage) WidgetInfo() rasm.Metadata {
+func (*grabPage) Metadata() rasm.Metadata {
 	return rasm.Metadata{Flags: rasm.ClsInteractive}
 }
 

@@ -210,8 +210,8 @@ func (w *IDSelector) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, 
 	return w.layout.Layout(rd, limits)
 }
 
-// WidgetInfo identifies the idselector composite.
-func (*IDSelector) WidgetInfo() rasm.Metadata {
+// Metadata identifies the idselector composite.
+func (*IDSelector) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "idselector"}
 }
 

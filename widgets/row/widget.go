@@ -72,7 +72,7 @@ func (w *Row) Child(i int) rasm.Widget {
 	return w.fixed(i)
 }
 
-// WidgetInfo returns the row widget's class metadata.
-func (*Row) WidgetInfo() rasm.Metadata {
+// Metadata returns the row widget's class metadata.
+func (*Row) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "row"}
 }

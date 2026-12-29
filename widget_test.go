@@ -106,7 +106,7 @@ type touchEditor struct {
 	overlay rasm.Widget
 }
 
-func (*dot) WidgetInfo() rasm.Metadata {
+func (*dot) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "plugin-dot"}
 }
 
@@ -2395,7 +2395,7 @@ func (b *counterButton) Layout(_ *rasm.Renderer, _ rasm.Constraints) (width, hei
 	return 100, 30
 }
 
-func (*counterButton) WidgetInfo() rasm.Metadata {
+func (*counterButton) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "counter", Flags: rasm.ClsInteractive}
 }
 
@@ -2498,7 +2498,7 @@ func (s *fixedSidebar) Child(i int) rasm.Widget {
 	return nil
 }
 
-func (*missingInit) WidgetInfo() rasm.Metadata {
+func (*missingInit) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "outer"}
 }
 

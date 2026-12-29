@@ -169,8 +169,8 @@ func (w *Textarea) TouchOverlay() rasm.Widget {
 	return rasm.Init(&selectionhandles.SelectionHandles{Owner: w})
 }
 
-// WidgetInfo identifies a draggable multiline text input.
-func (*Textarea) WidgetInfo() rasm.Metadata {
+// Metadata identifies a draggable multiline text input.
+func (*Textarea) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "textarea",
 		A11yRole: a11y.RoleMultilineTextInput,

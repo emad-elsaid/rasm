@@ -94,8 +94,8 @@ func (w *Toast) Detached(child *rasm.Base) {
 	w.layout.Detached(child)
 }
 
-// WidgetInfo identifies the notification container.
-func (*Toast) WidgetInfo() rasm.Metadata {
+// Metadata identifies the notification container.
+func (*Toast) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "toast"}
 }
 

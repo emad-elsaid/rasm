@@ -53,8 +53,8 @@ func (w *Markdown) Init() {
 	w.InvalidateContent()
 }
 
-// WidgetInfo identifies the document container.
-func (*Markdown) WidgetInfo() rasm.Metadata {
+// Metadata identifies the document container.
+func (*Markdown) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "markdown"}
 }
 

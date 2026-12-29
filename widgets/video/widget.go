@@ -216,8 +216,8 @@ func (v *Video) Draw(rd *rasm.Renderer) {
 	rd.DrawNodeImageFit(&v.ImageData, v.ImageFit, 0, box, rasm.AlphaOr(v, 1, 0.5))
 }
 
-// WidgetInfo identifies a passive video surface.
-func (*Video) WidgetInfo() rasm.Metadata {
+// Metadata identifies a passive video surface.
+func (*Video) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "video", A11yRole: a11y.RoleVideo}
 }
 

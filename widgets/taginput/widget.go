@@ -101,8 +101,8 @@ func (w *TagInput) Destroy() {
 	w.tags = nil
 }
 
-// WidgetInfo identifies the chip editor container.
-func (*TagInput) WidgetInfo() rasm.Metadata {
+// Metadata identifies the chip editor container.
+func (*TagInput) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "taginput"}
 }
 

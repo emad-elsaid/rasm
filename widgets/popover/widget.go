@@ -60,8 +60,8 @@ func Body(popover *Popover) *column.Column {
 	return &popover.body
 }
 
-// WidgetInfo marks the button as a popup owner.
-func (*Popover) WidgetInfo() rasm.Metadata {
+// Metadata marks the button as a popup owner.
+func (*Popover) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "popover",
 		A11yRole: a11y.RoleButton,

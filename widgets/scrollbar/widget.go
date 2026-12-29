@@ -61,8 +61,8 @@ func (w *Scrollbar) SetFactor(value float64) {
 	w.Invalidate()
 }
 
-// WidgetInfo returns the scrollbar widget's class metadata.
-func (*Scrollbar) WidgetInfo() rasm.Metadata {
+// Metadata returns the scrollbar widget's class metadata.
+func (*Scrollbar) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "scrollbar", A11yRole: a11y.RoleScrollBar, Flags: rasm.ClsInteractive | rasm.ClsDrags}
 }
 

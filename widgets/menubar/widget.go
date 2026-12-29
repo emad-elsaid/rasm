@@ -44,8 +44,8 @@ func (n *Menubar) Detached(child *rasm.Base) {
 	n.layout.Detached(child)
 }
 
-// WidgetInfo exposes the container as a menu bar.
-func (*Menubar) WidgetInfo() rasm.Metadata {
+// Metadata exposes the container as a menu bar.
+func (*Menubar) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "menubar", A11yRole: a11y.RoleMenuBar}
 }
 

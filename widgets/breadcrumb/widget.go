@@ -38,8 +38,8 @@ func (w *Breadcrumb) Detached(child *rasm.Base) {
 	w.layout.Detached(child)
 }
 
-// WidgetInfo identifies the path as a horizontal layout.
-func (*Breadcrumb) WidgetInfo() rasm.Metadata {
+// Metadata identifies the path as a horizontal layout.
+func (*Breadcrumb) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "breadcrumb"}
 }
 

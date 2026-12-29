@@ -49,8 +49,8 @@ func (n *Menubutton) Child(i int) rasm.Widget {
 	return nil
 }
 
-// WidgetInfo identifies a pulldown button that owns a popup.
-func (*Menubutton) WidgetInfo() rasm.Metadata {
+// Metadata identifies a pulldown button that owns a popup.
+func (*Menubutton) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "menubutton",
 		A11yRole: a11y.RoleButton,

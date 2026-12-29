@@ -137,8 +137,8 @@ func (w *ColorRamp) Detached(child *rasm.Base) {
 	w.layout.Detached(child)
 }
 
-// WidgetInfo identifies the colorramp composite.
-func (*ColorRamp) WidgetInfo() rasm.Metadata {
+// Metadata identifies the colorramp composite.
+func (*ColorRamp) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "colorramp"}
 }
 

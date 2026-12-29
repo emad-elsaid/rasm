@@ -75,8 +75,8 @@ func (w *OrientationCube) Child(i int) rasm.Widget {
 	return nil
 }
 
-// WidgetInfo enables pointer capture while orbiting.
-func (*OrientationCube) WidgetInfo() rasm.Metadata {
+// Metadata enables pointer capture while orbiting.
+func (*OrientationCube) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "orientationcube",
 		A11yRole: a11y.RoleGroup,

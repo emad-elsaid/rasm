@@ -35,8 +35,8 @@ func (w *Separator) Init() {
 	}
 }
 
-// WidgetInfo returns the separator widget's class metadata.
-func (*Separator) WidgetInfo() rasm.Metadata {
+// Metadata returns the separator widget's class metadata.
+func (*Separator) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "separator"}
 }
 

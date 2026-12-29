@@ -88,8 +88,8 @@ func (w *Dial) Child(i int) rasm.Widget {
 	return nil
 }
 
-// WidgetInfo exposes a keyboard-focusable numeric slider.
-func (*Dial) WidgetInfo() rasm.Metadata {
+// Metadata exposes a keyboard-focusable numeric slider.
+func (*Dial) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "dial",
 		A11yRole: a11y.RoleSlider,

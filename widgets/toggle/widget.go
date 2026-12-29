@@ -94,8 +94,8 @@ func (b *Toggle) Draw(rd *rasm.Renderer) {
 	b.Label.Choice(r, icon, w.Text, rasm.AlignCenter, st)
 }
 
-// WidgetInfo exposes a value button in the toggle drag group.
-func (*Toggle) WidgetInfo() rasm.Metadata {
+// Metadata exposes a value button in the toggle drag group.
+func (*Toggle) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "toggle",
 		A11yRole: a11y.RoleButton,

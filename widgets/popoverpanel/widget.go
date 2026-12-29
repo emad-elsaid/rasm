@@ -43,8 +43,8 @@ func (n *PopoverPanel) Accept(child *rasm.Base) bool {
 	return n.Owner == nil && child == n.Body && child.Parent() == nil && n.ChildCount() == 0
 }
 
-// WidgetInfo identifies a popup dialog with a borrowed body.
-func (*PopoverPanel) WidgetInfo() rasm.Metadata {
+// Metadata identifies a popup dialog with a borrowed body.
+func (*PopoverPanel) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "popover_panel",
 		A11yRole: a11y.RoleDialog,

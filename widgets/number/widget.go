@@ -815,8 +815,8 @@ func (w *Number) SetRange(lo, hi float64) {
 	w.SetMax(hi)
 }
 
-// WidgetInfo identifies an interactive numeric value field.
-func (*Number) WidgetInfo() rasm.Metadata {
+// Metadata identifies an interactive numeric value field.
+func (*Number) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:       "number",
 		A11yRole:   a11y.RoleSpinButton,

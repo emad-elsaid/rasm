@@ -41,7 +41,7 @@ but the settings and clock belong to the individual widget.
 | `brightness`, `hue` | Control light intensity and palette rotation. |
 
 `Fireball.Init` sets the starting values and calls `rasm.InitBase(w)` to bind
-the embedded base to the concrete widget. `WidgetInfo` names it for the UI.
+the embedded base to the concrete widget. `Metadata` names it for the UI.
 `Layout` requests 320 × 240 pixels. The parent sets the actual bounds.
 
 ### 2. Put the widget in a window
@@ -179,7 +179,7 @@ keeps its own settings:
 | `Hue` | `0` | Sets the color in degrees. Use 0 for red or 44 for the example's warm yellow. |
 
 `Lamp.Init` calls `rasm.InitBase(w)` so the
-embedded base knows which concrete widget owns it. `WidgetInfo` supplies
+embedded base knows which concrete widget owns it. `Metadata` supplies
 the name and the interactive flag. `Layout` requests six UI units of
 width and seven of height, using `rd.Unit()` to follow the UI scale.
 

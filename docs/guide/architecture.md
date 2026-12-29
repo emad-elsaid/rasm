@@ -384,7 +384,7 @@ The promoted `Base.Init()` panics on an unbound widget. Call `rasm.InitBase(w)` 
 
 The tree holds pointers to that embedded state. Call `Widget()` on a base to
 get the concrete instance that handles the widget's behavior.
-`WidgetInfo()` supplies optional metadata defaults.
+`Metadata()` supplies optional widget defaults.
 
 ### Capabilities
 
@@ -499,7 +499,7 @@ to force one renderer. Only `auto` tries multiple [renderers](/guide/renderers):
 
 1. Create `widgets/<name>` with a type embedding `rasm.Base` and implement
    the needed methods such as `Layout` and `Draw` on pointer receivers.
-2. Return `rasm.Metadata` from `WidgetInfo()` for kernel roles or accessibility.
+2. Return `rasm.Metadata` from `Metadata()` for kernel roles or accessibility.
 3. Define `X` and its `Init()` method in `widget.go`. Call `rasm.InitBase(w, components...)` once.
 4. Declare properties on `X`. Use `ChildCount()` and `Child(i)` to expose fixed children.
 5. Keep `rasm` free of the import.

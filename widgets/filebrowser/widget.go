@@ -299,8 +299,8 @@ func fbBindHandlers(widget *Filebrowser) {
 	})
 }
 
-// WidgetInfo exposes the browser as an interactive group.
-func (w *Filebrowser) WidgetInfo() rasm.Metadata {
+// Metadata exposes the browser as an interactive group.
+func (w *Filebrowser) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "filebrowser", A11yRole: a11y.RoleGroup, Flags: rasm.ClsInteractive}
 }
 

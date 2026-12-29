@@ -141,8 +141,8 @@ func (n *Tabs) SetScrollX(px int) {
 	n.Invalidate()
 }
 
-// WidgetInfo exposes a tab list with a current page index.
-func (*Tabs) WidgetInfo() rasm.Metadata {
+// Metadata exposes a tab list with a current page index.
+func (*Tabs) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "tabs", A11yRole: a11y.RoleTabList, Flags: rasm.ClsInteractive}
 }
 

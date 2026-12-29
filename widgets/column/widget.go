@@ -28,7 +28,7 @@ func (w *Column) InitFor(owner rasm.Widget, parts ...rasm.Component) {
 	w.Flex.InitFor(owner, parts...)
 }
 
-// WidgetInfo returns the column widget's class metadata.
-func (*Column) WidgetInfo() rasm.Metadata {
+// Metadata returns the column widget's class metadata.
+func (*Column) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "column"}
 }

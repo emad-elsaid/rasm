@@ -69,8 +69,8 @@ func (w *Disclosure) DisplayText() string {
 	return w.Title.String
 }
 
-// WidgetInfo exposes the heading as a collapsible group.
-func (*Disclosure) WidgetInfo() rasm.Metadata {
+// Metadata exposes the heading as a collapsible group.
+func (*Disclosure) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "disclosure", A11yRole: a11y.RoleGroup, Flags: rasm.ClsInteractive | rasm.ClsCollapsible}
 }
 

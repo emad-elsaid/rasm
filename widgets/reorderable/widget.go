@@ -29,8 +29,8 @@ func (w *Reorderable) Init() {
 	w.InitFor(w)
 }
 
-// WidgetInfo enables pointer capture for grip drags.
-func (*Reorderable) WidgetInfo() rasm.Metadata {
+// Metadata enables pointer capture for grip drags.
+func (*Reorderable) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name: "reorderable", A11yRole: a11y.RoleGroup,
 		Flags: rasm.ClsInteractive | rasm.ClsDrags, DragCursor: input.CursorMove,

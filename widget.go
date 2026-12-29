@@ -19,9 +19,9 @@ type Widget interface {
 	Child(i int) Widget
 }
 
-// WidgetInfoProvider supplies defaults when a widget first enters the tree.
-type WidgetInfoProvider interface {
-	WidgetInfo() Metadata
+// MetadataProvider supplies widget defaults to [InitBase].
+type MetadataProvider interface {
+	Metadata() Metadata
 }
 
 // Finalizer releases widget resources when the node is freed.

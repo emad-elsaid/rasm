@@ -83,8 +83,8 @@ func (n *Image) Draw(rd *rasm.Renderer) {
 	rd.DrawNodeImageFit(&n.ImageData, n.ImageFit, n.ImageFrame, box, rasm.AlphaOr(n, 1, 0.5))
 }
 
-// WidgetInfo exposes the image as noninteractive content.
-func (*Image) WidgetInfo() rasm.Metadata {
+// Metadata exposes the image as noninteractive content.
+func (*Image) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "image", A11yRole: a11y.RoleImage}
 }
 

@@ -28,7 +28,7 @@ func TestText_Init(t *testing.T) {
 	title.Init()
 	require.True(t, ui.Root.Add(title))
 	require.Same(t, &title.Base, title.ImageData.OwnerBase())
-	require.Equal(t, title.WidgetInfo(), title.Meta)
+	require.Equal(t, title.Metadata(), title.Meta)
 
 	require.Equal(t, "Settings", title.String)
 	require.True(t, title.Bold)

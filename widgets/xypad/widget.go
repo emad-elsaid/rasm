@@ -78,8 +78,8 @@ func (w *XYPad) Child(i int) rasm.Widget {
 	return nil
 }
 
-// WidgetInfo exposes a focusable slider for the active axis.
-func (*XYPad) WidgetInfo() rasm.Metadata {
+// Metadata exposes a focusable slider for the active axis.
+func (*XYPad) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "xypad",
 		A11yRole: a11y.RoleSlider,

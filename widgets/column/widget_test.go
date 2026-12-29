@@ -54,7 +54,7 @@ func (s *sidebar) Child(i int) rasm.Widget {
 	return nil
 }
 
-func (*sidebar) WidgetInfo() rasm.Metadata {
+func (*sidebar) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "sidebar", Flags: rasm.ClsInteractive}
 }
 

@@ -72,8 +72,8 @@ func (w *Codeview) Child(i int) rasm.Widget {
 	return nil
 }
 
-// WidgetInfo enables wheel input over the listing.
-func (*Codeview) WidgetInfo() rasm.Metadata {
+// Metadata enables wheel input over the listing.
+func (*Codeview) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "codeview", Flags: rasm.ClsInteractive}
 }
 

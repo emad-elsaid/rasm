@@ -270,8 +270,8 @@ func InitBase(w Widget, parts ...Component) *Base {
 		n.frame = &frameState{}
 	}
 
-	if info, ok := w.(WidgetInfoProvider); ok {
-		n.Meta = info.WidgetInfo()
+	if provider, ok := w.(MetadataProvider); ok {
+		n.Meta = provider.Metadata()
 	}
 
 	n.arrange = true

@@ -32,8 +32,8 @@ func (n *Grid) Init() {
 	n.Content = nil
 }
 
-// WidgetInfo returns the grid widget's class metadata.
-func (*Grid) WidgetInfo() rasm.Metadata {
+// Metadata returns the grid widget's class metadata.
+func (*Grid) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "grid"}
 }
 
