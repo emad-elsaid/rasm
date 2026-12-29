@@ -38,7 +38,7 @@ func (w *Disclosure) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.Title.Decorate()
+	w.Title.Meta.SetDecorative()
 	w.SetCollapsed(w.Collapsed)
 	rasm.On(w, rasm.Handlers{Toggle: func(open bool) {
 		if w.OnToggle != nil {
@@ -64,8 +64,8 @@ func (w *Disclosure) Child(i int) rasm.Widget {
 	return nil
 }
 
-// DisplayText returns the heading.
-func (w *Disclosure) DisplayText() string {
+// TextValue returns the heading.
+func (w *Disclosure) TextValue() string {
 	return w.Title.String
 }
 
@@ -87,7 +87,7 @@ func (w *Disclosure) SetCollapsed(on bool) {
 
 // Layout reserves one heading row plus the visible body.
 func (w *Disclosure) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
-	w.Title.Fit(rd)
+	rd.FillParent(&w.Title)
 
 	headerWidth := rd.LayoutUnit() + 2*rd.LayoutPad() + w.Title.Width(rd, w.Title.String)
 	if !w.showsBody() {

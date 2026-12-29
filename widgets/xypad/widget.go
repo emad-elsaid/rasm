@@ -42,8 +42,8 @@ func (w *XYPad) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.Label.Decorate()
-	w.valueCaption.Decorate()
+	w.Label.Meta.SetDecorative()
+	w.valueCaption.Meta.SetDecorative()
 
 	w.Horizontal = w.Horizontal.normalized()
 	w.Vertical = w.Vertical.normalized()
@@ -263,14 +263,14 @@ func (w *XYPad) ForgetDrag(subtree *rasm.Base) {
 
 // Layout reserves a square plot and a readout row.
 func (w *XYPad) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	w.Label.Fit(rd)
-	w.valueCaption.Fit(rd)
+	rd.FillParent(&w.Label)
+	rd.FillParent(&w.valueCaption)
 
 	return 9 * rd.LayoutUnit(), 10 * rd.LayoutUnit()
 }
 
-// Draw paints a quarter grid, guides and the current point.
-func (w *XYPad) Draw(rd *rasm.Renderer) {
+// DrawTree paints a quarter grid, guides and the current point.
+func (w *XYPad) DrawTree(rd *rasm.Renderer) {
 	c := rd.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
 	r := w.plot(rd)
 	x0, y0 := float32(r.Min.X), float32(r.Min.Y)
@@ -296,10 +296,10 @@ func (w *XYPad) Draw(rd *rasm.Renderer) {
 	caption.Min.Y = caption.Max.Y - min(w.H/3, rd.Unit())
 
 	value := w.Display()
-	w.valueCaption.Plain(caption, value, c.Text, rasm.AlignRight, rd.Pad())
+	w.valueCaption.Paint(rd, caption, value, c.Text, rasm.AlignRight, rd.Pad())
 
 	caption.Max.X -= int(text.PlainWidth(rd, value)) + 2*rd.Pad()
-	w.Label.PresentPadded(caption, c.Text, rasm.AlignLeft, rd.Pad())
+	w.Label.Paint(rd, caption, w.Label.String, c.Text, rasm.AlignLeft, rd.Pad())
 }
 
 // LabelValue returns the control's label.

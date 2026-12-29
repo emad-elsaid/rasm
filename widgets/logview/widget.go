@@ -47,7 +47,7 @@ func (w *LogView) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.Decorate()
+	w.caption.Meta.SetDecorative()
 
 	if w.Rows <= 0 {
 		w.Rows = 10
@@ -146,7 +146,7 @@ func (w *LogView) Line(i int) (string, bool) {
 
 // Layout requests the configured row count.
 func (w *LogView) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	w.caption.Fit(rd)
+	rd.FillParent(&w.caption)
 
 	return 20 * rd.LayoutUnit(), float32(w.Rows) * rd.LayoutUnit()
 }

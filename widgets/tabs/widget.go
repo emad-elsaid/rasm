@@ -86,7 +86,7 @@ func (n *Tabs) Init() {
 	}
 
 	rasm.InitBase(n, n.Mixed())
-	n.caption.Decorate()
+	n.caption.Meta.SetDecorative()
 	n.InitFor(&n.Base, func(i int) { tabsReveal(rasm.RendererOf(n), n, i) }, nil)
 
 	pages, current := n.Tabs, n.Current
@@ -274,7 +274,7 @@ func (n *Tabs) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height
 
 // Placed shows only the current page below the strip.
 func (n *Tabs) Placed(rd *rasm.Renderer) {
-	n.caption.Fit(rd)
+	rd.FillParent(&n.caption)
 
 	r := n.LayoutRect
 	th := 1.25 * rd.LayoutUnit()

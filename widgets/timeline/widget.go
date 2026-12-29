@@ -76,7 +76,7 @@ func (w *Timeline) Init() {
 	}
 
 	rasm.InitBase(w, w.Mixed())
-	w.caption.Decorate()
+	w.caption.Meta.SetDecorative()
 
 	w.Rows = max(1, w.Rows)
 	w.Tracks = slices.Clone(w.Tracks)
@@ -202,7 +202,7 @@ func (w *Timeline) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 
 // Placed positions child widgets within the visible portion of their events.
 func (w *Timeline) Placed(rd *rasm.Renderer) {
-	w.caption.Fit(rd)
+	rd.FillParent(&w.caption)
 
 	w.header = 0
 	for _, track := range w.Tracks {

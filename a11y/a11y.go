@@ -323,8 +323,8 @@ func a11yDescribe(ctx Context, n Source, r *Node) {
 		label = c.LabelValue()
 	}
 
-	if c, ok := n.A11yControl().(displayTextProvider); ok {
-		value = c.DisplayText()
+	if c, ok := n.A11yControl().(textValueProvider); ok {
+		value = c.TextValue()
 	}
 
 	if a11yTextRole(role) {
@@ -402,14 +402,6 @@ func a11yText(n Source, content string) string {
 		if edit := editor.ActiveEdit(); edit != nil {
 			return edit.Text
 		}
-	}
-
-	if n.A11yInfo().Multiline {
-		if getter, ok := n.A11yControl().(textValueProvider); ok {
-			return getter.TextValue()
-		}
-
-		return ""
 	}
 
 	return content

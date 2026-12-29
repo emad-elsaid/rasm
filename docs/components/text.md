@@ -1,13 +1,13 @@
 # Text
 
-Use `text.Text` to display static text without padding. To add space around the text, set `Padding` on the parent [column](/components/column).
+Use `text.Text` to display static text. Set `Padding` for horizontal spacing in pixels or add padding to the parent [column](/components/column).
 For editable text, use a [text field](/components/text-field) or [text area](/components/text-area).
 
 To [initialize a `text.Text` literal](/guide/plugins#initialize-widget-literals) in place,
 call `Init()` or let the parent initialize it.
 
-Call `node.SetText("Ready")` to change the caption and `node.DisplayText()` to read it.
-Use `SetTextAlign` and `SetColor` to update its appearance. After you change `Icon` or `Bold`, call `Redraw()` to update the layout.
+Call `node.SetText("Ready")` to change the caption and `node.TextValue()` to read it.
+Use `SetTextAlign` and `SetColor` to update its appearance. After you change `Bold`, call `Redraw()` to update the layout.
 
 ## Attributes
 
@@ -15,8 +15,7 @@ Use `SetTextAlign` and `SetColor` to update its appearance. After you change `Ic
 | --- | --- | --- |
 | `String` | `string` | Text to display. |
 | `Wrap` | `bool` | Break long lines to fit the available width. |
-| `Icon` | `icons.Icon` | Optional built-in icon. |
-| `ImageData` | `rasm.ImageData` | Image behind standalone text. Use `node.ImageData.SetImage` to supply pixels. |
+| `Padding` | `int` | Space on each side of the text in pixels. |
 | `Align` | `int` | `rasm.AlignLeft`, `rasm.AlignCenter`, `rasm.AlignRight`, `rasm.AlignStart`, or `rasm.AlignEnd`. |
 | `Color` | `*colors.Color` | Use `nil` for the theme color or `&colors.Color{}` for transparent text. |
 | `Muted` | `bool` | Use the current theme's text at 75% opacity for supporting labels. An explicit `Color` takes precedence. |
@@ -28,7 +27,7 @@ Use `SetTextAlign` and `SetColor` to update its appearance. After you change `Ic
 
 ### Status label
 
-An icon and bold text make the status easy to scan.
+`image.IconLabel` places a decorative [image](/components/image) and a bold label in a [row](/components/row).
 
 ::: example text
 :::

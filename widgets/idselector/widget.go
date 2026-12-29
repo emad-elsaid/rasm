@@ -37,7 +37,6 @@ type IDSelector struct {
 	items     map[string]*selectorItem
 	editing   *nameEdit
 	replaying *selectorItem
-	suspended [5]bool
 }
 
 type selectorItem struct {
@@ -83,10 +82,6 @@ func (w *IDSelector) Init() {
 	w.syncBrowse()
 	w.Browse.SetDefault(w.Browse.Value)
 
-	if w.Disabled {
-		w.SetEnabled(false)
-	}
-
 	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
 		if w.OnChange != nil {
 			w.OnChange(w.Name.Text)
@@ -116,18 +111,6 @@ func (w *IDSelector) Child(i int) rasm.Widget {
 	}
 
 	return nil
-}
-
-// SetEnabled suspends input without enabling controls disabled individually.
-func (w *IDSelector) SetEnabled(on bool) {
-	w.Base.SetEnabled(on)
-
-	for i, child := range w.ChildBases() {
-		if !on && child.Enabled() || on && w.suspended[i] {
-			w.suspended[i] = !on
-			child.SetEnabled(on)
-		}
-	}
 }
 
 // InvalidateContent selects a directly edited name on redraw.
@@ -351,8 +334,8 @@ func (w *IDSelector) defaults() {
 		w.FakeUser.Tooltip = tooltip.Text("Save this data-block even if it has no users")
 	}
 
-	if w.FakeUser.Label.Icon.IsZero() {
-		w.FakeUser.Label.Icon = icons.FakeUserOff()
+	if w.FakeUser.Icon.IsZero() {
+		w.FakeUser.Icon = icons.FakeUserOff()
 	}
 
 	if w.FakeUser.IconOn.IsZero() {

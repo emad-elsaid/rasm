@@ -12,7 +12,7 @@ Each run supports `Bold`, `Italic`, `Code`, and a font-size multiplier
 `Scale`. A zero scale inherits the surrounding size. Clicking a link without
 making a selection calls `OnLink` with its target.
 
-`SetRuns` replaces the document. `DisplayText()` returns its plain text and
+`SetRuns` replaces the document. `TextValue()` returns its plain text and
 `SelectedText()` returns the current selection.
 
 `Richtext` is a read-only, selectable widget. Concatenate runs without implicit

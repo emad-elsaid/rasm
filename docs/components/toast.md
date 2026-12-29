@@ -7,7 +7,8 @@ Click **×** or call `Dismiss()` to close it early.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `Message` | `text.Text` | The inline label. `Message.Icon` defaults to `icons.Info()`. |
+| `Message` | `text.Text` | The inline label. |
+| `Icon` | `icons.Icon` | The notification icon. Defaults to `icons.Info()`. |
 | `Duration` | `time.Duration` | Zero uses five seconds. A negative duration keeps the toast open until dismissed. |
 | `OnDismiss` | `func()` | Runs once after the toast closes, including on timeout. |
 

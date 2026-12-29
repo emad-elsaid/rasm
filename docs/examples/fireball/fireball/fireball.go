@@ -43,7 +43,7 @@ func (f *Fireball) Init() {
 
 	f.speed, f.heightScale, f.brightness, f.hue = 1, 1, 1, 30
 	rasm.InitBase(f)
-	f.message.Decorate()
+	f.message.Meta.SetDecorative()
 }
 
 // ChildCount reports the number of inline controls.
@@ -67,7 +67,7 @@ func (*Fireball) Metadata() rasm.Metadata {
 
 // Layout reserves a 320 by 240 pixel preview.
 func (f *Fireball) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	f.message.Fit(rd)
+	rd.FillParent(&f.message)
 
 	return 320, 240
 }
@@ -78,7 +78,7 @@ func (f *Fireball) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 
 // Draw renders the flame and schedules the next frame when running.
 func (f *Fireball) Draw(rd *rasm.Renderer) {
-	f.message.Clear()
+	f.message.String = ""
 
 	if f.W <= 0 || f.H <= 0 {
 		return
@@ -93,7 +93,8 @@ func (f *Fireball) Draw(rd *rasm.Renderer) {
 		"uHue":        (f.hue - 30) / 360,
 	}, f.shade)
 	if err != nil {
-		f.message.Plain(rect, err.Error(), [4]uint8{255, 160, 120, 255}, rasm.AlignLeft, rd.Pad())
+		f.message.String, f.message.Padding = err.Error(), rd.Pad()
+		f.message.SetThemeColor([4]uint8{255, 160, 120, 255})
 
 		return
 	}

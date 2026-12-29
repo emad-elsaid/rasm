@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/flex"
+	"github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
@@ -52,8 +53,6 @@ func (w *Breadcrumb) SetPath(path []string) {
 // InvalidateContent keeps the mounted trail while its labels match the current path.
 func (w *Breadcrumb) InvalidateContent() {
 	if w.matchesPath() {
-		w.syncButtons()
-
 		return
 	}
 
@@ -68,7 +67,9 @@ func (w *Breadcrumb) InvalidateContent() {
 
 	for i, name := range w.Path {
 		if i > 0 {
-			w.trail.Add(&text.Text{Icon: icons.RightArrow(), Muted: true})
+			arrow := rasm.Init(&image.Image{Icon: icons.RightArrow()})
+			arrow.Meta.SetDecorative()
+			w.trail.Add(arrow)
 		}
 
 		if i == len(w.Path)-1 {
@@ -78,10 +79,9 @@ func (w *Breadcrumb) InvalidateContent() {
 		}
 
 		w.trail.Add(&button.Button{
-			String:   name,
-			Tooltip:  tooltip.Text("Go to " + name),
-			Disabled: !w.Enabled(),
-			Flat:     true,
+			String:  name,
+			Tooltip: tooltip.Text("Go to " + name),
+			Flat:    true,
 			OnClick: func() {
 				if w.Enabled() && w.OnNavigate != nil {
 					w.OnNavigate(i)
@@ -89,12 +89,6 @@ func (w *Breadcrumb) InvalidateContent() {
 			},
 		})
 	}
-}
-
-// SetEnabled toggles navigation for every ancestor.
-func (w *Breadcrumb) SetEnabled(on bool) {
-	w.Base.SetEnabled(on)
-	w.syncButtons()
 }
 
 // Layout includes ancestors temporarily hidden by a narrow layout.
@@ -145,19 +139,11 @@ func (w *Breadcrumb) matchesPath() bool {
 	}
 
 	for i, name := range w.Path {
-		label, ok := w.Child(i * 2).(interface{ DisplayText() string })
-		if !ok || label.DisplayText() != name {
+		label, ok := w.Child(i * 2).(interface{ TextValue() string })
+		if !ok || label.TextValue() != name {
 			return false
 		}
 	}
 
 	return true
-}
-
-func (w *Breadcrumb) syncButtons() {
-	for i := 0; i+1 < w.ChildCount(); i += 2 {
-		if b := w.ChildBase(i); b.Disabled != w.Disabled {
-			b.SetEnabled(w.Enabled())
-		}
-	}
 }

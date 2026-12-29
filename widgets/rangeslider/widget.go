@@ -38,8 +38,8 @@ func (w *RangeSlider) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.Label.Decorate()
-	w.valueCaption.Decorate()
+	w.Label.Meta.SetDecorative()
+	w.valueCaption.Meta.SetDecorative()
 
 	if span := w.Max - w.Min; !(span > 0 && !math.IsInf(span, 0)) {
 		w.Min, w.Max = 0, 1
@@ -280,24 +280,24 @@ func (w *RangeSlider) ForgetDrag(subtree *rasm.Base) {
 
 // Layout reserves a caption row above the track.
 func (w *RangeSlider) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	w.Label.Fit(rd)
-	w.valueCaption.Fit(rd)
+	rd.FillParent(&w.Label)
+	rd.FillParent(&w.valueCaption)
 
 	return 10 * rd.LayoutUnit(), 2 * rd.LayoutUnit()
 }
 
-// Draw paints the selected interval and rings the active thumb.
-func (w *RangeSlider) Draw(rd *rasm.Renderer) {
+// DrawTree paints the selected interval and rings the active thumb.
+func (w *RangeSlider) DrawTree(rd *rasm.Renderer) {
 	c := rd.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
 	r := rasm.NodeRect(w)
 
 	r.Max.Y -= w.H / 2
 
 	value := w.Display()
-	w.valueCaption.Plain(r, value, c.Text, rasm.AlignRight, rd.Pad())
+	w.valueCaption.Paint(rd, r, value, c.Text, rasm.AlignRight, rd.Pad())
 
 	r.Max.X -= int(text.PlainWidth(rd, value)) + 2*rd.Pad()
-	w.Label.PresentPadded(r, c.Text, rasm.AlignLeft, rd.Pad())
+	w.Label.Paint(rd, r, w.Label.String, c.Text, rasm.AlignLeft, rd.Pad())
 
 	pad, span := w.track()
 	x, y := float32(w.X+pad), float32(w.Y)+float32(w.H)*.75

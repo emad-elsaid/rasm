@@ -693,7 +693,7 @@ func TestNumber_MultiDrag(t *testing.T) {
 	require.False(t, other.Selected)
 }
 
-func TestNumber_Draw(t *testing.T) {
+func TestNumber_DrawTree(t *testing.T) {
 	t.Run("Label survives editing", func(t *testing.T) {
 		w := rasm.Init(&Number{Label: text.Text{String: "Count"}, Value: 3, Integer: true})
 		s := coretest.New(w, 200, 32)
@@ -724,7 +724,7 @@ func TestNumber_Draw(t *testing.T) {
 
 	num.Value = 3.5
 	num.X, num.Y, num.W, num.H = 10, 10, 100, 20
-	num.Draw(rd)
+	num.DrawTree(rd)
 	require.Equal(t, uint32(0x00545454), pixel(r, num.X+num.W/2, num.Y+3),
 		"the number field's inner color")
 }

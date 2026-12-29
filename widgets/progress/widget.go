@@ -26,7 +26,7 @@ type Progress struct {
 // Init binds the progress at its final address.
 func (w *Progress) Init() {
 	rasm.InitBase(w)
-	w.Decorate()
+	w.Text.Meta.SetDecorative()
 }
 
 // ChildCount reports the number of inline controls.
@@ -62,7 +62,9 @@ func (*Progress) Bounds() (lo, hi, step float64, hasMin, hasMax bool) {
 
 // Layout returns a six-unit width and one-unit height.
 func (w *Progress) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	w.Fit(rd)
+	rd.FillParent(&w.Text)
+
+	w.Align, w.Padding = rasm.AlignCenter, rd.Pad()
 	rasm.AllowScrollTranslation(w)
 
 	return 6 * rd.LayoutUnit(), rd.LayoutUnit()
@@ -80,7 +82,7 @@ func (w *Progress) Draw(rd *rasm.Renderer) {
 	col := rd.WidgetState(&rd.Theme.Progress, st)
 	DrawBar(rd, &col, r, w.Corners, float32(w.Factor))
 
-	w.PresentPadded(r, col.Text, rasm.AlignCenter, rd.Pad())
+	w.SetThemeColor(col.Text)
 }
 
 // Metadata exposes the bar as a progress indicator.

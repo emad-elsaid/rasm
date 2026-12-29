@@ -16,6 +16,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	picture "github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
@@ -106,7 +107,7 @@ func (n *Pie) Init() {
 	n.Hot = -1
 	rasm.InitBase(n)
 
-	n.caption.Decorate()
+	n.caption.Meta.SetDecorative()
 	n.place.Reset()
 
 	n.Items = rasm.MenuSpecCopy(items)
@@ -331,7 +332,7 @@ func (n *Pie) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float
 
 // Placed clamps the menu center to leave room for radial items.
 func (n *Pie) Placed(rd *rasm.Renderer) {
-	n.caption.Fit(rd)
+	rd.FillParent(&n.caption)
 
 	b := n.LayoutRect
 	r := pieRadius(rd)
@@ -656,10 +657,13 @@ func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
 			tr.Min.X = int(x0 + is + 2*rasm.RendererOf(n).Scale())
 			n.caption.Paint(rd, tr, it.Text, w.Text, rasm.AlignCenter, rd.Pad())
 		} else {
-			n.caption.String, n.caption.Icon = it.Text, it.Icon
-			n.caption.DimIcon = it.Enabled == 0
-			n.caption.Present(r, w.Text, rasm.AlignCenter)
-			rasm.DrawTree(&n.caption, rd)
+			alpha := rasm.AlphaOr(n, 1, 0.5)
+			if it.Enabled == 0 {
+				alpha = 0.5
+			}
+
+			r = picture.DrawIcon(rd, r, it.Icon, it.Text, w.Text, alpha)
+			n.caption.Paint(rd, r, it.Text, w.Text, rasm.AlignCenter, rd.Pad())
 		}
 
 		n.caption.Underline, n.caption.UnderlineEnd = 0, 0

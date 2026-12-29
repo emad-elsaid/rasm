@@ -380,7 +380,7 @@ func (n *Menu) Init() {
 	}
 
 	rasm.InitBase(n)
-	n.caption.Decorate()
+	n.caption.Meta.SetDecorative()
 
 	n.Items = CloneItems(n.Items)
 	n.fromRow = -1
@@ -504,7 +504,7 @@ func (n *Menu) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height floa
 
 // Placed updates scrolling and reveals the highlighted item.
 func (n *Menu) Placed(rd *rasm.Renderer) {
-	n.caption.Fit(rd)
+	rd.FillParent(&n.caption)
 
 	n.unit = rd.LayoutUnit()
 	n.offsets = n.offsets[:0]

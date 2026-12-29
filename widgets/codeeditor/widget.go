@@ -47,7 +47,7 @@ func (w *CodeEditor) Init() {
 	}
 
 	w.InitFor(w)
-	w.hint.Decorate()
+	w.hint.Meta.SetDecorative()
 
 	w.BeforeChange = w.refresh
 	w.refresh()
@@ -249,13 +249,20 @@ func (w *CodeEditor) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, 
 // Placed fits the hint after updating the text wrap width.
 func (w *CodeEditor) Placed(rd *rasm.Renderer) {
 	w.Textarea.Placed(rd)
-	w.hint.Fit(rd)
+
+	if w.hint.Borrowed() {
+		return
+	}
+
+	w.hint.FontScale = w.FontScale
+	rasm.Arrange(&w.hint, float32(w.X), float32(w.Y+w.H-rd.Unit()), float32(w.W), float32(rd.Unit()), rd)
 }
 
 // Draw overlays the selected completion or the diagnostic under the caret.
 func (w *CodeEditor) Draw(rd *rasm.Renderer) {
 	w.Textarea.Draw(rd)
-	w.hint.Clear()
+
+	w.hint.String = ""
 
 	if w.Ctx() == nil || w.Ctx().Focus != &w.Base || w.end > 0 {
 		return
@@ -270,7 +277,10 @@ func (w *CodeEditor) Draw(rd *rasm.Renderer) {
 	line := rasm.Pixels(w.X, w.Y+w.H-h, w.W, h)
 	rd.ClipPush(w.X, w.Y, w.W, w.H)
 	rd.Fill(float32(w.X), float32(line.Min.Y), float32(w.W), float32(h), [4]uint8{32, 36, 48, 255})
-	w.hint.Plain(line, msg, [4]uint8{255, 255, 255, 255}, rasm.AlignLeft, 4)
+
+	w.hint.String, w.hint.Padding = msg, 4
+	w.hint.SetThemeColor([4]uint8{255, 255, 255, 255})
+
 	rd.ClipPop()
 }
 

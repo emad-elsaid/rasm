@@ -12,6 +12,8 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/box"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/flex"
+	"github.com/emad-elsaid/rasm/widgets/image"
+	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
@@ -21,6 +23,9 @@ type Toast struct {
 	rasm.Base
 
 	Message     text.Text
+	Icon        icons.Icon
+	mark        image.Image
+	label       row.Row
 	Duration    time.Duration
 	OnDismiss   func()
 	layout      flex.Layouter
@@ -36,45 +41,44 @@ func (w *Toast) Init() {
 		return
 	}
 
+	w.label.Spacing = flex.NoGap
+	w.label.InitFixed(2, func(i int) rasm.Widget { return [...]rasm.Widget{&w.mark, &w.Message}[i] })
+	w.label.SetItem(&w.mark, flex.Item{})
 	w.layout.Bind(w, nil)
 
 	w.Duration = cmp.Or(w.Duration, defaultDuration)
 
-	if w.Message.Icon.IsZero() {
-		w.Message.Icon = icons.Info()
+	if w.Icon.IsZero() {
+		w.Icon = icons.Info()
 	}
 
+	w.mark.Meta.SetDecorative()
+
 	w.closeButton.Tooltip = tooltip.Text("Dismiss notification")
-	w.closeButton.Disabled = w.Disabled
+
 	w.closeButton.Icon = icons.X()
 	w.closeButton.Flat = true
 	w.closeButton.OnClick = w.Dismiss
 
-	w.layout.SetItem(&w.Message, flex.Portion(1))
+	w.layout.SetItem(&w.label, flex.Portion(1))
 	w.layout.SetPaddingUnits(0.25)
 }
 
-// ChildCount includes the message and dismiss button.
+// ChildCount includes the icon, message and dismiss button.
 func (*Toast) ChildCount() int {
 	return 2
 }
 
-// Child returns the message followed by the dismiss button.
+// Child returns the icon, message and the dismiss button.
 func (w *Toast) Child(i int) rasm.Widget {
 	switch i {
 	case 0:
-		return &w.Message
+		return &w.label
 	case 1:
 		return &w.closeButton
 	}
 
 	return nil
-}
-
-// SetEnabled toggles the close button without pausing expiration.
-func (w *Toast) SetEnabled(on bool) {
-	w.Base.SetEnabled(on)
-	w.closeButton.SetEnabled(on)
 }
 
 // Draw paints the notification background.
@@ -84,6 +88,7 @@ func (w *Toast) Draw(rd *rasm.Renderer) {
 
 // Layout returns the preferred size of the controls.
 func (w *Toast) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+	w.mark.Icon = w.Icon
 	c.MinHeight, c.MaxHeight = 0, rasm.Unbounded
 
 	return w.layout.Layout(rd, c)

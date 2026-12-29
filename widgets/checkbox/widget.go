@@ -52,7 +52,7 @@ func (b *Checkbox) Init() {
 
 	rasm.InitBase(b, &b.Boolean)
 	b.Configure()
-	b.Label.Decorate()
+	b.Label.Meta.SetDecorative()
 }
 
 // ChildCount reports the number of inline controls.
@@ -71,14 +71,32 @@ func (b *Checkbox) Child(i int) rasm.Widget {
 
 // Layout reserves 0.7 units for an unlabeled box.
 func (b *Checkbox) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	b.Label.Fit(rd)
-
 	w := 0.7 * rd.LayoutUnit() // the box alone
 	if b.Label.Visible() && b.Label.String != "" {
 		w = rd.LayoutUnit() + b.Label.Width(rd, b.Label.String) + rd.LayoutPad()
 	}
 
 	return w, rd.LayoutUnit()
+}
+
+// Placed reserves the square and its trailing gap before the label.
+func (b *Checkbox) Placed(rd *rasm.Renderer) {
+	PlaceLabel(rd, &b.Label, 0)
+}
+
+// PlaceLabel positions the label after a checkbox or radio indicator.
+func PlaceLabel(rd *rasm.Renderer, label *text.Text, pad int) {
+	p := label.Parent()
+	if p == nil || label.Borrowed() {
+		return
+	}
+
+	_, x := optionRect(rd, rasm.NodeRect(p))
+
+	x -= pad / 2
+
+	label.Align, label.Padding, label.FontScale = rasm.AlignLeft, pad, p.FontScale
+	rasm.Arrange(label, float32(x), float32(p.Y), float32(max(0, p.X+p.W-x)), float32(p.H), rd)
 }
 
 // Draw checks the box for nonzero values and dims disabled text.
@@ -93,8 +111,8 @@ func (b *Checkbox) Draw(rd *rasm.Renderer) {
 	w := rd.WidgetState(&rd.Theme.Option, st)
 	check := rd.Tween("check", float32(scalar.Btof(b.Value != 0)), rd.Theme.Motion.Selection)
 	DrawOption(rd, &w, &r, st, check)
-	// The checkbox already reserved space for the label.
-	b.Label.PresentPadded(r, w.Text, rasm.AlignLeft, 0)
+
+	b.Label.SetThemeColor(w.Text)
 }
 
 // Metadata places the checkbox in the shared toggle drag group.

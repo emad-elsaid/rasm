@@ -448,8 +448,7 @@ func (w *Gridview) DrawTree(rd *rasm.Renderer) {
 		}
 
 		caption := rasm.As[*text.Text](w.labels.Child(i - first))
-		caption.Plain(lr, w.Items[i], col, rasm.AlignCenter, rd.Pad())
-		rasm.DrawTree(caption, rd)
+		caption.Paint(rd, lr, w.Items[i], col, rasm.AlignCenter, rd.Pad())
 	}
 
 	rd.ClipPop()

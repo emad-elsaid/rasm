@@ -13,7 +13,6 @@ import (
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
-	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
@@ -27,7 +26,7 @@ func TestText_Init(t *testing.T) {
 	ui.Root.Init()
 	title.Init()
 	require.True(t, ui.Root.Add(title))
-	require.Same(t, &title.Base, title.ImageData.OwnerBase())
+	require.Same(t, title, title.Widget())
 	require.Equal(t, title.Metadata(), title.Meta)
 
 	require.Equal(t, "Settings", title.String)
@@ -55,7 +54,7 @@ func TestText_SetText(t *testing.T) {
 	ctx.LayoutDirty = false
 
 	w.SetText("hello")
-	require.Equal(t, "hello", w.DisplayText())
+	require.Equal(t, "hello", w.TextValue())
 	require.Empty(t, ctx.Dirty)
 	require.True(t, ctx.LayoutDirty)
 }
@@ -92,10 +91,6 @@ func TestText_Layout(t *testing.T) {
 		width, height := rasm.Natural(w, rd)
 		require.InDelta(t, w.Inset+rd.TextWidth("Widest", true), width, 0)
 		require.InDelta(t, 3*rd.LineHeight(), height, 0)
-
-		w.Icon = icons.Checkmark()
-		w.Redraw()
-		require.InDelta(t, width+16*rd.Scale(), rasm.NaturalW(w, rd), 0)
 	})
 
 	for _, bold := range []bool{false, true} {
@@ -146,19 +141,14 @@ func TestText_Layout(t *testing.T) {
 }
 
 func TestText_Draw(t *testing.T) {
-	t.Run("standalone image supplies size and centered pixels", func(t *testing.T) {
-		w := rasm.Init(&Text{})
-		w.ImageData.SetImage([]byte{255, 0, 0, 255}, 1, 1)
-
+	t.Run("a transparent control color stays transparent", func(t *testing.T) {
+		w := rasm.Init(&Text{String: "Open"})
 		rd := rasm.NewRenderer()
-		frame := coretest.Frame(rd, 5, 5)
-		width, height := rasm.Natural(w, rd)
-		require.InDelta(t, 1, width, 0)
-		require.InDelta(t, 1, height, 0)
-		rasm.Arrange(w, 0, 0, 5, 5, rd)
+		frame := coretest.Frame(rd, 80, 24)
+		rasm.Arrange(w, 0, 0, 80, 24, rd)
+		w.SetThemeColor([4]uint8{})
 		rasm.DrawTree(w, rd)
-		require.Equal(t, uint32(0x00ff0000), coretest.Pixel(frame, 2, 2))
-		require.Zero(t, coretest.Pixel(frame, 1, 2))
+		require.Zero(t, painted(frame))
 	})
 
 	t.Run("discarded spaces do not consume continuation width", func(t *testing.T) {
@@ -392,16 +382,33 @@ func TestText_Draw(t *testing.T) {
 		require.Zero(t, ink[1])
 		require.Positive(t, ink[2]&0xff00)
 	})
+}
 
-	t.Run("Icon only", func(t *testing.T) {
-		rd := rasm.NewRenderer()
-		r := coretest.Frame(rd, 40, 20)
-		n := rasm.Init(&Text{Icon: icons.Checkmark()})
-		rasm.Arrange(n, 0, 0, 40, 20, rd)
-		n.Draw(rd)
+func TestText_Paint(t *testing.T) {
+	w := rasm.Init(&Text{})
+	ctx := coretest.Bind(w)
 
-		require.Positive(t, painted(r))
-	})
+	defer ctx.Free()
+
+	rd := ctx.RD
+	frame := coretest.Frame(rd, 120, 32)
+	clip := image.Rect(0, 0, 24, 32)
+	w.SetGeometry(rasm.Geom{HasClip: true, Clip: clip})
+	rasm.Arrange(w, 0, 0, 120, 32, rd)
+
+	var traced *rasm.Base
+
+	ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, _ image.Rectangle) { traced = n }}
+
+	w.Paint(rd, rasm.NodeRect(w), "Long label", rd.Theme.Text, rasm.AlignLeft, 0)
+	require.Positive(t, painted(frame))
+	require.Same(t, &w.Base, traced)
+
+	for i, pixel := range frame.Pixels() {
+		if pixel != 0 {
+			require.Less(t, i%120, clip.Max.X)
+		}
+	}
 }
 
 func TestText_PaintRotated(t *testing.T) {
@@ -484,35 +491,6 @@ func TestText_PaintRotated(t *testing.T) {
 	}
 }
 
-func TestText_DrawIcon(t *testing.T) {
-	r := gpu.NewRaster(120, 20)
-	rect := image.Rect(0, 0, 120, 20)
-	rd := labelFrame(r)
-	require.InDelta(t, float64(IconCX(rd, rect, "")), float64(rect.Min.X)+60, 1e-6)
-	require.Less(t, IconCX(rd, rect, "label"), IconCX(rd, rect, ""))
-
-	line := Text{String: "label", Icon: icons.Checkmark()}
-	line.Present(rect, [4]uint8{255, 255, 255, 255}, rasm.AlignCenter)
-	line.DrawIcon(rd, rect, line.ink, true)
-
-	var icon, label int
-
-	for i, p := range r.Pixels() {
-		if p&0x00FFFFFF == 0 {
-			continue
-		}
-
-		if i%120 < 20 {
-			icon++
-		} else {
-			label++
-		}
-	}
-
-	require.Positive(t, icon, "centered labels keep their icon at the left edge")
-	require.Positive(t, label)
-}
-
 func TestText_UnderlineText(t *testing.T) {
 	col := [4]uint8{255, 255, 255, 255}
 	r := gpu.NewRaster(80, 24)
@@ -537,7 +515,6 @@ func TestText_DrawPadded(t *testing.T) {
 		r := gpu.NewRaster(160, 100)
 		rd := labelFrame(r)
 		caption := rasm.Init(&Text{String: "First\nSecond\nThird", Wrap: true})
-		caption.Decorate()
 		rasm.Arrange(caption, 0, 0, 160, 100, rd)
 
 		row := image.Rect(10, 40, 150, 60)

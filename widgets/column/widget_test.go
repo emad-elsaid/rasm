@@ -90,7 +90,7 @@ func TestColumn_InitFor(t *testing.T) {
 		require.Same(t, &ui.Base, s.Ctx.Root)
 		require.Same(t, ui, s.Ctx.Root.Widget())
 		require.Same(t, &ui.Title, s.Ctx.Root.Child(0))
-		require.Same(t, &ui.Title.Base, ui.Title.ImageData.OwnerBase())
+		require.Same(t, &ui.Title, ui.Title.Widget())
 		require.Same(t, ui, ui.Title.ParentWidget())
 
 		require.Same(t, &ui.Apply, s.Ctx.Root.Child(1))

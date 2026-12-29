@@ -163,7 +163,7 @@ func (w *Frame) Init() {
 	}
 
 	w.layout.InitLayout(rasm.InitBase(w, w.Mixed()))
-	w.Decorate()
+	w.Text.Meta.SetDecorative()
 
 	for _, child := range w.Content {
 		w.Add(child)
@@ -254,7 +254,7 @@ func AnchorOffset(anchor int, extra float32, loBit, hiBit int) float32 {
 }
 
 func frameHeaderH(rd *rasm.Renderer, n *Frame) float32 {
-	if n.Text.Visible() && n.DisplayText() != "" {
+	if n.Text.Visible() && n.TextValue() != "" {
 		return 1.25 * rd.LayoutUnit()
 	}
 
@@ -682,7 +682,7 @@ func (w *Frame) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height flo
 
 	width, height = max(pw, gw), max(ph, gh)
 	if frameHeaderH(rd, w) != 0 {
-		width = max(width, w.Width(rd, w.DisplayText())+2*rd.LayoutUnit())
+		width = max(width, w.Width(rd, w.TextValue())+2*rd.LayoutUnit())
 	}
 
 	return width + l + r, height + t + b
@@ -708,7 +708,7 @@ func (w *Frame) Placed(rd *rasm.Renderer) {
 
 	for _, c := range w.ChildBases() {
 		if c == &w.Text.Base {
-			w.Fit(rd)
+			rd.FillParent(&w.Text)
 
 			continue
 		}
@@ -739,7 +739,7 @@ func (w *Frame) Draw(rd *rasm.Renderer) {
 			colors.RGBA(rd.Theme.PanelHeader))
 
 		tr := rasm.Pixels(w.X+int(0.4*float32(rd.Unit())), w.Y, w.W, hh)
-		w.Paint(rd, tr, w.DisplayText(), rd.Theme.Text, rasm.AlignLeft, rd.Pad())
+		w.Paint(rd, tr, w.TextValue(), rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 	} else if w.BackgroundColor[3] > 0 {
 		rd.FillF(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), w.BackgroundColor)
 	}

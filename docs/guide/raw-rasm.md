@@ -34,7 +34,7 @@ tree.SetHeaders([]string{"Name", "Kind"})
 Each plugin provides functions or methods for its own properties. For example,
 use `area.RegionSetSize`, `browser.SetDir`, `gradient.SetActive`, or
 `meter.SetBounds` to update a widget. Read values with typed getters such as
-`browser.Result()`, `node.Pos()`, and `button.DisplayText()`.
+`browser.Result()`, `node.Pos()`, and `button.TextValue()`.
 
 ## Render headlessly
 

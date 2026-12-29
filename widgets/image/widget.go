@@ -1,13 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package image displays still and animated images.
+// Package image displays icons, still images and animations.
 package image
 
 import (
+	"image"
 	"io/fs"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/widgets/flex"
+	"github.com/emad-elsaid/rasm/widgets/row"
+	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
 // Image displays the image attached to its node.
@@ -15,6 +21,8 @@ type Image struct {
 	rasm.Base
 	rasm.ImageData
 
+	Icon   icons.Icon
+	Tint   *[4]uint8
 	Source string // Initial path, consumed by Init.
 	FS     fs.FS  // Initial filesystem, consumed by Init.
 }
@@ -70,6 +78,12 @@ func (n *Image) SetHeldFrame(frame *int) {
 
 // Layout uses the source size or one widget unit if unavailable.
 func (n *Image) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	if !n.Icon.IsZero() {
+		size := 16 * rd.Scale()
+
+		return size, size
+	}
+
 	if w, h, ok := n.ImageSize(); ok {
 		return float32(w), float32(h)
 	}
@@ -79,6 +93,23 @@ func (n *Image) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height flo
 
 // Draw fits the current image frame to the widget bounds.
 func (n *Image) Draw(rd *rasm.Renderer) {
+	if !n.Icon.IsZero() {
+		if n.W <= 0 || n.H <= 0 {
+			return
+		}
+
+		ink := rd.Theme.Text
+		if n.Tint != nil {
+			ink = *n.Tint
+		}
+
+		rd.ClipPush(n.X, n.Y, n.W, n.H)
+		DrawIcon(rd, rasm.NodeRect(n), n.Icon, "", ink, rasm.AlphaOr(n, 1, 0.5))
+		rd.ClipPop()
+
+		return
+	}
+
 	box := [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)}
 	rd.DrawNodeImageFit(&n.ImageData, n.ImageFit, n.ImageFrame, box, rasm.AlphaOr(n, 1, 0.5))
 }
@@ -118,4 +149,90 @@ func FitName(index int) string {
 	}
 
 	return "contain"
+}
+
+// IconLabel places a decorative icon beside a flexible text label.
+func IconLabel(id icons.Icon, label *text.Text) *row.Row {
+	mark := rasm.Init(&Image{Icon: id})
+	mark.Meta.SetDecorative()
+
+	if label.Color != nil {
+		mark.Tint = new(label.Color.Bytes())
+	}
+
+	return rasm.Init(&row.Row{Spacing: flex.NoGap, Items: []flex.Item{
+		{Widget: mark},
+		{Widget: label, Grow: 1, Shrink: 1},
+	}})
+}
+
+// IconCX returns the icon center along the x-axis, centering unlabeled icons in r.
+func IconCX(rd *rasm.Renderer, r image.Rectangle, label string) float32 {
+	if label != "" {
+		return float32(r.Min.X) + 0.2*float32(rd.Unit()) + float32(rd.IconSize())*0.5
+	}
+
+	return float32(r.Min.X) + float32(r.Dx())*0.5
+}
+
+// LabelX returns the left edge of the label after the icon and its padding.
+func LabelX(rd *rasm.Renderer, r image.Rectangle) int {
+	return r.Min.X + rd.IconSize() + scalar.IRound(2*rd.Scale())
+}
+
+// ChoiceAlpha dims inactive selection icons.
+func ChoiceAlpha(icon icons.Icon, state int) float32 {
+	alpha := float32(1)
+	if state&rasm.STDisabled != 0 {
+		alpha = 0.5
+	}
+
+	if state&(rasm.STSelect|rasm.STHover) == 0 {
+		alpha *= 0.75
+		if icon.Tint() != nil {
+			alpha *= 0.8
+		}
+	}
+
+	return alpha
+}
+
+// IconWidth includes the gap between a leading icon and its label.
+func IconWidth(rd *rasm.Renderer, icon icons.Icon, label string) float32 {
+	if icon.IsZero() {
+		return 0
+	}
+
+	width := 16 * rd.Scale()
+	if label != "" {
+		width += 0.25 * rd.LayoutUnit()
+	}
+
+	return width
+}
+
+// DrawIcon paints a leading or centered icon and returns the space left for text.
+func DrawIcon(
+	rd *rasm.Renderer,
+	r image.Rectangle,
+	icon icons.Icon,
+	label string,
+	ink [4]uint8,
+	alpha float32,
+) image.Rectangle {
+	if icon.IsZero() {
+		return r
+	}
+
+	var tint *[4]uint8
+
+	if icon.Tint() == nil {
+		tint = &[4]uint8{ink[0], ink[1], ink[2], 255}
+	}
+
+	rd.Icon(icon, IconCX(rd, r, label), float32(r.Min.Y)+float32(r.Dy())*0.5, tint, alpha, 0)
+
+	r.Min.X = LabelX(rd, r)
+
+	return r
 }

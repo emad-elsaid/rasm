@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	picture "github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
@@ -73,8 +74,7 @@ func TestButton_Init(t *testing.T) {
 		require.Same(t, &b, b.Widget())
 		require.Same(t, &b.Text, b.Child(0))
 		require.Same(t, &b.Base, b.OwnerBase())
-		require.Same(t, &b.Text.Base, b.Text.ImageData.OwnerBase())
-		require.True(t, b.IsCaption())
+		require.Same(t, &b.Text, b.Text.Widget())
 		require.True(t, b.Embossed())
 		require.Equal(t, 1, b.ChildCount())
 		require.Nil(t, b.Child(-1))
@@ -119,7 +119,7 @@ func TestButton_Init(t *testing.T) {
 		btn := rasm.Init(&Button{String: "Run", Icon: icons.Play(), OnClick: func() { clicks++ }})
 		root.Add(btn)
 		require.Equal(t, "button", btn.Type())
-		require.Equal(t, "Run", btn.DisplayText())
+		require.Equal(t, "Run", btn.TextValue())
 		require.Equal(t, icons.Play(), btn.Icon)
 
 		rasm.Click(btn)
@@ -363,7 +363,7 @@ func TestButton_Layout(t *testing.T) {
 		b.Redraw()
 		s.Frame()
 
-		want := plain + rd.TextWidth(b.DisplayText(), true) - rd.TextWidth(b.DisplayText(), false)
+		want := plain + rd.TextWidth(b.TextValue(), true) - rd.TextWidth(b.TextValue(), false)
 		require.Greater(t, want, plain)
 		require.InDelta(t, want, rasm.NaturalW(b, rd), 0.001)
 	})
@@ -382,14 +382,47 @@ func TestButton_Layout(t *testing.T) {
 	empty.SetText("Save changes")
 	require.Greater(t, rasm.NaturalW(empty, rd), w)
 	require.Equal(t, "Accessible name", empty.LabelValue())
-	require.Equal(t, "Save changes", empty.DisplayText())
+	require.Equal(t, "Save changes", empty.TextValue())
 }
 
 func TestButton_Draw(t *testing.T) {
+	t.Run("leading icon and label are separate children", func(t *testing.T) {
+		b := rasm.Init(&Button{Flat: true, Icon: icons.Checkmark(), String: "Open"})
+		rd := rasm.NewRenderer()
+		frame := coretest.Frame(rd, 120, 24)
+		rasm.Arrange(b, 0, 0, 120, 24, rd)
+		rasm.DrawTree(b, rd)
+
+		mark := rasm.As[*picture.Image](b.Child(1))
+		require.NotNil(t, mark)
+		require.Equal(t, a11y.RoleGeneric, mark.Meta.A11yRole)
+		require.Less(t, mark.X, b.Text.X)
+
+		var left, right bool
+
+		for i, pixel := range frame.Pixels() {
+			if pixel != 0 {
+				left = left || i%120 < b.Text.X
+				right = right || i%120 >= b.Text.X
+			}
+		}
+
+		require.True(t, left && right)
+
+		b.Icon = icons.Icon{}
+		b.Redraw()
+		rasm.Arrange(b, 0, 0, 120, 24, rd)
+		require.Equal(t, b.X, b.Text.X)
+		require.Equal(t, b.W, b.Text.W)
+	})
+
 	rd := rasm.NewRenderer()
 	// a source that never decodes: the ref exists, the size does not
 	paint := func(label string) []uint32 {
 		n := rasm.Init(&Button{String: label})
+		if label != "" {
+			n.Icon = icons.Play()
+		}
 
 		n.SetImageSourceFS(nil, "/nonexistent/button.png", rasm.FitContain)
 
@@ -397,11 +430,11 @@ func TestButton_Draw(t *testing.T) {
 
 		rasm.Arrange(n, 0, 0, 80, 24, rd)
 		rasm.DrawTree(n, rd)
-		require.Equal(t, label, n.DisplayText())
+		require.Equal(t, label, n.TextValue())
 
 		return append([]uint32(nil), r.Pixels()...)
 	}
-	require.Equal(t, paint(""), paint("Label"), "upstream draws no label when an image ref is set")
+	require.Equal(t, paint(""), paint("Label"), "an image replaces both text and icon")
 }
 
 func TestDrawBackground(t *testing.T) {

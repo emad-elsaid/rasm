@@ -7,8 +7,6 @@ import (
 	"image"
 	"math"
 
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/input"
@@ -16,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // Slider maps horizontal dragging to a fraction of the value range.
@@ -34,8 +33,8 @@ func (w *Slider) Init() {
 	}
 
 	rasm.InitBase(w, &w.Field)
-	w.Label.Decorate()
-	w.valueCaption.Decorate()
+	w.Label.Meta.SetDecorative()
+	w.valueCaption.Meta.SetDecorative()
 
 	if !w.HasMax && w.Vmax == 0 {
 		w.Vmax = 1
@@ -115,17 +114,16 @@ func (w *Slider) Drag(e *input.Event) int {
 
 // Layout fits the captions to the control.
 func (w *Slider) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	w.Label.Fit(rd)
-	w.valueCaption.Fit(rd)
+	rd.FillParent(&w.Label)
+	rd.FillParent(&w.valueCaption)
 
 	return w.Measure(rd)
 }
 
-// Draw paints the current value as a filled track or an inline editor.
-func (w *Slider) Draw(rd *rasm.Renderer) {
+// DrawTree paints the current value as a filled track or an inline editor.
+func (w *Slider) DrawTree(rd *rasm.Renderer) {
 	if w.Edit != nil {
-		w.Label.HideCaption()
-		w.valueCaption.Clear()
+		w.valueCaption.String = ""
 		w.DrawEditing(rd)
 
 		return

@@ -44,8 +44,8 @@ func (w *Dial) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.Label.Decorate()
-	w.valueCaption.Decorate()
+	w.Label.Meta.SetDecorative()
+	w.valueCaption.Meta.SetDecorative()
 
 	if span := w.Vmax - w.Vmin; !(span > 0 && span <= math.MaxFloat64) {
 		w.Vmin, w.Vmax = 0, 1
@@ -284,14 +284,14 @@ func (w *Dial) Cancel() {
 
 // Layout reserves a round face above the caption.
 func (w *Dial) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	w.Label.Fit(rd)
-	w.valueCaption.Fit(rd)
+	rd.FillParent(&w.Label)
+	rd.FillParent(&w.valueCaption)
 
 	return 5 * rd.LayoutUnit(), 6 * rd.LayoutUnit()
 }
 
-// Draw paints a graduated arc, a radial needle and the numeric readout.
-func (w *Dial) Draw(rd *rasm.Renderer) {
+// DrawTree paints a graduated arc, a radial needle and the numeric readout.
+func (w *Dial) DrawTree(rd *rasm.Renderer) {
 	c := rd.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
 	x, y, r := w.geometry(rd)
 	cx, cy, rad := float32(x), float32(y), float32(r)
@@ -324,10 +324,10 @@ func (w *Dial) Draw(rd *rasm.Renderer) {
 	box := rasm.NodeRect(w)
 
 	box.Max.Y -= min(w.H/3, rd.Unit())
-	w.valueCaption.Plain(box, w.Display(), c.Text, rasm.AlignCenter, rd.Pad())
+	w.valueCaption.Paint(rd, box, w.Display(), c.Text, rasm.AlignCenter, rd.Pad())
 
 	box.Min.Y, box.Max.Y = box.Max.Y, w.Y+w.H
-	w.Label.PresentPadded(box, c.Text, rasm.AlignCenter, rd.Pad())
+	w.Label.Paint(rd, box, w.Label.String, c.Text, rasm.AlignCenter, rd.Pad())
 }
 
 // LabelValue returns the control's label.

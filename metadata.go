@@ -4,6 +4,8 @@ package rasm
 
 import (
 	"time"
+
+	"github.com/emad-elsaid/rasm/a11y"
 )
 
 // Metadata describes one widget's appearance and interaction policy.
@@ -21,4 +23,9 @@ type Metadata struct {
 // Has reports whether any requested capability is set.
 func (m *Metadata) Has(want Capability) bool {
 	return m != nil && m.Caps&want != 0
+}
+
+// SetDecorative leaves the accessible name to the owning control.
+func (m *Metadata) SetDecorative() {
+	m.A11yRole = a11y.RoleGeneric
 }

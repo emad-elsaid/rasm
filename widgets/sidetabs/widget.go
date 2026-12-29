@@ -275,7 +275,11 @@ func (n *Sidetabs) Placed(rd *rasm.Renderer) {
 
 		b := rasm.As[*button.Button](child)
 
-		b.Icon = n.iconAt(i)
+		if icon := n.iconAt(i); b.Icon != icon {
+			b.Icon = icon
+			b.Stale()
+		}
+
 		if title := titles[i]; b.TooltipText() != title {
 			b.SetTooltip(tooltip.Text(title))
 		}
@@ -422,6 +426,10 @@ func (n *Sidetabs) positionButtons(off, total int, clip bool) {
 		bounds := b.LayoutRect.Snap()
 
 		b.Y, b.H = bounds.Min.Y-off, bounds.Dy()
+
+		for _, c := range b.ChildBases() {
+			c.Y = c.LayoutRect.Snap().Min.Y - off
+		}
 
 		if clip {
 			b.Y = max(b.Y, top)

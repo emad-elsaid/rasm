@@ -211,7 +211,7 @@ func (w *Filelist) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.Decorate()
+	w.caption.Meta.SetDecorative()
 
 	w.Hot, w.RenameRow = -1, -1
 	w.browser = &Browser{List: w, active: -1, anchor: -1}
@@ -1363,7 +1363,7 @@ func (w *Filelist) CursorAt(x, y int) int {
 
 // Layout returns the pixel size of a 16 by 8 UI unit listing.
 func (w *Filelist) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	w.caption.Fit(rd)
+	rd.FillParent(&w.caption)
 
 	return 16 * rd.LayoutUnit(), 8 * rd.LayoutUnit()
 }

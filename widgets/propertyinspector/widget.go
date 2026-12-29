@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/decorator"
 	"github.com/emad-elsaid/rasm/widgets/flex"
+	"github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -31,6 +32,8 @@ type fieldRow struct {
 	field  *Field
 	group  row.Row
 	name   text.Text
+	mark   image.Image
+	label  row.Row
 	editor number.Number
 	key    decorator.Decorator
 	source int
@@ -135,12 +138,12 @@ func (w *PropertyInspector) Link(source, target int) bool {
 
 	r.source = source
 
-	r.name.Icon = icons.Unlinked()
+	r.mark.Icon = icons.Unlinked()
 	if source >= 0 {
-		r.name.Icon = icons.Linked()
+		r.mark.Icon = icons.Linked()
 	}
 
-	r.name.Invalidate()
+	r.mark.Invalidate()
 	w.changed(target)
 
 	return true
@@ -153,8 +156,8 @@ func (w *PropertyInspector) Refresh() {
 		if r.source >= 0 && (len(r.field.Values) == 0 || len(w.rows[r.source].field.Values) != len(r.field.Values)) {
 			r.source = -1
 
-			r.name.Icon = icons.Unlinked()
-			r.name.Invalidate()
+			r.mark.Icon = icons.Unlinked()
+			r.mark.Invalidate()
 		}
 	}
 
@@ -205,7 +208,7 @@ func (w *PropertyInspector) Refresh() {
 func (w *PropertyInspector) Press(e *input.Event) int {
 	for i := range w.rows {
 		r := &w.rows[i]
-		if len(r.field.Values) > 0 && r.name.Contains(e.X, e.Y) {
+		if len(r.field.Values) > 0 && r.label.Contains(e.X, e.Y) {
 			w.drag = i
 
 			w.highlight(i, true)
@@ -240,7 +243,7 @@ func (w *PropertyInspector) Release(e *input.Event) int {
 	source, target := w.drag, w.rowAt(e)
 	w.Cancel()
 
-	if !e.Dragged && target == source && w.rows[source].name.Contains(e.X, e.Y) {
+	if !e.Dragged && target == source && w.rows[source].label.Contains(e.X, e.Y) {
 		source = -1
 	}
 
@@ -286,7 +289,7 @@ func (r *fieldRow) init(w *PropertyInspector, i int) {
 	f := &w.Fields[i]
 
 	r.field, r.source = f, -1
-	r.name.String, r.name.Icon = f.Name, icons.Unlinked()
+	r.name.String, r.mark.Icon = f.Name, icons.Unlinked()
 
 	if len(f.Values) > 0 {
 		r.editor.Value = f.Values[0]
@@ -318,8 +321,13 @@ func (r *fieldRow) init(w *PropertyInspector, i int) {
 
 		w.changed(i)
 	}
+	r.label.Spacing = flex.NoGap
+	r.label.InitFixed(2, func(j int) rasm.Widget { return [...]rasm.Widget{&r.mark, &r.name}[j] })
+	r.label.SetItem(&r.mark, flex.Item{})
+	r.mark.Meta.SetDecorative()
+
 	r.group.InitFixed(3, func(j int) rasm.Widget {
-		return [...]rasm.Widget{&r.name, &r.editor, &r.key}[j]
+		return [...]rasm.Widget{&r.label, &r.editor, &r.key}[j]
 	})
 	r.group.SetItem(&r.key, flex.Item{})
 }

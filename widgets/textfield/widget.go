@@ -63,7 +63,7 @@ func (w *TextField) InitFor(owner rasm.Widget) {
 	}
 
 	rasm.InitBase(owner)
-	w.caption.Decorate()
+	w.caption.Meta.SetDecorative()
 	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
 		if w.OnChange != nil {
 			w.OnChange(w.Text)
@@ -81,11 +81,6 @@ func (w *TextField) SetLabel(s string) {
 	w.Label = s
 	w.Relayout()
 	w.Invalidate()
-}
-
-// DisplayText returns the stored text without masking.
-func (w *TextField) DisplayText() string {
-	return w.Text
 }
 
 // TextValue returns the stored text.
@@ -371,7 +366,7 @@ func (w *TextField) CursorAt(x, y int) int {
 
 // Layout reserves seven widget units by one.
 func (w *TextField) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	w.caption.Fit(rd)
+	rd.FillParent(&w.caption)
 
 	return 7 * rd.LayoutUnit(), rd.LayoutUnit()
 }
@@ -480,7 +475,7 @@ func (w *TextField) Draw(rd *rasm.Renderer) {
 	tr.Min.X += inset
 
 	if editing {
-		w.caption.Clear()
+		w.caption.String = ""
 		DrawEdit(w.Edit, rd, &tr, colors.Text)
 
 		return
@@ -502,7 +497,9 @@ func (w *TextField) Draw(rd *rasm.Renderer) {
 		shown = w.Label + ": " + shown
 	}
 
-	w.caption.Plain(tr, shown, tc, rasm.AlignLeft, rd.Pad())
+	w.caption.Inset = float32(inset)
+	w.caption.String, w.caption.Padding = shown, rd.Pad()
+	w.caption.SetThemeColor(tc)
 }
 
 // TouchOverlay supplies touch controls while selecting unmasked text.

@@ -499,7 +499,7 @@ func TestPopoverPanel_Init(t *testing.T) {
 		require.Same(t, next, rasm.Replace(source, old, next))
 		require.Same(t, child, source.Child(0))
 		require.Same(t, next, source.Child(1))
-		require.Same(t, &next.Base, next.ImageData.OwnerBase())
+		require.Same(t, next, next.Widget())
 		require.Same(t, stack.At(0), child.Parent())
 
 		stack.CloseAll()

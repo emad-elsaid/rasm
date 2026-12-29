@@ -35,7 +35,7 @@ func (n *Sidebar) Init() {
 	}
 
 	rasm.InitBase(n, n.Mixed())
-	n.caption.Decorate()
+	n.caption.Meta.SetDecorative()
 
 	for _, child := range n.Content {
 		n.Add(child)
@@ -135,7 +135,7 @@ func (n *Sidebar) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height f
 // Placed fits the caption and panels to the sidebar.
 func (n *Sidebar) Placed(rd *rasm.Renderer) {
 	if n.caption.Parent() == &n.Base {
-		n.caption.Fit(rd)
+		rd.FillParent(&n.caption)
 	}
 
 	flex.Arrange(rd, n.LayoutRect, n.panelLayout(rd), n.panels(true)...)

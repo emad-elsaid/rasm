@@ -214,6 +214,7 @@ func publish(n *Base, x, y float32, rd *Renderer) {
 		switch k.placement {
 		case absoluteBounds:
 		case fillBounds:
+			k.FontScale = n.FontScale
 			Layout(k, rd, Tight(float32(n.W), float32(n.H)))
 			publish(k, float32(n.X), float32(n.Y), rd)
 		case relativeBounds:

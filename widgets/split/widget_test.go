@@ -39,8 +39,10 @@ func (e *editor) Init() {
 }
 
 func (e *editor) Accept(child *rasm.Base) bool {
-	if !child.Enabled() {
+	if !e.Enabled() {
 		e.rejected = child
+
+		return false
 	}
 
 	return child.Enabled()
@@ -220,8 +222,8 @@ func TestSplit_InitFor(t *testing.T) {
 	require.Same(t, &ui, ui.Widget())
 	require.Same(t, &ui, ui.Left.ParentWidget())
 	require.Same(t, &ui, ui.Right.ParentWidget())
-	require.Equal(t, "Previous", ui.Left.DisplayText())
-	require.Equal(t, "Next", ui.Right.DisplayText())
+	require.Equal(t, "Previous", ui.Left.TextValue())
+	require.Equal(t, "Next", ui.Right.TextValue())
 	require.False(t, ui.ReplacePane(&ui.Left, rasm.Init(&text.Text{String: "Other"})))
 	require.Equal(t, 2, ui.ChildCount())
 	require.Nil(t, ui.Divider())
@@ -307,7 +309,7 @@ func TestSplit_SetResizable(t *testing.T) {
 		require.Equal(t, left.W, right.W)
 	})
 
-	t.Run("An owner can reject a disabled divider", func(t *testing.T) {
+	t.Run("A disabled owner can reject a divider before attachment", func(t *testing.T) {
 		ui := &editor{}
 		s := coretest.New(ui, 410, 100)
 
@@ -318,6 +320,7 @@ func TestSplit_SetResizable(t *testing.T) {
 
 		first := ui.rejected
 		require.NotNil(t, first)
+		require.True(t, first.Enabled())
 		ui.Relayout()
 		s.Frame()
 		require.Same(t, first, ui.rejected)

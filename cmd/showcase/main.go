@@ -186,7 +186,7 @@ func (d *demo) watchRender(w rasm.HostWindow) {
 
 		last, frames = now, total
 		// At low rates, wait for a sample free of the label's own redraw.
-		changed = text != d.fps.DisplayText() && (!changed || delta > 2)
+		changed = text != d.fps.TextValue() && (!changed || delta > 2)
 		if changed {
 			d.fps.SetText(text)
 		}
@@ -967,7 +967,7 @@ func (d *demo) buttonsPage() rasm.Widget {
 
 				Tooltip: rasm.Init(&column.Column{
 					Content: []rasm.Widget{
-						rasm.Init(&text.Text{String: "Save document", Bold: true, Icon: icons.Info()}),
+						image.IconLabel(icons.Info(), &text.Text{String: "Save document", Bold: true}),
 						rasm.Init(&text.Text{String: "Ctrl+S", Muted: true}),
 					},
 				}),
@@ -2227,7 +2227,7 @@ func (d *demo) customPage() rasm.Widget {
 
 	chips := make([]rasm.Widget, 0, len(marks))
 	for _, name := range marks {
-		chips = append(chips, rasm.Init(&text.Text{String: name.Name(), Icon: name, Muted: true}))
+		chips = append(chips, image.IconLabel(name, &text.Text{String: name.Name(), Muted: true}))
 	}
 
 	iconPanel := section("Icons", "Built-in icons in labels and buttons.",

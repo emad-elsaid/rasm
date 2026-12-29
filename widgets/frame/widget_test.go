@@ -35,8 +35,14 @@ func TestFrame_DrawTree(t *testing.T) {
 		r := gpu.NewRaster(180, 40)
 		width := 180
 
-		for i, step := range []string{"initial", "repaint", "shadow", "edit", "redraw", "damage", "repaint", "resize", "theme"} {
+		steps := []string{
+			"initial", "repaint", "disable", "enable", "shadow", "edit",
+			"redraw", "damage", "repaint", "resize", "theme",
+		}
+		for i, step := range steps {
 			switch step {
+			case "disable", "enable":
+				root.SetEnabled(step == "enable")
 			case "repaint":
 				root.Invalidate()
 			case "shadow":

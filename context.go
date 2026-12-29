@@ -1985,7 +1985,7 @@ func (ctx *Context) canInteract(n *Base) bool {
 	}
 
 	for p := range n.Lineage() {
-		if !p.Visible() || !p.Enabled() {
+		if !p.Visible() || p.Disabled {
 			return false
 		}
 	}

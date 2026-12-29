@@ -26,7 +26,7 @@ type Radio struct {
 // Init binds the radio at its final address.
 func (b *Radio) Init() {
 	rasm.InitBase(b)
-	b.Label.Decorate()
+	b.Label.Meta.SetDecorative()
 }
 
 // ChildCount reports the number of inline controls.
@@ -60,9 +60,12 @@ func (b *Radio) SetValue(value float64) {
 
 // Layout adds a unit for the indicator plus padding to the label width.
 func (b *Radio) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	b.Label.Fit(rd)
-
 	return rd.LayoutUnit() + b.Label.Width(rd, b.Label.String) + rd.LayoutPad(), rd.LayoutUnit()
+}
+
+// Placed reserves room for the radio indicator.
+func (b *Radio) Placed(rd *rasm.Renderer) {
+	checkbox.PlaceLabel(rd, &b.Label, rd.Pad())
 }
 
 // Draw uses a dot instead of a checkmark for the selected option.
@@ -100,8 +103,7 @@ func (b *Radio) Draw(rd *rasm.Renderer) {
 		tc[3] /= 2
 	}
 
-	box.Min.X -= rd.Pad() / 2
-	b.Label.PresentPadded(box, tc, rasm.AlignLeft, rd.Pad())
+	b.Label.SetThemeColor(tc)
 }
 
 // Metadata identifies an interactive radio option.

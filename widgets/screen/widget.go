@@ -417,7 +417,7 @@ func (screen *Screen) Init() {
 	for range 2 {
 		label := &text.Text{}
 		screen.dragTip.Add(label)
-		label.Decorate()
+		label.Meta.SetDecorative()
 	}
 
 	screen.addAreas(screen.Axis, screen.Factor, screen.Areas)
@@ -464,7 +464,7 @@ func (screen *Screen) Placed(rd *rasm.Renderer) {
 	rasm.Arrange(screen.dragTip, float32(screen.X), float32(screen.Y), float32(screen.W), float32(screen.H), rd)
 
 	for _, child := range screen.dragTip.ChildBases() {
-		rasm.As[*text.Text](child).Fit(rd)
+		rd.FillParent(child)
 	}
 
 	if screen.ChildCount() == 0 || screen.W < 2 || screen.H < 2 {
@@ -1172,7 +1172,7 @@ func moveArea(tpl, dst *area.Area) {
 	dst.SetEditor(tpl.Editor())
 
 	dst.SetVisible(tpl.Visible())
-	dst.SetEnabled(tpl.Enabled())
+	dst.SetEnabled(!tpl.Disabled)
 	dst.SetEvents(tpl.EventsEnabled())
 	dst.SetViewEvents(tpl.ViewEventsEnabled())
 

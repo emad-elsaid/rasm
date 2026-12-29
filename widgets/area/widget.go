@@ -732,8 +732,8 @@ func (area *Area) Editor() string {
 	return area.EditorName
 }
 
-// DisplayText supplies the editor name to accessibility readers.
-func (area *Area) DisplayText() string {
+// TextValue supplies the editor name to accessibility readers.
+func (area *Area) TextValue() string {
 	return area.Editor()
 }
 

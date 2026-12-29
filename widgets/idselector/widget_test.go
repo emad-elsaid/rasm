@@ -20,6 +20,29 @@ import (
 )
 
 func TestIDSelector_Init(t *testing.T) {
+	t.Run("Disabled name rejects paste", func(t *testing.T) {
+		w := rasm.Init(&IDSelector{
+			Disabled: true,
+			Browse:   dropdown.Dropdown{Items: []string{"A"}, Disabled: true},
+			Name:     textfield.TextField{Text: "A"},
+		})
+		s := coretest.New(w, 320, 40)
+
+		defer s.Close()
+
+		s.Frame()
+		s.SetClipboard("Z")
+		s.Motion(w.Name.X+2, w.Name.Y+2, 0)
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, "A", w.Value())
+		require.False(t, s.Ctx.History.Undo())
+
+		w.SetEnabled(true)
+		require.False(t, w.Browse.Enabled())
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, []string{"Z"}, w.Names())
+	})
+
 	for _, tc := range []struct {
 		name, selected, key, want string
 	}{
@@ -1180,31 +1203,6 @@ func TestIDSelector_ChildUndo(t *testing.T) {
 		require.Nil(t, w.Ctx())
 		require.False(t, s.Ctx.History.Undo())
 		require.False(t, s.Ctx.History.Redo())
-	})
-}
-
-func TestIDSelector_SetEnabled(t *testing.T) {
-	t.Run("Disabled name rejects paste", func(t *testing.T) {
-		w := rasm.Init(&IDSelector{
-			Disabled: true,
-			Browse:   dropdown.Dropdown{Items: []string{"A"}, Disabled: true},
-			Name:     textfield.TextField{Text: "A"},
-		})
-		s := coretest.New(w, 320, 40)
-
-		defer s.Close()
-
-		s.Frame()
-		s.SetClipboard("Z")
-		s.Motion(w.Name.X+2, w.Name.Y+2, 0)
-		s.Key("", "v", input.Ctrl)
-		require.Equal(t, "A", w.Value())
-		require.False(t, s.Ctx.History.Undo())
-
-		w.SetEnabled(true)
-		require.False(t, w.Browse.Enabled())
-		s.Key("", "v", input.Ctrl)
-		require.Equal(t, []string{"Z"}, w.Names())
 	})
 }
 
@@ -2510,7 +2508,7 @@ func checkSelectorControls(t *testing.T, sel *IDSelector) {
 	require.Empty(t, empty.Value())
 	require.Equal(t, "toggle", fake.Type())
 	require.True(t, fake.Embossed())
-	require.Equal(t, icons.FakeUserOff(), fake.Label.Icon)
+	require.Equal(t, icons.FakeUserOff(), fake.Icon)
 	require.Equal(t, icons.FakeUserOn(), fake.IconOn)
 	require.True(t, sel.IsFakeUser())
 }

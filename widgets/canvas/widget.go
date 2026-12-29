@@ -88,7 +88,7 @@ func (n *Canvas) Init() {
 	}
 
 	n.layout.InitLayout(rasm.InitBase(n, n.Mixed()))
-	n.caption.Decorate()
+	n.caption.Meta.SetDecorative()
 }
 
 // ChildCount includes the caption and the placed widgets.
@@ -586,7 +586,7 @@ func (n *Canvas) Placed(rd *rasm.Renderer) {
 	r := n.LayoutRect
 	for _, c := range n.ChildBases() {
 		if c == &n.caption.Base {
-			n.caption.Fit(rd)
+			rd.FillParent(&n.caption)
 
 			continue
 		}

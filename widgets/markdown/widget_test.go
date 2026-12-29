@@ -79,7 +79,7 @@ func TestMarkdown_SetSource(t *testing.T) {
 		require.Nil(t, s.Focus())
 		require.Nil(t, s.Ctx.Grab)
 		s.Release(old.X+4, old.Y+old.H/2, 0)
-		require.Equal(t, "updated", rasm.As[*richtext.Richtext](w.Child(0)).DisplayText())
+		require.Equal(t, "updated", rasm.As[*richtext.Richtext](w.Child(0)).TextValue())
 
 		w.Source = ""
 
@@ -128,7 +128,7 @@ func TestMarkdown_SetSource(t *testing.T) {
 		w.SetSource("first")
 		s.Frame()
 		require.Equal(t, 1, w.ChildCount())
-		require.Equal(t, "latest", rasm.As[*richtext.Richtext](w.Child(0)).DisplayText())
+		require.Equal(t, "latest", rasm.As[*richtext.Richtext](w.Child(0)).TextValue())
 	})
 
 	t.Run("borrowed and adopted links", func(t *testing.T) {
@@ -185,7 +185,7 @@ func TestMarkdown_SetSource(t *testing.T) {
 		}
 
 		require.Equal(t, 6, w.ChildCount())
-		require.Equal(t, "ببب cafe\u0301", rasm.As[*richtext.Richtext](w.Child(0)).DisplayText())
+		require.Equal(t, "ببب cafe\u0301", rasm.As[*richtext.Richtext](w.Child(0)).TextValue())
 		rasm.As[*codeview.Codeview](w.Child(5)).Copy()
 		require.Equal(t, "var s = \"سلام\"\n", s.Clipboard())
 	})
@@ -201,7 +201,7 @@ func TestMarkdown_SetSource(t *testing.T) {
 		w.SetSource(source)
 		s.Frame()
 		require.Equal(t, 1, w.ChildCount())
-		require.Equal(t, source, rasm.As[*richtext.Richtext](w.Child(0)).DisplayText())
+		require.Equal(t, source, rasm.As[*richtext.Richtext](w.Child(0)).TextValue())
 	})
 
 	var target string
@@ -224,7 +224,7 @@ func TestMarkdown_SetSource(t *testing.T) {
 	require.Greater(t, w.ChildBase(0).H, w.ChildBase(1).H)
 
 	for i, want := range []string{"Title", "3. one & &amp;", "4. two"} {
-		require.Equal(t, want, rasm.As[*richtext.Richtext](w.Child(i)).DisplayText())
+		require.Equal(t, want, rasm.As[*richtext.Richtext](w.Child(i)).TextValue())
 	}
 
 	code := rasm.As[*codeview.Codeview](w.Child(3))
@@ -296,7 +296,7 @@ func TestMarkdown_Layout(t *testing.T) {
 		s.Frame()
 		require.Same(t, p, w.Child(0))
 		require.Same(t, code, w.Child(1))
-		require.Equal(t, "edited", p.DisplayText())
+		require.Equal(t, "edited", p.TextValue())
 		require.Equal(t, "plain", code.Language)
 		require.False(t, code.LineNumbers)
 		require.Equal(t, 5, code.Scroll)

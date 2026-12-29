@@ -21,6 +21,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/frame"
+	"github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/progress"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
@@ -306,7 +307,7 @@ func newBenchWorkspace() *benchWorkspace {
 		{Widget: &badge.Badge{BackgroundColor: new(benchColor(0x28c840))}},
 		{Widget: &text.Text{String: "rasm"}},
 		{Widget: &text.Text{String: "main"}},
-		{Widget: &text.Text{String: "Share", Icon: icons.File()}, AutoStart: true},
+		{Widget: image.IconLabel(icons.File(), &text.Text{String: "Share"}), AutoStart: true},
 	}}
 	status := &flex.Flex{Spacing: 16, Content: []rasm.Widget{
 		&text.Text{String: "main"}, &text.Text{String: "0 errors"}, ws.status,
@@ -346,7 +347,7 @@ func (ws *benchWorkspace) project() *frame.Frame {
 	list := rasm.Init(&flex.Flex{Direction: flex.Column, Spacing: flex.NoGap, DefaultItem: flex.Item{Basis: 26}})
 
 	for i := range ws.files {
-		item := benchPanel(0x152036, &text.Text{})
+		item := benchPanel(0x152036, image.IconLabel(icons.File(), &text.Text{}))
 		benchHover(item, 0x152036, 0x22314d)
 
 		ws.files[i] = item
@@ -363,14 +364,15 @@ func (ws *benchWorkspace) selectFile(selected int) {
 	for i, row := range ws.files {
 		index := first + i
 		if first > 0 || selected == 0 {
-			label := rasm.As[*text.Text](row.Child(0))
+			mark := rasm.As[*image.Image](row.Child(0).Child(0))
+			label := rasm.As[*text.Text](row.Child(0).Child(1))
 			label.SetText(ws.entries[index])
 
 			label.Inset = 8 + 12*[...]float32{0, 1, 2, 2, 2, 1}[index%6]
-			label.Icon = icons.File()
+			mark.Icon = icons.File()
 
 			if index%6 < 2 {
-				label.Icon = icons.FileFolder()
+				mark.Icon = icons.FileFolder()
 			}
 		}
 
@@ -386,7 +388,7 @@ func (ws *benchWorkspace) editor(pane int) *frame.Frame {
 	tabs := rasm.Init(&flex.Flex{Spacing: 6, DefaultItem: flex.Item{Basis: 148}})
 
 	for i := range 7 {
-		title := &text.Text{String: fmt.Sprintf("element_%d_%d.rs", pane, i), Icon: icons.File()}
+		title := image.IconLabel(icons.File(), &text.Text{String: fmt.Sprintf("element_%d_%d.rs", pane, i)})
 		tabs.Add(benchPanel(0x152036, title))
 	}
 
@@ -454,7 +456,10 @@ func benchChat() *frame.Frame {
 
 	return benchPanel(0x131c2e, &flex.Flex{
 		Direction: flex.Column, Spacing: 8, Items: []flex.Item{{Basis: 28}, flex.Portion(1)},
-		Content: []rasm.Widget{&text.Text{String: "Agent", Icon: icons.File()}, benchPanel(0x131c2e, thread)},
+		Content: []rasm.Widget{
+			image.IconLabel(icons.File(), &text.Text{String: "Agent"}),
+			benchPanel(0x131c2e, thread),
+		},
 	})
 }
 
@@ -462,7 +467,7 @@ func (ws *benchWorkspace) completions() *frame.Frame {
 	menu := rasm.Init(&flex.Flex{Direction: flex.Column, Spacing: flex.NoGap, DefaultItem: flex.Item{Basis: 22}})
 	for i := range ws.choices {
 		item := &flex.Flex{Spacing: 6, Content: []rasm.Widget{
-			&text.Text{String: "complete_item_" + strconv.Itoa(i), Icon: icons.File()},
+			image.IconLabel(icons.File(), &text.Text{String: "complete_item_" + strconv.Itoa(i)}),
 			&text.Text{String: "fn(u64) -> u64", Muted: true},
 		}}
 

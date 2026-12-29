@@ -47,7 +47,7 @@ func (w *OrientationCube) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.Decorate()
+	w.caption.Meta.SetDecorative()
 
 	if w.HeightUnits == 0 {
 		w.HeightUnits = 7
@@ -87,7 +87,7 @@ func (*OrientationCube) Metadata() rasm.Metadata {
 
 // Layout requests a square seven units across by default.
 func (w *OrientationCube) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	w.caption.Fit(rd)
+	rd.FillParent(&w.caption)
 
 	s := w.HeightUnits * rd.LayoutUnit()
 

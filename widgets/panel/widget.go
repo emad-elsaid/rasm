@@ -15,6 +15,7 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/flex"
+	picture "github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/panelbody"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
@@ -38,6 +39,7 @@ type Panel struct {
 	Header    []rasm.Widget
 	OnPin     func(bool)
 	OnMove    func(int, int)
+	Icon      icons.Icon
 	Title     text.Text
 	Content   []rasm.Widget
 	OnToggle  func(bool)
@@ -70,7 +72,7 @@ func (n *Panel) Init() {
 	}
 
 	rasm.InitBase(n, &n.headers)
-	n.Title.Decorate()
+	n.Title.Meta.SetDecorative()
 
 	for _, h := range n.Header {
 		n.headers.Add(h)
@@ -113,8 +115,8 @@ func (n *Panel) Child(i int) rasm.Widget {
 	return n.headers.Child(i - 1)
 }
 
-// DisplayText returns the panel heading.
-func (n *Panel) DisplayText() string {
+// TextValue returns the panel heading.
+func (n *Panel) TextValue() string {
 	return n.Title.String
 }
 
@@ -269,7 +271,14 @@ func (n *Panel) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, heigh
 	}
 
 	controls := panelHeaderWidgetsW(rd, n)
-	hw := n.Title.CaptionWidth(rd) + 3*rd.LayoutUnit() + controls
+	hw := n.Title.Width(
+		rd,
+		n.Title.String,
+	) + picture.IconWidth(
+		rd,
+		n.Icon,
+		n.Title.String,
+	) + 3*rd.LayoutUnit() + controls
 
 	open := float32(0)
 	if !n.Collapsed {
@@ -285,7 +294,7 @@ func (n *Panel) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, heigh
 
 // Placed positions the header controls and body within the panel.
 func (n *Panel) Placed(rd *rasm.Renderer) {
-	n.Title.Fit(rd)
+	rd.FillParent(&n.Title)
 
 	r := n.LayoutRect
 	u := rd.LayoutUnit()
@@ -435,14 +444,22 @@ func panelIndex(n *Panel) int {
 	index, order := 0, panelOrder(&n.Base)
 	before := true
 
-	for _, c := range n.Parent().ChildBases() {
-		if c == &n.Base {
-			before = false
+	count, child := n.Parent().ChildCount(), n.Parent().ChildBase
+	if owner, ok := n.ParentWidget().(interface{ Members() *rasm.ChildList }); ok {
+		if members := owner.Members(); members.ChildCount() > 0 {
+			count, child = members.ChildCount(), members.ChildBase
+		}
+	}
 
+	for i := range count {
+		c := child(i)
+		if c.Parent() != n.Parent() {
 			continue
 		}
 
-		if label := rasm.As[*text.Text](c); label != nil && label.IsCaption() {
+		if c == &n.Base {
+			before = false
+
 			continue
 		}
 
@@ -692,8 +709,8 @@ func panelDrawHeader(rd *rasm.Renderer, n *Panel, hh int, uu float32, sub, open 
 	rd.DisclosureArrow("panel", open, wx+float32(hh)*0.2+isz*0.5, icy, rd.Theme.Text, alpha, 0)
 
 	tx := panelTitleX(rd, n)
-	if n.Title.Visible() && !n.Title.Icon.IsZero() {
-		rd.Icon(n.Title.Icon, tx+isz*0.5, panelIconY(n), nil, 1, 0)
+	if n.Title.Visible() && !n.Icon.IsZero() {
+		rd.Icon(n.Icon, tx+isz*0.5, panelIconY(n), nil, 1, 0)
 
 		tx += isz + 0.25*uu
 	}

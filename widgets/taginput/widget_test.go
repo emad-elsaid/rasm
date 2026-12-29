@@ -16,6 +16,40 @@ import (
 )
 
 func TestTagInput_Init(t *testing.T) {
+	for _, part := range []string{"field", "chip"} {
+		t.Run(part, func(t *testing.T) {
+			w := &TagInput{Initial: []string{"One"}}
+			s := coretest.New(w, 420, 120)
+
+			defer s.Close()
+
+			s.Frame()
+			w.SetEnabled(false)
+
+			chip := w.ChildBase(0)
+			body := &w.field.Base
+
+			if part == "chip" {
+				body = chip
+			}
+
+			panel := &popoverpanel.PopoverPanel{Owner: body.Parent(), Body: body}
+			s.Ctx.Popups.Open(panel, panel.Owner, nil)
+			require.True(t, body.Borrowed())
+			w.SetEnabled(true)
+			s.Ctx.Popups.CloseAll()
+			s.Frame()
+
+			s.Click(w.field.X+5, w.field.Y+5, 0)
+			s.Key("Two", "", 0)
+			s.Key("", "Return", 0)
+			s.Frame()
+			require.Equal(t, []string{"One", "Two"}, w.Tags())
+			s.Click(chip.X+5, chip.Y+5, 0)
+			require.Equal(t, []string{"Two"}, w.Tags())
+		})
+	}
+
 	t.Run("a detached dynamic row cannot replace the permanent editor", func(t *testing.T) {
 		w := &TagInput{}
 		editor := w.Child(0)
@@ -142,42 +176,6 @@ func TestTagInput_Init(t *testing.T) {
 		s.Frame()
 		require.Equal(t, w.ChildBase(0).Y, w.field.Y)
 	})
-}
-
-func TestTagInput_SetEnabled(t *testing.T) {
-	for _, part := range []string{"field", "chip"} {
-		t.Run(part, func(t *testing.T) {
-			w := &TagInput{Initial: []string{"One"}}
-			s := coretest.New(w, 420, 120)
-
-			defer s.Close()
-
-			s.Frame()
-			w.SetEnabled(false)
-
-			chip := w.ChildBase(0)
-			body := &w.field.Base
-
-			if part == "chip" {
-				body = chip
-			}
-
-			panel := &popoverpanel.PopoverPanel{Owner: body.Parent(), Body: body}
-			s.Ctx.Popups.Open(panel, panel.Owner, nil)
-			require.True(t, body.Borrowed())
-			w.SetEnabled(true)
-			s.Ctx.Popups.CloseAll()
-			s.Frame()
-
-			s.Click(w.field.X+5, w.field.Y+5, 0)
-			s.Key("Two", "", 0)
-			s.Key("", "Return", 0)
-			s.Frame()
-			require.Equal(t, []string{"One", "Two"}, w.Tags())
-			s.Click(chip.X+5, chip.Y+5, 0)
-			require.Equal(t, []string{"Two"}, w.Tags())
-		})
-	}
 }
 
 func TestTagInput_RemoveTag(t *testing.T) {

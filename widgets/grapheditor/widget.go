@@ -61,7 +61,7 @@ func (w *GraphEditor) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.Decorate()
+	w.caption.Meta.SetDecorative()
 
 	w.selected = -1
 	w.hi = Point{Time: 1, Value: 1}
@@ -92,7 +92,7 @@ func (*GraphEditor) Metadata() rasm.Metadata {
 
 // Layout reserves the configured height in theme units.
 func (w *GraphEditor) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	w.caption.Fit(rd)
+	rd.FillParent(&w.caption)
 
 	return 16 * rd.LayoutUnit(), w.HeightUnits * rd.LayoutUnit()
 }

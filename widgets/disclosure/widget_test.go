@@ -29,7 +29,7 @@ func TestDisclosure_Init(t *testing.T) {
 
 		closed := s.Frame().Pixels()
 
-		require.Equal(t, "More", w.DisplayText())
+		require.Equal(t, "More", w.TextValue())
 		require.False(t, w.Body.Visible())
 		s.Click(10, 10, 0)
 		require.NotEqual(t, closed, s.Frame().Pixels())

@@ -984,10 +984,12 @@ func (rd *Renderer) Position(widget Widget, x, y float32) {
 	}
 }
 
-// FillParent sizes a child to the parent's snapped bounds once its size is known.
+// FillParent gives a decoration its parent's font scale and snapped bounds.
 func (rd *Renderer) FillParent(widget Widget) {
 	if !rd.probing {
-		BaseOf(widget).placement = fillBounds
+		if n := BaseOf(widget); !n.Borrowed() {
+			n.placement = fillBounds
+		}
 	}
 }
 

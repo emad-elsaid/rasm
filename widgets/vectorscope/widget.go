@@ -31,7 +31,7 @@ func (w *Vectorscope) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.Decorate()
+	w.caption.Meta.SetDecorative()
 	w.SetImage(w.Input)
 
 	w.Input = nil
@@ -67,7 +67,7 @@ func (w *Vectorscope) SetImage(frame image.Image) {
 
 // Layout reserves a square of twelve layout units.
 func (w *Vectorscope) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	w.caption.Fit(rd)
+	rd.FillParent(&w.caption)
 
 	return 12 * rd.LayoutUnit(), 12 * rd.LayoutUnit()
 }

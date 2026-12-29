@@ -95,13 +95,13 @@ func TestSwatch_Layout(t *testing.T) {
 	require.InDelta(t, 1, sw.Color[3], 1e-6)
 }
 
-func TestSwatch_Draw(t *testing.T) {
+func TestSwatch_DrawTree(t *testing.T) {
 	rd := rasm.NewRenderer()
 	sw := rasm.Init(&Swatch{Color: colors.Color{1, 0, 0, 1}})
 	r := coretest.Frame(rd, 96, 20)
 
 	sw.X, sw.Y, sw.W, sw.H = 0, 0, 96, 20
-	sw.Draw(rd)
+	sw.DrawTree(rd)
 
 	px := pixel(r, 48, 10)
 	require.Greater(t, (px>>16)&0xFF, uint32(240), "red channel")
@@ -110,7 +110,7 @@ func TestSwatch_Draw(t *testing.T) {
 	// half alpha: the right half shows the checker through the color
 	r = coretest.Frame(rd, 96, 20)
 	sw.Color = colors.Color{1, 0, 0, 0.5}
-	sw.Draw(rd)
+	sw.DrawTree(rd)
 
 	dark := pixel(r, 52, 4)
 	light := pixel(r, 60, 4)

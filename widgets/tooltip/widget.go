@@ -209,8 +209,8 @@ func description(n *rasm.Base) string {
 		}
 	}
 
-	if t, ok := n.Widget().(interface{ DisplayText() string }); ok {
-		if label := t.DisplayText(); label != "" {
+	if t, ok := n.Widget().(interface{ TextValue() string }); ok {
+		if label := t.TextValue(); label != "" {
 			return label
 		}
 	}

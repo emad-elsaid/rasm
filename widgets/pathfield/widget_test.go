@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestPathField_SetEnabled(t *testing.T) {
+func TestPathField_Init(t *testing.T) {
 	t.Run("Disabled editor rejects paste", func(t *testing.T) {
 		w := rasm.Init(&PathField{Editor: textfield.TextField{Text: "/old"}})
 		s := coretest.New(w, 320, 40)
