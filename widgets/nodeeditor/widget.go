@@ -506,8 +506,8 @@ func (editor *NodeEditor) Detached(*rasm.Base) {
 	linksSetEx(editor, links, notify)
 }
 
-// Measure defaults to 20 by 14 UI units and caps custom height at 1000 units.
-func (editor *NodeEditor) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout defaults to 20 by 14 UI units and caps custom height at 1000 units.
+func (editor *NodeEditor) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	u := rd.LayoutUnit()
 	h := editor.HeightUnits
 
@@ -522,8 +522,8 @@ func (editor *NodeEditor) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 20 * u, 14 * u
 }
 
-// Arrange frames the initial view and places widget bodies in window coordinates.
-func (editor *NodeEditor) Arrange(rd *rasm.Renderer) {
+// Placed frames the initial view and places widget bodies in window coordinates.
+func (editor *NodeEditor) Placed(rd *rasm.Renderer) {
 	d := &editor.data
 	measureBodies(editor, rd)
 

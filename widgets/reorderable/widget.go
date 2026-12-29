@@ -37,15 +37,15 @@ func (*Reorderable) WidgetInfo() rasm.Metadata {
 	}
 }
 
-// Measure reserves one theme unit for the grips.
-func (w *Reorderable) Measure(rd *rasm.Renderer) (width, height float32) {
-	width, height = w.Column.Measure(rd)
+// Layout reserves one theme unit for the grips.
+func (w *Reorderable) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+	width, height = w.Measure(rd, max(0, c.MaxWidth-rd.LayoutUnit()))
 
 	return width + rd.LayoutUnit(), height
 }
 
-// Arrange lays out children to the right of the grip gutter.
-func (w *Reorderable) Arrange(rd *rasm.Renderer) {
+// Placed reserves the grip before fitting the row.
+func (w *Reorderable) Placed(rd *rasm.Renderer) {
 	r := w.LayoutRect
 
 	r.Xmin += min(rd.LayoutUnit(), max(0, r.W()-2*w.Inset(rd)))

@@ -450,18 +450,29 @@ func TestArea_AddRegion(t *testing.T) {
 	require.Same(t, footer, a.Region(RgnFooter))
 }
 
-func TestArea_Measure(t *testing.T) {
+func TestArea_Layout(t *testing.T) {
+	t.Run("main view wraps beside a reserved sidebar", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		label := &text.Text{String: "one two three four five six seven eight", Wrap: true}
+		a := rasm.Init(&Area{Body: label, Regions: []*Region{
+			{Content: &sidebar.Sidebar{}, Size: 80, NoOverlap: true},
+		}})
+		_, height := rasm.NaturalAtWidth(a, rd, 60+80*rd.Scale())
+		_, want := rasm.NaturalAtWidth(label, rd, 60)
+		require.InDelta(t, want, height, 0.001)
+	})
+
 	rd := rasm.NewRenderer()
 	child := &sidebar.Sidebar{}
 	a := rasm.Init(&Area{Regions: []*Region{{Content: child}}})
-	before, _ := a.Measure(rd)
+	before, _ := a.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	rasm.Arrange(a, 0, 0, 600, 400, rd)
 
-	after, _ := a.Measure(rd)
+	after, _ := a.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	require.InDelta(t, before, after, 0.001)
 	require.True(t, RegionSetOverlap(child, false))
 
-	reserved, _ := a.Measure(rd)
+	reserved, _ := a.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	require.Greater(t, reserved, after)
 }
 

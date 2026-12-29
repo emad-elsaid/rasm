@@ -284,11 +284,20 @@ func (w *Gridview) SetColors(palette []colors.Color) {
 	w.Invalidate()
 }
 
-// Measure reserves two columns and HeightUnits padded rows.
-func (w *Gridview) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout reserves two columns and HeightUnits padded rows.
+func (w *Gridview) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	t, p := w.tileSize(rd), rd.LayoutPad()
 
 	return t*2 + 3*p, w.HeightUnits*(t+p) + p
+}
+
+// Placed clamps the scroll offset and recycles the visible labels.
+func (w *Gridview) Placed(rd *rasm.Renderer) {
+	w.Scroll = scalar.Clamp(w.Scroll, 0, max(0, gridContentRows(w)-gridVisibleRows(w)))
+
+	count := (gridVisibleRows(w) + 1) * gridCols(w)
+
+	text.Recycle(rd, &w.labels, min(len(w.Items), count))
 }
 
 // PointerMove invalidates the grid when the hovered tile changes.
@@ -382,15 +391,6 @@ func (w *Gridview) Key(e *input.Event) int {
 	}
 
 	return 0
-}
-
-// Arrange reserves captions for visible tiles including the partial row.
-func (w *Gridview) Arrange(rd *rasm.Renderer) {
-	w.Scroll = scalar.Clamp(w.Scroll, 0, max(0, gridContentRows(w)-gridVisibleRows(w)))
-
-	count := (gridVisibleRows(w) + 1) * gridCols(w)
-
-	text.Recycle(rd, &w.labels, min(len(w.Items), count))
 }
 
 // DrawTree paints visible tile previews and labels.

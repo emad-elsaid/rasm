@@ -22,7 +22,7 @@ type VectorField struct {
 	Title     text.Text
 	Fields    []number.Number // Keep the length, order and addresses fixed after Init.
 	OnChange  func([]float64)
-	layout    flex.Layout
+	layout    flex.Layouter
 	suspended []bool
 }
 
@@ -34,7 +34,7 @@ func (w *VectorField) Init() {
 
 	const axes = "XYZW"
 
-	w.layout = flex.Layout{Direction: flex.Column, Align: true, Resolve: w.axisItem}
+	w.layout = flex.Layouter{Direction: flex.Column, Align: true, Resolve: w.axisItem}
 
 	w.layout.Bind(w, nil)
 
@@ -133,15 +133,15 @@ func (w *VectorField) SetTooltip(content rasm.Widget) {
 	}
 }
 
-// Measure returns the preferred size of the controls.
-func (w *VectorField) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout returns the preferred size of the controls.
+func (w *VectorField) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	w.Title.SetLayoutHidden(w.Title.String == "")
 
-	return w.layout.Measure(rd)
+	return w.layout.Measure(rd, c.MaxWidth)
 }
 
-// Arrange places the controls in the assigned bounds.
-func (w *VectorField) Arrange(rd *rasm.Renderer) {
+// Placed positions the controls in the assigned bounds.
+func (w *VectorField) Placed(rd *rasm.Renderer) {
 	w.Title.SetLayoutHidden(w.Title.String == "")
 	w.layout.Arrange(rd)
 

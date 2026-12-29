@@ -49,8 +49,8 @@ func (*Material) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "material"}
 }
 
-// Measure reserves a square nine UI units across.
-func (*Material) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout reserves a square nine UI units across.
+func (m *Material) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 9 * rd.LayoutUnit(), 9 * rd.LayoutUnit()
 }
 

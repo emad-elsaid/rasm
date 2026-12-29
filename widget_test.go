@@ -110,7 +110,7 @@ func (*dot) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "plugin-dot"}
 }
 
-func (*dot) Measure(*rasm.Renderer) (width, height float32) {
+func (d *dot) Layout(_ *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 40, 24
 }
 
@@ -2391,7 +2391,7 @@ func (b *counterButton) Release(*input.Event) int {
 	return 1
 }
 
-func (*counterButton) Measure(*rasm.Renderer) (width, height float32) {
+func (b *counterButton) Layout(_ *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 100, 30
 }
 
@@ -2468,7 +2468,11 @@ func (p *overlappingButtons) Child(i int) rasm.Widget {
 	return nil
 }
 
-func (p *overlappingButtons) Arrange(rd *rasm.Renderer) {
+func (p *overlappingButtons) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	return 4 * rd.LayoutUnit(), rd.LayoutUnit()
+}
+
+func (p *overlappingButtons) Placed(rd *rasm.Renderer) {
 	for child := range p.Children() {
 		rasm.Arrange(child, float32(p.X), float32(p.Y), float32(p.W), float32(p.H), rd)
 	}

@@ -35,8 +35,8 @@ func (*Divider) WidgetInfo() rasm.Metadata {
 	}
 }
 
-// Measure requests a half-unit grip across the gap.
-func (*Divider) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout requests a half-unit grip across the gap.
+func (d *Divider) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return rd.LayoutUnit() / 2, rd.LayoutUnit()
 }
 

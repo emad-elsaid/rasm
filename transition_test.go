@@ -21,11 +21,11 @@ type motionProbe struct {
 	color         [4]uint8
 }
 
-func (*motionProbe) Measure(*rasm.Renderer) (width, height float32) {
+func (p *motionProbe) Layout(_ *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 100, 40
 }
 
-func (p *motionProbe) Arrange(*rasm.Renderer) {
+func (p *motionProbe) Placed(_ *rasm.Renderer) {
 	p.layouts++
 }
 

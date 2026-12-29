@@ -14,7 +14,106 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestLayout_Arrange(t *testing.T) {
+func TestFlex_Layout(t *testing.T) {
+	t.Run("font scale grows intrinsic height before the viewport minimum", func(t *testing.T) {
+		label := child()
+		root := rasm.Init(&Flex{Content: []rasm.Widget{label}})
+		root.SetFontScale(2)
+
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		ctx.Configure(100, 200)
+		require.Equal(t, 200, root.H)
+		require.Equal(t, root.H, label.H)
+		ctx.Configure(100, 12)
+		require.Equal(t, 20, root.H)
+		require.Equal(t, root.H, label.H)
+	})
+
+	for name, item := range map[string]Item{
+		"stretch": {},
+		"center":  {AlignSelf: Center, MaxWidth: 48},
+	} {
+		t.Run("wrapped column narrows with "+name, func(t *testing.T) {
+			rd := rasm.NewRenderer()
+			label := &text.Text{String: "one two three four five six seven eight", Wrap: true}
+
+			item.Widget = label
+			item.Margin = Insets{Left: 3, Right: 5}
+
+			tail := child()
+			col := &Flex{Direction: Column, Wrap: Wrap, Spacing: NoGap, Items: []Item{item, {Widget: tail}}}
+			ctx := rasm.NewContext(rasm.Init(&Flex{Direction: Column, Align: true, Content: []rasm.Widget{col}}))
+
+			defer ctx.Free()
+
+			ctx.Configure(480, 200)
+
+			_, height := rasm.NaturalAtWidth(col, rd, 68)
+			width := float32(60)
+
+			if item.MaxWidth > 0 {
+				width = item.MaxWidth
+			}
+
+			_, want := rasm.NaturalAtWidth(label, rd, width)
+
+			ctx.Configure(68, 200)
+			require.InDelta(t, want+10, height, 0.001)
+			require.InDelta(t, want+10, col.LayoutRect.H(), 0.001)
+			require.InDelta(t, want, tail.LayoutRect.Ymin, 0.001)
+			require.Equal(t, rasm.R(3+(60-width)/2, 0, width, want), label.LayoutRect)
+			require.False(t, ctx.LayoutDirty)
+		})
+	}
+
+	t.Run("fixed basis wraps before first placement", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		label := &text.Text{String: "one two three four five", Wrap: true}
+		row := rasm.Init(&Flex{Items: []Item{{Widget: label, Basis: 48}}})
+		width, height := rasm.Natural(row, rd)
+		_, want := rasm.NaturalAtWidth(label, rd, 48)
+
+		require.InDelta(t, 48, width, 0.001)
+		require.InDelta(t, want, height, 0.001)
+	})
+
+	t.Run("a column with no height limit stacks before wrapping", func(t *testing.T) {
+		a, b := child(), child()
+		w := &Flex{Direction: Column, Wrap: Wrap, Spacing: NoGap, Content: []rasm.Widget{a, b}}
+		ctx := rasm.NewContext(rasm.Init(&Flex{Direction: Column, Content: []rasm.Widget{w}}))
+
+		defer ctx.Free()
+
+		ctx.Configure(100, 100)
+		require.Equal(t, 20, w.H)
+		require.Equal(t, a.X, b.X)
+		require.Equal(t, a.Y+a.H, b.Y)
+		require.False(t, ctx.LayoutDirty)
+	})
+
+	t.Run("nested rows inherit the aligned corners before layout", func(t *testing.T) {
+		a, b := child(), child()
+		first := &Flex{Content: []rasm.Widget{a}}
+		last := &Flex{Content: []rasm.Widget{b}}
+		root := rasm.Init(&Flex{Direction: Column, Align: true, Content: []rasm.Widget{first, last}})
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		ctx.Configure(100, 100)
+		require.Equal(t, rasm.CnrTL|rasm.CnrTR, a.Corners)
+		require.Equal(t, rasm.CnrBL|rasm.CnrBR, b.Corners)
+		root.SetAlign(false)
+		ctx.Layout()
+		require.Equal(t, rasm.CnrAll, a.Corners)
+		require.Equal(t, rasm.CnrAll, b.Corners)
+	})
+}
+
+func TestLayouter_Arrange(t *testing.T) {
 	const zero = ZeroBasis
 
 	t.Run("retained edits match full layout and repaint", func(t *testing.T) {
@@ -98,13 +197,13 @@ func TestLayout_Arrange(t *testing.T) {
 
 	tests := []struct {
 		name                string
-		opt                 Layout
+		opt                 Layouter
 		left, right         Item
 		wantLeft, wantRight rasm.Rect
 	}{
 		{
 			"fixed items share automatic space",
-			Layout{Justify: Center},
+			Layouter{Justify: Center},
 			Item{AutoStart: true},
 			Item{AutoStart: true},
 			rasm.R(30, 0, 20, 40),
@@ -112,7 +211,7 @@ func TestLayout_Arrange(t *testing.T) {
 		},
 		{
 			"auto and zero basis",
-			Layout{},
+			Layouter{},
 			Item{Grow: 1},
 			Item{Basis: zero, Grow: 1},
 			rasm.R(0, 0, 60, 40),
@@ -120,7 +219,7 @@ func TestLayout_Arrange(t *testing.T) {
 		},
 		{
 			"redistribute capped growth",
-			Layout{},
+			Layouter{},
 			Item{Grow: 1, MaxWidth: 30},
 			Item{Grow: 1},
 			rasm.R(0, 0, 30, 40),
@@ -128,7 +227,7 @@ func TestLayout_Arrange(t *testing.T) {
 		},
 		{
 			"minimum is a constraint not a basis",
-			Layout{},
+			Layouter{},
 			Item{Grow: 1, Basis: zero, MinWidth: 30},
 			Item{Grow: 1, Basis: zero},
 			rasm.R(0, 0, 50, 40),
@@ -136,7 +235,7 @@ func TestLayout_Arrange(t *testing.T) {
 		},
 		{
 			"scaled shrink",
-			Layout{},
+			Layouter{},
 			Item{Basis: 90, Shrink: 1},
 			Item{Basis: 60, Shrink: 1},
 			rasm.R(0, 0, 60, 40),
@@ -144,7 +243,7 @@ func TestLayout_Arrange(t *testing.T) {
 		},
 		{
 			"minimum freezes shrink",
-			Layout{},
+			Layouter{},
 			Item{Basis: 90, Shrink: 1, MinWidth: 70},
 			Item{Basis: 60, Shrink: 1},
 			rasm.R(0, 0, 70, 40),
@@ -152,7 +251,7 @@ func TestLayout_Arrange(t *testing.T) {
 		},
 		{
 			"reverse and align",
-			Layout{Direction: RowReverse, AlignItems: Center},
+			Layouter{Direction: RowReverse, AlignItems: Center},
 			Item{},
 			Item{AlignSelf: End},
 			rasm.R(80, 15, 20, 10),
@@ -160,14 +259,14 @@ func TestLayout_Arrange(t *testing.T) {
 		},
 		{
 			"reverse overflow",
-			Layout{Direction: RowReverse},
+			Layouter{Direction: RowReverse},
 			Item{Basis: 60},
 			Item{Basis: 60},
 			rasm.R(40, 0, 60, 40), rasm.R(-20, 0, 60, 40),
 		},
 		{
 			"invalid growth",
-			Layout{},
+			Layouter{},
 			Item{Grow: float32(math.NaN())},
 			Item{Grow: 1},
 			rasm.R(0, 0, 20, 40),
@@ -175,7 +274,7 @@ func TestLayout_Arrange(t *testing.T) {
 		},
 		{
 			"column reverse",
-			Layout{Direction: ColumnReverse, Justify: SpaceBetween},
+			Layouter{Direction: ColumnReverse, Justify: SpaceBetween},
 			Item{},
 			Item{},
 			rasm.R(0, 30, 100, 10),
@@ -183,7 +282,7 @@ func TestLayout_Arrange(t *testing.T) {
 		},
 		{
 			"visual order",
-			Layout{Justify: SpaceEvenly},
+			Layouter{Justify: SpaceEvenly},
 			Item{Order: 1},
 			Item{},
 			rasm.R(60, 0, 20, 40),
@@ -191,7 +290,7 @@ func TestLayout_Arrange(t *testing.T) {
 		},
 		{
 			"insets",
-			Layout{Insets: Insets{Left: 5, Top: 3, Bottom: 2}},
+			Layouter{Insets: Insets{Left: 5, Top: 3, Bottom: 2}},
 			Item{Margin: Insets{Left: 1, Right: 4, Top: 5}},
 			Item{MaxHeight: 14},
 			rasm.R(6, 8, 20, 30),
@@ -199,7 +298,7 @@ func TestLayout_Arrange(t *testing.T) {
 		},
 		{
 			"reverse wrap",
-			Layout{Wrap: WrapReverse, AlignContent: SpaceAround},
+			Layouter{Wrap: WrapReverse, AlignContent: SpaceAround},
 			Item{Basis: 85},
 			Item{},
 			rasm.R(0, 25, 85, 10),
@@ -213,7 +312,7 @@ func TestLayout_Arrange(t *testing.T) {
 
 			tc.opt.Spacing = NoGap
 
-			f := rasm.Init(&Flex{Layout: tc.opt, Content: []rasm.Widget{a, b}})
+			f := rasm.Init(&Flex{Layouter: tc.opt, Content: []rasm.Widget{a, b}})
 			f.SetItem(a, tc.left)
 			f.SetItem(b, tc.right)
 			rasm.Arrange(f, 0, 0, 100, 40, rasm.NewRenderer())
@@ -224,14 +323,25 @@ func TestLayout_Arrange(t *testing.T) {
 	}
 }
 
-func TestLayout_Measure(t *testing.T) {
+func TestLayouter_Measure(t *testing.T) {
+	t.Run("non-stretched column clamps before wrapping", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		label := &text.Text{String: "Word wrap", Wrap: true}
+		f := rasm.Init(&Flex{
+			Direction: Column, AlignItems: Start,
+			Items: []Item{{Widget: label, MaxWidth: rd.TextWidth("Word ", false)}},
+		})
+		_, h := rasm.NaturalAtWidth(f, rd, 200)
+		require.InDelta(t, 2*rd.LineHeight(), h, 0)
+	})
+
 	t.Run("retry after interrupted child measurement", func(t *testing.T) {
 		c := child()
 		f := rasm.Init(&Flex{Content: []rasm.Widget{c}})
 		rd := rasm.NewRenderer()
 		r := rasm.R(0, 0, 20, 10)
 
-		for _, run := range []func(){func() { f.Measure(rd) }, func() { f.ArrangeIn(rd, r) }} {
+		for _, run := range []func(){func() { f.Layout(rd, rasm.Constraints{MaxWidth: 20, MaxHeight: rasm.Unbounded}) }, func() { f.ArrangeIn(rd, r) }} {
 			c.ResetMeasurement()
 
 			c.ParagraphStyle = func(*rasm.Renderer, int) ([4]uint8, float32) { panic("measure") }
@@ -303,7 +413,7 @@ func TestLayout_Measure(t *testing.T) {
 	}
 }
 
-func TestLayout_Detached(t *testing.T) {
+func TestLayouter_Detached(t *testing.T) {
 	t.Run("PopupCleanupCannotStartGrowth", func(t *testing.T) {
 		c, dst, popup := child(), rasm.Init(&Flex{}), child()
 		src := rasm.Init(&Flex{Content: []rasm.Widget{c}})
@@ -460,7 +570,7 @@ func TestLayout_Detached(t *testing.T) {
 	require.InDelta(t, 1, src.Item(c).Grow, 0)
 }
 
-func TestLayout_Bind(t *testing.T) {
+func TestLayouter_Bind(t *testing.T) {
 	t.Run("initialized base handle", func(t *testing.T) {
 		c := rasm.Init(child())
 		f := rasm.Init(&Flex{Items: []Item{{Widget: &c.Base, Grow: 2}}})
@@ -479,7 +589,7 @@ func TestLayout_Bind(t *testing.T) {
 	})
 }
 
-func TestLayout_SetItem(t *testing.T) {
+func TestLayouter_SetItem(t *testing.T) {
 	t.Run("same natural size with changing rules", func(t *testing.T) {
 		a, b := child(), child()
 		f := rasm.Init(&Flex{Spacing: NoGap, Items: []Item{{Widget: a, Basis: 14}, {Widget: b, Basis: 22}}})

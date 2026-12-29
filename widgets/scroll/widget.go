@@ -99,30 +99,38 @@ func (n *Viewport) SetExtent(height float32) {
 	}
 }
 
-// Measure reserves a scrollbar lane when the child exceeds the viewport.
-func (n *Scroll) Measure(rd *rasm.Renderer) (width, height float32) {
-	var cw float32
-
-	if kid := n.content(); kid != nil {
-		cw = rasm.NaturalW(kid, rd)
-	}
+// Layout reserves a scrollbar lane when the child exceeds the viewport.
+func (n *Scroll) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	available := limits.MaxWidth
 
 	h := float32(n.Height)
 	if n.Height <= 0 || n.HeightUnits > 0 {
 		h = n.HeightUnits * rd.LayoutUnit()
 	}
 
-	var lane float32
-
-	if n.contentHeight(rd) > h {
-		lane = BarWidth(rd)
+	if limits.MinWidth == limits.MaxWidth && !rd.Probing() {
+		return available, h
 	}
 
-	return cw + lane, h
+	var cw, ch float32
+
+	if kid := n.content(); kid != nil {
+		cw, ch = rasm.NaturalAtWidth(kid, rd, available)
+	}
+
+	if n.extent > 0 {
+		ch = n.extent
+	}
+
+	if ch > h {
+		cw += BarWidth(rd)
+	}
+
+	return cw, h
 }
 
-// Arrange positions the child at the current scroll offset.
-func (n *Scroll) Arrange(rd *rasm.Renderer) {
+// Placed resolves overflow using the viewport's snapped bottom edge.
+func (n *Scroll) Placed(rd *rasm.Renderer) {
 	if n.ChildCount() == 0 {
 		n.Scroll = 0
 
@@ -136,27 +144,27 @@ func (n *Scroll) Arrange(rd *rasm.Renderer) {
 
 	r := n.LayoutRect
 
-	// A second full-width probe at the same bounds would make wrapping
-	// children alternate between two widths on every reflow pass.
+	// Decide overflow at full width, even if a narrower layout needs less height.
 	if !n.Ctx().Reflowing() || n.probed != r || n.lane == 0 {
 		n.probed = r
-		n.lane = n.measureLane(rd, kid, r)
+		n.lane = 0
+
+		if n.scrollLimit(n.measureContent(rd, kid, r.W())) > 0 {
+			n.lane = BarWidth(rd)
+		}
 	}
 
-	ch := n.contentHeight(rd)
-	lane := n.lane
+	width := max(0, r.W()-n.lane)
+	c := rasm.Constraints{MinWidth: width, MaxWidth: width, MinHeight: r.H(), MaxHeight: rasm.Unbounded}
 
-	if lane > 0 {
-		// Measure again at the narrower width so the scroll range includes wrapped lines.
-		rasm.Arrange(kid, r.Xmin, r.Ymin-float32(n.Scroll), r.W()-lane, max(r.H(), ch), rd)
-
-		kid.ResetMeasurement()
-
-		ch = n.contentHeight(rd)
+	if n.extent > 0 {
+		c = rasm.Tight(width, max(r.H(), n.extent))
 	}
 
-	n.Scroll = scalar.Clamp(n.Scroll, 0, n.maxScroll(rd))
-	rasm.Arrange(kid, r.Xmin, r.Ymin-float32(n.Scroll), r.W()-lane, max(r.H(), ch), rd)
+	_, ch := rasm.Layout(kid, rd, c)
+
+	n.Scroll = scalar.Clamp(n.Scroll, 0, n.scrollLimit(ch))
+	rd.Position(kid, 0, -float32(n.Scroll))
 }
 
 // ViewportDamage returns the changed scrollbar lane once layout has settled.
@@ -202,7 +210,7 @@ func (n *Viewport) Press(e *input.Event) int {
 
 	if float32(e.Y) < top || float32(e.Y) >= top+size {
 		frac := (float32(e.Y-owner.Y) - size/2) / max(1, float32(owner.H)-size)
-		n.scrollTo(rd, int(scalar.Clamp(frac, 0, 1)*float32(n.maxScroll(rd))))
+		n.scrollTo(int(scalar.Clamp(frac, 0, 1) * float32(n.maxScroll())))
 	}
 
 	n.dragStart = n.Scroll
@@ -215,8 +223,8 @@ func (n *Viewport) Drag(e *input.Event) int {
 	owner := n.OwnerBase()
 	rd := rasm.RendererOf(owner)
 	_, size := n.thumb(rd)
-	delta := float64(e.Dy) * float64(n.maxScroll(rd)) / float64(max(1, float32(owner.H)-size))
-	n.scrollTo(rd, int(float64(n.dragStart)+delta))
+	delta := float64(e.Dy) * float64(n.maxScroll()) / float64(max(1, float32(owner.H)-size))
+	n.scrollTo(int(float64(n.dragStart) + delta))
 
 	return 1
 }
@@ -238,9 +246,9 @@ func (n *Viewport) Wheel(e *input.Event) int {
 		step = rasm.ScrollTake(&n.wheelRem, px)
 	}
 
-	n.scrollTo(rd, n.Scroll-step)
+	n.scrollTo(n.Scroll - step)
 
-	atEnd := rasm.ScrollAtEnd(n.Scroll, n.maxScroll(rd), px)
+	atEnd := rasm.ScrollAtEnd(n.Scroll, n.maxScroll(), px)
 	if atEnd {
 		n.wheelRem = 0 // at the end it scrolls toward: the leftover is not carried
 	}
@@ -280,7 +288,7 @@ func (n *Viewport) content() *rasm.Base {
 	return nil
 }
 
-func (n *Viewport) contentHeight(rd *rasm.Renderer) float32 {
+func (n *Viewport) contentHeight() float32 {
 	if n.extent > 0 {
 		return n.extent
 	}
@@ -290,21 +298,23 @@ func (n *Viewport) contentHeight(rd *rasm.Renderer) float32 {
 		return 0
 	}
 
-	_, h := rasm.Natural(kid, rd)
-
-	return h
+	return kid.LayoutRect.H()
 }
 
-func (n *Viewport) maxScroll(rd *rasm.Renderer) int {
+func (n *Viewport) maxScroll() int {
+	return n.scrollLimit(n.contentHeight())
+}
+
+func (n *Viewport) scrollLimit(height float32) int {
 	owner := n.OwnerBase()
 
-	return max(0, scalar.IRound(owner.LayoutRect.Ymin+n.contentHeight(rd))-(owner.Y+owner.H))
+	return max(0, scalar.IRound(owner.LayoutRect.Ymin+height)-(owner.Y+owner.H))
 }
 
 // laneWidth reserves a lane only while the content scrolls.
 func (n *Viewport) laneWidth(rd *rasm.Renderer) int {
 	owner := n.OwnerBase()
-	if n.maxScroll(rd) > 0 {
+	if n.maxScroll() > 0 {
 		return owner.X + owner.W - scalar.IRound(owner.LayoutRect.Xmax-BarWidth(rd))
 	}
 
@@ -313,8 +323,8 @@ func (n *Viewport) laneWidth(rd *rasm.Renderer) int {
 
 func (n *Viewport) thumb(rd *rasm.Renderer) (top, height float32) {
 	owner := n.OwnerBase()
-	ch := max(1, n.contentHeight(rd))
-	ms := n.maxScroll(rd)
+	ch := max(1, n.contentHeight())
+	ms := n.maxScroll()
 	th := max(rd.LayoutUnit(), float32(owner.H)*min(1, float32(owner.H)/ch))
 	frac := float32(n.Scroll) / float32(max(1, ms))
 
@@ -333,23 +343,19 @@ func (n *Viewport) thumbBounds(rd *rasm.Renderer) image.Rectangle {
 	return rasm.Pixels(owner.X+owner.W-bw, int(top), bw, int(height))
 }
 
-func (n *Viewport) scrollTo(rd *rasm.Renderer, v int) {
-	v = scalar.Clamp(v, 0, n.maxScroll(rd))
+func (n *Viewport) scrollTo(v int) {
+	v = scalar.Clamp(v, 0, n.maxScroll())
 	if v != n.Scroll {
 		n.SetScroll(v)
 	}
 }
 
-// Decide overflow at full width. A narrower line may be shorter when tall items wrap together.
-func (n *Scroll) measureLane(rd *rasm.Renderer, kid *rasm.Base, r rasm.Rect) float32 {
-	if kid.LayoutRect.W() != r.W() {
-		rasm.Arrange(kid, r.Xmin, r.Ymin-float32(n.Scroll), r.W(), max(r.H(), n.contentHeight(rd)), rd)
-		kid.ResetMeasurement()
+func (n *Scroll) measureContent(rd *rasm.Renderer, kid *rasm.Base, width float32) float32 {
+	if n.extent > 0 {
+		return n.extent
 	}
 
-	if n.maxScroll(rd) > 0 {
-		return BarWidth(rd)
-	}
+	_, height := rasm.NaturalAtWidth(kid, rd, width)
 
-	return 0
+	return height
 }

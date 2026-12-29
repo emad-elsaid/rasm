@@ -241,15 +241,16 @@ func sideMetrics(rd *rasm.Renderer) (size, gap float32) {
 	return 1.4 * rd.LayoutUnit(), rd.LayoutUnit() / 2
 }
 
-// Measure combines the current page size with the full grouped strip.
-func (n *Sidetabs) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout combines the current page size with the full grouped strip.
+func (n *Sidetabs) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	size, gap := sideMetrics(rd)
+
 	var pw, ph float32
 
 	if page := n.CurrentPage(); page != nil {
-		pw, ph = rasm.Natural(page, rd)
+		pw, ph = rasm.NaturalAtWidth(page, rd, max(0, limits.MaxWidth-size))
 	}
 
-	size, gap := sideMetrics(rd)
 	if count := n.PageCount(); count > 0 {
 		height = 2*gap + float32(count)*size
 		for i := range count {
@@ -262,8 +263,8 @@ func (n *Sidetabs) Measure(rd *rasm.Renderer) (width, height float32) {
 	return size + pw, max(ph, height)
 }
 
-// Arrange places the current page to the right of the icon strip.
-func (n *Sidetabs) Arrange(rd *rasm.Renderer) {
+// Placed positions the current page to the right of the icon strip.
+func (n *Sidetabs) Placed(rd *rasm.Renderer) {
 	titles := n.syncButtons()
 
 	r := n.LayoutRect
@@ -629,7 +630,7 @@ func (n *Sidetabs) placeChild(child *rasm.Base, slot int) bool {
 	return true
 }
 
-func (n *Sidetabs) stripLayout(rd *rasm.Renderer) flex.Layout {
+func (n *Sidetabs) stripLayout(rd *rasm.Renderer) flex.Layouter {
 	size, gap := sideMetrics(rd)
 
 	for i := range n.buttonItems {
@@ -639,7 +640,7 @@ func (n *Sidetabs) stripLayout(rd *rasm.Renderer) flex.Layout {
 		}
 	}
 
-	return flex.Layout{
+	return flex.Layouter{
 		Direction: flex.Column,
 		Spacing:   flex.NoGap,
 		Insets:    flex.Insets{Top: gap, Bottom: gap},

@@ -305,7 +305,7 @@ func TestContext_MeasureReset(t *testing.T) {
 	a.Layout()
 	b.Layout()
 
-	first, second := a.Root.natGen, b.Root.natGen
+	first, second := a.Root.layoutGen, b.Root.layoutGen
 
 	a.MeasureReset()
 	require.True(t, a.LayoutDirty)
@@ -313,8 +313,8 @@ func TestContext_MeasureReset(t *testing.T) {
 	a.Layout()
 	Natural(b.Root, b.RD)
 
-	require.NotSame(t, first, a.Root.natGen)
-	require.Same(t, second, b.Root.natGen)
+	require.NotSame(t, first, a.Root.layoutGen)
+	require.Same(t, second, b.Root.layoutGen)
 }
 
 func TestBase_Relayout(t *testing.T) {
@@ -1218,7 +1218,7 @@ func newTestCaption(label string) *captionFixture {
 	return w
 }
 
-func (w *captionFixture) Measure(rd *Renderer) (width, height float32) {
+func (w *captionFixture) Layout(rd *Renderer, _ Constraints) (width, height float32) {
 	return rd.TextWidth(w.Text, false) + 2*rd.LayoutPad(), rd.LayoutUnit()
 }
 

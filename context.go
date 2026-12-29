@@ -4010,7 +4010,7 @@ func (ctx *Context) layoutViewport(w, h int, rd *Renderer) bool {
 	// a measure epoch change arranges everything, rect or no
 	ctx.arrangeAll = ctx.arrangeEpoch != ctx.measureEpoch
 	ctx.arrangeEpoch = ctx.measureEpoch
-	ctx.viewport.arrange(ctx.Root, w, h, rd)
+	ctx.viewport.arrange(ctx.Root, rd)
 
 	if layer := ctx.touchLayer(); layer != nil {
 		Arrange(layer, 0, 0, float32(w), float32(h), rd)

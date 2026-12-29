@@ -262,15 +262,14 @@ func (w *Tooltip) Destroy() {
 	w.source, w.timer = nil, nil
 }
 
-// Measure reserves the child's natural size and the hint padding.
-func (w *Tooltip) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout reserves the child's natural size and the hint padding.
+func (w *Tooltip) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	content := w.ChildBase(0)
 	if content == nil || content.Parent() != &w.Base {
 		return 0, 0
 	}
 
 	h := rd.LineHeight()
-	contentW, contentH := rasm.Natural(content, rd)
 	limit := maxWidth(rd)
 	ctx := w.Ctx()
 
@@ -278,20 +277,22 @@ func (w *Tooltip) Measure(rd *rasm.Renderer) (width, height float32) {
 		limit = min(limit, float32(ctx.WinW))
 	}
 
-	return min(limit, contentW+h*1.95), contentH + h*1.28
-}
-
-// Arrange fits the content inside the padded surface.
-func (w *Tooltip) Arrange(rd *rasm.Renderer) {
-	content := w.ChildBase(0)
-	if content == nil || content.Parent() != &w.Base {
-		return
+	available := limit
+	if limits.MaxWidth > 0 {
+		available, _ = limits.Clamp(limit, 0)
 	}
 
-	h := rd.LineHeight()
-	x, y := h*0.975, h*0.64
-	r := w.LayoutRect
-	rasm.Arrange(content, r.Xmin+x, r.Ymin+y, max(0, r.W()-2*x), max(0, r.H()-2*y), rd)
+	contentW, contentH := rasm.NaturalAtWidth(content, rd, max(0, available-h*1.95))
+
+	width, height = min(limit, contentW+h*1.95), contentH+h*1.28
+
+	if !rd.Probing() {
+		cw, ch := limits.Clamp(width, height)
+		rasm.Layout(content, rd, rasm.Tight(max(0, cw-h*1.95), max(0, ch-h*1.28)))
+		rd.Position(content, h*0.975, h*0.64)
+	}
+
+	return width, height
 }
 
 // DrawTree clips content to the surface without clipping the shadow.
@@ -332,13 +333,13 @@ func (w *Tooltip) PlaceHover(rd *rasm.Renderer) {
 		resetMeasurements(w.borrowed)
 	}
 
-	width, height := w.Measure(rd)
+	width, height := rasm.Natural(w, rd)
 	w.place(rd, width, height)
 
 	if w.borrowed.W > 0 {
 		resetMeasurements(w.borrowed)
 
-		if _, wrapped := w.Measure(rd); int(wrapped+0.5) != w.H {
+		if _, wrapped := rasm.Natural(w, rd); int(wrapped+0.5) != w.H {
 			w.place(rd, width, wrapped)
 		}
 	}

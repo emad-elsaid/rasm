@@ -559,19 +559,13 @@ func (area *Area) Destroy() {
 	area.ClearPendingRegions()
 }
 
-// Measure combines the main view with visible nonoverlapping regions.
-func (area *Area) Measure(rd *rasm.Renderer) (width, height float32) {
-	// the main region's natural size plus the regions around it
+// Layout combines the main view with visible nonoverlapping regions.
+func (area *Area) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	var w, h, sideW, sideH float32
 
 	for _, c := range area.ChildBases() {
 		r := regionProps(c)
-		cw, ch := rasm.Natural(c, rd)
-
 		if r == nil {
-			w = max(w, cw)
-			h = max(h, ch)
-
 			continue
 		}
 
@@ -590,15 +584,26 @@ func (area *Area) Measure(rd *rasm.Renderer) (width, height float32) {
 		case info.FixedHeight:
 			sideH += headerHeight(rd)
 		default:
+			_, ch := rasm.NaturalAtWidth(c, rd, limits.MaxWidth)
+
 			sideH += ch
+		}
+	}
+
+	for _, c := range area.ChildBases() {
+		if regionProps(c) == nil {
+			cw, ch := rasm.NaturalAtWidth(c, rd, max(0, limits.MaxWidth-sideW))
+
+			w = max(w, cw)
+			h = max(h, ch)
 		}
 	}
 
 	return max(w+sideW, 4*rd.LayoutUnit()), max(h+sideH, 2*headerHeight(rd))
 }
 
-// Arrange restores pending regions and updates their rectangles and action zones.
-func (area *Area) Arrange(rd *rasm.Renderer) {
+// Placed restores pending regions and updates their rectangles and action zones.
+func (area *Area) Placed(rd *rasm.Renderer) {
 	if len(area.pendingRegions) > 0 {
 		area.restoreRegions() // the host has had its chance to create them
 	}

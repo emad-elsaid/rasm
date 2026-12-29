@@ -21,7 +21,7 @@ type PathField struct {
 	Directory bool
 	OnBrowse  func() string
 	browse    button.Button
-	layout    flex.Layout
+	layout    flex.Layouter
 	suspended [2]bool
 }
 
@@ -35,7 +35,7 @@ func (w *PathField) Init() {
 	w.browse.Tooltip = tooltip.Text("Open the file browser")
 	w.browse.OnClick = w.Browse
 
-	w.layout = flex.Layout{Align: true, Items: []flex.Item{flex.Portion(1)}}
+	w.layout = flex.Layouter{Align: true, Items: []flex.Item{flex.Portion(1)}}
 	w.layout.Bind(w, nil)
 
 	if w.Disabled {
@@ -72,14 +72,9 @@ func (w *PathField) SetEnabled(on bool) {
 	}
 }
 
-// Measure returns the preferred size of the controls.
-func (w *PathField) Measure(rd *rasm.Renderer) (width, height float32) {
-	return w.layout.Measure(rd)
-}
-
-// Arrange places the controls in the assigned bounds.
-func (w *PathField) Arrange(rd *rasm.Renderer) {
-	w.layout.Arrange(rd)
+// Layout returns the preferred size of the controls.
+func (w *PathField) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	return w.layout.Layout(rd, limits)
 }
 
 // WidgetInfo identifies the pathfield composite.

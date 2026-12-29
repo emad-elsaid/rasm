@@ -85,26 +85,29 @@ func (w *Disclosure) SetCollapsed(on bool) {
 	w.Body.SetVisible(!on)
 }
 
-// Measure reserves one heading row plus the visible body.
-func (w *Disclosure) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout reserves one heading row plus the visible body.
+func (w *Disclosure) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+	w.Title.Fit(rd)
+
 	headerWidth := rd.LayoutUnit() + 2*rd.LayoutPad() + w.Title.Width(rd, w.Title.String)
 	if !w.showsBody() {
 		return headerWidth, rd.LayoutUnit()
 	}
 
-	bw, bh := rasm.Natural(&w.Body, rd)
+	if rd.Probing() {
+		bw, bh := rasm.NaturalAtWidth(&w.Body, rd, c.MaxWidth)
 
-	return max(headerWidth, bw), rd.LayoutUnit() + bh
-}
-
-// Arrange places the body below the heading.
-func (w *Disclosure) Arrange(rd *rasm.Renderer) {
-	w.Title.Fit(rd)
-
-	if w.showsBody() {
-		r, u := w.LayoutRect, rd.LayoutUnit()
-		rasm.Arrange(&w.Body, r.Xmin, r.Ymin+u, r.W(), max(0, r.H()-u), rd)
+		return max(headerWidth, bw), rd.LayoutUnit() + bh
 	}
+
+	c.MinHeight = max(0, c.MinHeight-rd.LayoutUnit())
+	c.MaxHeight = max(0, c.MaxHeight-rd.LayoutUnit())
+	c.MinWidth = max(c.MinWidth, min(c.MaxWidth, headerWidth))
+
+	bw, bh := rasm.Layout(&w.Body, rd, c)
+	rd.Position(&w.Body, 0, rd.LayoutUnit())
+
+	return bw, rd.LayoutUnit() + bh
 }
 
 // Hit routes only heading clicks to the disclosure.

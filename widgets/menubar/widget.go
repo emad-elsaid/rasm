@@ -17,7 +17,7 @@ type Menubar struct {
 
 	Right   []rasm.Widget
 	Content []rasm.Widget
-	layout  flex.Layout
+	layout  flex.Layouter
 }
 
 // Init binds the menubar at its final address.
@@ -26,7 +26,7 @@ func (n *Menubar) Init() {
 		return
 	}
 
-	n.layout = flex.Layout{Spacing: flex.NoGap, Resolve: menuItem}
+	n.layout = flex.Layouter{Spacing: flex.NoGap, Resolve: menuItem}
 	n.layout.Bind(n, n.Content, n.Component())
 
 	n.Content = nil
@@ -72,19 +72,13 @@ func menuItem(rd *rasm.Renderer, _, c, _ *rasm.Base, item flex.Item) flex.Item {
 	return item
 }
 
-// Measure reserves one control band plus the bar's padding.
-func (n *Menubar) Measure(rd *rasm.Renderer) (width, height float32) {
-	width, _ = n.layout.Measure(rd)
+// Layout reserves one control band plus the bar's padding.
+func (n *Menubar) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+	height = rd.LayoutUnit() + 2*n.layout.Inset(rd)
+	c.MinHeight, c.MaxHeight = height, height
+	width, _ = n.layout.Layout(rd, c)
 
-	return width, rd.LayoutUnit() + 2*n.layout.Inset(rd)
-}
-
-// Arrange limits the menu to one control band.
-func (n *Menubar) Arrange(rd *rasm.Renderer) {
-	r := n.LayoutRect
-
-	r.Ymax = r.Ymin + rd.LayoutUnit() + 2*n.layout.Inset(rd)
-	n.layout.ArrangeIn(rd, r)
+	return width, height
 }
 
 // Draw fills the bar with the header background.

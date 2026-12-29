@@ -66,8 +66,8 @@ func (*Scrollbar) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "scrollbar", A11yRole: a11y.RoleScrollBar, Flags: rasm.ClsInteractive | rasm.ClsDrags}
 }
 
-// Measure requests a two-unit track along the scrolling axis.
-func (w *Scrollbar) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout requests a two-unit track along the scrolling axis.
+func (w *Scrollbar) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	thick := max(8, 0.5*rd.LayoutUnit())
 	if !w.Horizontal {
 		return thick, 2 * rd.LayoutUnit()

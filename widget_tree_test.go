@@ -47,6 +47,105 @@ func (w *scaleTree) DrawTree(rd *rasm.Renderer) {
 	w.after = rd.TextScale
 }
 
+func TestNaturalAtWidth(t *testing.T) {
+	t.Run("discarded width cannot move the next row", func(t *testing.T) {
+		for _, name := range []string{"column", "grid"} {
+			t.Run(name, func(t *testing.T) {
+				root := resizeTree(name)
+				ctx := rasm.NewContext(root)
+
+				defer ctx.Free()
+
+				ctx.Configure(480, 240)
+
+				next := ctx.Root.ChildBase(3)
+				top := next.Y
+				_, narrow := rasm.NaturalAtWidth(root, ctx.RD, 120)
+				require.Greater(t, narrow, ctx.Root.LayoutRect.H())
+
+				rasm.Arrange(root, 0, 10, 480, ctx.Root.LayoutRect.H(), ctx.RD)
+				require.Equal(t, top+10, next.Y)
+			})
+		}
+	})
+
+	for _, tc := range []struct {
+		name string
+		item flex.Item
+	}{
+		{"nested portions", flex.Portion(1)},
+		{"nested growth", flex.Item{Grow: 1, Shrink: 1}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			label := &text.Text{String: "Open recent files", Wrap: true}
+
+			label.ParagraphStyle = func(*rasm.Renderer, int) ([4]uint8, float32) {
+				calls++
+
+				return [4]uint8{}, 0
+			}
+
+			var root rasm.Widget = label
+
+			for range 10 {
+				root = &flex.Flex{DefaultItem: tc.item, Content: []rasm.Widget{root}}
+			}
+
+			ctx := rasm.NewContext(rasm.Init(root))
+			defer ctx.Free()
+
+			ctx.Configure(260, 100)
+
+			calls = 0
+
+			ctx.Configure(90, 100)
+			require.Equal(t, 90, label.W)
+			require.LessOrEqual(t, calls, 2)
+		})
+	}
+
+	t.Run("wrapping changes height without moving the widget", func(t *testing.T) {
+		w := rasm.Init(&text.Text{String: "Word wrap", Wrap: true})
+		rd := rasm.NewRenderer()
+		width, line := rasm.Natural(w, rd)
+		rasm.Arrange(w, 10, 20, width, line, rd)
+
+		before := w.LayoutRect
+		preferred, wrapped := rasm.NaturalAtWidth(w, rd, rd.TextWidth("Word ", false))
+		require.InDelta(t, width, preferred, 0)
+		require.InDelta(t, 2*line, wrapped, 0)
+		require.Equal(t, before, w.LayoutRect)
+
+		_, expanded := rasm.Natural(w, rd)
+		require.InDelta(t, line, expanded, 0)
+	})
+
+	for _, name := range []string{"column", "flex", "grid", "scroll", "list"} {
+		t.Run(name, func(t *testing.T) {
+			ctx := rasm.NewContext(resizeTree(name))
+			defer ctx.Free()
+
+			passes := 0
+
+			ctx.Trace = &rasm.Trace{Phase: func(phase rasm.Phase, start bool) {
+				if start && phase == rasm.PhaseMeasure {
+					passes++
+				}
+			}}
+
+			for _, width := range []int{480, 240, 241, 401, 147, 480} {
+				passes = 0
+
+				ctx.Configure(width, 240)
+
+				require.False(t, ctx.LayoutDirty, "width %d", width)
+				require.Equal(t, 1, passes, "width %d", width)
+			}
+		})
+	}
+}
+
 func TestDrawTreeIn(t *testing.T) {
 	parent, child := &scaleTree{}, &scaleTree{}
 	rasm.InitBase(parent, parent.Component())
@@ -547,18 +646,17 @@ func renderRig(t *testing.T) (*rasm.Context, *gpu.Raster, *rasm.Base) {
 	return ctx, r, &root.Base
 }
 
-func (p *redrawProbe) Measure(*rasm.Renderer) (width, height float32) {
+func (p *redrawProbe) Layout(_ *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	p.measures++
 
 	return 40, 20
 }
 
-func (p *redrawProbe) Arrange(*rasm.Renderer) {
+func (p *redrawProbe) Placed(_ *rasm.Renderer) {
 	p.arrangements++
 }
 
-func (c *clippedColumn) Arrange(rd *rasm.Renderer) {
-	c.Column.Arrange(rd)
+func (c *clippedColumn) Placed(_ *rasm.Renderer) {
 	c.SetGeometry(rasm.Geom{HasClip: true, Clip: rasm.NodeRect(c)})
 }
 

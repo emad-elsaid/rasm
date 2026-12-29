@@ -261,15 +261,12 @@ func (w *XYPad) ForgetDrag(subtree *rasm.Base) {
 	}
 }
 
-// Measure reserves a square plot and a readout row.
-func (*XYPad) Measure(rd *rasm.Renderer) (width, height float32) {
-	return 9 * rd.LayoutUnit(), 10 * rd.LayoutUnit()
-}
-
-// Arrange fits the captions to the control.
-func (w *XYPad) Arrange(rd *rasm.Renderer) {
+// Layout reserves a square plot and a readout row.
+func (w *XYPad) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	w.Label.Fit(rd)
 	w.valueCaption.Fit(rd)
+
+	return 9 * rd.LayoutUnit(), 10 * rd.LayoutUnit()
 }
 
 // Draw paints a quarter grid, guides and the current point.

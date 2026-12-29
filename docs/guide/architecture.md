@@ -31,9 +31,10 @@ The deferred call releases the window and context once dispatch has stopped.
    can change state and request layout or damage a rectangle.
 2. **Frame.** `Render` adopts the theme and processes media, transitions, and
    scrolling. A resize can trigger layout immediately, even outside `Render`.
-3. **Layout.** Measure natural sizes, arrange the viewport and popups, then
-   invalidate old and new bounds. View changes and frame callbacks can require
-   another layout before painting.
+3. **Layout.** Parents pass size limits to children and use the returned sizes
+   to set child positions. Rasm converts those offsets to window coordinates
+   and marks old and new bounds for repainting. View changes and frame callbacks
+   can require another layout before painting.
 4. **Paint.** With no damage, return zero. Otherwise clip and paint each region:
    viewport, popups, then tooltip. Keep tree mutations out of drawing code.
 5. **Submit.** The raster ends the full or partial frame. The host owns display
@@ -373,7 +374,7 @@ names a leaf widget type.
   widget has a source, even before the image loads.
   `ctx.RD.Sample(x, y)` reads a packed pixel from the last rendered buffer.
   The channel order is alpha, red, green, and blue.
-- **Behaviors**: the kernel checks optional interfaces such as `rasm.Measurer`,
+- **Behaviors**: the kernel checks optional interfaces such as `rasm.Layouter`,
   `rasm.Drawer` and `rasm.Presser` at the point of use.
 
 Embed `rasm.Base` to implement `rasm.Widget`. It provides `BaseWidget() *rasm.Base`
@@ -497,7 +498,7 @@ to force one renderer. Only `auto` tries multiple [renderers](/guide/renderers):
 ## Adding a widget plugin
 
 1. Create `widgets/<name>` with a type embedding `rasm.Base` and implement
-   the needed methods such as `Measure` and `Draw` on pointer receivers.
+   the needed methods such as `Layout` and `Draw` on pointer receivers.
 2. Return `rasm.Metadata` from `WidgetInfo()` for kernel roles or accessibility.
 3. Define `X` and its `Init()` method in `widget.go`. Call `rasm.InitBase(w, components...)` once.
 4. Declare properties on `X`. Use `ChildCount()` and `Child(i)` to expose fixed children.

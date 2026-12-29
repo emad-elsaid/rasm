@@ -749,10 +749,12 @@ func (w *Field) Measure(rd *rasm.Renderer) (width, height float32) {
 	return max(tw+2*rd.LayoutUnit(), 5*rd.LayoutUnit()), rd.LayoutUnit()
 }
 
-// Arrange fits the captions to the control.
-func (w *Number) Arrange(rd *rasm.Renderer) {
+// Layout fits the captions to the control.
+func (w *Number) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	w.Label.Fit(rd)
 	w.valueCaption.Fit(rd)
+
+	return w.Measure(rd)
 }
 
 // Draw paints the numeric field and its editing or display text.

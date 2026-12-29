@@ -256,12 +256,12 @@ func tabsReveal(rd *rasm.Renderer, n *Tabs, i int) {
 	n.SetStrip(&n.ScrollX, n.StripReveal(g.offset(n), g.total, n.W, tab.x, tab.width, tabChevronW(n)))
 }
 
-// Measure reserves space for the largest page to avoid resizing on selection.
-func (n *Tabs) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout reserves space for the largest page to avoid resizing on selection.
+func (n *Tabs) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	var pw, ph float32
 
 	for _, c := range n.activePages { // the largest page: switching keeps the size
-		w, h := rasm.Natural(c, rd)
+		w, h := rasm.NaturalAtWidth(c, rd, limits.MaxWidth)
 
 		pw = max(pw, w)
 		ph = max(ph, h)
@@ -272,8 +272,8 @@ func (n *Tabs) Measure(rd *rasm.Renderer) (width, height float32) {
 	return max(min(tabsW, 12*rd.LayoutUnit()), pw), 1.25*rd.LayoutUnit() + ph
 }
 
-// Arrange shows only the current page below the strip.
-func (n *Tabs) Arrange(rd *rasm.Renderer) {
+// Placed shows only the current page below the strip.
+func (n *Tabs) Placed(rd *rasm.Renderer) {
 	n.caption.Fit(rd)
 
 	r := n.LayoutRect

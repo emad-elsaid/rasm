@@ -241,9 +241,14 @@ func (w *CodeEditor) Press(e *input.Event) int {
 	return w.Textarea.Press(e)
 }
 
-// Arrange fits the diagnostic to the editor viewport.
-func (w *CodeEditor) Arrange(rd *rasm.Renderer) {
-	w.Textarea.Arrange(rd)
+// Layout fits the diagnostic to the editor viewport.
+func (w *CodeEditor) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	return w.Textarea.Layout(rd, limits)
+}
+
+// Placed fits the hint after updating the text wrap width.
+func (w *CodeEditor) Placed(rd *rasm.Renderer) {
+	w.Textarea.Placed(rd)
 	w.hint.Fit(rd)
 }
 

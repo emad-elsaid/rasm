@@ -19,7 +19,7 @@ type SelectionMenu struct {
 	rasm.Base
 
 	Editor  rasm.Widget
-	layout  flex.Layout
+	layout  flex.Layouter
 	buttons [4]button.Button
 }
 
@@ -52,7 +52,7 @@ func (w *SelectionMenu) Init() {
 		}
 	}
 
-	w.layout = flex.Layout{Spacing: flex.NoGap, Resolve: actionSize}
+	w.layout = flex.Layouter{Spacing: flex.NoGap, Resolve: actionSize}
 	w.layout.Bind(w, nil)
 }
 
@@ -87,16 +87,16 @@ func (w *SelectionMenu) SetSelected(selected bool) {
 	w.Invalidate()
 }
 
-// Measure reserves half a row of horizontal padding per caption.
-func (w *SelectionMenu) Measure(rd *rasm.Renderer) (width, height float32) {
-	width, _ = w.layout.Measure(rd)
+// Layout reserves half a row of horizontal padding per caption.
+func (w *SelectionMenu) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	height = float32(scalar.IRound(40 * rd.Scale()))
 
-	return width, float32(scalar.IRound(40 * rd.Scale()))
-}
+	_, row := limits.Clamp(0, height)
 
-// Arrange fits the visible actions into one row.
-func (w *SelectionMenu) Arrange(rd *rasm.Renderer) {
-	w.layout.Arrange(rd)
+	limits.MinHeight, limits.MaxHeight = row, row
+	width, _ = w.layout.Layout(rd, limits)
+
+	return width, height
 }
 
 // DrawTree paints the common surface and the button captions in menu colors.

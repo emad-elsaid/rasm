@@ -576,9 +576,23 @@ func (n *Canvas) Count() int {
 	return len(n.data.items)
 }
 
-// Measure requests a ten-by-five unit drawing area.
-func (n *Canvas) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout requests a ten-by-five unit drawing area.
+func (n *Canvas) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 10 * rd.LayoutUnit(), 5 * rd.LayoutUnit()
+}
+
+// Placed positions managed children at scrolled canvas coordinates.
+func (n *Canvas) Placed(rd *rasm.Renderer) {
+	r := n.LayoutRect
+	for _, c := range n.ChildBases() {
+		if c == &n.caption.Base {
+			n.caption.Fit(rd)
+
+			continue
+		}
+
+		n.layout.Place(rd, c, r.Xmin-float32(n.ScrollX), r.Ymin-float32(n.Scroll), r.W(), r.H())
+	}
 }
 
 func drawPolyline(r *gpu.Raster, pts []float32, npts int, ox, oy float32, c colors.Color,
@@ -866,20 +880,6 @@ func (n *Canvas) Draw(rd *rasm.Renderer) {
 	}
 
 	rd.ClipPop()
-}
-
-// Arrange places managed children at scrolled canvas coordinates.
-func (n *Canvas) Arrange(rd *rasm.Renderer) {
-	r := n.LayoutRect
-	for _, c := range n.ChildBases() {
-		if c == &n.caption.Base {
-			n.caption.Fit(rd)
-
-			continue
-		}
-
-		n.layout.Place(rd, c, r.Xmin-float32(n.ScrollX), r.Ymin-float32(n.Scroll), r.W(), r.H())
-	}
 }
 
 // Hit checks managed children first and optionally restricts picking to items.

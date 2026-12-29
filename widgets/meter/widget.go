@@ -213,8 +213,8 @@ func fmaxFloat(a, b float64) float64 {
 	return b
 }
 
-// Measure returns a six-unit width and one-unit height.
-func (*Meter) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout returns a six-unit width and one-unit height.
+func (w *Meter) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 6 * rd.LayoutUnit(), rd.LayoutUnit() // the progress bar's natural size
 }
 

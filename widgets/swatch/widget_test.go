@@ -52,7 +52,7 @@ func TestSwatch_SetValueColor(t *testing.T) {
 	require.Equal(t, 1, undo)
 }
 
-func TestSwatch_Measure(t *testing.T) {
+func TestSwatch_Layout(t *testing.T) {
 	rd := rasm.NewRenderer()
 	sw := rasm.Init(&Swatch{Color: colors.Color{1, 1, 1, 1}})
 	require.Equal(t, colors.Color{1, 1, 1, 1}, sw.Color)
@@ -65,7 +65,7 @@ func TestSwatch_Measure(t *testing.T) {
 	sw.Label.SetText("Color")
 	require.Equal(t, "Color", sw.LabelValue())
 
-	w, _ = sw.Measure(rd)
+	w, _ = sw.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	require.InDelta(t, rd.TextWidth("Color", false)+2*rd.LayoutPad()+3*rd.LayoutUnit(), w, 0)
 
 	s, ok := sw.ToText()

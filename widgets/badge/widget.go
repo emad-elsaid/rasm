@@ -51,19 +51,16 @@ func (*Badge) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "badge", A11yRole: a11y.RoleStatus}
 }
 
-// Measure reserves space for the text and both rounded ends.
-func (n *Badge) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout reserves space for the text and both rounded ends.
+func (n *Badge) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	n.Fit(rd)
+	rasm.AllowScrollTranslation(n)
+
 	h := max(rd.LayoutUnit(), rd.LineHeight())
 	pad := rd.LayoutPad()
 	w := n.Width(rd, n.DisplayText()) + 2*pad
 
 	return max(w, h), h
-}
-
-// Arrange fits the caption to the control.
-func (n *Badge) Arrange(rd *rasm.Renderer) {
-	n.Fit(rd)
-	rasm.AllowScrollTranslation(n)
 }
 
 // Draw paints the pill and its centered text, dimming both when disabled.

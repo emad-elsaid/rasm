@@ -10,7 +10,7 @@ Component references and runnable examples:
 For navigation, see [Side tabs](/components/side-tabs) and [Sidebar](/components/sidebar).
 
 Find areas and regions with `screen.Areas`, `AreaByEditor`,
-`AreasByEditor`, or `AreaRegionOf`. Save the layout with `s.Layout()` and
+`AreasByEditor`, or `AreaRegionOf`. Save the layout with `s.SaveLayout()` and
 restore it with `s.SetLayout(saved)` or `screen.Screen.Saved`. `OnChange` reports
 updated layout text. `OnArea` and `OnWindow` report area actions and detached
 areas. Area operations include `SplitArea`, `JoinArea`, `CloseArea`,

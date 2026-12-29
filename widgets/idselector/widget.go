@@ -30,7 +30,7 @@ type IDSelector struct {
 	OnUnlink  func()
 	duplicate button.Button
 	unlink    button.Button
-	layout    flex.Layout
+	layout    flex.Layouter
 	initial   string
 	committed string // Name before either child runs BeforeChange.
 	unlisted  string // Browser value when its index has no matching item.
@@ -76,7 +76,7 @@ func (w *IDSelector) Init() {
 	w.unlink.Tooltip = tooltip.Text("Unlink the data-block")
 	w.unlink.OnClick = w.Unlink
 
-	w.layout = flex.Layout{Align: true, Items: []flex.Item{{}, flex.Portion(1)}}
+	w.layout = flex.Layouter{Align: true, Items: []flex.Item{{}, flex.Portion(1)}}
 	w.layout.Bind(w, nil)
 
 	w.initial = w.Name.Text
@@ -205,14 +205,9 @@ func (w *IDSelector) ChildRedo(child *rasm.Base) func() {
 	}
 }
 
-// Measure returns the preferred size of the controls.
-func (w *IDSelector) Measure(rd *rasm.Renderer) (width, height float32) {
-	return w.layout.Measure(rd)
-}
-
-// Arrange places the controls in the assigned bounds.
-func (w *IDSelector) Arrange(rd *rasm.Renderer) {
-	w.layout.Arrange(rd)
+// Layout returns the preferred size of the controls.
+func (w *IDSelector) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	return w.layout.Layout(rd, limits)
 }
 
 // WidgetInfo identifies the idselector composite.

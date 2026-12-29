@@ -196,11 +196,11 @@ func TestTextField_WidgetInfo(t *testing.T) {
 	}())
 }
 
-func TestTextField_Measure(t *testing.T) {
+func TestTextField_Layout(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	n := rasm.Init(&TextField{})
-	w, h := n.Measure(rd)
+	w, h := n.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	require.InDelta(t, 7*rd.Unit(), w, 0)
 	require.InDelta(t, rd.Unit(), h, 0)
 }

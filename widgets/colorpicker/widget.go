@@ -116,8 +116,8 @@ func pickerAreaH(rd *rasm.Renderer) float32 {
 	return 7.5 * rd.LayoutUnit()
 }
 
-// Measure includes extra height for the optional alpha row and horizontal hue strip.
-func (p *ColorPicker) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout includes extra height for the optional alpha row and horizontal hue strip.
+func (p *ColorPicker) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	uu := rd.LayoutUnit()
 	pad := rd.LayoutPad()
 	rows := float32(5)
@@ -134,8 +134,8 @@ func (p *ColorPicker) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 10*uu + 2*pad, h + 2*pad
 }
 
-// Arrange places the color area and strip above the numeric and hex controls.
-func (p *ColorPicker) Arrange(rd *rasm.Renderer) {
+// Placed positions the color area and strip above the numeric and hex controls.
+func (p *ColorPicker) Placed(rd *rasm.Renderer) {
 	u, pad := rd.LayoutUnit(), rd.LayoutPad()
 	r := p.LayoutRect
 	content := rasm.R(r.Xmin+pad, r.Ymin+pad, r.W()-2*pad, r.H()-2*pad)
@@ -158,14 +158,14 @@ func (p *ColorPicker) Arrange(rd *rasm.Renderer) {
 	bottom = p.arrangeGroup(
 		rd,
 		content,
-		flex.Layout{Direction: flex.Column, Align: true, DefaultItem: flex.Item{Basis: u}},
+		flex.Layouter{Direction: flex.Column, Align: true, DefaultItem: flex.Item{Basis: u}},
 		sliders...)
 
 	footer := rasm.R(content.Xmin, bottom+0.2*u, content.W(), u)
 	p.arrangeGroup(
 		rd,
 		footer,
-		flex.Layout{GapUnits: 0.2, Items: []flex.Item{flex.Portion(1), {Basis: u}}},
+		flex.Layouter{GapUnits: 0.2, Items: []flex.Item{flex.Portion(1), {Basis: u}}},
 		&p.Hex.Base,
 		&p.Dropper.Base,
 	)
@@ -364,7 +364,12 @@ func (p *ColorPicker) selectorModes() {
 	}
 }
 
-func (p *ColorPicker) arrangeGroup(rd *rasm.Renderer, r rasm.Rect, layout flex.Layout, controls ...*rasm.Base) float32 {
+func (p *ColorPicker) arrangeGroup(
+	rd *rasm.Renderer,
+	r rasm.Rect,
+	layout flex.Layouter,
+	controls ...*rasm.Base,
+) float32 {
 	var last *rasm.Base
 
 	for i, child := range controls {
@@ -394,7 +399,7 @@ func (p *ColorPicker) arrangeSelector(rd *rasm.Renderer, r rasm.Rect) float32 {
 		return p.arrangeGroup(
 			rd,
 			r,
-			flex.Layout{Direction: flex.Column, Spacing: flex.NoGap, Items: []flex.Item{{Basis: h}, hue, tabs}},
+			flex.Layouter{Direction: flex.Column, Spacing: flex.NoGap, Items: []flex.Item{{Basis: h}, hue, tabs}},
 			&p.Area.Base,
 			&p.Strip.Base,
 			&p.Tabs.Base,
@@ -412,7 +417,7 @@ func (p *ColorPicker) arrangeSelector(rd *rasm.Renderer, r rasm.Rect) float32 {
 	bottom := p.arrangeGroup(
 		rd,
 		r,
-		flex.Layout{Direction: flex.Column, Spacing: flex.NoGap, Items: []flex.Item{wheel, tabs}},
+		flex.Layouter{Direction: flex.Column, Spacing: flex.NoGap, Items: []flex.Item{wheel, tabs}},
 		&p.Area.Base,
 		&p.Tabs.Base,
 	)

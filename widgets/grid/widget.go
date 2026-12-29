@@ -50,86 +50,64 @@ func gridGaps(rd *rasm.Renderer, s *Grid) (horizontal, vertical float32) {
 	return s.Gap(rd, rd.SpaceX()), s.Gap(rd, rd.SpaceY())
 }
 
-// Measure uses the widest child for each column and the tallest in each row.
-func (n *Grid) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout sizes equal-width cells and advances each row by its tallest child.
+func (n *Grid) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	cols := max(1, n.columns())
 	gap, rowGap := gridGaps(rd, n)
+	p := n.Inset(rd)
+	available := limits.MaxWidth
+
+	if available == rasm.Unbounded {
+		available, _ = rasm.NaturalAtWidth(n, rd, 0)
+		available = max(available, limits.MinWidth)
+	}
+
+	start, end := p, available-p
+
+	step := (end - start + gap) / float32(cols)
+	y := p
 
 	var cw, h, rowh float32
 
-	k, rows := 0, 0
-
-	for _, c := range n.ChildBases() {
-		if !c.Visible() {
-			continue
-		}
-
-		w, hh := rasm.Natural(c, rd)
-
-		cw = max(cw, w)
-		rowh = max(rowh, hh)
-		k++
-
-		if k%cols == 0 {
-			h += rowh
-
-			rowh = 0
-			rows++
-		}
-	}
-
-	if k%cols != 0 {
-		h += rowh
-		rows++
-	}
-
-	padding := 2 * n.Inset(rd)
-
-	return cw*float32(cols) + gap*float32(cols-1) + padding, h + rowGap*float32(max(0, rows-1)) + padding
-}
-
-// Arrange fills equal-width columns in row-major order.
-func (n *Grid) Arrange(rd *rasm.Renderer) {
-	cols := max(1, n.columns())
-	gap, rowGap := gridGaps(rd, n)
-	r := n.LayoutRect
-	p := n.Inset(rd)
-
-	r.Xmin += p
-
-	r.Xmax -= p
-
-	step := (r.W() + gap) / float32(cols)
-	y := r.Ymin + p
 	k := 0
 
-	var rowh float32
-
 	for _, c := range n.ChildBases() {
 		if !c.Visible() {
 			continue
 		}
 
-		_, h := rasm.Natural(c, rd)
 		col := k % cols
-		x := r.Xmin + float32(col)*step
-		right := r.Xmin + float32(col+1)*step - gap
-
-		if col == cols-1 {
-			right = r.Xmax
-		}
-
-		rasm.Arrange(c, x, y, right-x, h, rd)
-
-		rowh = max(rowh, h)
-		if col == cols-1 {
+		if col == 0 && k > 0 {
+			h += rowh + rowGap
 			y += rowh + rowGap
 
 			rowh = 0
 		}
 
+		x := start + float32(col)*step
+		right := start + float32(col+1)*step - gap
+
+		if col == cols-1 {
+			right = end
+		}
+
+		cell := max(0, right-x)
+
+		var w, hh float32
+
+		if rd.Probing() {
+			w, hh = rasm.NaturalAtWidth(c, rd, cell)
+		} else {
+			w, hh = rasm.Layout(c, rd, rasm.Constraints{MinWidth: cell, MaxWidth: cell, MaxHeight: rasm.Unbounded})
+			rd.Position(c, x, y)
+		}
+
+		cw = max(cw, w)
+		rowh = max(rowh, hh)
 		k++
 	}
+
+	return cw*float32(cols) + gap*float32(cols-1) + 2*p, h + rowh + 2*p
 }
 
 func (n *Grid) columns() int {

@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestAreaheader_Measure(t *testing.T) {
+func TestAreaheader_Layout(t *testing.T) {
 	testRD := rasm.NewRenderer()
 	h := rasm.Init(&Areaheader{})
 	b1 := rasm.Init(&button.Button{String: "View"})

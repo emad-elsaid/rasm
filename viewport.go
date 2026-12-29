@@ -28,14 +28,18 @@ func (v *rootViewport) measure(root *Base, h int, rd *Renderer) bool {
 
 	var hh, ch float32
 
+	width := float32(rd.Ctx.WinW)
+	c := Constraints{MinWidth: width, MaxWidth: width, MaxHeight: Unbounded}
+
 	if v.header != nil {
-		_, hh = Natural(v.header, rd)
+		_, hh = Layout(v.header, rd, c)
 	}
 
 	v.headerH = hh
 
 	if root != nil {
-		_, ch = Natural(root, rd)
+		c.MinHeight = max(0, float32(h)-hh)
+		_, ch = Layout(root, rd, c)
 	}
 
 	v.contentH = ch
@@ -44,14 +48,13 @@ func (v *rootViewport) measure(root *Base, h int, rd *Renderer) bool {
 	return oldContent != v.contentH || oldScroll != v.scrollY || oldHeader != v.headerH
 }
 
-func (v *rootViewport) arrange(root *Base, w, h int, rd *Renderer) {
+func (v *rootViewport) arrange(root *Base, rd *Renderer) {
 	if root != nil {
-		height := max(v.contentH, float32(h)-v.headerH)
-		Arrange(root, 0, v.headerH-float32(v.scrollY), float32(w), height, rd)
+		publish(root, 0, v.headerH-float32(v.scrollY), rd)
 	}
 
 	if v.header != nil {
-		Arrange(v.header, 0, 0, float32(w), v.headerH, rd)
+		publish(v.header, 0, 0, rd)
 	}
 }
 
@@ -77,7 +80,7 @@ func (v *rootViewport) translate(ctx *Context, rd *Renderer) bool {
 			return false
 		}
 
-		if n.natGen != ctx.measureEpoch || n.natScale != rd.ViewScale || n.natH != v.headerH {
+		if n.layoutGen != ctx.measureEpoch || n.measurePending || n.localH != v.headerH {
 			return false
 		}
 	} else if v.headerH != 0 {

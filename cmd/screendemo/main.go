@@ -300,7 +300,7 @@ func (s *scene) checkMaximize(win rasm.HostWindow, ctx *rasm.Context, divider in
 
 // shortLayout is the screen's saved layout, trimmed for the log.
 func shortLayout(s *scene) string {
-	l := s.screen.Layout()
+	l := s.screen.SaveLayout()
 	if len(l) > 240 {
 		return l[:240] + "..."
 	}

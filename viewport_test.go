@@ -33,7 +33,7 @@ type viewportLeaf struct {
 	reset    *viewportLeaf
 }
 
-func (w *viewportLeaf) Measure(*rasm.Renderer) (width, height float32) {
+func (w *viewportLeaf) Layout(_ *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	w.measures++
 
 	if w.reset != nil {
@@ -45,6 +45,22 @@ func (w *viewportLeaf) Measure(*rasm.Renderer) (width, height float32) {
 }
 
 func TestContext_ScrollViewport(t *testing.T) {
+	t.Run("a discarded width probe preserves scroll translation", func(t *testing.T) {
+		root, rows := newViewportTable(8)
+		s := coretest.New(root, 320, 180)
+
+		defer s.Close()
+
+		s.Frame()
+
+		before := rows[0].arranges
+		rasm.NaturalAtWidth(rows[0], s.Ctx.RD, 120)
+		require.Equal(t, 1, s.ScrollPx(10, 70, 0, -10, 0))
+		s.Frame()
+		require.Equal(t, -10, rows[0].Y)
+		require.Equal(t, before, rows[0].arranges)
+	})
+
 	t.Run("coalesced pixel and wheel input match a full layout", func(t *testing.T) {
 		root, rows := newViewportTable(24)
 		header := rasm.Init(&text.Text{String: "Fixed"})
@@ -266,13 +282,29 @@ func newViewportTable(count int) (*flex.Flex, []*viewportRow) {
 	return root, rows
 }
 
-func (r *viewportRow) Measure(*rasm.Renderer) (width, height float32) {
+func (r *viewportRow) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	r.measures++
 
 	return 300, 44
 }
 
-func (r *viewportRow) Arrange(rd *rasm.Renderer) {
+func (r *viewportRow) Placed(rd *rasm.Renderer) {
+	r.arrange(rd)
+}
+
+func viewportBounds(n *rasm.Base) []rasm.Rect {
+	out := make([]rasm.Rect, 1, n.ChildCount()+1)
+
+	out[0] = n.LayoutRect
+
+	for _, child := range n.ChildBases() {
+		out = append(out, viewportBounds(child)...)
+	}
+
+	return out
+}
+
+func (r *viewportRow) arrange(rd *rasm.Renderer) {
 	r.arranges++
 
 	y := r.Y
@@ -289,16 +321,4 @@ func (r *viewportRow) Arrange(rd *rasm.Renderer) {
 		r.reflow = false
 		r.Reflow()
 	}
-}
-
-func viewportBounds(n *rasm.Base) []rasm.Rect {
-	out := make([]rasm.Rect, 1, n.ChildCount()+1)
-
-	out[0] = n.LayoutRect
-
-	for _, child := range n.ChildBases() {
-		out = append(out, viewportBounds(child)...)
-	}
-
-	return out
 }

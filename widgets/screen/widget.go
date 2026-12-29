@@ -440,7 +440,7 @@ func (screen *Screen) Init() {
 		},
 		Change: func(rasm.Widget) {
 			if screen.OnChange != nil {
-				screen.OnChange(screen.Layout())
+				screen.OnChange(screen.SaveLayout())
 			}
 		},
 	})
@@ -454,13 +454,13 @@ func (screen *Screen) Destroy() {
 	screen.tiles = nil
 }
 
-// Measure returns the pixel size of a 30 by 20 UI unit screen.
-func (screen *Screen) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout returns the pixel size of a 30 by 20 UI unit screen.
+func (screen *Screen) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 30 * rd.LayoutUnit(), 20 * rd.LayoutUnit()
 }
 
-// Arrange fits the area layout to the current window rectangle.
-func (screen *Screen) Arrange(rd *rasm.Renderer) {
+// Placed fits the area layout to the current window rectangle.
+func (screen *Screen) Placed(rd *rasm.Renderer) {
 	rasm.Arrange(screen.dragTip, float32(screen.X), float32(screen.Y), float32(screen.W), float32(screen.H), rd)
 
 	for _, child := range screen.dragTip.ChildBases() {
@@ -725,8 +725,8 @@ func (screen *Screen) SetLayout(layout string) bool {
 	return screen.restoreLayout(layout)
 }
 
-// Layout serializes the current arrangement of areas and regions.
-func (screen *Screen) Layout() string {
+// SaveLayout serializes the current arrangement of areas and regions.
+func (screen *Screen) SaveLayout() string {
 	if screen == nil {
 		return ""
 	}

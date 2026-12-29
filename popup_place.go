@@ -46,11 +46,20 @@ func PopupPlace(widget Widget, width, height int) {
 		return
 	}
 
-	w, h := Natural(p, rd)
+	w := NaturalW(p, rd)
+	o := p.parent
+
+	if pl.SideX == PlaceNone && pl.AtX == PlaceNone && o != nil {
+		w = max(w, float32(o.W))
+	}
+
+	if pl.FitWindow {
+		w = min(w, max(0, winW))
+	}
+
+	_, h := NaturalAtWidth(p, rd, w)
 
 	var x, y float32
-
-	o := p.parent
 
 	switch {
 	case pl.SideX != PlaceNone: // submenu beside its row
@@ -69,27 +78,17 @@ func PopupPlace(widget Widget, width, height int) {
 			y = max(0, y-h)
 		}
 
-	default: // below the owner; flipped above when there is no room
-		if o != nil {
-			w = max(w, float32(o.W))
+	case o != nil: // below the owner; flipped above when there is no room
+		x = max(0, min(float32(o.X), winW-w))
+		y = float32(o.Y) + float32(o.H)
+
+		if y+h > winH && float32(o.Y) >= h {
+			y = float32(o.Y) - h
 		}
-
-		var ox, oy, oh float32
-
-		if o != nil {
-			ox, oy, oh = float32(o.X), float32(o.Y), float32(o.H)
-		}
-
-		y = oy + oh
-		if y+h > winH && oy-h >= 0 {
-			y = oy - h
-		}
-
-		x = max(0, min(ox, winW-w))
 	}
 
 	if pl.FitWindow {
-		w, h = min(w, max(0, winW)), min(h, max(0, winH))
+		h = min(h, max(0, winH))
 		x, y = max(0, min(x, winW-w)), max(0, min(y, winH-h))
 	}
 

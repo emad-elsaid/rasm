@@ -18,12 +18,12 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestImage_Measure(t *testing.T) {
+func TestImage_Layout(t *testing.T) {
 	rd := rasm.NewRenderer()
 	n := rasm.Init(&Image{})
 	n.SetImBuf(imbuf.FromRGBA(make([]byte, 4*3*4), 4, 3, 0))
 
-	w, h := n.Measure(rd)
+	w, h := n.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	require.InDelta(t, 4, w, 0)
 	require.InDelta(t, 3, h, 0)
 }

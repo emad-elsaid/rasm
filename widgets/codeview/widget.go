@@ -111,8 +111,8 @@ func (w *Codeview) SetSource(source string) {
 	}
 }
 
-// Measure reserves a toolbar and up to MaxLines rows.
-func (w *Codeview) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout reserves a toolbar and up to MaxLines rows.
+func (w *Codeview) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	w.measureLines(rd)
 
 	limit := w.MaxLines
@@ -125,8 +125,8 @@ func (w *Codeview) Measure(rd *rasm.Renderer) (width, height float32) {
 	return max(6*rd.LayoutUnit(), w.width+w.gutter+rd.LayoutPad()), rd.LayoutUnit() + float32(rows)*rd.LineHeight()
 }
 
-// Arrange anchors the copy button and clamps offsets after resizing.
-func (w *Codeview) Arrange(rd *rasm.Renderer) {
+// Placed anchors the copy button and clamps offsets after resizing.
+func (w *Codeview) Placed(rd *rasm.Renderer) {
 	w.caption.Fit(rd)
 	w.measureLines(rd)
 

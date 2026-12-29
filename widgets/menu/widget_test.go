@@ -39,7 +39,7 @@ type pickOwner struct {
 
 type contextProvider struct{ rasm.Base }
 
-func TestMenu_Measure(t *testing.T) {
+func TestMenu_Layout(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	rd.ViewScale = 1.25

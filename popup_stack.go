@@ -45,6 +45,7 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 		// A borrowed slot is read-only and preserves the owner's layout rules.
 		popup.list = &ChildList{nodes: []*Base{body}}
 		body.parent = popup
+		body.placement = absoluteBounds
 
 		owner.Relayout()
 		popup.ResetMeasurement()
@@ -235,6 +236,7 @@ func (s *PopupStack) closeTo(keep int, suppressed *Base) {
 			p.list = nil
 			if body.parent == p {
 				body.parent = owner
+				body.placement = absoluteBounds
 				body.Relayout()
 			}
 

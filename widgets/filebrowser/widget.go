@@ -417,7 +417,7 @@ func fbArrangeHeader(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	flex.Arrange(
 		rd,
 		r,
-		flex.Layout{Align: true, DefaultItem: square},
+		flex.Layouter{Align: true, DefaultItem: square},
 		&f.BPrev.Base,
 		&f.BNext.Base,
 		&f.BParent.Base,
@@ -430,7 +430,7 @@ func fbArrangeHeader(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	flex.Arrange(
 		rd,
 		r,
-		flex.Layout{GapUnits: fbSpace, Justify: flex.End, Items: []flex.Item{{Basis: searchW}, square}},
+		flex.Layouter{GapUnits: fbSpace, Justify: flex.End, Items: []flex.Item{{Basis: searchW}, square}},
 		&f.SearchF.Base,
 		&f.BHidden.Base,
 	)
@@ -440,7 +440,13 @@ func fbArrangeHeader(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	path := flex.Portion(1)
 
 	path.MinWidth = 2 * u
-	flex.Arrange(rd, r, flex.Layout{GapUnits: fbSpace, Items: []flex.Item{square, path}}, &f.BNewDir.Base, &f.Path.Base)
+	flex.Arrange(
+		rd,
+		r,
+		flex.Layouter{GapUnits: fbSpace, Items: []flex.Item{square, path}},
+		&f.BNewDir.Base,
+		&f.Path.Base,
+	)
 }
 
 // fbArrangeExec places Cancel before the execution button.
@@ -454,7 +460,7 @@ func fbArrangeExec(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 
 	var fields []*rasm.Base
 
-	o := flex.Layout{GapUnits: fbSpace, Justify: flex.End}
+	o := flex.Layouter{GapUnits: fbSpace, Justify: flex.End}
 
 	f.Fname.SetLayoutVisible(f.Mode != FBModeDirectory)
 	f.FilterDD.SetLayoutVisible(len(f.FilterDD.Items) > 0)
@@ -480,8 +486,24 @@ func fbArrangeExec(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	flex.Arrange(rd, r, o, fields...)
 }
 
-// Arrange lays out the sidebar, listing and controls to fit the available width.
-func (w *Filebrowser) Arrange(rd *rasm.Renderer) {
+// Draw paints the region backgrounds outside the file list.
+func (w *Filebrowser) Draw(rd *rasm.Renderer) {
+	f := w.state
+	header := colors.Over(rd.Theme.FileHeader, rd.Theme.FileBack)
+	rd.Fill(f.RSide.Xmin, f.RSide.Ymin, f.RSide.W(), f.RSide.H(), rd.Theme.RegionBg)
+	rd.Fill(f.RHeader.Xmin, f.RHeader.Ymin, f.RHeader.W(), f.RHeader.H(), header)
+	rd.Fill(f.RExec.Xmin, f.RExec.Ymin, f.RExec.W(), f.RExec.H(), header)
+}
+
+// Layout returns the pixel size of a 30 by 18 UI unit browser.
+func (w *Filebrowser) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	u := rd.LayoutUnit()
+
+	return fbNaturalW * u, fbNaturalH * u
+}
+
+// Placed lays out the sidebar, listing and controls to fit the available width.
+func (w *Filebrowser) Placed(rd *rasm.Renderer) {
 	f := w.state
 	u := rd.LayoutUnit()
 	r := w.LayoutRect
@@ -508,22 +530,6 @@ func (w *Filebrowser) Arrange(rd *rasm.Renderer) {
 	if f.listing.Parent() == &w.Base {
 		rasm.Arrange(&f.listing, mx, f.RHeader.Ymax, mw, max(0, f.RExec.Ymin-f.RHeader.Ymax), rd)
 	}
-}
-
-// Draw paints the region backgrounds outside the file list.
-func (w *Filebrowser) Draw(rd *rasm.Renderer) {
-	f := w.state
-	header := colors.Over(rd.Theme.FileHeader, rd.Theme.FileBack)
-	rd.Fill(f.RSide.Xmin, f.RSide.Ymin, f.RSide.W(), f.RSide.H(), rd.Theme.RegionBg)
-	rd.Fill(f.RHeader.Xmin, f.RHeader.Ymin, f.RHeader.W(), f.RHeader.H(), header)
-	rd.Fill(f.RExec.Xmin, f.RExec.Ymin, f.RExec.W(), f.RExec.H(), header)
-}
-
-// Measure returns the pixel size of a 30 by 18 UI unit browser.
-func (w *Filebrowser) Measure(rd *rasm.Renderer) (width, height float32) {
-	u := rd.LayoutUnit()
-
-	return fbNaturalW * u, fbNaturalH * u
 }
 
 // -- the node ----------------------------------------------------------

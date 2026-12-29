@@ -54,7 +54,7 @@ type Text struct {
 	Wrap                    bool
 	ParagraphStyle          func(rd *rasm.Renderer, index int) (ink [4]uint8, gap float32)
 
-	wrapWidth, iconAlpha      float32
+	iconAlpha                 float32
 	paint                     *runPaint
 	choiceIcon                *icons.Icon
 	ink                       [4]uint8
@@ -208,15 +208,21 @@ func (*Text) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "text", A11yRole: a11y.RoleLabel}
 }
 
-// Measure returns the unwrapped width and the height at the current wrap width.
-func (w *Text) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout returns the unwrapped width and the height at the supplied wrap width.
+func (w *Text) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	available := limits.MaxWidth
+
+	if limits.MinHeight == limits.MaxHeight && limits.MinWidth == limits.MaxWidth {
+		return limits.MinWidth, limits.MinHeight
+	}
+
 	if iw, ih, ok := w.ImageData.ImageSize(); ok && w.String == "" {
 		return float32(iw), float32(ih)
 	}
 
 	inset := w.inset(rd)
 
-	width, height = w.layout(rd, image.Rectangle{}, 0, w.LayoutRect.W()-inset, [4]uint8{}, false)
+	width, height = w.layoutText(rd, image.Rectangle{}, 0, available-inset, [4]uint8{}, false, available > 0)
 
 	if !w.Icon.IsZero() {
 		height = max(height, 16*rd.Scale())
@@ -224,20 +230,6 @@ func (w *Text) Measure(rd *rasm.Renderer) (width, height float32) {
 
 	// Natural scales the height again for enlarged fonts.
 	return inset + width, height / max(1, w.FontScale)
-}
-
-// Arrange requests a new natural height when the wrap width changes.
-func (w *Text) Arrange(*rasm.Renderer) {
-	width := w.LayoutRect.W()
-	if !w.caption && w.Wrap && w.wrapWidth != width {
-		w.Reflow()
-	}
-
-	w.wrapWidth = width
-
-	if w.ChildCount() == 0 {
-		rasm.AllowScrollTranslation(w)
-	}
 }
 
 // Draw paints the content at reduced opacity when disabled.
@@ -280,7 +272,7 @@ func (w *Text) Draw(rd *rasm.Renderer) {
 	}
 
 	inset := w.inset(rd)
-	w.layout(rd, rect, w.LayoutRect.Xmin+inset, w.LayoutRect.W()-inset, ink, true)
+	w.layoutText(rd, rect, w.LayoutRect.Xmin+inset, w.LayoutRect.W()-inset, ink, true, w.W != 0)
 	rd.ClipPop()
 }
 
@@ -381,9 +373,9 @@ func (c *rotationCache) store(key rotKey, entry *rotEntry) {
 // Fit covers the parent so control-specific insets can vary with the painted state.
 func (w *Text) Fit(rd *rasm.Renderer) {
 	n := &w.Base
-	if p := n.Parent(); p != nil && !n.Borrowed() {
+	if p := n.Parent(); p != nil && !n.Borrowed() && !rd.Probing() {
 		n.FontScale = p.FontScale
-		rasm.Arrange(n, float32(p.X), float32(p.Y), float32(p.W), float32(p.H), rd)
+		rd.FillParent(n)
 	}
 }
 
@@ -493,13 +485,13 @@ func (w *Text) drawPadded(rd *rasm.Renderer, r image.Rectangle, ink [4]uint8, pa
 		defer rd.ClipPop()
 	}
 
-	width, _ := w.layout(rd, r, float32(r.Min.X+pad), float32(r.Dx()-2*pad), ink, true)
+	width, _ := w.layoutText(rd, r, float32(r.Min.X+pad), float32(r.Dx()-2*pad), ink, true, w.W != 0)
 
 	return width
 }
 
-func (w *Text) layout(
-	rd *rasm.Renderer, r image.Rectangle, x, avail float32, ink [4]uint8, paint bool,
+func (w *Text) layoutText(
+	rd *rasm.Renderer, r image.Rectangle, x, avail float32, ink [4]uint8, paint, constrained bool,
 ) (naturalWidth, naturalHeight float32) {
 	original := rd.TextDirection
 	defer func() { rd.TextDirection = original }()
@@ -532,7 +524,7 @@ func (w *Text) layout(
 		height += gap
 		index++
 
-		for start, end := range w.lines(rd, p, paragraph, avail) {
+		for start, end := range w.lines(rd, p, paragraph, avail, constrained) {
 			if paint {
 				row := line
 				row.Translate(0, height)
@@ -594,9 +586,11 @@ func (w *Text) firstLine(rd *rasm.Renderer, r image.Rectangle) rasm.Rect {
 	return rasm.R(float32(r.Min.X), float32(y), float32(r.Dx()), h)
 }
 
-func (w *Text) lines(rd *rasm.Renderer, s string, paragraph *text.Run, avail float32) iter.Seq2[int, int] {
+func (w *Text) lines(
+	rd *rasm.Renderer, s string, paragraph *text.Run, avail float32, constrained bool,
+) iter.Seq2[int, int] {
 	return func(yield func(int, int) bool) {
-		if !w.Wrap || w.W == 0 || s == "" {
+		if !w.Wrap || s == "" || !constrained {
 			yield(0, len(s))
 
 			return

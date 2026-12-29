@@ -67,7 +67,7 @@ func (s *sidebar) Press(*input.Event) int {
 func (a *sidebarAction) AttachTo(owner *rasm.Base) {
 	a.attachments++
 
-	a.width, _ = rasm.As[*sidebar](owner).Measure(rasm.NewRenderer())
+	a.width, _ = rasm.Natural(owner, rasm.NewRenderer())
 	rasm.On(owner, rasm.Handlers{Click: a.click})
 }
 

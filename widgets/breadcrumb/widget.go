@@ -17,7 +17,7 @@ type Breadcrumb struct {
 	rasm.Base
 
 	Path       []string
-	layout     flex.Layout
+	layout     flex.Layouter
 	trail      rasm.ChildList
 	OnNavigate func(int)
 }
@@ -28,7 +28,7 @@ func (w *Breadcrumb) Init() {
 		return
 	}
 
-	w.layout = flex.Layout{Spacing: flex.NoGap, DefaultItem: flex.Item{Shrink: 1}}
+	w.layout = flex.Layouter{Spacing: flex.NoGap, DefaultItem: flex.Item{Shrink: 1}}
 	w.layout.Bind(w, nil, &w.trail)
 	w.InvalidateContent()
 }
@@ -97,8 +97,8 @@ func (w *Breadcrumb) SetEnabled(on bool) {
 	w.syncButtons()
 }
 
-// Measure includes ancestors temporarily hidden by a narrow layout.
-func (w *Breadcrumb) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout includes ancestors temporarily hidden by a narrow layout.
+func (w *Breadcrumb) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	for child := range w.Children() {
 		cw, ch := rasm.Natural(child, rd)
 
@@ -110,8 +110,8 @@ func (w *Breadcrumb) Measure(rd *rasm.Renderer) (width, height float32) {
 	return width, height
 }
 
-// Arrange keeps the deepest complete trail that fits, always showing the current location.
-func (w *Breadcrumb) Arrange(rd *rasm.Renderer) {
+// Placed keeps the deepest complete trail that fits, always showing the current location.
+func (w *Breadcrumb) Placed(rd *rasm.Renderer) {
 	r := w.LayoutRect
 	start := w.ChildCount() - 1
 

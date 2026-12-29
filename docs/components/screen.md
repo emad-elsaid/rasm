@@ -2,7 +2,7 @@
 
 A screen arranges editor areas in visual order. `AxisV` places areas
 side by side. `AxisH` stacks them vertically. `Factor` is the first area's
-share. `s.Layout()` serializes the arrangement for restoration.
+share. `s.SaveLayout()` serializes the arrangement for restoration.
 
 ## Attributes
 

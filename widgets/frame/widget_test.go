@@ -10,6 +10,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
@@ -70,7 +71,62 @@ func TestFrame_DrawTree(t *testing.T) {
 	}
 }
 
-func TestFrame_Arrange(t *testing.T) {
+func TestFrame_Layout(t *testing.T) {
+	t.Run("loose grid uses its chosen width for wrapping", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		label := &text.Text{String: "one two three four five six", Wrap: true}
+		f := rasm.Init(&Frame{Content: []rasm.Widget{label}})
+		label.SetGeometry(rasm.Geom{Reqw: 40})
+		f.SetChildLayout(label, Item{Manager: GeomGrid, Sticky: rasm.AnchorW | rasm.AnchorE})
+		f.SetGridWeight(1, 0, 1, 0)
+
+		width, height := rasm.Layout(f, rd, rasm.Constraints{MaxWidth: 480, MaxHeight: rasm.Unbounded})
+		_, want := rasm.NaturalAtWidth(label, rd, 40)
+
+		require.InDelta(t, 40, width, 0.001)
+		require.InDelta(t, want, height, 0.001)
+	})
+
+	for name, item := range map[string]Item{
+		"pack": {Manager: GeomPack, Fill: 1},
+		"grid": {Manager: GeomGrid, Sticky: rasm.AnchorW | rasm.AnchorE},
+	} {
+		t.Run("wrap at allocated width "+name, func(t *testing.T) {
+			rd := rasm.NewRenderer()
+			label := &text.Text{String: "one two three four five six seven eight", Wrap: true}
+			f := rasm.Init(&Frame{Content: []rasm.Widget{label}})
+
+			item.Padx = [2]int{3, 5}
+			f.SetChildLayout(label, item)
+
+			if item.Manager == GeomGrid {
+				label.SetGeometry(rasm.Geom{Reqw: 40})
+				f.SetGridWeight(1, 0, 1, 0)
+			}
+
+			rasm.Arrange(f, 0, 0, 480, 200, rd)
+
+			_, height := rasm.NaturalAtWidth(f, rd, 68)
+			_, want := rasm.NaturalAtWidth(label, rd, 60)
+			rasm.Arrange(f, 0, 0, 68, 200, rd)
+			require.Equal(t, rasm.R(3, 0, 60, want), label.LayoutRect)
+			require.InDelta(t, want, height, 0.001)
+		})
+	}
+
+	t.Run("an unmanaged child loses its former parent's offset", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		child := geomNode(t, 12, 14)
+		list := rasm.Init(&column.Column{Padding: 4, Content: []rasm.Widget{child}})
+		rasm.Arrange(list, 0, 0, 50, 50, rd)
+		require.Equal(t, 4, child.X)
+
+		f := rasm.Init(&Frame{Content: []rasm.Widget{child}})
+		rasm.Arrange(f, 10, 10, 50, 50, rd)
+		require.Same(t, f, child.ParentWidget())
+		require.Empty(t, child.LayoutRect)
+	})
+
 	t.Run("switch geometry managers", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		c := geomNode(t, 12, 14)
@@ -116,7 +172,7 @@ func TestFrame_Arrange(t *testing.T) {
 		f.SetGridWeight(1, math.MaxInt, 1, 20)
 		f.SetGridWeight(0, 64, 1, 15)
 
-		w, h := f.Measure(rd)
+		w, h := f.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 		require.InDelta(t, 35, w, 0)
 		require.InDelta(t, 25, h, 0)
 
@@ -130,7 +186,7 @@ func TestFrame_Arrange(t *testing.T) {
 		item.Sticky = rasm.AnchorW | rasm.AnchorE
 		f.SetChildLayout(a, item)
 
-		f.Arrange(rd)
+		f.Placed(rd)
 		require.Equal(t, 100, a.W)
 	})
 

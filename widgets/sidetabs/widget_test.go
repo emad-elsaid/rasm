@@ -474,7 +474,17 @@ func TestSidetabs_SetGroups(t *testing.T) {
 	require.True(t, sideGroupStart(n, 1))
 }
 
-func TestSidetabs_Measure(t *testing.T) {
+func TestSidetabs_Layout(t *testing.T) {
+	t.Run("page wraps beside the strip", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		page := &text.Text{String: "one two three four five six seven eight", Wrap: true}
+		n := rasm.Init(&Sidetabs{Tabs: []SideTab{{Page: page}}})
+		strip, _ := sideMetrics(rd)
+		_, want := rasm.NaturalAtWidth(page, rd, 60)
+		_, height := rasm.NaturalAtWidth(n, rd, 60+strip)
+		require.InDelta(t, want, height, 0.001)
+	})
+
 	n := rasm.Init(&Sidetabs{})
 	s := coretest.New(n, 320, 240)
 
@@ -521,7 +531,7 @@ func TestSidetabs_SetScroll(t *testing.T) {
 	require.Equal(t, -1, n.HoveredIndex())
 
 	n.SetScroll(8)
-	n.Arrange(rasm.RendererOf(n))
+	n.Placed(rasm.RendererOf(n))
 	require.Equal(t, 8, n.Scroll)
 	require.Zero(t, n.Current)
 }
@@ -668,7 +678,7 @@ func TestSidetabs_Init(t *testing.T) {
 	require.Equal(t, icons.ObjectData(), n.ItemIcon(0))
 }
 
-func TestSidetabs_Arrange(t *testing.T) {
+func TestSidetabs_Placed(t *testing.T) {
 	t.Run("nested dismissal shifts a hidden page popup below the original boundary", func(t *testing.T) {
 		strip, owner := grabStrip(true, nil, nil)
 		sibling := rasm.Init(&text.Text{String: "sibling"})
@@ -1379,7 +1389,7 @@ func TestSidetabs_Press(t *testing.T) {
 		s.Press(n.X+8, y-1, 0)
 		require.IsType(t, &button.Button{}, s.Ctx.Grab.Widget())
 		s.Motion(n.X+8, y+1, 0)
-		n.Arrange(s.Ctx.RD)
+		n.Placed(s.Ctx.RD)
 		s.Release(n.X+8, y+1, 0)
 		require.Zero(t, n.Current)
 	})
@@ -1459,11 +1469,11 @@ func TestSideBarW(t *testing.T) {
 	require.Less(t, n.Scroll, mid)
 
 	n.Scroll = 100000
-	n.Arrange(rd)
+	n.Placed(rd)
 	require.Equal(t, total-n.H, n.Scroll)
 
 	n.H = 2000
-	n.Arrange(rd)
+	n.Placed(rd)
 	require.Zero(t, n.Scroll)
 }
 

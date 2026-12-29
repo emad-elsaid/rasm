@@ -43,8 +43,8 @@ Update the model first, then notify the list on the UI goroutine:
 | Jump to a message | `list.ScrollToItem(index)` |
 | Jump to the last message | `list.ScrollToEnd()` |
 
-`Measure` sizes the viewport without building rows. `Arrange` mounts only
-visible rows. Use `ChildCount()` and `Child(i)` to inspect them. Only the
+The list measures the viewport without building rows. During placement, it mounts
+only visible rows. Use `ChildCount()` and `Child(i)` to inspect them. Only the
 list can add, remove, or reorder rows. `Count` gives the model length.
 `Child(0)` returns the first mounted row or `nil` for an empty viewport.
 

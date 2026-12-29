@@ -260,12 +260,12 @@ func panelGripW(n *Panel) int {
 	return scalar.IRound(1.15 * float32(rasm.RendererOf(n).Unit())) // from xmax - 1.15 units
 }
 
-// Measure combines the header with the visible body height.
-func (n *Panel) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout combines the header with the visible body height.
+func (n *Panel) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	var bw, bh float32
 
 	if n.Body.Parent() == &n.Base {
-		bw, bh = rasm.Natural(&n.Body, rd)
+		bw, bh = rasm.NaturalAtWidth(&n.Body, rd, limits.MaxWidth)
 	}
 
 	controls := panelHeaderWidgetsW(rd, n)
@@ -283,24 +283,8 @@ func (n *Panel) Measure(rd *rasm.Renderer) (width, height float32) {
 	return max(bw, hw), 1.25*rd.LayoutUnit() + bh*open
 }
 
-func panelHeaderWidgetsW(rd *rasm.Renderer, n *Panel) float32 {
-	width, _ := flex.Measure(rd, flex.Layout{GapUnits: 0.4}, n.headerChildren()...)
-
-	return width
-}
-
-func panelTitleX(rd *rasm.Renderer, n *Panel) float32 {
-	// Subpanels add 0.7 units to the label inset.
-	sub := float32(0)
-	if panelIsSub(n) {
-		sub = 0.7
-	}
-
-	return float32(n.X) + (sub+1.1)*rd.LayoutUnit() + panelHeaderWidgetsW(rd, n)
-}
-
-// Arrange positions the header controls and body within the panel.
-func (n *Panel) Arrange(rd *rasm.Renderer) {
+// Placed positions the header controls and body within the panel.
+func (n *Panel) Placed(rd *rasm.Renderer) {
 	n.Title.Fit(rd)
 
 	r := n.LayoutRect
@@ -313,7 +297,7 @@ func (n *Panel) Arrange(rd *rasm.Renderer) {
 	}
 
 	header := rasm.R(hx, r.Ymin+(hh-u)/2, max(0, r.Xmax-hx), u)
-	flex.Arrange(rd, header, flex.Layout{GapUnits: 0.4}, n.headerChildren()...)
+	flex.Arrange(rd, header, flex.Layouter{GapUnits: 0.4}, n.headerChildren()...)
 
 	body := &n.Body.Base
 	if body.Parent() != &n.Base {
@@ -335,8 +319,24 @@ func (n *Panel) Arrange(rd *rasm.Renderer) {
 		body.SetLayoutVisible(true)
 	}
 
-	_, bh := rasm.Natural(body, rd)
+	_, bh := rasm.NaturalAtWidth(body, rd, r.W())
 	rasm.Arrange(body, r.Xmin, r.Ymin+hh, r.W(), bh, rd) // clipped while animating
+}
+
+func panelHeaderWidgetsW(rd *rasm.Renderer, n *Panel) float32 {
+	width, _ := flex.Measure(rd, 0, flex.Layouter{GapUnits: 0.4}, n.headerChildren()...)
+
+	return width
+}
+
+func panelTitleX(rd *rasm.Renderer, n *Panel) float32 {
+	// Subpanels add 0.7 units to the label inset.
+	sub := float32(0)
+	if panelIsSub(n) {
+		sub = 0.7
+	}
+
+	return float32(n.X) + (sub+1.1)*rd.LayoutUnit() + panelHeaderWidgetsW(rd, n)
 }
 
 // Hit routes pointer hits between header controls and visible content.

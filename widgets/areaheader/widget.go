@@ -16,7 +16,7 @@ type Areaheader struct {
 	rasm.Container
 
 	Content []rasm.Widget
-	layout  flex.Layout
+	layout  flex.Layouter
 }
 
 // Init binds the areaheader at its final address.
@@ -25,7 +25,7 @@ func (n *Areaheader) Init() {
 		return
 	}
 
-	n.layout = flex.Layout{Spacing: flex.NoGap, Resolve: headerItem}
+	n.layout = flex.Layouter{Spacing: flex.NoGap, Resolve: headerItem}
 	n.layout.Bind(n, n.Content, n.Component())
 
 	n.Content = nil
@@ -55,15 +55,15 @@ func headerItem(rd *rasm.Renderer, _, c, _ *rasm.Base, item flex.Item) flex.Item
 	return item
 }
 
-// Measure adds the scaled toolbar border.
-func (n *Areaheader) Measure(rd *rasm.Renderer) (width, height float32) {
-	width, _ = n.layout.Measure(rd)
+// Layout adds the scaled toolbar border.
+func (n *Areaheader) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	width, _ = n.layout.Measure(rd, 0)
 
 	return width + 16*rd.Scale(), 26 * rd.Scale()
 }
 
-// Arrange centers a single control band inside the header.
-func (n *Areaheader) Arrange(rd *rasm.Renderer) {
+// Placed centers the toolbar between the header insets.
+func (n *Areaheader) Placed(rd *rasm.Renderer) {
 	r, u, p := n.LayoutRect, rd.LayoutUnit(), 8*rd.Scale()
 	n.layout.ArrangeIn(rd, rasm.R(r.Xmin+p, r.Ymin+(r.H()-u)/2, max(0, r.W()-2*p), u))
 }

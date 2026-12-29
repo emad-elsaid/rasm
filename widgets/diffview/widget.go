@@ -143,8 +143,10 @@ func (w *DiffView) SetMode(mode Mode) {
 	}
 }
 
-// Measure requests the preferred row count and room for two columns.
-func (w *DiffView) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout requests the preferred row count and room for two columns.
+func (w *DiffView) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	w.caption.Fit(rd)
+
 	return 24 * rd.LayoutUnit(), float32(w.Rows) * rd.LayoutUnit()
 }
 
@@ -176,11 +178,6 @@ func (w *DiffView) Press(e *input.Event) int {
 	w.SetCollapsed(index, !w.hunks[index].Collapsed)
 
 	return 1
-}
-
-// Arrange fits the caption to the viewport.
-func (w *DiffView) Arrange(rd *rasm.Renderer) {
-	w.caption.Fit(rd)
 }
 
 // DrawTree clips each side independently and paints only visible rows.

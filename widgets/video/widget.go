@@ -201,8 +201,8 @@ func (v *Video) Autoplay() bool {
 	return v != nil && !v.Paused
 }
 
-// Measure uses the source size or 300 by 150 pixels if unavailable.
-func (v *Video) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout uses the source size or 300 by 150 pixels if unavailable.
+func (v *Video) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	if w, h, ok := v.ImageSize(); ok {
 		return float32(w), float32(h)
 	}

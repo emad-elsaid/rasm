@@ -70,16 +70,13 @@ func (*Popover) WidgetInfo() rasm.Metadata {
 	}
 }
 
-// Measure reserves at least two units of width for the button.
-func (n *Popover) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout reserves at least two units of width for the button.
+func (n *Popover) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	n.Fit(rd)
+
 	unit := rd.LayoutUnit()
 
 	return max(n.CaptionWidth(rd)+2*unit, 2*unit), unit
-}
-
-// Arrange fits the caption to the trigger.
-func (n *Popover) Arrange(rd *rasm.Renderer) {
-	n.Fit(rd)
 }
 
 // Press toggles the popup containing the first child.

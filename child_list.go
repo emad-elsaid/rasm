@@ -312,6 +312,8 @@ func (l *ChildList) vacate(child, replacement *Base) bool {
 	}
 
 	child.parent = nil
+	child.placement = absoluteBounds
+	child.layoutGen = nil
 	child.layoutHidden = false
 	l.revision++
 

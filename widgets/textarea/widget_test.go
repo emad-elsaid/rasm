@@ -308,6 +308,21 @@ func TestTextarea_SetGrow(t *testing.T) {
 	require.Equal(t, 1, unwrapped)
 }
 
+func TestTextarea_Layout(t *testing.T) {
+	ta := textareaRig(t, 200, 100)
+	ta.SetGrow(true)
+	SetText(ta, strings.Repeat("word ", 12))
+
+	rd := rasm.RendererOf(ta)
+	for px := 45; px < 120; px++ {
+		rasm.Arrange(ta, 0.375, 0, float32(px)+0.25, 500, rd)
+		require.Equal(t, px+1, ta.W)
+
+		_, h := rasm.Natural(ta, rd)
+		require.InDelta(t, ta.nlines*taLineH(ta)+taIns(ta, 0)+taIns(ta, 2), h, 0, "width %d", px)
+	}
+}
+
 func TestTextarea_SetMaxHeight(t *testing.T) {
 	ta := textareaRig(t, 200, 100)
 	ta.SetGrow(true)

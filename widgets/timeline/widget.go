@@ -188,8 +188,8 @@ func (w *Timeline) Select(index int) {
 	w.refresh()
 }
 
-// Measure reserves space for the ruler and the tallest visible set of tracks.
-func (w *Timeline) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout reserves space for the ruler and the tallest visible set of tracks.
+func (w *Timeline) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	units, peak := w.Rows, w.Rows
 	for i := range w.Tracks {
 		units += w.weight(i) - w.weight(i-w.Rows)
@@ -200,8 +200,8 @@ func (w *Timeline) Measure(rd *rasm.Renderer) (width, height float32) {
 	return 20 * rd.LayoutUnit(), float32(1+peak) * rd.LayoutUnit()
 }
 
-// Arrange positions child widgets within the visible portion of their events.
-func (w *Timeline) Arrange(rd *rasm.Renderer) {
+// Placed positions child widgets within the visible portion of their events.
+func (w *Timeline) Placed(rd *rasm.Renderer) {
 	w.caption.Fit(rd)
 
 	w.header = 0

@@ -65,19 +65,16 @@ func (*Fireball) WidgetInfo() rasm.Metadata {
 	return rasm.Metadata{Name: "fireball"}
 }
 
-// Measure reserves a 320 by 240 pixel preview.
-func (*Fireball) Measure(*rasm.Renderer) (width, height float32) {
+// Layout reserves a 320 by 240 pixel preview.
+func (f *Fireball) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	f.message.Fit(rd)
+
 	return 320, 240
 }
 
 // #endregion fireball-state
 
 // #region fireball-draw
-
-// Arrange fits the error message to the preview.
-func (f *Fireball) Arrange(rd *rasm.Renderer) {
-	f.message.Fit(rd)
-}
 
 // Draw renders the flame and schedules the next frame when running.
 func (f *Fireball) Draw(rd *rasm.Renderer) {

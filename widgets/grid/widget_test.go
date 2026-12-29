@@ -11,7 +11,17 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestGrid_Arrange(t *testing.T) {
+func TestGrid_Layout(t *testing.T) {
+	t.Run("unbounded width uses the widest cell", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		g := rasm.Init(&Grid{Content: []rasm.Widget{&text.Text{String: "a"}, &text.Text{String: "long"}}})
+		g.SetSpacing(flex.NoGap)
+
+		w, h := rasm.Layout(g, rd, rasm.Constraints{MaxWidth: rasm.Unbounded, MaxHeight: rasm.Unbounded})
+		require.InDelta(t, 2*rd.TextWidth("long", false), w, 0.001)
+		require.InDelta(t, rd.LineHeight(), h, 0.001)
+	})
+
 	t.Run("reset columns on redraw", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		g := rasm.Init(&Grid{Columns: 1, Content: []rasm.Widget{&text.Text{String: "a"}, &text.Text{String: "b"}}})

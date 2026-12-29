@@ -23,7 +23,7 @@ type TagInput struct {
 	Initial     []string
 	Placeholder string
 	OnChange    func([]string)
-	layout      flex.Layout
+	layout      flex.Layouter
 	chips       rasm.ChildList
 	tags        map[*rasm.Base]string
 	editor      row.Row
@@ -53,7 +53,7 @@ func (w *TagInput) Init() {
 		return [...]rasm.Widget{&w.field, &w.add}[i]
 	})
 
-	w.layout = flex.Layout{Wrap: flex.Wrap, AlignContent: flex.Start, DefaultItem: flex.Item{Shrink: 1}}
+	w.layout = flex.Layouter{Wrap: flex.Wrap, AlignContent: flex.Start, DefaultItem: flex.Item{Shrink: 1}}
 	w.layout.Bind(w, nil, &w.chips)
 
 	w.editor.Align = true
@@ -83,15 +83,11 @@ func (w *TagInput) Child(i int) rasm.Widget {
 	return w.chips.Child(i)
 }
 
-// Measure returns the preferred size of the controls.
-func (w *TagInput) Measure(rd *rasm.Renderer) (width, height float32) {
-	return w.layout.Measure(rd)
-}
-
-// Arrange places the controls in the assigned bounds.
-func (w *TagInput) Arrange(rd *rasm.Renderer) {
+// Layout returns the preferred size of the controls.
+func (w *TagInput) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	w.field.Placeholder = w.Placeholder
-	w.layout.Arrange(rd)
+
+	return w.layout.Layout(rd, limits)
 }
 
 // Detached drops a removed chip's value and layout rules.

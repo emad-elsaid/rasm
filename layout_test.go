@@ -39,6 +39,32 @@ func TestContext_DamageMoved(t *testing.T) {
 }
 
 func TestArrange(t *testing.T) {
+	t.Run("moving a subtree only publishes its relative positions", func(t *testing.T) {
+		root, child := newLayoutRendererProbe(), newLayoutRendererProbe()
+		root.Add(child)
+
+		rd := NewRenderer()
+		visits := 0
+
+		root.onMeasure = func(rd *Renderer) {
+			visits++
+
+			Layout(child, rd, Constraints{MinWidth: 30, MaxWidth: 40, MaxHeight: 8})
+			rd.Position(child, 2.25, 4)
+		}
+
+		Arrange(root, 10, 20, 50, 25, rd)
+		require.Equal(t, R(12.25, 24, 30, 8), child.LayoutRect)
+		Arrange(root, 50, 80, 50, 25, rd)
+		require.Equal(t, 1, visits)
+		require.Equal(t, R(52.25, 84, 30, 8), child.LayoutRect)
+		require.Equal(t, Pixels(52, 84, 30, 8), NodeRect(child))
+
+		child.Relayout()
+		Arrange(root, 50, 80, 50, 25, rd)
+		require.Equal(t, 2, visits)
+	})
+
 	probe := newLayoutRendererProbe()
 	rd := NewRenderer()
 
@@ -68,29 +94,33 @@ func TestArrange(t *testing.T) {
 }
 
 func TestContext_Layout(t *testing.T) {
-	t.Run("header measurement remounts both trees", func(t *testing.T) {
-		root, header := newLayoutRendererProbe(), newLayoutRendererProbe()
-		ctx := NewContext(root)
-		ctx.SetHeader(header)
+	for name, scale := range map[string]float32{"layout": 1, "scaled probe": 2} {
+		t.Run("header measurement remounts both trees during "+name, func(t *testing.T) {
+			root, header := newLayoutRendererProbe(), newLayoutRendererProbe()
+			header.SetFontScale(scale)
 
-		header.onMeasure = func(*Renderer) {
-			header.onMeasure = nil
+			ctx := NewContext(root)
+			ctx.SetHeader(header)
 
-			ctx.Free()
+			header.onMeasure = func(*Renderer) {
+				header.onMeasure = nil
 
-			next := NewContext(root)
-			t.Cleanup(next.Free)
-			next.SetHeader(header)
-			next.Configure(200, 80)
-		}
+				ctx.Free()
 
-		_, err := ctx.Render(gpu.NewRaster(100, 50), 100, 50, true)
-		require.NoError(t, err)
-		require.True(t, ctx.closed)
-		require.Same(t, root.Ctx().RD, root.measured)
-		require.Same(t, header.Ctx().measureEpoch, header.natGen)
-		require.Zero(t, ctx.HeaderHeight())
-	})
+				next := NewContext(root)
+				t.Cleanup(next.Free)
+				next.SetHeader(header)
+				next.Configure(200, 80)
+			}
+
+			_, err := ctx.Render(gpu.NewRaster(100, 50), 100, 50, true)
+			require.NoError(t, err)
+			require.True(t, ctx.closed)
+			require.Same(t, root.Ctx().RD, root.measured)
+			require.Same(t, header.Ctx().measureEpoch, header.layoutGen)
+			require.Zero(t, ctx.HeaderHeight())
+		})
+	}
 
 	t.Run("arrangement remounts before next child", func(t *testing.T) {
 		root, child := newLayoutRendererProbe(), newLayoutRendererProbe()
@@ -169,7 +199,7 @@ func (*layoutRendererProbe) WidgetInfo() Metadata {
 	return Metadata{Name: "layout renderer probe"}
 }
 
-func (w *layoutRendererProbe) Measure(rd *Renderer) (width, height float32) {
+func (w *layoutRendererProbe) Layout(rd *Renderer, _ Constraints) (width, height float32) {
 	w.measured = rd
 	if w.onMeasure != nil {
 		w.onMeasure(rd)
@@ -178,7 +208,11 @@ func (w *layoutRendererProbe) Measure(rd *Renderer) (width, height float32) {
 	return 20, 10
 }
 
-func (w *layoutRendererProbe) Arrange(rd *Renderer) {
+func pxAt(r *gpu.Raster, x, y int) uint32 {
+	return r.Pixels()[y*r.Width()+x]
+}
+
+func (w *layoutRendererProbe) Placed(rd *Renderer) {
 	w.arranged = rd
 	if w.onArrange != nil {
 		w.onArrange(rd)
@@ -188,8 +222,4 @@ func (w *layoutRendererProbe) Arrange(rd *Renderer) {
 		w.reflows--
 		w.Reflow()
 	}
-}
-
-func pxAt(r *gpu.Raster, x, y int) uint32 {
-	return r.Pixels()[y*r.Width()+x]
 }

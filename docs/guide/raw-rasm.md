@@ -147,7 +147,7 @@ implements `rasm.Surface` when you need presentation without a window. See
 
 ## Custom drawing
 
-Embed `rasm.Base` and implement `Measure` and `Draw` on the widget itself:
+Embed `rasm.Base` and implement `Layout` and `Draw` on the widget itself:
 
 ```go
 type tile struct{ rasm.Base }
@@ -159,7 +159,9 @@ func newTile() *tile {
 	return w
 }
 
-func (*tile) Measure(rd *rasm.Renderer) (float32, float32) {
+func (*tile) Layout(
+	rd *rasm.Renderer, _ rasm.Constraints,
+) (float32, float32) {
 	return 4 * rd.LayoutUnit(), 2 * rd.LayoutUnit()
 }
 
@@ -172,8 +174,42 @@ func (w *tile) Draw(rd *rasm.Renderer) {
 }
 ```
 
-For child placement, use `w.LayoutRect` and pass fractional coordinates to
-`rasm.Arrange`. Use `rd.LayoutUnit()` and `rd.LayoutPad()` for scaled sizes.
+The tile returns its preferred size. `rasm.Layout` keeps the result within
+the parent's minimum and maximum width and height in pixels. Use
+`rasm.Tight(width, height)` to fix both dimensions. Set a maximum to
+`rasm.Unbounded` to let the child choose that dimension.
+
+For example, a vertical stack with a fixed width can give each child as
+much height as it needs:
+
+```go
+func (s *stack) Layout(
+	rd *rasm.Renderer, c rasm.Constraints,
+) (float32, float32) {
+	childSize := rasm.Constraints{
+		MinWidth: c.MaxWidth, MaxWidth: c.MaxWidth, MaxHeight: rasm.Unbounded,
+	}
+	var y float32
+	for _, child := range s.ChildBases() {
+		if child.Visible() {
+			_, h := rasm.Layout(child, rd, childSize)
+			rd.Position(child, 0, y)
+			y += h
+		}
+	}
+	return c.MaxWidth, y
+}
+```
+
+`rd.Position` takes offsets from the parent's top left. Rasm adds the
+parent's window coordinates after layout. Use `Placed(rd *rasm.Renderer)`
+for work that needs the final pixel bounds.
+
+Use `rasm.NaturalAtWidth(child, rd, width)` to check a preferred size
+without moving the child. During this query, `rd.Probing()` returns true.
+Skip changes to the child list, such as adding rows to a virtual list.
+
+Use `rd.LayoutUnit()` and `rd.LayoutPad()` for scaled sizes.
 Rasm rounds the edges of each `rasm.Rect` to get `X`, `Y`, `W`, and `H`
 for drawing and input. Adjacent children share the same rounded edge.
 Call `rect.Snap()` when you need an `image.Rectangle` for custom drawing.

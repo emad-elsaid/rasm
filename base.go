@@ -29,11 +29,16 @@ type Base struct {
 	detaching *Base
 	visuals   *paintTracks
 
-	LayoutRect               Rect            // exact bounds for child placement
+	LayoutRect               Rect // exact bounds for child placement
+	localX, localY           float32
+	localW, localH           float32
+	constraints              Constraints
+	layoutGen                *LayoutEpoch
 	X, Y, W, H               int             // snapped edges for painting and input
 	shown                    image.Rectangle // where the last layout put it (empty: not shown)
 	Reach                    int             // how far past its rect it and its kids draw
-	natW, natH               float32
+	natW, natH, natWidth     float32
+	basisWidth               float32 // Negative until NaturalW measures the current placement.
 	natGen                   *LayoutEpoch
 	paintRevision            uint64
 	natScale                 float32
@@ -45,6 +50,7 @@ type Base struct {
 	Events, ViewEvents       bool // Forward input and view changes.
 	arrange, configured      bool
 	children                 childMode
+	placement                placementMode
 	freed, fixed             bool
 	managed                  bool
 	translatable             bool
@@ -65,6 +71,14 @@ type Base struct {
 }
 
 type childMode uint8
+
+type placementMode uint8
+
+const (
+	absoluteBounds placementMode = iota
+	relativeBounds
+	fillBounds
+)
 
 const (
 	ordinaryChildren childMode = iota
@@ -517,6 +531,7 @@ func (n *Base) Stale() {
 		}
 
 		n.arrange = true
+		n.layoutGen = nil
 		n.damageReady = false
 		n.paintRevision++
 
@@ -792,10 +807,21 @@ func (n *Base) CachedSize() (width, height float32) {
 	return n.natW, n.natH
 }
 
+// MeasuredForPlacement reports whether the last measurement used the assigned width.
+func (n *Base) MeasuredForPlacement() bool {
+	r := n.LayoutRect
+
+	return n.natGen != nil && (n.natWidth == r.W() || r.Xmin+n.natWidth == r.Xmax)
+}
+
 // ResetMeasurement forces the next Natural call to measure this node at its new width.
 func (n *Base) ResetMeasurement() {
 	n.natGen = nil
 	n.measurePending = true
+
+	for ; n != nil; n = n.parent {
+		n.layoutGen = nil
+	}
 }
 
 // Reflow requests one more measurement during layout when placement changes the natural size.
@@ -1004,6 +1030,8 @@ func (n *Base) freeChildren(hooks *a11y.Hooks) {
 		c := n.ChildBase(i)
 		if !c.fixed {
 			c.parent = nil
+			c.placement = absoluteBounds
+
 			if c.Retained {
 				c.detachA11yLinks(c)
 

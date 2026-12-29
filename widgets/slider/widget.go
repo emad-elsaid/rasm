@@ -113,10 +113,12 @@ func (w *Slider) Drag(e *input.Event) int {
 	return 1
 }
 
-// Arrange fits the captions to the control.
-func (w *Slider) Arrange(rd *rasm.Renderer) {
+// Layout fits the captions to the control.
+func (w *Slider) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	w.Label.Fit(rd)
 	w.valueCaption.Fit(rd)
+
+	return w.Measure(rd)
 }
 
 // Draw paints the current value as a filled track or an inline editor.

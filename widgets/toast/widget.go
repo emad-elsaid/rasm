@@ -23,7 +23,7 @@ type Toast struct {
 	Message     text.Text
 	Duration    time.Duration
 	OnDismiss   func()
-	layout      flex.Layout
+	layout      flex.Layouter
 	closeButton button.Button
 	started     time.Time
 }
@@ -82,18 +82,11 @@ func (w *Toast) Draw(rd *rasm.Renderer) {
 	box.DrawBackground(rd, &w.Base)
 }
 
-// Measure returns the preferred size of the controls.
-func (w *Toast) Measure(rd *rasm.Renderer) (width, height float32) {
-	return w.layout.Measure(rd)
-}
+// Layout returns the preferred size of the controls.
+func (w *Toast) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+	c.MinHeight, c.MaxHeight = 0, rasm.Unbounded
 
-// Arrange keeps the controls at their natural height even in a taller notification.
-func (w *Toast) Arrange(rd *rasm.Renderer) {
-	r := w.LayoutRect
-	_, height := w.layout.Measure(rd)
-
-	r.Ymax = r.Ymin + height
-	w.layout.ArrangeIn(rd, r)
+	return w.layout.Layout(rd, c)
 }
 
 // Detached clears the removed control's layout rules and cached size.

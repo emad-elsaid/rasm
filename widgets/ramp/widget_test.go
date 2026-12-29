@@ -303,7 +303,7 @@ func TestRamp_Draw(t *testing.T) {
 	require.Greater(t, marker, 5)
 }
 
-func TestRamp_Measure(t *testing.T) {
+func TestRamp_Layout(t *testing.T) {
 	rd := rasm.NewRenderer()
 	u := rd.Unit()
 	ramp := rasm.Init(&Ramp{})

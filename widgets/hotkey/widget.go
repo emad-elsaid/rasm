@@ -56,11 +56,6 @@ func (w *Hotkey) Child(i int) rasm.Widget {
 	return nil
 }
 
-// Arrange fits the shortcut caption.
-func (w *Hotkey) Arrange(rd *rasm.Renderer) {
-	w.caption.Fit(rd)
-}
-
 // LabelValue returns the control's label.
 func (w *Hotkey) LabelValue() string {
 	return w.Label
@@ -233,8 +228,10 @@ func (w *Hotkey) Key(e *input.Event) int {
 	return 1
 }
 
-// Measure reserves six widget units by one.
-func (w *Hotkey) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout reserves six widget units by one.
+func (w *Hotkey) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	w.caption.Fit(rd)
+
 	return 6 * rd.LayoutUnit(), rd.LayoutUnit()
 }
 

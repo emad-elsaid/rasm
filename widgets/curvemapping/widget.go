@@ -29,7 +29,7 @@ type CurveMapping struct {
 	Initial  []CurvePoint
 	Channels []string
 	OnChange func(string, []CurvePoint)
-	layout   flex.Layout
+	layout   flex.Layouter
 	tools    row.Row
 	selector enum.Enum
 	reset    button.Button
@@ -199,17 +199,11 @@ func (w *CurveMapping) Child(i int) rasm.Widget {
 	return nil
 }
 
-// Measure returns the preferred size of the controls.
-func (w *CurveMapping) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout returns the preferred size of the controls.
+func (w *CurveMapping) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	w.syncHeight()
 
-	return w.layout.Measure(rd)
-}
-
-// Arrange places the controls in the assigned bounds.
-func (w *CurveMapping) Arrange(rd *rasm.Renderer) {
-	w.syncHeight()
-	w.layout.Arrange(rd)
+	return w.layout.Layout(rd, limits)
 }
 
 // Detached clears the removed control's layout rules and cached size.

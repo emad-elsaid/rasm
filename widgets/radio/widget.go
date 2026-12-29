@@ -58,14 +58,11 @@ func (b *Radio) SetValue(value float64) {
 	rasm.StoreScalar(&b.Base, &b.Value, value, true, b.NoUndo)
 }
 
-// Measure adds a unit for the indicator plus padding to the label width.
-func (b *Radio) Measure(rd *rasm.Renderer) (width, height float32) {
-	return rd.LayoutUnit() + b.Label.Width(rd, b.Label.String) + rd.LayoutPad(), rd.LayoutUnit()
-}
-
-// Arrange fits the caption to the control.
-func (b *Radio) Arrange(rd *rasm.Renderer) {
+// Layout adds a unit for the indicator plus padding to the label width.
+func (b *Radio) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	b.Label.Fit(rd)
+
+	return rd.LayoutUnit() + b.Label.Width(rd, b.Label.String) + rd.LayoutPad(), rd.LayoutUnit()
 }
 
 // Draw uses a dot instead of a checkmark for the selected option.

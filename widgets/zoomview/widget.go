@@ -114,13 +114,13 @@ func (*ZoomView) WidgetInfo() rasm.Metadata {
 	}
 }
 
-// Measure reserves a viewport independent of the content extent.
-func (*ZoomView) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout reserves a viewport independent of the content extent.
+func (v *ZoomView) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 16 * rd.LayoutUnit(), 10 * rd.LayoutUnit()
 }
 
-// Arrange scales both child bounds and renderer-local widget metrics.
-func (v *ZoomView) Arrange(rd *rasm.Renderer) {
+// Placed scales both child bounds and renderer-local widget metrics.
+func (v *ZoomView) Placed(rd *rasm.Renderer) {
 	v.caption.Fit(rd)
 
 	v.viewport = v.LayoutRect

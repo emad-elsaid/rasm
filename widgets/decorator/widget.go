@@ -29,8 +29,8 @@ func (b *Decorator) Init() {
 	b.Configure()
 }
 
-// Measure reserves a one-unit square for the keyframe icon.
-func (b *Decorator) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout reserves a one-unit square for the keyframe icon.
+func (b *Decorator) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return rd.LayoutUnit(), rd.LayoutUnit()
 }
 

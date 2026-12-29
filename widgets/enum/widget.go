@@ -67,8 +67,8 @@ func (*Enum) WidgetInfo() rasm.Metadata {
 	}
 }
 
-// Measure sums horizontal segment widths or stacks unit-height rows.
-func (n *Enum) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout sums horizontal segment widths or stacks unit-height rows.
+func (n *Enum) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	labels := n.Items
 	if n.Vertical {
 		var widest float32
@@ -90,6 +90,11 @@ func (n *Enum) Measure(rd *rasm.Renderer) (width, height float32) {
 	}
 
 	return w, rd.LayoutUnit()
+}
+
+// Placed recycles a caption for each item and the label.
+func (n *Enum) Placed(rd *rasm.Renderer) {
+	text.Recycle(rd, &n.labels, len(n.Items)+1)
 }
 
 // PointerMove updates the hovered segment and invalidates on change.
@@ -124,11 +129,6 @@ func (n *Enum) Leave() int {
 	n.Hot = -1
 
 	return 1
-}
-
-// Arrange assigns a caption to the title and each segment.
-func (n *Enum) Arrange(rd *rasm.Renderer) {
-	text.Recycle(rd, &n.labels, len(n.Items)+1)
 }
 
 // Draw highlights the selected segment and any other hovered segment.

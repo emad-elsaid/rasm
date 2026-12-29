@@ -324,8 +324,13 @@ func pieDirHot(n *Pie, x, y int) int {
 	return -1
 }
 
-// Arrange clamps the menu center to leave room for radial items.
-func (n *Pie) Arrange(rd *rasm.Renderer) {
+// Layout clamps the menu center to leave room for radial items.
+func (n *Pie) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	return 4 * rd.LayoutUnit(), rd.LayoutUnit()
+}
+
+// Placed clamps the menu center to leave room for radial items.
+func (n *Pie) Placed(rd *rasm.Renderer) {
 	n.caption.Fit(rd)
 
 	b := n.LayoutRect

@@ -732,20 +732,14 @@ func (w *Textarea) SetView(axis, first int) {
 	}
 }
 
-// Arrange invalidates content height when wrapping follows the allocated width.
-func (w *Textarea) Arrange(rd *rasm.Renderer) {
-	if w.grow && w.measureW <= 0 && taWrapPx(w, w.W) != w.wrappedPx {
-		taReindex(rd, w)
-		w.Reflow()
-	}
-}
+// Layout sizes growing fields to wrapped content and fixed fields to their row count.
+func (w *Textarea) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	available := limits.MaxWidth
 
-// Measure sizes growing fields to wrapped content and fixed fields to their row count.
-func (w *Textarea) Measure(rd *rasm.Renderer) (width, height float32) {
 	if w.grow {
 		wrapWidth := w.measureW
 		if wrapWidth <= 0 {
-			wrapWidth = w.W
+			wrapWidth = scalar.IRound(w.LayoutRect.Xmin+available) - w.X
 		}
 
 		wrap := taWrapPx(w, wrapWidth)
@@ -767,6 +761,14 @@ func (w *Textarea) Measure(rd *rasm.Renderer) (width, height float32) {
 	pitch := max(1, 1.2*rd.FontSize())
 
 	return 12 * rd.LayoutUnit(), float32(w.Rows)*pitch + max(0, rd.LayoutUnit()-pitch)
+}
+
+// Placed reflows growing text if snapping changed the wrap width.
+func (w *Textarea) Placed(rd *rasm.Renderer) {
+	if w.grow && w.measureW <= 0 && taWrapPx(w, w.W) != w.wrappedPx {
+		taReindex(rd, w)
+		w.Reflow()
+	}
 }
 
 // IndexAt maps window coordinates to a caret byte offset on a grapheme boundary.

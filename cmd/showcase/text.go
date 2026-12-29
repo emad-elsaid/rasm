@@ -155,7 +155,7 @@ func textSwitches(sample *rasm.Base) rasm.Widget {
 	})
 }
 
-func (*textComparison) Measure(*rasm.Renderer) (width, height float32) {
+func (c *textComparison) Layout(_ *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 940, 90
 }
 

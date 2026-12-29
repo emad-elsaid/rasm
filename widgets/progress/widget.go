@@ -60,15 +60,12 @@ func (*Progress) Bounds() (lo, hi, step float64, hasMin, hasMax bool) {
 	return 0, 1, 0, true, true
 }
 
-// Measure returns a six-unit width and one-unit height.
-func (*Progress) Measure(rd *rasm.Renderer) (width, height float32) {
-	return 6 * rd.LayoutUnit(), rd.LayoutUnit()
-}
-
-// Arrange fits the caption to the control.
-func (w *Progress) Arrange(rd *rasm.Renderer) {
+// Layout returns a six-unit width and one-unit height.
+func (w *Progress) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	w.Fit(rd)
 	rasm.AllowScrollTranslation(w)
+
+	return 6 * rd.LayoutUnit(), rd.LayoutUnit()
 }
 
 // Draw fills the bar according to Factor and centers any text over it.

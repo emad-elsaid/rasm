@@ -202,7 +202,7 @@ func TestSet(t *testing.T) {
 	require.Equal(t, 2, Count(curve, 0))
 }
 
-func TestCurve_Measure(t *testing.T) {
+func TestCurve_Layout(t *testing.T) {
 	rd := rasm.NewRenderer()
 	u := rd.Unit()
 	curve := rasm.Init(&Curve{})

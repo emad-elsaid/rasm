@@ -29,14 +29,14 @@ type Finalizer interface {
 	Destroy()
 }
 
-// Measurer computes the natural width and height in pixels.
-type Measurer interface {
-	Measure(rd *Renderer) (float32, float32)
+// Layouter chooses a size and positions children relative to its own origin.
+type Layouter interface {
+	Layout(rd *Renderer, c Constraints) (float32, float32)
 }
 
-// Arranger positions children within the space assigned to their parent.
-type Arranger interface {
-	Arrange(rd *Renderer)
+// Placer handles work that requires the final absolute pixel bounds.
+type Placer interface {
+	Placed(rd *Renderer)
 }
 
 // Drawer paints the widget itself.

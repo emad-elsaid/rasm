@@ -65,11 +65,6 @@ func (b *Toggle) SetEmboss(on bool) {
 	b.UpdateStyle(&b.Flat, !on, false)
 }
 
-// Arrange fits the caption to the control.
-func (b *Toggle) Arrange(rd *rasm.Renderer) {
-	b.Label.Fit(rd)
-}
-
 // Draw uses the alternate icon when on and dims only the icon when idle.
 func (b *Toggle) Draw(rd *rasm.Renderer) {
 	r := rasm.NodeRect(b)
@@ -108,8 +103,10 @@ func (*Toggle) WidgetInfo() rasm.Metadata {
 	}
 }
 
-// Measure uses the label for text sizing unless an image replaces it.
-func (b *Toggle) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout uses the label for text sizing unless an image replaces it.
+func (b *Toggle) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	b.Label.Fit(rd)
+
 	if b.Switch {
 		return 2*rd.LayoutUnit() + b.Label.Width(rd, b.Label.String), rd.LayoutUnit()
 	}

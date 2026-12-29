@@ -84,8 +84,10 @@ func (n *Dropdown) Press(e *input.Event) int {
 	return 1
 }
 
-// Measure reserves space for the widest choice unless only icons are shown.
-func (n *Dropdown) Measure(rd *rasm.Renderer) (width, height float32) {
+// Layout reserves space for the widest choice unless only icons are shown.
+func (n *Dropdown) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	n.caption.Fit(rd)
+
 	if n.IconOnly {
 		return 1.6 * rd.LayoutUnit(), rd.LayoutUnit()
 	}
@@ -101,11 +103,6 @@ func (n *Dropdown) Measure(rd *rasm.Renderer) (width, height float32) {
 	}
 
 	return widest + lw + 2.5*rd.LayoutUnit(), rd.LayoutUnit()
-}
-
-// Arrange fits the caption to the control.
-func (n *Dropdown) Arrange(rd *rasm.Renderer) {
-	n.caption.Fit(rd)
 }
 
 // Draw shows the current choice and highlights an open dropdown.

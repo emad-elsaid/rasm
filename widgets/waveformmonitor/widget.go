@@ -85,14 +85,11 @@ func (w *WaveformMonitor) SetImage(frame image.Image) {
 	w.Invalidate()
 }
 
-// Measure reserves sixteen by nine layout units.
-func (*WaveformMonitor) Measure(rd *rasm.Renderer) (width, height float32) {
-	return 16 * rd.LayoutUnit(), 9 * rd.LayoutUnit()
-}
-
-// Arrange fits the caption to the viewport.
-func (w *WaveformMonitor) Arrange(rd *rasm.Renderer) {
+// Layout reserves sixteen by nine layout units.
+func (w *WaveformMonitor) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	w.caption.Fit(rd)
+
+	return 16 * rd.LayoutUnit(), 9 * rd.LayoutUnit()
 }
 
 // DrawTree overlays the traces on a full-range graticule from black to white.
