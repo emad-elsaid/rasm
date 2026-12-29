@@ -446,8 +446,7 @@ func (m model[T]) DrawHeader(rd *rasm.Renderer, r image.Rectangle) {
 		caption := w.RowLabel(-1)
 
 		caption.Bold = j == w.sortBy
-		caption.Plain(cell, title, rd.Theme.Text, c.Align, rd.Pad())
-		rasm.DrawTree(caption, rd)
+		caption.Paint(rd, cell, title, rd.Theme.Text, c.Align, rd.Pad())
 	}
 }
 
@@ -458,8 +457,7 @@ func (m model[T]) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [
 	for j, c := range w.Columns {
 		cell := rasm.Pixels(w.edges[j], r.Min.Y, w.edges[j+1]-w.edges[j], r.Dy())
 		caption := w.RowLabel(row)
-		caption.Plain(cell, c.Text(record), color, c.Align, rd.Pad())
-		rasm.DrawTree(caption, rd)
+		caption.Paint(rd, cell, c.Text(record), color, c.Align, rd.Pad())
 	}
 }
 

@@ -104,8 +104,8 @@ func (w *Number) Init() {
 	}
 
 	rasm.InitBase(w, &w.Field)
-	w.Label.Decorate()
-	w.valueCaption.Decorate()
+	w.Label.Meta.SetDecorative()
+	w.valueCaption.Meta.SetDecorative()
 
 	w.Hot = -1
 	w.Configure(0.1)
@@ -751,17 +751,16 @@ func (w *Field) Measure(rd *rasm.Renderer) (width, height float32) {
 
 // Layout fits the captions to the control.
 func (w *Number) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	w.Label.Fit(rd)
-	w.valueCaption.Fit(rd)
+	rd.FillParent(&w.Label)
+	rd.FillParent(&w.valueCaption)
 
 	return w.Measure(rd)
 }
 
-// Draw paints the numeric field and its editing or display text.
-func (w *Number) Draw(rd *rasm.Renderer) {
+// DrawTree paints the numeric field and its editing or display text.
+func (w *Number) DrawTree(rd *rasm.Renderer) {
 	if w.Edit != nil {
-		w.Label.HideCaption()
-		w.valueCaption.Clear()
+		w.valueCaption.String = ""
 		w.DrawEditing(rd)
 
 		return
@@ -1031,13 +1030,7 @@ func (w *Field) canEdit(peer *Field) bool {
 		return false
 	}
 
-	for p := range base.Lineage() {
-		if !p.Enabled() {
-			return false
-		}
-	}
-
-	return true
+	return base.Enabled()
 }
 
 func (w *Field) adjustLinked(delta float64) {

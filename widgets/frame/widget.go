@@ -163,7 +163,7 @@ func (w *Frame) Init() {
 	}
 
 	w.layout.InitLayout(rasm.InitBase(w, w.Mixed()))
-	w.Decorate()
+	w.Text.Meta.SetDecorative()
 
 	for _, child := range w.Content {
 		w.Add(child)
@@ -708,7 +708,7 @@ func (w *Frame) Placed(rd *rasm.Renderer) {
 
 	for _, c := range w.ChildBases() {
 		if c == &w.Text.Base {
-			w.Fit(rd)
+			rd.FillParent(&w.Text)
 
 			continue
 		}

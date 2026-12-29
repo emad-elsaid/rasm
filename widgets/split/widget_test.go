@@ -39,8 +39,10 @@ func (e *editor) Init() {
 }
 
 func (e *editor) Accept(child *rasm.Base) bool {
-	if !child.Enabled() {
+	if !e.Enabled() {
 		e.rejected = child
+
+		return false
 	}
 
 	return child.Enabled()
@@ -307,7 +309,7 @@ func TestSplit_SetResizable(t *testing.T) {
 		require.Equal(t, left.W, right.W)
 	})
 
-	t.Run("An owner can reject a disabled divider", func(t *testing.T) {
+	t.Run("A disabled owner can reject a divider before attachment", func(t *testing.T) {
 		ui := &editor{}
 		s := coretest.New(ui, 410, 100)
 
@@ -318,6 +320,7 @@ func TestSplit_SetResizable(t *testing.T) {
 
 		first := ui.rejected
 		require.NotNil(t, first)
+		require.True(t, first.Enabled())
 		ui.Relayout()
 		s.Frame()
 		require.Same(t, first, ui.rejected)

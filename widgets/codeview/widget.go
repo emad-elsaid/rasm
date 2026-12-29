@@ -51,7 +51,7 @@ func (w *Codeview) Init() {
 	w.copyButton.OnClick = w.Copy
 	rasm.InitBase(w)
 
-	w.caption.Decorate()
+	w.caption.Meta.SetDecorative()
 	w.syncSource()
 }
 
@@ -127,7 +127,7 @@ func (w *Codeview) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 
 // Placed anchors the copy button and clamps offsets after resizing.
 func (w *Codeview) Placed(rd *rasm.Renderer) {
-	w.caption.Fit(rd)
+	rd.FillParent(&w.caption)
 	w.measureLines(rd)
 
 	if child := w.ChildBase(0); child != nil && child.Parent() == &w.Base {

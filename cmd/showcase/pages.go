@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/decorator"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/grid"
+	"github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
@@ -67,7 +68,7 @@ func featureChips() rasm.Widget {
 
 	cells := make([]rasm.Widget, 0, len(traits))
 	for _, t := range traits {
-		cells = append(cells, rasm.Init(&text.Text{String: t, Icon: icons.Checkmark(), Muted: true}))
+		cells = append(cells, image.IconLabel(icons.Checkmark(), &text.Text{String: t, Muted: true}))
 	}
 
 	chips := section("What the demo exercises", "Twenty of the capabilities that show up across the tabs.",
@@ -85,7 +86,7 @@ func booleanInputs() rasm.Widget {
 		),
 		fixedRow(
 			rasm.Init(&toggle.Toggle{Label: text.Text{String: "Toggle"}, Value: 1}),
-			rasm.Init(&toggle.Toggle{Label: text.Text{String: "Icon", Icon: icons.Locked()}, IconOn: icons.Unlocked()}),
+			rasm.Init(&toggle.Toggle{Label: text.Text{String: "Icon"}, Icon: icons.Locked(), IconOn: icons.Unlocked()}),
 			rasm.Init(&toggle.Toggle{Label: text.Text{String: "Flat"}, Value: 1, Flat: true}),
 			rasm.Init(&decorator.Decorator{Value: 1}),
 			rasm.Init(&decorator.Decorator{}),

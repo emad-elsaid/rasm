@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
@@ -32,7 +33,7 @@ func (n *Dropdown) Init() {
 	}
 
 	rasm.InitBase(n, &n.Choice)
-	n.caption.Decorate()
+	n.caption.Meta.SetDecorative()
 	n.Configure()
 }
 
@@ -86,7 +87,7 @@ func (n *Dropdown) Press(e *input.Event) int {
 
 // Layout reserves space for the widest choice unless only icons are shown.
 func (n *Dropdown) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	n.caption.Fit(rd)
+	rd.FillParent(&n.caption)
 
 	if n.IconOnly {
 		return 1.6 * rd.LayoutUnit(), rd.LayoutUnit()
@@ -94,7 +95,7 @@ func (n *Dropdown) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 
 	widest := float32(0)
 	for i, title := range n.Items {
-		widest = max(widest, text.Width(rd, title, n.ItemIcon(i)))
+		widest = max(widest, text.PlainWidth(rd, title)+image.IconWidth(rd, n.ItemIcon(i), title))
 	}
 
 	lw := float32(0)
@@ -105,8 +106,8 @@ func (n *Dropdown) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 	return widest + lw + 2.5*rd.LayoutUnit(), rd.LayoutUnit()
 }
 
-// Draw shows the current choice and highlights an open dropdown.
-func (n *Dropdown) Draw(rd *rasm.Renderer) {
+// DrawTree shows the current choice and highlights an open dropdown.
+func (n *Dropdown) DrawTree(rd *rasm.Renderer) {
 	r := rasm.Pixels(n.X, n.Y, n.W, n.H)
 	st := rasm.StateOf(n)
 
@@ -119,7 +120,7 @@ func (n *Dropdown) Draw(rd *rasm.Renderer) {
 
 	i := int(n.Value)
 	if n.IconOnly {
-		n.caption.Clear()
+		n.caption.String = ""
 
 		icon := n.ItemIcon(i)
 		if i < 0 || i >= len(n.Items) {
@@ -143,8 +144,8 @@ func (n *Dropdown) Draw(rd *rasm.Renderer) {
 		s = n.Label + ": " + s
 	}
 
-	n.caption.String, n.caption.Icon = s, n.ItemIcon(i)
-	n.caption.Present(r, w.Text, rasm.AlignLeft)
+	r = image.DrawIcon(rd, r, n.ItemIcon(i), s, w.Text, rasm.AlphaOr(n, 1, 0.5))
+	n.caption.Paint(rd, r, s, w.Text, rasm.AlignLeft, rd.Pad())
 }
 
 // Key handles the shared value shortcuts.

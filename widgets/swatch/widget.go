@@ -38,7 +38,7 @@ func (w *Swatch) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.Label.Decorate()
+	w.Label.Meta.SetDecorative()
 
 	if !w.Unclamped {
 		w.Color = colors.Clamp(w.Color)
@@ -169,7 +169,7 @@ func (w *Swatch) Press(e *input.Event) int {
 
 // Layout reserves three units for the well plus any padded label.
 func (w *Swatch) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	w.Label.Fit(rd)
+	rd.FillParent(&w.Label)
 
 	var lw float32
 
@@ -180,12 +180,12 @@ func (w *Swatch) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height fl
 	return lw + 3*rd.LayoutUnit(), rd.LayoutUnit()
 }
 
-// Draw shows opaque color on the left and transparency on the right.
-func (w *Swatch) Draw(rd *rasm.Renderer) {
+// DrawTree shows opaque color on the left and transparency on the right.
+func (w *Swatch) DrawTree(rd *rasm.Renderer) {
 	lw := 0
 	if w.Label.Visible() && w.Label.String != "" {
 		lw = int(w.Label.Width(rd, w.Label.String)) + 2*rd.Pad()
-		w.Label.PresentPadded(rasm.Pixels(w.X, w.Y, lw, w.H), rd.Theme.Text, rasm.AlignLeft, rd.Pad())
+		w.Label.Paint(rd, rasm.Pixels(w.X, w.Y, lw, w.H), w.Label.String, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
 	}
 
 	r := rasm.Pixels(w.X+lw, w.Y, w.W-lw, w.H)

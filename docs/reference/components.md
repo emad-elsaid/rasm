@@ -9,7 +9,7 @@ For a runnable gallery, see [Custom Components](/guide/custom-components).
 
 | Component | Go type or function | Purpose |
 |---|---|---|
-| [Text](/components/text) | `text.Text` | Static text with an optional icon or line wrapping |
+| [Text](/components/text) | `text.Text` | Static text with optional line wrapping |
 | [Tooltip](/components/tooltip) | `tooltip.Tooltip` | Preview a hover hint |
 | [Badge](/components/badge) | `badge.Badge` | Compact status label |
 | [Button](/components/button) | `button.Button` | Operator button |

@@ -17,7 +17,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/rows"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/widgets/text"
+	picture "github.com/emad-elsaid/rasm/widgets/image"
 )
 
 // Tree presents expandable items as a flattened sequence of visible rows.
@@ -1269,19 +1269,17 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]u
 		// Rasm's metrics, the host's mark: the label keeps its place.
 		tr := lr
 		if !it.Icon.IsZero() {
-			treeRowMark(rd, w, it, RowIconItem, it.Icon, text.IconCX(rd, lr, it.Label),
+			treeRowMark(rd, w, it, RowIconItem, it.Icon, picture.IconCX(rd, lr, it.Label),
 				float32(lr.Min.Y)+float32(lr.Dy())*0.5, color, 1)
 
-			tr.Min.X = text.LabelX(rd, lr)
+			tr.Min.X = picture.LabelX(rd, lr)
 		}
 
-		caption.Plain(tr, it.Label, color, rasm.AlignLeft, rd.Pad())
+		caption.Paint(rd, tr, it.Label, color, rasm.AlignLeft, rd.Pad())
 	} else {
-		caption.String, caption.Icon = it.Label, it.Icon
-		caption.Present(lr, color, rasm.AlignLeft)
+		lr = picture.DrawIcon(rd, lr, it.Icon, it.Label, color, rasm.AlphaOr(w, 1, 0.5))
+		caption.Paint(rd, lr, it.Label, color, rasm.AlignLeft, rd.Pad())
 	}
-
-	rasm.DrawTree(caption, rd)
 
 	left := xs[1]
 	for i, end := range xs[2 : 2+min(ncols-1, len(it.Values))] {

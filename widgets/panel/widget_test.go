@@ -184,7 +184,7 @@ func TestPanel_Draw(t *testing.T) {
 	t.Run("PanelDrawsBackdrop", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		r := coretest.Frame(rd, 200, 120)
-		p := rasm.Init(&Panel{Title: text.Text{String: "Panel", Icon: icons.Pinned()}})
+		p := rasm.Init(&Panel{Title: text.Text{String: "Panel"}, Icon: icons.Pinned()})
 		p.Body.Add(labelNode("body content"))
 
 		root := rasm.Init(&column.Column{})
@@ -199,7 +199,7 @@ func TestPanel_Draw(t *testing.T) {
 
 		require.Positive(t, p.H)
 		rasm.DrawTree(root, rd)
-		require.Equal(t, icons.Pinned(), p.Title.Icon)
+		require.Equal(t, icons.Pinned(), p.Icon)
 
 		// the header is the theme's panel header color
 		hp := pixel(r, p.X+p.W-20, p.Y+4)

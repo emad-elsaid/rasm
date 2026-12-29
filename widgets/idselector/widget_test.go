@@ -2508,7 +2508,7 @@ func checkSelectorControls(t *testing.T, sel *IDSelector) {
 	require.Empty(t, empty.Value())
 	require.Equal(t, "toggle", fake.Type())
 	require.True(t, fake.Embossed())
-	require.Equal(t, icons.FakeUserOff(), fake.Label.Icon)
+	require.Equal(t, icons.FakeUserOff(), fake.Icon)
 	require.Equal(t, icons.FakeUserOn(), fake.IconOn)
 	require.True(t, sel.IsFakeUser())
 }

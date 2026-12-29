@@ -23,7 +23,7 @@ type Badge struct {
 // Init binds the badge at its final address.
 func (n *Badge) Init() {
 	rasm.InitBase(n)
-	n.Decorate()
+	n.Text.Meta.SetDecorative()
 }
 
 // ChildCount reports the number of inline controls.
@@ -53,7 +53,9 @@ func (*Badge) Metadata() rasm.Metadata {
 
 // Layout reserves space for the text and both rounded ends.
 func (n *Badge) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	n.Fit(rd)
+	rd.FillParent(&n.Text)
+
+	n.Align, n.Padding = rasm.AlignCenter, rd.Pad()
 	rasm.AllowScrollTranslation(n)
 
 	h := max(rd.LayoutUnit(), rd.LineHeight())
@@ -79,13 +81,10 @@ func (n *Badge) Draw(rd *rasm.Renderer) {
 		bg = *n.BackgroundColor
 	}
 
-	ink := rd.Theme.Text
-
 	if !n.Enabled() {
-		bg[3], ink[3] = bg[3]*0.5, ink[3]/2
+		bg[3] *= 0.5
 	}
 
 	rad := float32(n.H) * 0.5
 	rd.RoundBox(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rad, rasm.CnrAll, bg)
-	n.PresentPadded(r, ink, rasm.AlignCenter, rd.Pad())
 }

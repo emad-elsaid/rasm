@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
+	picture "github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/table"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -42,9 +43,8 @@ type performance struct {
 }
 
 func legend(title string, color colors.Color) rasm.Widget {
-	return rasm.Init(&text.Text{
+	return picture.IconLabel(icons.Dot(), &text.Text{
 		String: title,
-		Icon:   icons.Dot(),
 		Color:  &color,
 		Bold:   true,
 	})

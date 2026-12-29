@@ -6,8 +6,10 @@ package menubutton
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
@@ -19,6 +21,7 @@ type Menubutton struct {
 	tooltip.Support
 	text.Text
 
+	Icon  icons.Icon
 	Items []menu.Item
 
 	history menu.RecentSearches
@@ -31,7 +34,7 @@ func (n *Menubutton) Init() {
 	}
 
 	rasm.InitBase(n)
-	n.Decorate()
+	n.Text.Meta.SetDecorative()
 	n.SetMenuItems(n.Items)
 }
 
@@ -101,9 +104,9 @@ func (n *Menubutton) Key(e *input.Event) int {
 
 // Layout adds horizontal padding to the icon and text width.
 func (n *Menubutton) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	n.Fit(rd)
+	rd.FillParent(&n.Text)
 
-	width = n.CaptionWidth(rd) + 2*rd.LayoutPad() + 0.4*rd.LayoutUnit()
+	width = n.Width(rd, n.String) + image.IconWidth(rd, n.Icon, n.String) + 2*rd.LayoutPad() + 0.4*rd.LayoutUnit()
 
 	return width, rd.LayoutUnit()
 }
@@ -130,7 +133,10 @@ func (n *Menubutton) Draw(rd *rasm.Renderer) {
 		button.DrawBackground(rd, &w, r, st, rasm.CnrAll)
 	}
 
-	n.Present(r, w.Text, rasm.AlignCenter)
+	r = image.DrawIcon(rd, r, n.Icon, n.String, w.Text, rasm.AlphaOr(n, 1, 0.5))
+	n.Inset = float32(r.Min.X - n.X)
+	n.Align, n.Padding = rasm.AlignCenter, rd.Pad()
+	n.SetThemeColor(w.Text)
 }
 
 // SetMenuItems replaces the owned menu specification with a copy.

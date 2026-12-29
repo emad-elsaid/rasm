@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/rows"
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	picture "github.com/emad-elsaid/rasm/widgets/image"
 )
 
 // List presents scrollable rows with optional selection marks.
@@ -202,9 +203,8 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]u
 	w := m.List
 	caption := w.RowLabel(row)
 
-	caption.String, caption.Icon = w.Items[row], w.ItemIconAt(row)
-	caption.Present(r, color, rasm.AlignLeft)
-	rasm.DrawTree(caption, rd)
+	r = picture.DrawIcon(rd, r, w.ItemIconAt(row), w.Items[row], color, rasm.AlphaOr(w, 1, 0.5))
+	caption.Paint(rd, r, w.Items[row], color, rasm.AlignLeft, rd.Pad())
 }
 
 func (m model) RowMarked(row int) bool {

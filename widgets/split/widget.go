@@ -93,17 +93,13 @@ func (*Split) Metadata() rasm.Metadata {
 	return rasm.Metadata{Name: "split"}
 }
 
-// SetEnabled controls resizing without changing either pane's controls.
+// SetEnabled ends a divider drag before disabling the split.
 func (w *Split) SetEnabled(on bool) {
 	if !on && w.grip != nil {
 		w.grip.Cancel()
 	}
 
 	w.Base.SetEnabled(on)
-
-	if w.grip != nil {
-		w.grip.SetEnabled(on)
-	}
 }
 
 // SetResizable installs the divider or cancels an active drag and removes it.
@@ -344,8 +340,6 @@ func (w *Split) nextDivider() *divider.Divider {
 		w.rejected = nil
 
 		if d.Parent() == nil && d.Ctx() == nil && rasm.InitWidget(d) != nil {
-			d.SetEnabled(w.Enabled())
-
 			return d
 		}
 	}
@@ -353,10 +347,9 @@ func (w *Split) nextDivider() *divider.Divider {
 	var start float32
 
 	return rasm.Init(&divider.Divider{
-		Disabled: !w.Enabled(),
-		OnPress:  func() { start = w.Factor() },
-		OnDrag:   func(dx int) { w.resize(start, dx) },
-		OnReset:  w.reset,
+		OnPress: func() { start = w.Factor() },
+		OnDrag:  func(dx int) { w.resize(start, dx) },
+		OnReset: w.reset,
 	})
 }
 

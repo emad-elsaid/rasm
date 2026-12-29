@@ -30,7 +30,8 @@ func main() {
 func alternate() {
 	// #region panel-alternate
 	root := &panel.Panel{
-		Title:     text.Text{String: "Appearance", Icon: icons.Preferences()},
+		Title:     text.Text{String: "Appearance"},
+		Icon:      icons.Preferences(),
 		Collapsed: true,
 		Content:   []rasm.Widget{&text.Text{String: "Theme: Dark"}, &text.Text{String: "Scale: 1.0"}},
 	}

@@ -764,7 +764,15 @@ func (n *Base) SetVisible(on bool) {
 
 // SetEnabled controls whether the widget accepts interaction.
 func (n *Base) SetEnabled(on bool) {
+	if n.Disabled == !on {
+		return
+	}
+
 	n.setInteractive(&n.Disabled, on, false)
+
+	if n.ChildCount() > 0 {
+		invalidateReach(n)
+	}
 }
 
 // SetEvents enables direct input and configuration events on the node.

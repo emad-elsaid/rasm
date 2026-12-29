@@ -109,8 +109,8 @@ func (n *GraphNode) Init() {
 	}
 
 	rasm.InitBase(n, &n.controls)
-	n.Label.Decorate()
-	n.SocketLabel.Decorate()
+	n.Label.Meta.SetDecorative()
+	n.SocketLabel.Meta.SetDecorative()
 	n.SetBackgroundColor(graphNodeColor(n))
 	n.SetPos(n.Location[0], n.Location[1])
 
@@ -165,8 +165,8 @@ func (n *GraphNode) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height
 // Placed positions the body after the output sockets and before the inputs.
 func (n *GraphNode) Placed(rd *rasm.Renderer) {
 	editor := rasm.As[view](n.ParentWidget())
-	n.Label.Fit(rd)
-	n.SocketLabel.Fit(rd)
+	rd.FillParent(&n.Label)
+	rd.FillParent(&n.SocketLabel)
 
 	body := n.Body()
 

@@ -29,11 +29,11 @@ func TestToggle_Draw(t *testing.T) {
 
 			return s.Frame().Pixels()
 		}
-		pair := Toggle{Flat: true, Label: text.Text{Icon: icons.Add()}, IconOn: icons.Remove()}
-		require.Equal(t, draw(false, Toggle{Flat: true, Label: text.Text{Icon: icons.Add()}}), draw(false, pair))
-		require.Equal(t, draw(true, Toggle{Flat: true, Label: text.Text{Icon: icons.Remove()}}), draw(true, pair))
-		require.NotEqual(t, draw(true, Toggle{Flat: true, Label: text.Text{Icon: icons.Add()}}), draw(true, pair))
-		require.NotEqual(t, draw(false, Toggle{Label: text.Text{Icon: icons.Add()}}), draw(false, pair))
+		pair := Toggle{Flat: true, Icon: icons.Add(), IconOn: icons.Remove()}
+		require.Equal(t, draw(false, Toggle{Flat: true, Icon: icons.Add()}), draw(false, pair))
+		require.Equal(t, draw(true, Toggle{Flat: true, Icon: icons.Remove()}), draw(true, pair))
+		require.NotEqual(t, draw(true, Toggle{Flat: true, Icon: icons.Add()}), draw(true, pair))
+		require.NotEqual(t, draw(false, Toggle{Icon: icons.Add()}), draw(false, pair))
 	})
 
 	t.Run("switch changes immediately and slides between frames", func(t *testing.T) {
@@ -95,12 +95,12 @@ func TestToggle_Draw(t *testing.T) {
 }
 
 func TestToggle_SetIconOn(t *testing.T) {
-	n := rasm.Init(&Toggle{Label: text.Text{Icon: icons.Add()}})
+	n := rasm.Init(&Toggle{Icon: icons.Add()})
 	n.SetIconOn(icons.Remove())
 	require.Equal(t, icons.Remove(), n.IconOn)
 	n.SetIconOn(icons.Icon{})
 	require.True(t, n.IconOn.IsZero())
-	require.Equal(t, icons.Add(), n.Label.Icon)
+	require.Equal(t, icons.Add(), n.Icon)
 }
 
 func TestToggle_Init(t *testing.T) {
@@ -109,7 +109,8 @@ func TestToggle_Init(t *testing.T) {
 
 		tg := rasm.Init(
 			&Toggle{
-				Label:    text.Text{String: "Toggle", Icon: icons.Checkmark()},
+				Label:    text.Text{String: "Toggle"},
+				Icon:     icons.Checkmark(),
 				OnChange: func(v bool) { toggled = v },
 			},
 		)
@@ -119,6 +120,6 @@ func TestToggle_Init(t *testing.T) {
 
 		tg.SetValue(1)
 		require.True(t, toggled)
-		require.Equal(t, icons.Checkmark(), tg.Label.Icon)
+		require.Equal(t, icons.Checkmark(), tg.Icon)
 	})
 }

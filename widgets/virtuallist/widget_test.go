@@ -129,7 +129,7 @@ func TestVirtualList_Layout(t *testing.T) {
 		rd := rasm.NewRenderer()
 		rasm.Arrange(v, 0, 0, 200, 80, rd)
 		require.Same(t, row, v.Child(0))
-		require.Same(t, &row.Base, row.ImageData.OwnerBase())
+		require.Same(t, row, row.Widget())
 		require.InDelta(t, rd.LineHeight(), row.LayoutRect.H(), 0)
 	})
 

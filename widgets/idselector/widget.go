@@ -334,8 +334,8 @@ func (w *IDSelector) defaults() {
 		w.FakeUser.Tooltip = tooltip.Text("Save this data-block even if it has no users")
 	}
 
-	if w.FakeUser.Label.Icon.IsZero() {
-		w.FakeUser.Label.Icon = icons.FakeUserOff()
+	if w.FakeUser.Icon.IsZero() {
+		w.FakeUser.Icon = icons.FakeUserOff()
 	}
 
 	if w.FakeUser.IconOn.IsZero() {

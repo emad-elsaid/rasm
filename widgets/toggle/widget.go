@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
+	picture "github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
@@ -26,6 +27,7 @@ type Toggle struct {
 
 	Label  text.Text
 	Flat   bool
+	Icon   icons.Icon
 	IconOn icons.Icon
 	Switch bool
 }
@@ -38,7 +40,7 @@ func (b *Toggle) Init() {
 
 	rasm.InitBase(b, &b.Boolean)
 	b.Configure()
-	b.Label.Decorate()
+	b.Label.Meta.SetDecorative()
 }
 
 // ChildCount reports the number of inline controls.
@@ -86,12 +88,18 @@ func (b *Toggle) Draw(rd *rasm.Renderer) {
 		button.DrawBackground(rd, &w, r, st, b.Corners)
 	}
 
-	icon := &b.Label.Icon
+	icon := b.Icon
 	if on && !b.IconOn.IsZero() {
-		icon = &b.IconOn
+		icon = b.IconOn
 	}
 
-	b.Label.Choice(r, icon, w.Text, rasm.AlignCenter, st)
+	if b.Label.Visible() {
+		r = picture.DrawIcon(rd, r, icon, b.Label.String, w.Text, picture.ChoiceAlpha(icon, st))
+	}
+
+	b.Label.Inset = float32(r.Min.X - b.X)
+	b.Label.Align, b.Label.Padding = rasm.AlignCenter, rd.Pad()
+	b.Label.SetThemeColor(w.Text)
 }
 
 // Metadata exposes a value button in the toggle drag group.
@@ -105,13 +113,13 @@ func (*Toggle) Metadata() rasm.Metadata {
 
 // Layout uses the label for text sizing unless an image replaces it.
 func (b *Toggle) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	b.Label.Fit(rd)
+	rd.FillParent(&b.Label)
 
 	if b.Switch {
 		return 2*rd.LayoutUnit() + b.Label.Width(rd, b.Label.String), rd.LayoutUnit()
 	}
 
-	return button.Measure(rd, &b.Label)
+	return button.Measure(rd, &b.Label, b.Icon)
 }
 
 // SetIconOn selects the active icon, or the zero value to reuse the normal icon.
@@ -134,5 +142,8 @@ func (b *Toggle) drawSwitch(rd *rasm.Renderer, r image.Rectangle, w theme.WCol, 
 	rd.R.Circle(x+rad+f*(1.6*u-2*rad), y, rad*.75, 0, colors.RGBA(w.Text))
 
 	r.Min.X += scalar.IRound(1.6 * u)
-	b.Label.PresentPadded(r, w.Text, rasm.AlignLeft, rd.Pad())
+
+	b.Label.Inset = float32(r.Min.X - b.X)
+	b.Label.Align, b.Label.Padding = rasm.AlignLeft, rd.Pad()
+	b.Label.SetThemeColor(w.Text)
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	picture "github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
@@ -131,12 +132,12 @@ func (n *Enum) Leave() int {
 	return 1
 }
 
-// Draw highlights the selected segment and any other hovered segment.
-func (n *Enum) Draw(rd *rasm.Renderer) {
+// DrawTree highlights the selected segment and any other hovered segment.
+func (n *Enum) DrawTree(rd *rasm.Renderer) {
 	if n.Label != "" {
 		pickerEnumDrawLabel(rd, n)
 	} else {
-		rasm.As[*text.Text](n.labels.Child(0)).Clear()
+		rasm.As[*text.Text](n.labels.Child(0)).String = ""
 	}
 
 	align := rasm.AlignCenter
@@ -186,8 +187,10 @@ func (n *Enum) Draw(rd *rasm.Renderer) {
 
 		caption := rasm.As[*text.Text](n.labels.Child(i + 1))
 
-		caption.String, caption.Icon = label, n.ItemIcon(i)
-		caption.Choice(s, nil, w.Text, align, st)
+		icon := n.ItemIcon(i)
+
+		s = picture.DrawIcon(rd, s, icon, label, w.Text, picture.ChoiceAlpha(icon, st))
+		caption.Paint(rd, s, label, w.Text, align, rd.Pad())
 	}
 }
 
@@ -205,7 +208,7 @@ func pickerEnumDrawLabel(rd *rasm.Renderer, n *Enum) {
 		c[3] /= 2
 	}
 
-	rasm.As[*text.Text](n.labels.Child(0)).Plain(lr, n.Label, c, rasm.AlignLeft, rd.Pad())
+	rasm.As[*text.Text](n.labels.Child(0)).Paint(rd, lr, n.Label, c, rasm.AlignLeft, rd.Pad())
 }
 
 // A11yItem exposes a segment as a radio button with its screen bounds.
@@ -263,7 +266,7 @@ func pickerEnumSegW(rd *rasm.Renderer, n *Enum, i int) float32 {
 		return rd.LayoutUnit()
 	}
 
-	return text.Width(rd, n.Items[i], n.ItemIcon(i)) + 2*rd.LayoutPad()
+	return text.PlainWidth(rd, n.Items[i]) + picture.IconWidth(rd, n.ItemIcon(i), n.Items[i]) + 2*rd.LayoutPad()
 }
 
 func pickerEnumSegment(rd *rasm.Renderer, n *Enum, i int) image.Rectangle {

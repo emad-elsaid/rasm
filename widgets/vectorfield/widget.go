@@ -19,10 +19,10 @@ import (
 type VectorField struct {
 	rasm.Base
 
-	Title     text.Text
-	Fields    []number.Number // Keep the length, order and addresses fixed after Init.
-	OnChange  func([]float64)
-	layout    flex.Layouter
+	Title    text.Text
+	Fields   []number.Number // Keep the length, order and addresses fixed after Init.
+	OnChange func([]float64)
+	layout   flex.Layouter
 }
 
 // Init links the supplied fields and labels unnamed axes X, Y, Z, W, then by index.

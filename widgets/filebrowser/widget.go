@@ -327,7 +327,7 @@ func fbBuildHeader(f *dialog) {
 	f.BHidden.BeforeChange = func() {
 		f.SetShowHidden(f.BHidden.Value != 0)
 	}
-	f.BHidden.Label.Icon = icons.HideOn()
+	f.BHidden.Icon = icons.HideOn()
 	f.BHidden.IconOn = icons.HideOff()
 }
 

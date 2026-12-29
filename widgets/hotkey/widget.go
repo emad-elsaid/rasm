@@ -34,7 +34,7 @@ func (w *Hotkey) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.Decorate()
+	w.caption.Meta.SetDecorative()
 	rasm.On(w, rasm.Handlers{Change: func(rasm.Widget) {
 		if w.OnChange != nil {
 			w.OnChange(w.Text)
@@ -225,7 +225,7 @@ func (w *Hotkey) Key(e *input.Event) int {
 
 // Layout reserves six widget units by one.
 func (w *Hotkey) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	w.caption.Fit(rd)
+	rd.FillParent(&w.caption)
 
 	return 6 * rd.LayoutUnit(), rd.LayoutUnit()
 }
@@ -258,7 +258,9 @@ func (w *Hotkey) Draw(rd *rasm.Renderer) {
 		v = w.Label + ": " + v
 	}
 
-	w.caption.Plain(r, v, colors.Text, rasm.AlignCenter, rd.Pad())
+	w.caption.String = v
+	w.caption.Align, w.caption.Padding = rasm.AlignCenter, rd.Pad()
+	w.caption.SetThemeColor(colors.Text)
 }
 
 // Metadata identifies a key capture field with IME disabled.

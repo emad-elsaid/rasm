@@ -13,8 +13,6 @@ import (
 	"time"
 	"weak"
 
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
@@ -29,6 +27,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/flex"
+	picture "github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/logview"
 	"github.com/emad-elsaid/rasm/widgets/menu"
@@ -43,6 +42,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
 	"github.com/emad-elsaid/rasm/widgets/toggle"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 	"github.com/emad-elsaid/rasm/widgets/tree"
 	"github.com/emad-elsaid/rasm/widgets/viewport"
 )
@@ -99,13 +99,14 @@ func Attach(ctx *rasm.Context) *Inspector {
 
 	i.trace = rasm.Trace{Phase: i.phase, Region: i.region, Draw: i.draw, Event: i.event, Overlay: i.drawOverlay}
 	i.picker = rasm.Init(&toggle.Toggle{
-		Label: text.Text{String: "Pick widget", Icon: icons.Eyedropper()},
+		Label: text.Text{String: "Pick widget"},
+		Icon:  icons.Eyedropper(),
 
 		Tooltip:  tooltip.Text("Select a widget in the application (Ctrl+Shift+C)"),
 		OnChange: i.pick,
 	})
 	i.target = rasm.Init(&text.Text{Muted: true, Align: rasm.AlignRight})
-	i.status = rasm.Init(&text.Text{Muted: true, Icon: icons.Time()})
+	i.status = rasm.Init(&text.Text{Muted: true})
 	i.selection = rasm.Init(&text.Text{Bold: true})
 	i.tag = rasm.Init(&text.Text{
 		Align: rasm.AlignCenter,
@@ -132,7 +133,7 @@ func Attach(ctx *rasm.Context) *Inspector {
 		Content: []rasm.Widget{
 			i.header(),
 			i.tabs,
-			rasm.Init(&row.Row{Padding: 3, Content: []rasm.Widget{i.status}}),
+			rasm.Init(&row.Row{Padding: 3, Content: []rasm.Widget{picture.IconLabel(icons.Time(), i.status)}}),
 		},
 	})
 
@@ -600,7 +601,7 @@ func (i *Inspector) elementsPage() rasm.Widget {
 		Content: []rasm.Widget{
 			rasm.Init(&row.Row{
 				Content: []rasm.Widget{
-					rasm.Init(&text.Text{String: "Widget tree", Bold: true, Icon: icons.Outliner()}),
+					picture.IconLabel(icons.Outliner(), &text.Text{String: "Widget tree", Bold: true}),
 					i.count,
 				},
 			}),
@@ -677,7 +678,7 @@ func (i *Inspector) properties() rasm.Widget {
 		Label: text.Text{String: "Enabled"},
 		OnChange: func(on bool) {
 			if n := i.current(); n != nil {
-				change(i, n, &i.enabled.Base, n.Enabled(), on, n.SetEnabled)
+				change(i, n, &i.enabled.Base, !n.Disabled, on, n.SetEnabled)
 			}
 		},
 	})
@@ -750,9 +751,7 @@ func (i *Inspector) emptyPane() *column.Column {
 func (i *Inspector) propertyPane() rasm.Widget {
 	i.empty = i.emptyPane()
 	i.stackFields = rasm.Init(&row.Row{Content: []rasm.Widget{i.padding, i.spacing}})
-	i.undoButton = rasm.Init(
-		&button.Button{String: "Undo edit", Icon: icons.LoopBack(), OnClick: i.undoEdit},
-	)
+	i.undoButton = rasm.Init(&button.Button{String: "Undo edit", Icon: icons.LoopBack(), OnClick: i.undoEdit})
 	i.detailsPane = rasm.Init(&column.Column{
 		Spacing: 8,
 		Content: []rasm.Widget{
@@ -777,7 +776,8 @@ func (i *Inspector) propertyPane() rasm.Widget {
 			),
 			rasm.Init(&panel.Panel{Title: text.Text{String: "State"}, Content: []rasm.Widget{i.value, i.state}}),
 			rasm.Init(&panel.Panel{
-				Title: text.Text{String: "Live properties", Icon: icons.Preferences()},
+				Title: text.Text{String: "Live properties"},
+				Icon:  icons.Preferences(),
 				Content: []rasm.Widget{
 					rasm.Init(&row.Row{Content: []rasm.Widget{i.enabled, i.shrink}}),
 					rasm.Init(&row.Row{Content: []rasm.Widget{i.grow, i.height}}),
@@ -801,7 +801,7 @@ func (i *Inspector) propertyPane() rasm.Widget {
 			rasm.Init(&row.Row{
 				Items: []flex.Item{flex.Portion(1), {}},
 				Content: []rasm.Widget{
-					rasm.Init(&text.Text{String: "Properties", Bold: true, Icon: icons.Properties()}),
+					picture.IconLabel(icons.Properties(), &text.Text{String: "Properties", Bold: true}),
 					i.inspectFocusButton(),
 				},
 			}),
@@ -1228,7 +1228,7 @@ func (i *Inspector) widgetState(n *rasm.Base) string {
 }
 
 func (i *Inspector) updateFields(n *rasm.Base, s *flex.Gutters) {
-	i.enabled.SetValueSilent(scalar.Btof(n.Enabled()))
+	i.enabled.SetValueSilent(scalar.Btof(!n.Disabled))
 
 	p := parentLayout(n)
 	i.shrink.SetEnabled(p != nil)
@@ -1449,12 +1449,9 @@ func (i *Inspector) memoryPage() rasm.Widget {
 			rasm.Init(&box.Box{
 				Padding: 8,
 				Content: []rasm.Widget{
-					rasm.Init(
-						&text.Text{
-							String: "Go process    ·    sampled once per second",
-							Bold:   true,
-							Icon:   icons.Time(),
-						},
+					picture.IconLabel(
+						icons.Time(),
+						&text.Text{String: "Go process    ·    sampled once per second", Bold: true},
 					),
 					m.heap,
 				},
@@ -1462,7 +1459,7 @@ func (i *Inspector) memoryPage() rasm.Widget {
 			rasm.Init(&box.Box{
 				Padding: 8,
 				Content: []rasm.Widget{
-					rasm.Init(&text.Text{String: "Image cache", Bold: true, Icon: icons.ImageData()}),
+					picture.IconLabel(icons.ImageData(), &text.Text{String: "Image cache", Bold: true}),
 					m.cache,
 					m.decode,
 				},

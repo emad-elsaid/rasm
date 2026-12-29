@@ -7,6 +7,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/icons"
 )
 
 func BenchmarkWidget(b *testing.B) {
@@ -16,6 +17,18 @@ func BenchmarkWidget(b *testing.B) {
 	b.Run("click", func(b *testing.B) {
 		coretest.MeasureWidget(b, func() rasm.Widget {
 			return rasm.Init(&Button{String: "Open", OnClick: func() {}})
+		})
+	})
+	b.Run("icon", func(b *testing.B) {
+		build := func() rasm.Widget {
+			return rasm.Init(&Button{String: "Open", Icon: icons.File()})
+		}
+		coretest.MeasureWidget(b, build)
+		b.Run("first-layout", func(b *testing.B) {
+			rd := rasm.NewRenderer()
+			for b.Loop() {
+				rasm.Arrange(build(), 0, 0, 128, 24, rd)
+			}
 		})
 	})
 }

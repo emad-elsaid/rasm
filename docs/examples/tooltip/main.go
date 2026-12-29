@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
@@ -19,7 +20,7 @@ func main() {
 		String: "Save",
 		Tooltip: rasm.Init(&column.Column{
 			Content: []rasm.Widget{
-				rasm.Init(&text.Text{String: "Save document", Bold: true, Icon: icons.Info()}),
+				image.IconLabel(icons.Info(), &text.Text{String: "Save document", Bold: true}),
 				rasm.Init(&text.Text{String: "Ctrl+S", Muted: true}),
 			},
 		}),

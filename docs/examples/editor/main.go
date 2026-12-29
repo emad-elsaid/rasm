@@ -12,8 +12,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/colors"
@@ -25,6 +23,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/filebrowser"
 	"github.com/emad-elsaid/rasm/widgets/flex"
+	"github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/menubutton"
 	"github.com/emad-elsaid/rasm/widgets/row"
@@ -32,6 +31,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/separator"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 type editor struct {
@@ -72,9 +72,7 @@ func newEditor() *editor {
 		},
 		Areas: []*area.Area{first},
 	})
-	e.message = rasm.Init(
-		&text.Text{Color: &colors.Color{1, .65, .3, 1}, Icon: icons.Error()},
-	)
+	e.message = rasm.Init(&text.Text{Color: &colors.Color{1, .65, .3, 1}})
 	e.discard = rasm.Init(
 		&button.Button{String: "Discard all and quit", OnClick: func() { e.app.Close() }},
 	)
@@ -82,7 +80,11 @@ func newEditor() *editor {
 		Items:   []flex.Item{flex.Portion(1), {}, {}},
 		Hidden:  true,
 		Padding: 4,
-		Content: []rasm.Widget{e.message, e.discard, tool(icons.X(), "Dismiss", func() { e.notice.SetVisible(false) })},
+		Content: []rasm.Widget{
+			image.IconLabel(icons.Error(), e.message),
+			e.discard,
+			tool(icons.X(), "Dismiss", func() { e.notice.SetVisible(false) }),
+		},
 	})
 
 	root := rasm.Init(&column.Column{

@@ -18,7 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestDropdown_Draw(t *testing.T) {
+func TestDropdown_DrawTree(t *testing.T) {
 	rd := rasm.NewRenderer()
 	dd := rasm.Init(&Dropdown{})
 
@@ -28,7 +28,7 @@ func TestDropdown_Draw(t *testing.T) {
 	dd.Label = "Mode"
 
 	w, h := rasm.Natural(dd, rd)
-	widest := text.Width(rd, "Beta", dd.ItemIcon(1))
+	widest := text.PlainWidth(rd, "Beta") + 16*rd.Scale() + rd.LayoutUnit()/4
 	expected := int(widest + rd.TextWidth("Mode", false) + rd.TextWidth(": ", false) + 2.5*float32(rasm.Unit()))
 	require.InDelta(t, expected, w, 1)
 	require.InDelta(t, rd.LayoutUnit(), h, 0)
@@ -45,7 +45,7 @@ func TestDropdown_Draw(t *testing.T) {
 
 	dd.X, dd.Y, dd.W, dd.H = 10, 5, 120, rasm.Unit()
 	dd.Value = 1
-	dd.Draw(rd)
+	dd.DrawTree(rd)
 
 	ink := 0
 

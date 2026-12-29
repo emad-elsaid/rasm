@@ -17,7 +17,7 @@ import (
 func main() {
 	// #region toast
 	node := rasm.Init(
-		&toast.Toast{Message: text.Text{String: "Project saved", Icon: icons.Checkmark()}, Duration: 4 * time.Second},
+		&toast.Toast{Message: text.Text{String: "Project saved"}, Icon: icons.Checkmark(), Duration: 4 * time.Second},
 	)
 	save := rasm.Init(&button.Button{
 		String: "Save project",

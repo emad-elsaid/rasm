@@ -6,8 +6,10 @@ package popover
 import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -18,6 +20,7 @@ type Popover struct {
 	rasm.Base
 	text.Text
 
+	Icon    icons.Icon
 	Content []rasm.Widget
 	body    column.Column
 }
@@ -31,7 +34,7 @@ func (n *Popover) Init() {
 	n.body.Content, n.Content = n.Content, nil
 	n.body.GapUnits = 0.2
 	rasm.InitBase(n)
-	n.Decorate()
+	n.Text.Meta.SetDecorative()
 }
 
 // ChildCount includes the popup body and trigger caption.
@@ -72,11 +75,11 @@ func (*Popover) Metadata() rasm.Metadata {
 
 // Layout reserves at least two units of width for the button.
 func (n *Popover) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	n.Fit(rd)
+	rd.FillParent(&n.Text)
 
 	unit := rd.LayoutUnit()
 
-	return max(n.CaptionWidth(rd)+2*unit, 2*unit), unit
+	return max(n.Width(rd, n.String)+image.IconWidth(rd, n.Icon, n.String)+2*unit, 2*unit), unit
 }
 
 // Press toggles the popup containing the first child.
@@ -114,6 +117,7 @@ func (n *Popover) DrawTree(rd *rasm.Renderer) {
 
 	w := rd.WidgetState(&rd.Theme.Menu, st)
 	menu.DrawButton(rd, &w, &r, st, n.Corners)
-	n.Present(r, w.Text, rasm.AlignLeft)
-	rasm.DrawTree(&n.Text, rd)
+
+	r = image.DrawIcon(rd, r, n.Icon, n.String, w.Text, rasm.AlphaOr(n, 1, 0.5))
+	n.Paint(rd, r, n.String, w.Text, rasm.AlignLeft, rd.Pad())
 }

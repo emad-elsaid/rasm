@@ -561,8 +561,7 @@ func (w *Viewport) drawHeaders(rd *rasm.Renderer, x0, width int) {
 	for k := range ncols {
 		r := rasm.Pixels(xs[k], y, xs[k+1]-xs[k], hh)
 		caption := w.RowLabel(-1)
-		caption.Plain(r, w.Headers[k], tc, rasm.AlignLeft, rd.Pad())
-		rasm.DrawTree(caption, rd)
+		caption.Paint(rd, r, w.Headers[k], tc, rasm.AlignLeft, rd.Pad())
 
 		if k != 0 {
 			rd.FillF(float32(xs[k]), float32(y+3), 1, float32(hh-6), line)

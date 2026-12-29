@@ -67,7 +67,7 @@ func (v *ZoomView) Init() {
 	}
 
 	rasm.InitBase(v, &v.scene)
-	v.caption.Decorate()
+	v.caption.Meta.SetDecorative()
 
 	v.GuidesX = slices.Clone(v.GuidesX)
 	v.GuidesY = slices.Clone(v.GuidesY)
@@ -121,7 +121,7 @@ func (v *ZoomView) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 
 // Placed scales both child bounds and renderer-local widget metrics.
 func (v *ZoomView) Placed(rd *rasm.Renderer) {
-	v.caption.Fit(rd)
+	rd.FillParent(&v.caption)
 
 	v.viewport = v.LayoutRect
 	if v.Rulers {

@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
@@ -29,6 +30,36 @@ func TestImage_Layout(t *testing.T) {
 }
 
 func TestImage_Draw(t *testing.T) {
+	t.Run("centered icon", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		frame := coretest.Frame(rd, 60, 20)
+		mark := rasm.Init(&Image{Icon: icons.Checkmark()})
+		rasm.Arrange(mark, 0, 0, 60, 20, rd)
+		rasm.DrawTree(mark, rd)
+
+		count := 0
+
+		for i, pixel := range frame.Pixels() {
+			if pixel != 0 {
+				require.InDelta(t, 30, i%60, 9)
+
+				count++
+			}
+		}
+
+		require.Positive(t, count)
+
+		clear(frame.Pixels())
+		rasm.Arrange(mark, 28, 8, 4, 4, rd)
+		rasm.DrawTree(mark, rd)
+
+		for i, pixel := range frame.Pixels() {
+			if pixel != 0 {
+				require.True(t, mark.Contains(i%60, i/60))
+			}
+		}
+	})
+
 	t.Run("fit changes without replacing the pixels", func(t *testing.T) {
 		n := rasm.Init(&Image{ImageFit: rasm.FitContain})
 		frame := imbuf.FromRGBA([]byte{255, 0, 0, 255}, 1, 1, 0)

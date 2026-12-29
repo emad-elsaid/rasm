@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/flex"
+	"github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
@@ -52,7 +53,6 @@ func (w *Breadcrumb) SetPath(path []string) {
 // InvalidateContent keeps the mounted trail while its labels match the current path.
 func (w *Breadcrumb) InvalidateContent() {
 	if w.matchesPath() {
-
 		return
 	}
 
@@ -67,7 +67,9 @@ func (w *Breadcrumb) InvalidateContent() {
 
 	for i, name := range w.Path {
 		if i > 0 {
-			w.trail.Add(&text.Text{Icon: icons.RightArrow(), Muted: true})
+			arrow := rasm.Init(&image.Image{Icon: icons.RightArrow()})
+			arrow.Meta.SetDecorative()
+			w.trail.Add(arrow)
 		}
 
 		if i == len(w.Path)-1 {
@@ -79,8 +81,7 @@ func (w *Breadcrumb) InvalidateContent() {
 		w.trail.Add(&button.Button{
 			String:  name,
 			Tooltip: tooltip.Text("Go to " + name),
-
-			Flat: true,
+			Flat:    true,
 			OnClick: func() {
 				if w.Enabled() && w.OnNavigate != nil {
 					w.OnNavigate(i)

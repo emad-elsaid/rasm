@@ -4,25 +4,12 @@ package rasm
 
 // DrawTree draws the widget and its descendants for the current frame.
 func DrawTree(widget Widget, rd *Renderer) {
-	if rd.Ctx != nil && rd.Ctx.closed {
-		return
-	}
+	drawNode(widget, rd, nil)
+}
 
-	n := BaseOf(widget)
-	if !n.Visible() || rd.painting != nil && rd.painting != n.parent && n.Borrowed() {
-		return
-	}
-
-	if n.Geom != nil && n.Geom.HasClip {
-		c := n.Geom.Clip
-		rd.ClipPush(c.Min.X, c.Min.Y, c.Dx(), c.Dy())
-		drawTreeIn(n, rd)
-		rd.ClipPop()
-
-		return
-	}
-
-	drawTreeIn(n, rd)
+// DrawFragment paints a single fragment in the widget's normal draw scope without traversing its children.
+func DrawFragment(widget Widget, rd *Renderer, paint func()) {
+	drawNode(widget, rd, paint)
 }
 
 // DrawKids is DrawTree over every child; a lifted node draws last.
@@ -60,6 +47,28 @@ func DrawFilteredKids(n *Base, rd *Renderer, shown func(*Base) bool) {
 	}
 }
 
+func drawNode(widget Widget, rd *Renderer, paint func()) {
+	if rd.Ctx != nil && rd.Ctx.closed {
+		return
+	}
+
+	n := BaseOf(widget)
+	if !n.Visible() || rd.painting != nil && rd.painting != n.parent && n.Borrowed() {
+		return
+	}
+
+	if n.Geom != nil && n.Geom.HasClip {
+		c := n.Geom.Clip
+		rd.ClipPush(c.Min.X, c.Min.Y, c.Dx(), c.Dy())
+		drawTreeIn(n, rd, paint)
+		rd.ClipPop()
+
+		return
+	}
+
+	drawTreeIn(n, rd, paint)
+}
+
 func drawLift(rd *Renderer) *Base {
 	if rd.Ctx == nil {
 		return nil
@@ -68,7 +77,7 @@ func drawLift(rd *Renderer) *Base {
 	return rd.Ctx.overlay.Node
 }
 
-func drawTreeIn(n *Base, rd *Renderer) {
+func drawTreeIn(n *Base, rd *Renderer, paint func()) {
 	c, tree := n.widget.(TreeDrawer)
 	if !tree && !drawLift(rd).IsWithin(n) {
 		margin := max(classMargin(n), n.Reach)
@@ -98,6 +107,13 @@ func drawTreeIn(n *Base, rd *Renderer) {
 			n.visuals.finish(full || rd.full)
 		}
 	}()
+
+	if paint != nil {
+		rd.traceDraw(n)
+		paint()
+
+		return
+	}
 
 	if tree {
 		rd.traceDraw(n)

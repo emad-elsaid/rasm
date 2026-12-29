@@ -176,14 +176,12 @@ func TestInit(t *testing.T) {
 		col := colors.Color{1, 0.5, 0.25, 1}
 		n := rasm.Init(&text.Text{
 			String: "Hi",
-			Icon:   icons.Checkmark(),
 			Align:  rasm.AlignCenter,
 			Color:  &col,
 			Bold:   true,
 		})
 		require.Equal(t, "text", n.Type())
 		require.Equal(t, "Hi", n.String)
-		require.Equal(t, icons.Checkmark(), n.Icon)
 		require.Equal(t, rasm.AlignCenter, n.Align)
 
 		require.Equal(t, &col, n.Color)
@@ -312,7 +310,8 @@ func TestInit(t *testing.T) {
 	t.Run("PanelMapping", func(t *testing.T) {
 		child := rasm.Init(&text.Text{}).BaseWidget()
 		panel := rasm.Init(&panel.Panel{
-			Title:     text.Text{String: "Body", Icon: icons.MeshData()},
+			Title:     text.Text{String: "Body"},
+			Icon:      icons.MeshData(),
 			Collapsed: true,
 			Category:  "Object",
 			Pinned:    true,
@@ -509,6 +508,7 @@ func TestClick(t *testing.T) {
 		group := &column.Column{Content: []rasm.Widget{b}}
 		root := &column.Column{Content: []rasm.Widget{group}}
 		s := coretest.New(root, 200, 80)
+
 		defer s.Close()
 
 		s.Frame()

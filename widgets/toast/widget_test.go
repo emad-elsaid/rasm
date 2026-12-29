@@ -98,7 +98,7 @@ func TestToast_Init(t *testing.T) {
 		s.Frame()
 		require.True(t, w.Visible())
 
-		require.Same(t, &w.Message, w.Child(0))
+		require.Same(t, &w.Message, w.Child(0).Child(1))
 		require.Same(t, &w.closeButton, w.Child(1))
 
 		closeButton := w.ChildBase(1)

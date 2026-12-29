@@ -31,7 +31,7 @@ func (w *WaveformMonitor) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.Decorate()
+	w.caption.Meta.SetDecorative()
 	w.SetImage(w.Input)
 
 	w.Input = nil
@@ -87,7 +87,7 @@ func (w *WaveformMonitor) SetImage(frame image.Image) {
 
 // Layout reserves sixteen by nine layout units.
 func (w *WaveformMonitor) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	w.caption.Fit(rd)
+	rd.FillParent(&w.caption)
 
 	return 16 * rd.LayoutUnit(), 9 * rd.LayoutUnit()
 }

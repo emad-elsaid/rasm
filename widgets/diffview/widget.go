@@ -56,7 +56,7 @@ func (w *DiffView) Init() {
 	}
 
 	rasm.InitBase(w)
-	w.caption.Decorate()
+	w.caption.Meta.SetDecorative()
 
 	if w.Rows <= 0 {
 		w.Rows = 10
@@ -145,7 +145,7 @@ func (w *DiffView) SetMode(mode Mode) {
 
 // Layout requests the preferred row count and room for two columns.
 func (w *DiffView) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	w.caption.Fit(rd)
+	rd.FillParent(&w.caption)
 
 	return 24 * rd.LayoutUnit(), float32(w.Rows) * rd.LayoutUnit()
 }
