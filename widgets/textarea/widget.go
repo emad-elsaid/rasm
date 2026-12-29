@@ -733,15 +733,8 @@ func (w *Textarea) SetView(axis, first int) {
 }
 
 // LayoutWidget sizes growing fields to wrapped content and fixed fields to their row count.
-func (w *Textarea) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		if w.grow && w.measureW <= 0 && taWrapPx(w, w.W) != w.wrappedPx {
-			taReindex(rd, w)
-			w.Reflow()
-		}
-
-		return 0, 0
-	}
+func (w *Textarea) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	available := limits.MaxWidth
 
 	if w.grow {
 		wrapWidth := w.measureW
@@ -768,6 +761,14 @@ func (w *Textarea) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available f
 	pitch := max(1, 1.2*rd.FontSize())
 
 	return 12 * rd.LayoutUnit(), float32(w.Rows)*pitch + max(0, rd.LayoutUnit()-pitch)
+}
+
+// Placed reflows growing text if snapping changed the wrap width.
+func (w *Textarea) Placed(rd *rasm.Renderer) {
+	if w.grow && w.measureW <= 0 && taWrapPx(w, w.W) != w.wrappedPx {
+		taReindex(rd, w)
+		w.Reflow()
+	}
 }
 
 // IndexAt maps window coordinates to a caret byte offset on a grapheme boundary.

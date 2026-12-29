@@ -86,12 +86,8 @@ func (w *WaveformMonitor) SetImage(frame image.Image) {
 }
 
 // LayoutWidget reserves sixteen by nine layout units.
-func (w *WaveformMonitor) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		w.caption.Fit(rd)
-
-		return 0, 0
-	}
+func (w *WaveformMonitor) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	w.caption.Fit(rd)
 
 	return 16 * rd.LayoutUnit(), 9 * rd.LayoutUnit()
 }

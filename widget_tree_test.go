@@ -646,25 +646,18 @@ func renderRig(t *testing.T) (*rasm.Context, *gpu.Raster, *rasm.Base) {
 	return ctx, r, &root.Base
 }
 
-func (p *redrawProbe) LayoutWidget(_ *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		p.arrangements++
-
-		return 0, 0
-	}
-
+func (p *redrawProbe) LayoutWidget(_ *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	p.measures++
 
 	return 40, 20
 }
 
-func (c *clippedColumn) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available float32) (width, height float32) {
-	width, height = c.Column.LayoutWidget(rd, phase, available)
-	if phase == rasm.PhaseArrange {
-		c.SetGeometry(rasm.Geom{HasClip: true, Clip: rasm.NodeRect(c)})
-	}
+func (p *redrawProbe) Placed(_ *rasm.Renderer) {
+	p.arrangements++
+}
 
-	return width, height
+func (c *clippedColumn) Placed(_ *rasm.Renderer) {
+	c.SetGeometry(rasm.Geom{HasClip: true, Clip: rasm.NodeRect(c)})
 }
 
 func redrawFrames(t *testing.T, root rasm.Widget) (*rasm.Context, func() []uint32) {

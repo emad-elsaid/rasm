@@ -160,11 +160,11 @@ func TestHistogram_LayoutWidget(t *testing.T) {
 	require.InDelta(t, 5*u, h, 0)
 
 	hist.HeightUnits = 7
-	_, h = hist.LayoutWidget(rd, rasm.PhaseMeasure, 0)
+	_, h = hist.LayoutWidget(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	require.InDelta(t, 7*u, h, 0)
 
 	hist.HeightUnits = 0
-	_, h = hist.LayoutWidget(rd, rasm.PhaseMeasure, 0)
+	_, h = hist.LayoutWidget(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	require.InDelta(t, 5*u, h, 0)
 }
 

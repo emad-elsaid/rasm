@@ -45,7 +45,7 @@ func TestVideo_LayoutWidget(t *testing.T) {
 	require.Same(t, player, widget.Video())
 	require.Equal(t, rasm.FitContain, widget.ImageFit)
 
-	width, height := widget.LayoutWidget(rd, rasm.PhaseMeasure, 0)
+	width, height := widget.LayoutWidget(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	require.InDelta(t, 300*rd.Px(), width, 0)
 	require.InDelta(t, 150*rd.Px(), height, 0)
 
@@ -61,7 +61,7 @@ func TestVideo_Poster(t *testing.T) {
 	widget := rasm.Init(&Video{})
 	widget.SetVideo(player, rasm.FitFill)
 
-	width, height := widget.LayoutWidget(rd, rasm.PhaseMeasure, 0)
+	width, height := widget.LayoutWidget(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	require.InDelta(t, 8, width, 0)
 	require.InDelta(t, 6, height, 0)
 

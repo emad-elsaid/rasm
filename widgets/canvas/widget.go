@@ -577,14 +577,22 @@ func (n *Canvas) Count() int {
 }
 
 // LayoutWidget requests a ten-by-five unit drawing area.
-func (n *Canvas) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		n.arrange(rd)
-
-		return 0, 0
-	}
-
+func (n *Canvas) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 10 * rd.LayoutUnit(), 5 * rd.LayoutUnit()
+}
+
+// Placed positions managed children at scrolled canvas coordinates.
+func (n *Canvas) Placed(rd *rasm.Renderer) {
+	r := n.LayoutRect
+	for _, c := range n.ChildBases() {
+		if c == &n.caption.Base {
+			n.caption.Fit(rd)
+
+			continue
+		}
+
+		n.layout.Place(rd, c, r.Xmin-float32(n.ScrollX), r.Ymin-float32(n.Scroll), r.W(), r.H())
+	}
 }
 
 func drawPolyline(r *gpu.Raster, pts []float32, npts int, ox, oy float32, c colors.Color,
@@ -933,20 +941,6 @@ func (n *Canvas) SetHitItems(on bool) {
 // DrawTree paints the canvas and clips managed children to its bounds.
 func (n *Canvas) DrawTree(rd *rasm.Renderer) {
 	n.layout.DrawManaged(rd)
-}
-
-// arrange places managed children at scrolled canvas coordinates.
-func (n *Canvas) arrange(rd *rasm.Renderer) {
-	r := n.LayoutRect
-	for _, c := range n.ChildBases() {
-		if c == &n.caption.Base {
-			n.caption.Fit(rd)
-
-			continue
-		}
-
-		n.layout.Place(rd, c, r.Xmin-float32(n.ScrollX), r.Ymin-float32(n.Scroll), r.W(), r.H())
-	}
 }
 
 // textItemOrigin computes the text baseline from its anchor.

@@ -52,13 +52,9 @@ func (*Badge) WidgetInfo() rasm.Metadata {
 }
 
 // LayoutWidget reserves space for the text and both rounded ends.
-func (n *Badge) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		n.Fit(rd)
-		rasm.AllowScrollTranslation(n)
-
-		return 0, 0
-	}
+func (n *Badge) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	n.Fit(rd)
+	rasm.AllowScrollTranslation(n)
 
 	h := max(rd.LayoutUnit(), rd.LineHeight())
 	pad := rd.LayoutPad()

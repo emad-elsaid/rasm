@@ -145,12 +145,8 @@ func (w *LogView) Line(i int) (string, bool) {
 }
 
 // LayoutWidget requests the configured row count.
-func (w *LogView) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		w.caption.Fit(rd)
-
-		return 0, 0
-	}
+func (w *LogView) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	w.caption.Fit(rd)
 
 	return 20 * rd.LayoutUnit(), float32(w.Rows) * rd.LayoutUnit()
 }

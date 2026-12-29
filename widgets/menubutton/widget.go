@@ -100,12 +100,8 @@ func (n *Menubutton) Key(e *input.Event) int {
 }
 
 // LayoutWidget adds horizontal padding to the icon and text width.
-func (n *Menubutton) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		n.Fit(rd)
-
-		return 0, 0
-	}
+func (n *Menubutton) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	n.Fit(rd)
 
 	width = n.CaptionWidth(rd) + 2*rd.LayoutPad() + 0.4*rd.LayoutUnit()
 

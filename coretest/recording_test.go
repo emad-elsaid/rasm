@@ -29,13 +29,7 @@ type recorder struct {
 	log *eventLog
 }
 
-func (n *recorder) LayoutWidget(_ *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		rasm.AllowScrollTranslation(n)
-
-		return 0, 0
-	}
-
+func (n *recorder) LayoutWidget(_ *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 100, 80
 }
 

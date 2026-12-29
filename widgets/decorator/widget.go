@@ -30,13 +30,7 @@ func (b *Decorator) Init() {
 }
 
 // LayoutWidget reserves a one-unit square for the keyframe icon.
-func (b *Decorator) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		rasm.AllowScrollTranslation(b)
-
-		return 0, 0
-	}
-
+func (b *Decorator) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return rd.LayoutUnit(), rd.LayoutUnit()
 }
 

@@ -50,13 +50,7 @@ func (*Waveform) WidgetInfo() rasm.Metadata {
 }
 
 // LayoutWidget reserves sixteen by four layout units.
-func (w *Waveform) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		rasm.AllowScrollTranslation(w)
-
-		return 0, 0
-	}
-
+func (w *Waveform) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 16 * rd.LayoutUnit(), 4 * rd.LayoutUnit()
 }
 

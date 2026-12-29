@@ -200,7 +200,7 @@ func TestTextField_LayoutWidget(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	n := rasm.Init(&TextField{})
-	w, h := n.LayoutWidget(rd, rasm.PhaseMeasure, 0)
+	w, h := n.LayoutWidget(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	require.InDelta(t, 7*rd.Unit(), w, 0)
 	require.InDelta(t, rd.Unit(), h, 0)
 }

@@ -23,7 +23,7 @@ func TestImage_LayoutWidget(t *testing.T) {
 	n := rasm.Init(&Image{})
 	n.SetImBuf(imbuf.FromRGBA(make([]byte, 4*3*4), 4, 3, 0))
 
-	w, h := n.LayoutWidget(rd, rasm.PhaseMeasure, 0)
+	w, h := n.LayoutWidget(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	require.InDelta(t, 4, w, 0)
 	require.InDelta(t, 3, h, 0)
 }

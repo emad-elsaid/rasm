@@ -229,12 +229,8 @@ func (w *Hotkey) Key(e *input.Event) int {
 }
 
 // LayoutWidget reserves six widget units by one.
-func (w *Hotkey) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		w.caption.Fit(rd)
-
-		return 0, 0
-	}
+func (w *Hotkey) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	w.caption.Fit(rd)
 
 	return 6 * rd.LayoutUnit(), rd.LayoutUnit()
 }

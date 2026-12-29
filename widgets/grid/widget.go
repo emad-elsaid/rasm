@@ -51,18 +51,21 @@ func gridGaps(rd *rasm.Renderer, s *Grid) (horizontal, vertical float32) {
 }
 
 // LayoutWidget sizes equal-width cells and advances each row by its tallest child.
-func (n *Grid) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available float32) (width, height float32) {
+func (n *Grid) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	cols := max(1, n.columns())
 	gap, rowGap := gridGaps(rd, n)
 	p := n.Inset(rd)
-	start, end := n.LayoutRect.Xmin+p, n.LayoutRect.Xmin+available-p
+	available := limits.MaxWidth
 
-	if phase == rasm.PhaseArrange {
-		end = n.LayoutRect.Xmax - p
+	if available == rasm.Unbounded {
+		available, _ = rasm.NaturalAtWidth(n, rd, 0)
+		available = max(available, limits.MinWidth)
 	}
 
+	start, end := p, available-p
+
 	step := (end - start + gap) / float32(cols)
-	y := n.LayoutRect.Ymin + p
+	y := p
 
 	var cw, h, rowh float32
 
@@ -88,9 +91,15 @@ func (n *Grid) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available float
 			right = end
 		}
 
-		w, hh := rasm.NaturalAtWidth(c, rd, max(0, right-x))
-		if phase == rasm.PhaseArrange {
-			rasm.Arrange(c, x, y, right-x, hh, rd)
+		cell := max(0, right-x)
+
+		var w, hh float32
+
+		if rd.Probing() {
+			w, hh = rasm.NaturalAtWidth(c, rd, cell)
+		} else {
+			w, hh = rasm.Layout(c, rd, rasm.Constraints{MinWidth: cell, MaxWidth: cell, MaxHeight: rasm.Unbounded})
+			rd.Position(c, x, y)
 		}
 
 		cw = max(cw, w)

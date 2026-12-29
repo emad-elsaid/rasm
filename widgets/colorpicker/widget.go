@@ -117,13 +117,7 @@ func pickerAreaH(rd *rasm.Renderer) float32 {
 }
 
 // LayoutWidget includes extra height for the optional alpha row and horizontal hue strip.
-func (p *ColorPicker) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		p.arrange(rd)
-
-		return 0, 0
-	}
-
+func (p *ColorPicker) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	uu := rd.LayoutUnit()
 	pad := rd.LayoutPad()
 	rows := float32(5)
@@ -138,6 +132,43 @@ func (p *ColorPicker) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float3
 	}
 
 	return 10*uu + 2*pad, h + 2*pad
+}
+
+// Placed positions the color area and strip above the numeric and hex controls.
+func (p *ColorPicker) Placed(rd *rasm.Renderer) {
+	u, pad := rd.LayoutUnit(), rd.LayoutPad()
+	r := p.LayoutRect
+	content := rasm.R(r.Xmin+pad, r.Ymin+pad, r.W()-2*pad, r.H()-2*pad)
+
+	p.selectorModes()
+
+	bottom := p.arrangeSelector(rd, content)
+	p.updateAlpha()
+
+	sliders := make([]*rasm.Base, 0, len(p.Sliders)+1)
+	for i := range p.Sliders {
+		sliders = append(sliders, &p.Sliders[i].Base)
+	}
+
+	if p.AlphaSlider != nil {
+		sliders = append(sliders, &p.AlphaSlider.Base)
+	}
+
+	content.Ymin = bottom + 0.2*u
+	bottom = p.arrangeGroup(
+		rd,
+		content,
+		flex.Layout{Direction: flex.Column, Align: true, DefaultItem: flex.Item{Basis: u}},
+		sliders...)
+
+	footer := rasm.R(content.Xmin, bottom+0.2*u, content.W(), u)
+	p.arrangeGroup(
+		rd,
+		footer,
+		flex.Layout{GapUnits: 0.2, Items: []flex.Item{flex.Portion(1), {Basis: u}}},
+		&p.Hex.Base,
+		&p.Dropper.Base,
+	)
 }
 
 // Draw paints the rounded menu backdrop behind the picker controls.
@@ -183,43 +214,6 @@ func (p *ColorPicker) SetHSV(h, s, v float32) {
 	p.hsv[1] = scalar.Clamp(s, 0, 1)
 	p.hsv[2] = scalar.Clamp(v, 0, 1)
 	p.apply()
-}
-
-// arrange places the color area and strip above the numeric and hex controls.
-func (p *ColorPicker) arrange(rd *rasm.Renderer) {
-	u, pad := rd.LayoutUnit(), rd.LayoutPad()
-	r := p.LayoutRect
-	content := rasm.R(r.Xmin+pad, r.Ymin+pad, r.W()-2*pad, r.H()-2*pad)
-
-	p.selectorModes()
-
-	bottom := p.arrangeSelector(rd, content)
-	p.updateAlpha()
-
-	sliders := make([]*rasm.Base, 0, len(p.Sliders)+1)
-	for i := range p.Sliders {
-		sliders = append(sliders, &p.Sliders[i].Base)
-	}
-
-	if p.AlphaSlider != nil {
-		sliders = append(sliders, &p.AlphaSlider.Base)
-	}
-
-	content.Ymin = bottom + 0.2*u
-	bottom = p.arrangeGroup(
-		rd,
-		content,
-		flex.Layout{Direction: flex.Column, Align: true, DefaultItem: flex.Item{Basis: u}},
-		sliders...)
-
-	footer := rasm.R(content.Xmin, bottom+0.2*u, content.W(), u)
-	p.arrangeGroup(
-		rd,
-		footer,
-		flex.Layout{GapUnits: 0.2, Items: []flex.Item{flex.Portion(1), {Basis: u}}},
-		&p.Hex.Base,
-		&p.Dropper.Base,
-	)
 }
 
 func (p *ColorPicker) rgba() colors.Color {

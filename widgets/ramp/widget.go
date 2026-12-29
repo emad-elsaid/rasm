@@ -259,13 +259,7 @@ func (n *Ramp) Key(e *input.Event) int {
 }
 
 // LayoutWidget returns a six-unit width and rounded 1.6-unit height.
-func (n *Ramp) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		rasm.AllowScrollTranslation(n)
-
-		return 0, 0
-	}
-
+func (n *Ramp) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 6 * rd.LayoutUnit(), 1.6 * rd.LayoutUnit()
 }
 

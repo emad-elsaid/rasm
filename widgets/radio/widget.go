@@ -59,12 +59,8 @@ func (b *Radio) SetValue(value float64) {
 }
 
 // LayoutWidget adds a unit for the indicator plus padding to the label width.
-func (b *Radio) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		b.Label.Fit(rd)
-
-		return 0, 0
-	}
+func (b *Radio) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	b.Label.Fit(rd)
 
 	return rd.LayoutUnit() + b.Label.Width(rd, b.Label.String) + rd.LayoutPad(), rd.LayoutUnit()
 }

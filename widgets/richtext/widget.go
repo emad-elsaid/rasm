@@ -35,7 +35,6 @@ type Richtext struct {
 	OnLink             func(string)
 	pressed            int
 	anchor, start, end int
-	placedWidth        float32
 	page               layout
 }
 
@@ -143,18 +142,8 @@ func (w *Richtext) SelectedText() string {
 }
 
 // LayoutWidget wraps the document at the proposed width.
-func (w *Richtext) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		w.discardBlurred()
-
-		if w.placedWidth != available && !w.MeasuredForPlacement() {
-			w.Reflow()
-		}
-
-		w.placedWidth = available
-
-		return 0, 0
-	}
+func (w *Richtext) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	available := limits.MaxWidth
 
 	if ctx := w.Ctx(); available <= 0 && ctx != nil {
 		available = float32(ctx.WinW)
@@ -163,6 +152,11 @@ func (w *Richtext) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available f
 	p := w.wrap(rd, available)
 
 	return p.width, p.height
+}
+
+// Placed clears the selection when the document loses focus.
+func (w *Richtext) Placed(rd *rasm.Renderer) {
+	w.discardBlurred()
 }
 
 // HeightForWidth measures the document in pixels, without wrapping for nonpositive widths.

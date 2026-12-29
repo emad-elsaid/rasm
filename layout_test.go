@@ -39,6 +39,32 @@ func TestContext_DamageMoved(t *testing.T) {
 }
 
 func TestArrange(t *testing.T) {
+	t.Run("moving a subtree only publishes its relative positions", func(t *testing.T) {
+		root, child := newLayoutRendererProbe(), newLayoutRendererProbe()
+		root.Add(child)
+
+		rd := NewRenderer()
+		visits := 0
+
+		root.onMeasure = func(rd *Renderer) {
+			visits++
+
+			Layout(child, rd, Constraints{MinWidth: 30, MaxWidth: 40, MaxHeight: 8})
+			rd.Position(child, 2.25, 4)
+		}
+
+		Arrange(root, 10, 20, 50, 25, rd)
+		require.Equal(t, R(12.25, 24, 30, 8), child.LayoutRect)
+		Arrange(root, 50, 80, 50, 25, rd)
+		require.Equal(t, 1, visits)
+		require.Equal(t, R(52.25, 84, 30, 8), child.LayoutRect)
+		require.Equal(t, Pixels(52, 84, 30, 8), NodeRect(child))
+
+		child.Relayout()
+		Arrange(root, 50, 80, 50, 25, rd)
+		require.Equal(t, 2, visits)
+	})
+
 	probe := newLayoutRendererProbe()
 	rd := NewRenderer()
 
@@ -88,7 +114,7 @@ func TestContext_Layout(t *testing.T) {
 		require.NoError(t, err)
 		require.True(t, ctx.closed)
 		require.Same(t, root.Ctx().RD, root.measured)
-		require.Same(t, header.Ctx().measureEpoch, header.natGen)
+		require.Same(t, header.Ctx().measureEpoch, header.layoutGen)
 		require.Zero(t, ctx.HeaderHeight())
 	})
 
@@ -169,13 +195,7 @@ func (*layoutRendererProbe) WidgetInfo() Metadata {
 	return Metadata{Name: "layout renderer probe"}
 }
 
-func (w *layoutRendererProbe) LayoutWidget(rd *Renderer, phase Phase, _ float32) (width, height float32) {
-	if phase == PhaseArrange {
-		w.arrange(rd)
-
-		return 0, 0
-	}
-
+func (w *layoutRendererProbe) LayoutWidget(rd *Renderer, _ Constraints) (width, height float32) {
 	w.measured = rd
 	if w.onMeasure != nil {
 		w.onMeasure(rd)
@@ -188,7 +208,7 @@ func pxAt(r *gpu.Raster, x, y int) uint32 {
 	return r.Pixels()[y*r.Width()+x]
 }
 
-func (w *layoutRendererProbe) arrange(rd *Renderer) {
+func (w *layoutRendererProbe) Placed(rd *Renderer) {
 	w.arranged = rd
 	if w.onArrange != nil {
 		w.onArrange(rd)

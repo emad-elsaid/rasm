@@ -454,14 +454,14 @@ func TestArea_LayoutWidget(t *testing.T) {
 	rd := rasm.NewRenderer()
 	child := &sidebar.Sidebar{}
 	a := rasm.Init(&Area{Regions: []*Region{{Content: child}}})
-	before, _ := a.LayoutWidget(rd, rasm.PhaseMeasure, 0)
+	before, _ := a.LayoutWidget(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	rasm.Arrange(a, 0, 0, 600, 400, rd)
 
-	after, _ := a.LayoutWidget(rd, rasm.PhaseMeasure, 0)
+	after, _ := a.LayoutWidget(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	require.InDelta(t, before, after, 0.001)
 	require.True(t, RegionSetOverlap(child, false))
 
-	reserved, _ := a.LayoutWidget(rd, rasm.PhaseMeasure, 0)
+	reserved, _ := a.LayoutWidget(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	require.Greater(t, reserved, after)
 }
 

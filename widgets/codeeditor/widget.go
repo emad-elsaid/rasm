@@ -242,13 +242,14 @@ func (w *CodeEditor) Press(e *input.Event) int {
 }
 
 // LayoutWidget fits the diagnostic to the editor viewport.
-func (w *CodeEditor) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available float32) (width, height float32) {
-	width, height = w.Textarea.LayoutWidget(rd, phase, available)
-	if phase == rasm.PhaseArrange {
-		w.hint.Fit(rd)
-	}
+func (w *CodeEditor) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	return w.Textarea.LayoutWidget(rd, limits)
+}
 
-	return width, height
+// Placed fits the hint after updating the text wrap width.
+func (w *CodeEditor) Placed(rd *rasm.Renderer) {
+	w.Textarea.Placed(rd)
+	w.hint.Fit(rd)
 }
 
 // Draw overlays the selected completion or the diagnostic under the caret.

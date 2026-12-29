@@ -455,14 +455,69 @@ func (screen *Screen) Destroy() {
 }
 
 // LayoutWidget returns the pixel size of a 30 by 20 UI unit screen.
-func (screen *Screen) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		screen.arrange(rd)
+func (screen *Screen) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	return 30 * rd.LayoutUnit(), 20 * rd.LayoutUnit()
+}
 
-		return 0, 0
+// Placed fits the area layout to the current window rectangle.
+func (screen *Screen) Placed(rd *rasm.Renderer) {
+	rasm.Arrange(screen.dragTip, float32(screen.X), float32(screen.Y), float32(screen.W), float32(screen.H), rd)
+
+	for _, child := range screen.dragTip.ChildBases() {
+		rasm.As[*text.Text](child).Fit(rd)
 	}
 
-	return 30 * rd.LayoutUnit(), 20 * rd.LayoutUnit()
+	if screen.ChildCount() == 0 || screen.W < 2 || screen.H < 2 {
+		return
+	}
+
+	rect := screen.windowRect()
+	screen.ensureVerts(rd)
+	screen.scaleVertices(&rect)
+
+	for _, region := range screen.areas {
+		if !region.Visible() {
+			rasm.Arrange(region, screen.LayoutRect.Xmin, screen.LayoutRect.Ymin, 0, 0, rd)
+
+			continue
+		}
+
+		screen.setAreaRect(region, &rect)
+
+		space := rasm.NodeRect(screen)
+		r := area.ToWindow(space, &region.Bounds)
+
+		if r == space {
+			layout := screen.LayoutRect
+			rasm.Arrange(region, layout.Xmin, layout.Ymin, layout.W(), layout.H(), rd)
+		} else {
+			rasm.Arrange(region, float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rd)
+		}
+	}
+
+	if screen.Transparent() {
+		// The host lays the region contents out: tell it when something moved.
+		sig := uint64(1469598103934665603)
+
+		for _, a := range screen.ChildBases() {
+			rects := 1 + a.ChildCount()
+			for k := range rects {
+				c := a
+				if k > 0 {
+					c = a.ChildBase(k - 1)
+				}
+
+				for _, v := range [4]int{c.X, c.Y, c.W, c.H} {
+					sig = (sig ^ uint64(int64(v)&0xffffffff)) * 1099511628211
+				}
+			}
+		}
+
+		if sig != screen.geomSig {
+			screen.geomSig = sig
+			rasm.Emit(screen, rasm.EvConfigure, nil, float64(screen.W), float64(screen.H))
+		}
+	}
 }
 
 // DrawTree draws visible areas, borders and active operation previews.
@@ -969,67 +1024,6 @@ func (screen *Screen) AreaMenu(index int, items []rasm.MenuItem, touch bool) []r
 	}
 
 	return items
-}
-
-// arrange fits the area layout to the current window rectangle.
-func (screen *Screen) arrange(rd *rasm.Renderer) {
-	rasm.Arrange(screen.dragTip, float32(screen.X), float32(screen.Y), float32(screen.W), float32(screen.H), rd)
-
-	for _, child := range screen.dragTip.ChildBases() {
-		rasm.As[*text.Text](child).Fit(rd)
-	}
-
-	if screen.ChildCount() == 0 || screen.W < 2 || screen.H < 2 {
-		return
-	}
-
-	rect := screen.windowRect()
-	screen.ensureVerts(rd)
-	screen.scaleVertices(&rect)
-
-	for _, region := range screen.areas {
-		if !region.Visible() {
-			rasm.Arrange(region, screen.LayoutRect.Xmin, screen.LayoutRect.Ymin, 0, 0, rd)
-
-			continue
-		}
-
-		screen.setAreaRect(region, &rect)
-
-		space := rasm.NodeRect(screen)
-		r := area.ToWindow(space, &region.Bounds)
-
-		if r == space {
-			layout := screen.LayoutRect
-			rasm.Arrange(region, layout.Xmin, layout.Ymin, layout.W(), layout.H(), rd)
-		} else {
-			rasm.Arrange(region, float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), rd)
-		}
-	}
-
-	if screen.Transparent() {
-		// The host lays the region contents out: tell it when something moved.
-		sig := uint64(1469598103934665603)
-
-		for _, a := range screen.ChildBases() {
-			rects := 1 + a.ChildCount()
-			for k := range rects {
-				c := a
-				if k > 0 {
-					c = a.ChildBase(k - 1)
-				}
-
-				for _, v := range [4]int{c.X, c.Y, c.W, c.H} {
-					sig = (sig ^ uint64(int64(v)&0xffffffff)) * 1099511628211
-				}
-			}
-		}
-
-		if sig != screen.geomSig {
-			screen.geomSig = sig
-			rasm.Emit(screen, rasm.EvConfigure, nil, float64(screen.W), float64(screen.H))
-		}
-	}
 }
 
 // firstArea gives the first area the whole screen.

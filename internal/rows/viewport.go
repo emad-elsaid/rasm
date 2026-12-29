@@ -89,15 +89,7 @@ func (w *Viewport) SetView(axis, first int) {
 }
 
 // LayoutWidget reserves eight units of width and room for the requested rows and header.
-func (w *Viewport) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		count := 2 + max(0, w.base.H)/w.RowHeight()
-
-		text.Recycle(rd, &w.labels, count)
-
-		return 0, 0
-	}
-
+func (w *Viewport) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	row := float32(w.model.RowH())
 	if row <= 0 {
 		row = rd.LayoutUnit()
@@ -109,6 +101,13 @@ func (w *Viewport) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) 
 	}
 
 	return 8 * rd.LayoutUnit(), min(height, math.MaxInt32)
+}
+
+// Placed recycles labels for the visible rows.
+func (w *Viewport) Placed(rd *rasm.Renderer) {
+	count := 2 + max(0, w.base.H)/w.RowHeight()
+
+	text.Recycle(rd, &w.labels, count)
 }
 
 // Columns computes boundaries for up to 16 columns, giving the first extra width.

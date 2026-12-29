@@ -84,12 +84,10 @@ func (w *TagInput) Child(i int) rasm.Widget {
 }
 
 // LayoutWidget returns the preferred size of the controls.
-func (w *TagInput) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		w.field.Placeholder = w.Placeholder
-	}
+func (w *TagInput) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	w.field.Placeholder = w.Placeholder
 
-	return w.layout.LayoutWidget(rd, phase, available)
+	return w.layout.LayoutWidget(rd, limits)
 }
 
 // Detached drops a removed chip's value and layout rules.

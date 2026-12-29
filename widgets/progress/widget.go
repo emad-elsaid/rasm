@@ -61,13 +61,9 @@ func (*Progress) Bounds() (lo, hi, step float64, hasMin, hasMax bool) {
 }
 
 // LayoutWidget returns a six-unit width and one-unit height.
-func (w *Progress) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		w.Fit(rd)
-		rasm.AllowScrollTranslation(w)
-
-		return 0, 0
-	}
+func (w *Progress) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	w.Fit(rd)
+	rasm.AllowScrollTranslation(w)
 
 	return 6 * rd.LayoutUnit(), rd.LayoutUnit()
 }

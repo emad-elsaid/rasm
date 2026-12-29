@@ -263,20 +263,14 @@ func (w *Tooltip) Destroy() {
 }
 
 // LayoutWidget reserves the child's natural size and the hint padding.
-func (w *Tooltip) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		w.arrange(rd)
-
-		return 0, 0
-	}
-
+func (w *Tooltip) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	content := w.ChildBase(0)
 	if content == nil || content.Parent() != &w.Base {
 		return 0, 0
 	}
 
 	h := rd.LineHeight()
-	contentW, contentH := rasm.Natural(content, rd)
+	contentW, contentH := rasm.NaturalAtWidth(content, rd, max(0, limits.MaxWidth-h*1.95))
 	limit := maxWidth(rd)
 	ctx := w.Ctx()
 
@@ -284,7 +278,14 @@ func (w *Tooltip) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (
 		limit = min(limit, float32(ctx.WinW))
 	}
 
-	return min(limit, contentW+h*1.95), contentH + h*1.28
+	width, height = min(limit, contentW+h*1.95), contentH+h*1.28
+	if !rd.Probing() {
+		cw, ch := limits.Clamp(width, height)
+		rasm.Layout(content, rd, rasm.Tight(max(0, cw-h*1.95), max(0, ch-h*1.28)))
+		rd.Position(content, h*0.975, h*0.64)
+	}
+
+	return width, height
 }
 
 // DrawTree clips content to the surface without clipping the shadow.
@@ -325,13 +326,13 @@ func (w *Tooltip) PlaceHover(rd *rasm.Renderer) {
 		resetMeasurements(w.borrowed)
 	}
 
-	width, height := w.LayoutWidget(rd, rasm.PhaseMeasure, w.LayoutRect.W())
+	width, height := rasm.Natural(w, rd)
 	w.place(rd, width, height)
 
 	if w.borrowed.W > 0 {
 		resetMeasurements(w.borrowed)
 
-		if _, wrapped := w.LayoutWidget(rd, rasm.PhaseMeasure, w.LayoutRect.W()); int(wrapped+0.5) != w.H {
+		if _, wrapped := rasm.Natural(w, rd); int(wrapped+0.5) != w.H {
 			w.place(rd, width, wrapped)
 		}
 	}
@@ -460,17 +461,4 @@ func valueColor(rd *rasm.Renderer) [4]uint8 {
 	value[3] = 255
 
 	return value
-}
-
-// arrange fits the content inside the padded surface.
-func (w *Tooltip) arrange(rd *rasm.Renderer) {
-	content := w.ChildBase(0)
-	if content == nil || content.Parent() != &w.Base {
-		return
-	}
-
-	h := rd.LineHeight()
-	x, y := h*0.975, h*0.64
-	r := w.LayoutRect
-	rasm.Arrange(content, r.Xmin+x, r.Ymin+y, max(0, r.W()-2*x), max(0, r.H()-2*y), rd)
 }

@@ -189,13 +189,7 @@ func (w *Timeline) Select(index int) {
 }
 
 // LayoutWidget reserves space for the ruler and the tallest visible set of tracks.
-func (w *Timeline) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		w.arrange(rd)
-
-		return 0, 0
-	}
-
+func (w *Timeline) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	units, peak := w.Rows, w.Rows
 	for i := range w.Tracks {
 		units += w.weight(i) - w.weight(i-w.Rows)
@@ -204,6 +198,32 @@ func (w *Timeline) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) 
 	}
 
 	return 20 * rd.LayoutUnit(), float32(1+peak) * rd.LayoutUnit()
+}
+
+// Placed positions child widgets within the visible portion of their events.
+func (w *Timeline) Placed(rd *rasm.Renderer) {
+	w.caption.Fit(rd)
+
+	w.header = 0
+	for _, track := range w.Tracks {
+		if track.Label != "" {
+			w.header = min(w.LayoutRect.W()/3, max(w.header, text.PlainWidth(rd, track.Label)+rd.LayoutUnit()))
+		}
+	}
+
+	for _, e := range w.events {
+		if e.Child == nil || rasm.BaseOf(e.Child).Parent() != &w.Base {
+			continue
+		}
+
+		r := w.bounds(rd, e)
+		if w.Editable && r.H() > 0 {
+			r.Ymin += min(rd.LayoutUnit()/3, r.H()/2)
+		}
+
+		rasm.BaseOf(e.Child).SetLayoutHidden(r.W() <= 0 || r.H() <= 0)
+		rasm.Arrange(e.Child, r.Xmin, r.Ymin, r.W(), r.H(), rd)
+	}
 }
 
 // DrawTree clips interactive children to their events above the time ruler and markers.
@@ -428,32 +448,6 @@ func (w *Timeline) Cancel() {
 	}
 
 	w.scrubbing, w.ranging = false, false
-}
-
-// arrange positions child widgets within the visible portion of their events.
-func (w *Timeline) arrange(rd *rasm.Renderer) {
-	w.caption.Fit(rd)
-
-	w.header = 0
-	for _, track := range w.Tracks {
-		if track.Label != "" {
-			w.header = min(w.LayoutRect.W()/3, max(w.header, text.PlainWidth(rd, track.Label)+rd.LayoutUnit()))
-		}
-	}
-
-	for _, e := range w.events {
-		if e.Child == nil || rasm.BaseOf(e.Child).Parent() != &w.Base {
-			continue
-		}
-
-		r := w.bounds(rd, e)
-		if w.Editable && r.H() > 0 {
-			r.Ymin += min(rd.LayoutUnit()/3, r.H()/2)
-		}
-
-		rasm.BaseOf(e.Child).SetLayoutHidden(r.W() <= 0 || r.H() <= 0)
-		rasm.Arrange(e.Child, r.Xmin, r.Ymin, r.W(), r.H(), rd)
-	}
 }
 
 func (w *Timeline) refresh() {

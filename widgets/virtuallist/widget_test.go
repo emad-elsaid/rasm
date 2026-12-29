@@ -34,12 +34,12 @@ type trackedRow struct {
 	clear, destroy func()
 }
 
-func (r *testRow) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		rasm.AllowScrollTranslation(r)
-
-		return 0, 0
+func (r *testRow) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	if limits.MinHeight == limits.MaxHeight {
+		return limits.MaxWidth, limits.MaxHeight
 	}
+
+	available := limits.MaxWidth
 
 	*r.measures++
 
@@ -63,7 +63,7 @@ func TestVirtualList_Init(t *testing.T) {
 		v.Init()
 
 		rd := rasm.NewRenderer()
-		_, h := v.LayoutWidget(rd, rasm.PhaseMeasure, 0)
+		_, h := rasm.Natural(&v, rd)
 		require.InDelta(t, 8*rd.LayoutUnit(), h, 0)
 		rasm.Arrange(&v, 0, 0, 200, h, rd)
 		require.Zero(t, v.ChildCount())
@@ -418,7 +418,7 @@ func TestVirtualList_LayoutWidget(t *testing.T) {
 				Estimate: tc.estimate,
 			})
 			rd := rasm.NewRenderer()
-			_, h := v.LayoutWidget(rd, rasm.PhaseMeasure, 0)
+			_, h := rasm.Natural(v, rd)
 			require.InDelta(t, 8*rd.LayoutUnit(), h, 0)
 			require.Zero(t, built)
 			require.Zero(t, v.ChildCount())

@@ -66,12 +66,8 @@ func (*Fireball) WidgetInfo() rasm.Metadata {
 }
 
 // LayoutWidget reserves a 320 by 240 pixel preview.
-func (f *Fireball) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		f.message.Fit(rd)
-
-		return 0, 0
-	}
+func (f *Fireball) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	f.message.Fit(rd)
 
 	return 320, 240
 }

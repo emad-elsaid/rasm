@@ -59,27 +59,29 @@ func (n *PopoverPanel) Placement() *rasm.PopupPlacement {
 }
 
 // LayoutWidget reserves at least ten units of inner width for the borrowed body.
-func (n *PopoverPanel) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		p := rd.LayoutPad()
-
-		if n.Body != nil && n.Body.Parent() == &n.Base {
-			r := n.LayoutRect
-			rasm.Arrange(n.Body, r.Xmin+p, r.Ymin+p, r.W()-2*p, r.H()-2*p, rd)
-		}
-
-		return 0, 0
-	}
-
-	var bw, bh float32
-
-	if n.Body != nil && n.Body.Parent() == &n.Base {
-		bw, bh = rasm.Natural(n.Body, rd)
-	}
-
+func (n *PopoverPanel) LayoutWidget(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	p := rd.LayoutPad()
+	minWidth := 10 * rd.LayoutUnit()
 
-	return max(bw, 10*rd.LayoutUnit()) + 2*p, bh + 2*p
+	if n.Body == nil || n.Body.Parent() != &n.Base {
+		return minWidth + 2*p, 2 * p
+	}
+
+	if rd.Probing() {
+		bw, bh := rasm.Natural(n.Body, rd)
+
+		return max(bw, minWidth) + 2*p, bh + 2*p
+	}
+
+	c.MaxWidth = max(0, c.MaxWidth-2*p)
+	c.MinWidth = max(c.MinWidth-2*p, min(minWidth, c.MaxWidth))
+	c.MinHeight = max(0, c.MinHeight-2*p)
+	c.MaxHeight = max(0, c.MaxHeight-2*p)
+
+	bw, bh := rasm.Layout(n.Body, rd, c)
+	rd.Position(n.Body, p, p)
+
+	return bw + 2*p, bh + 2*p
 }
 
 // Hit targets the body first and falls back to the popup itself.

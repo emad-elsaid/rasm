@@ -119,30 +119,30 @@ func TestText_LayoutWidget(t *testing.T) {
 			require.InDelta(t, height, expanded, 0)
 		})
 	}
-}
 
-func TestText_Arrange(t *testing.T) {
-	title := rasm.Init(&Text{String: "Search results for the current project and its dependencies", Wrap: true})
-	sidebar := rasm.Init(&column.Column{Content: []rasm.Widget{title}})
-	s := coretest.New(sidebar, 200, 200)
+	t.Run("wrapping follows padding changes", func(t *testing.T) {
+		title := rasm.Init(&Text{String: "Search results for the current project and its dependencies", Wrap: true})
+		sidebar := rasm.Init(&column.Column{Content: []rasm.Widget{title}})
+		s := coretest.New(sidebar, 200, 200)
 
-	defer s.Close()
+		defer s.Close()
 
-	s.Frame()
+		s.Frame()
 
-	height := title.H
+		height := title.H
 
-	title.Wrap, sidebar.Padding = false, 50
-	sidebar.Redraw()
-	s.Frame()
-	require.Equal(t, 100, title.W)
-	require.Less(t, title.H, height)
+		title.Wrap, sidebar.Padding = false, 50
+		sidebar.Redraw()
+		s.Frame()
+		require.Equal(t, 100, title.W)
+		require.Less(t, title.H, height)
 
-	title.Wrap, sidebar.Padding = true, 0
-	sidebar.Redraw()
-	s.Frame()
-	require.Equal(t, 200, title.W)
-	require.Equal(t, height, title.H)
+		title.Wrap, sidebar.Padding = true, 0
+		sidebar.Redraw()
+		s.Frame()
+		require.Equal(t, 200, title.W)
+		require.Equal(t, height, title.H)
+	})
 }
 
 func TestText_Draw(t *testing.T) {
@@ -368,7 +368,7 @@ func TestText_Draw(t *testing.T) {
 			return [4]uint8{0, 255, 0, 255}, rd.LineHeight()
 		}
 
-		_, height := w.LayoutWidget(rd, rasm.PhaseMeasure, 0)
+		_, height := w.LayoutWidget(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 		require.InDelta(t, 3*rd.LineHeight(), height, 0)
 		require.Equal(t, gpu.FontLTR, rd.TextDirection)
 

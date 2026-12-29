@@ -83,18 +83,10 @@ func (w *Toast) Draw(rd *rasm.Renderer) {
 }
 
 // LayoutWidget returns the preferred size of the controls.
-func (w *Toast) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		r := w.LayoutRect
-		_, height := w.layout.Measure(rd)
+func (w *Toast) LayoutWidget(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+	c.MinHeight, c.MaxHeight = 0, rasm.Unbounded
 
-		r.Ymax = r.Ymin + height
-		w.layout.ArrangeIn(rd, r)
-
-		return 0, 0
-	}
-
-	return w.layout.Measure(rd)
+	return w.layout.LayoutWidget(rd, c)
 }
 
 // Detached clears the removed control's layout rules and cached size.

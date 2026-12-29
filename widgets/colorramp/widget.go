@@ -128,8 +128,8 @@ func (w *ColorRamp) Child(i int) rasm.Widget {
 }
 
 // LayoutWidget returns the preferred size of the controls.
-func (w *ColorRamp) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available float32) (width, height float32) {
-	return w.layout.LayoutWidget(rd, phase, available)
+func (w *ColorRamp) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	return w.layout.LayoutWidget(rd, limits)
 }
 
 // Detached clears the removed control's layout rules and cached size.

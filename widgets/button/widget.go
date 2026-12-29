@@ -156,12 +156,8 @@ func (*Button) WidgetInfo() rasm.Metadata {
 }
 
 // LayoutWidget sizes to the image if present, otherwise to the button text.
-func (b *Button) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		b.Fit(rd)
-
-		return 0, 0
-	}
+func (b *Button) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	b.Fit(rd)
 
 	if iw, ih, ok := b.ImageSize(); ok { // The image replaces the text.
 		return float32(iw) + rd.LayoutPad(), max(rd.LayoutUnit(), float32(ih)+rd.LayoutPad()/2)

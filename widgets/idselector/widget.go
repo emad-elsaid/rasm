@@ -206,8 +206,8 @@ func (w *IDSelector) ChildRedo(child *rasm.Base) func() {
 }
 
 // LayoutWidget returns the preferred size of the controls.
-func (w *IDSelector) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available float32) (width, height float32) {
-	return w.layout.LayoutWidget(rd, phase, available)
+func (w *IDSelector) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	return w.layout.LayoutWidget(rd, limits)
 }
 
 // WidgetInfo identifies the idselector composite.

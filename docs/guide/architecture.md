@@ -31,9 +31,10 @@ The deferred call releases the window and context once dispatch has stopped.
    can change state and request layout or damage a rectangle.
 2. **Frame.** `Render` adopts the theme and processes media, transitions, and
    scrolling. A resize can trigger layout immediately, even outside `Render`.
-3. **Layout.** Measure natural sizes, arrange the viewport and popups, then
-   invalidate old and new bounds. View changes and frame callbacks can require
-   another layout before painting.
+3. **Layout.** Parents pass size limits to children and use the returned sizes
+   to set child positions. Rasm converts those offsets to window coordinates
+   and marks old and new bounds for repainting. View changes and frame callbacks
+   can require another layout before painting.
 4. **Paint.** With no damage, return zero. Otherwise clip and paint each region:
    viewport, popups, then tooltip. Keep tree mutations out of drawing code.
 5. **Submit.** The raster ends the full or partial frame. The host owns display

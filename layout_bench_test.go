@@ -16,6 +16,24 @@ import (
 )
 
 func BenchmarkContext_Layout(b *testing.B) {
+	b.Run("edit", func(b *testing.B) {
+		ctx := rasm.NewContext(resizeTree("column"))
+		defer ctx.Free()
+
+		ctx.Configure(240, 240)
+
+		label := rasm.As[*text.Text](ctx.Root.Child(0))
+		next := "Edit"
+
+		for b.Loop() {
+			previous := label.String
+			label.SetText(next)
+			ctx.Layout()
+
+			next = previous
+		}
+	})
+
 	for _, name := range []string{"column", "flex", "grid", "scroll", "list"} {
 		b.Run(name, func(b *testing.B) {
 			ctx := rasm.NewContext(resizeTree(name))

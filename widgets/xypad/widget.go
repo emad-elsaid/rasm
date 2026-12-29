@@ -262,13 +262,9 @@ func (w *XYPad) ForgetDrag(subtree *rasm.Base) {
 }
 
 // LayoutWidget reserves a square plot and a readout row.
-func (w *XYPad) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		w.Label.Fit(rd)
-		w.valueCaption.Fit(rd)
-
-		return 0, 0
-	}
+func (w *XYPad) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	w.Label.Fit(rd)
+	w.valueCaption.Fit(rd)
 
 	return 9 * rd.LayoutUnit(), 10 * rd.LayoutUnit()
 }

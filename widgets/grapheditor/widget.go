@@ -91,12 +91,8 @@ func (*GraphEditor) WidgetInfo() rasm.Metadata {
 }
 
 // LayoutWidget reserves the configured height in theme units.
-func (w *GraphEditor) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		w.caption.Fit(rd)
-
-		return 0, 0
-	}
+func (w *GraphEditor) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	w.caption.Fit(rd)
 
 	return 16 * rd.LayoutUnit(), w.HeightUnits * rd.LayoutUnit()
 }

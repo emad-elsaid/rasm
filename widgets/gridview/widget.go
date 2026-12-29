@@ -285,20 +285,19 @@ func (w *Gridview) SetColors(palette []colors.Color) {
 }
 
 // LayoutWidget reserves two columns and HeightUnits padded rows.
-func (w *Gridview) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		w.Scroll = scalar.Clamp(w.Scroll, 0, max(0, gridContentRows(w)-gridVisibleRows(w)))
-
-		count := (gridVisibleRows(w) + 1) * gridCols(w)
-
-		text.Recycle(rd, &w.labels, min(len(w.Items), count))
-
-		return 0, 0
-	}
-
+func (w *Gridview) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	t, p := w.tileSize(rd), rd.LayoutPad()
 
 	return t*2 + 3*p, w.HeightUnits*(t+p) + p
+}
+
+// Placed clamps the scroll offset and recycles the visible labels.
+func (w *Gridview) Placed(rd *rasm.Renderer) {
+	w.Scroll = scalar.Clamp(w.Scroll, 0, max(0, gridContentRows(w)-gridVisibleRows(w)))
+
+	count := (gridVisibleRows(w) + 1) * gridCols(w)
+
+	text.Recycle(rd, &w.labels, min(len(w.Items), count))
 }
 
 // PointerMove invalidates the grid when the hovered tile changes.

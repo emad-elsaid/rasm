@@ -38,20 +38,19 @@ func (*Reorderable) WidgetInfo() rasm.Metadata {
 }
 
 // LayoutWidget reserves one theme unit for the grips.
-func (w *Reorderable) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		r := w.LayoutRect
-
-		r.Xmin += min(rd.LayoutUnit(), max(0, r.W()-2*w.Inset(rd)))
-
-		w.ArrangeIn(rd, r)
-
-		return 0, 0
-	}
-
+func (w *Reorderable) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	width, height = w.Measure(rd)
 
 	return width + rd.LayoutUnit(), height
+}
+
+// Placed reserves the grip before fitting the row.
+func (w *Reorderable) Placed(rd *rasm.Renderer) {
+	r := w.LayoutRect
+
+	r.Xmin += min(rd.LayoutUnit(), max(0, r.W()-2*w.Inset(rd)))
+
+	w.ArrangeIn(rd, r)
 }
 
 // DrawTree tracks the dragged child directly and slides its neighbors into place.

@@ -577,13 +577,39 @@ func TestTooltip_LayoutWidget(t *testing.T) {
 	defer s.Close()
 
 	rd := s.Ctx.RD
-	width, height := w.LayoutWidget(rd, rasm.PhaseMeasure, 0)
+	width, height := rasm.Natural(w, rd)
 	require.LessOrEqual(t, width, float32(241))
 	require.Greater(t, height, 3*rd.LineHeight())
 	require.Equal(t, 1, w.ChildCount())
 
 	_, height = rasm.Natural(rasm.Init(&tooltip.Tooltip{Content: tooltip.Text("one\ntwo\nthree")}), rd)
 	require.InDelta(t, (3+0.3+1.28)*rd.LineHeight(), height, 0.01)
+
+	t.Run("wrapping follows split ratios", func(t *testing.T) {
+		w := rasm.Init(&tooltip.Tooltip{Content: tooltip.Text("Save the current document before closing this window")})
+		panes := rasm.Init(&split.Split{
+			Left:         w,
+			Right:        rasm.Init(&button.Button{String: "Other"}),
+			InitialRatio: 0.2,
+		})
+		next := rasm.Init(&button.Button{String: "Next"})
+		s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{panes, next}}), 600, 300)
+
+		defer s.Close()
+
+		s.Frame()
+
+		last := w.ChildBase(w.ChildCount() - 1)
+		require.LessOrEqual(t, last.Y+last.H, w.Y+w.H)
+		require.LessOrEqual(t, w.Y+w.H, next.Y)
+
+		height := w.H
+
+		panes.SetSplit(0.8)
+		s.Frame()
+		require.Less(t, w.H, height)
+		require.False(t, s.Ctx.LayoutDirty)
+	})
 }
 
 func TestBounds(t *testing.T) {
@@ -617,32 +643,6 @@ func TestShow(t *testing.T) {
 	require.False(t, tooltip.Visible(s.Ctx))
 	s.Advance(time.Second)
 	require.Nil(t, s.Ctx.HoverLayer())
-}
-
-func TestTooltip_Arrange(t *testing.T) {
-	w := rasm.Init(&tooltip.Tooltip{Content: tooltip.Text("Save the current document before closing this window")})
-	panes := rasm.Init(&split.Split{
-		Left:         w,
-		Right:        rasm.Init(&button.Button{String: "Other"}),
-		InitialRatio: 0.2,
-	})
-	next := rasm.Init(&button.Button{String: "Next"})
-	s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{panes, next}}), 600, 300)
-
-	defer s.Close()
-
-	s.Frame()
-
-	last := w.ChildBase(w.ChildCount() - 1)
-	require.LessOrEqual(t, last.Y+last.H, w.Y+w.H)
-	require.LessOrEqual(t, w.Y+w.H, next.Y)
-
-	height := w.H
-
-	panes.SetSplit(0.8)
-	s.Frame()
-	require.Less(t, w.H, height)
-	require.False(t, s.Ctx.LayoutDirty)
 }
 
 func TestTooltip_DrawTree(t *testing.T) {

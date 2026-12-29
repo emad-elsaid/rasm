@@ -67,13 +67,7 @@ func (*Scrollbar) WidgetInfo() rasm.Metadata {
 }
 
 // LayoutWidget requests a two-unit track along the scrolling axis.
-func (w *Scrollbar) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		rasm.AllowScrollTranslation(w)
-
-		return 0, 0
-	}
-
+func (w *Scrollbar) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	thick := max(8, 0.5*rd.LayoutUnit())
 	if !w.Horizontal {
 		return thick, 2 * rd.LayoutUnit()

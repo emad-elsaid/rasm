@@ -73,19 +73,12 @@ func menuItem(rd *rasm.Renderer, _, c, _ *rasm.Base, item flex.Item) flex.Item {
 }
 
 // LayoutWidget reserves one control band plus the bar's padding.
-func (n *Menubar) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		r := n.LayoutRect
+func (n *Menubar) LayoutWidget(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+	height = rd.LayoutUnit() + 2*n.layout.Inset(rd)
+	c.MinHeight, c.MaxHeight = height, height
+	width, _ = n.layout.LayoutWidget(rd, c)
 
-		r.Ymax = r.Ymin + rd.LayoutUnit() + 2*n.layout.Inset(rd)
-		n.layout.ArrangeIn(rd, r)
-
-		return 0, 0
-	}
-
-	width, _ = n.layout.Measure(rd)
-
-	return width, rd.LayoutUnit() + 2*n.layout.Inset(rd)
+	return width, height
 }
 
 // Draw fills the bar with the header background.

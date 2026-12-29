@@ -71,12 +71,8 @@ func (*Popover) WidgetInfo() rasm.Metadata {
 }
 
 // LayoutWidget reserves at least two units of width for the button.
-func (n *Popover) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		n.Fit(rd)
-
-		return 0, 0
-	}
+func (n *Popover) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	n.Fit(rd)
 
 	unit := rd.LayoutUnit()
 

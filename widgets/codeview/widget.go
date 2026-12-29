@@ -112,13 +112,7 @@ func (w *Codeview) SetSource(source string) {
 }
 
 // LayoutWidget reserves a toolbar and up to MaxLines rows.
-func (w *Codeview) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		w.arrange(rd)
-
-		return 0, 0
-	}
-
+func (w *Codeview) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	w.measureLines(rd)
 
 	limit := w.MaxLines
@@ -129,6 +123,20 @@ func (w *Codeview) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) 
 	rows := max(1, min(limit, len(w.lines)))
 
 	return max(6*rd.LayoutUnit(), w.width+w.gutter+rd.LayoutPad()), rd.LayoutUnit() + float32(rows)*rd.LineHeight()
+}
+
+// Placed anchors the copy button and clamps offsets after resizing.
+func (w *Codeview) Placed(rd *rasm.Renderer) {
+	w.caption.Fit(rd)
+	w.measureLines(rd)
+
+	if child := w.ChildBase(0); child != nil && child.Parent() == &w.Base {
+		r := w.LayoutRect
+		width := min(rasm.NaturalW(child, rd), max(0, r.W()))
+		rasm.Arrange(child, r.Xmax-width, r.Ymin, width, min(r.H(), rd.LayoutUnit()), rd)
+	}
+
+	w.clamp(rd)
 }
 
 // Wheel scrolls vertically, or horizontally with Shift, passing edge events to the parent.
@@ -221,20 +229,6 @@ func (w *Codeview) DrawTree(rd *rasm.Renderer) {
 	}
 
 	rd.ClipPop()
-}
-
-// arrange anchors the copy button and clamps offsets after resizing.
-func (w *Codeview) arrange(rd *rasm.Renderer) {
-	w.caption.Fit(rd)
-	w.measureLines(rd)
-
-	if child := w.ChildBase(0); child != nil && child.Parent() == &w.Base {
-		r := w.LayoutRect
-		width := min(rasm.NaturalW(child, rd), max(0, r.W()))
-		rasm.Arrange(child, r.Xmax-width, r.Ymin, width, min(r.H(), rd.LayoutUnit()), rd)
-	}
-
-	w.clamp(rd)
 }
 
 func (w *Codeview) drawLine(rd *rasm.Renderer, style *chroma.Style, i int, base float32) {

@@ -142,7 +142,7 @@ func TestHotkey_LayoutWidget(t *testing.T) {
 	hk := rasm.Init(&Hotkey{})
 	require.Equal(t, rasm.ClsInteractive|rasm.ClsValue, hk.Meta.Flags)
 
-	w, h := hk.LayoutWidget(rd, rasm.PhaseMeasure, 0)
+	w, h := hk.LayoutWidget(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	require.InDelta(t, 6*rd.Unit(), w, 0)
 	require.InDelta(t, rd.Unit(), h, 0)
 }

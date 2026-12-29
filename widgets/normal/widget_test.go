@@ -319,12 +319,12 @@ func TestNormal_LayoutWidget(t *testing.T) {
 	require.InDelta(t, 4*u, h, 0)
 
 	normal.HeightUnits = 7
-	w, h = normal.LayoutWidget(rd, rasm.PhaseMeasure, 0)
+	w, h = normal.LayoutWidget(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	require.InDelta(t, 7*u, w, 0)
 	require.InDelta(t, 7*u, h, 0)
 
 	normal.HeightUnits = 0
-	w, h = normal.LayoutWidget(rd, rasm.PhaseMeasure, 0)
+	w, h = normal.LayoutWidget(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	require.InDelta(t, 4*u, w, 0)
 	require.InDelta(t, 4*u, h, 0)
 	require.InDelta(t, 4, normal.Size(), 0)

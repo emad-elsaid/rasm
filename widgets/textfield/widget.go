@@ -370,12 +370,8 @@ func (w *TextField) CursorAt(x, y int) int {
 }
 
 // LayoutWidget reserves seven widget units by one.
-func (w *TextField) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		w.caption.Fit(rd)
-
-		return 0, 0
-	}
+func (w *TextField) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	w.caption.Fit(rd)
 
 	return 7 * rd.LayoutUnit(), rd.LayoutUnit()
 }

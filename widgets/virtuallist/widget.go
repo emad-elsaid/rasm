@@ -83,7 +83,7 @@ func (v *VirtualList) SetCount(total int) {
 		return
 	}
 
-	v.anchor()
+	v.anchor(v.LayoutRect.H())
 
 	shrink := total < v.Count
 
@@ -118,7 +118,7 @@ func (v *VirtualList) Prepend(added int) {
 		return
 	}
 
-	v.anchor()
+	v.anchor(v.LayoutRect.H())
 	clear(v.pending)
 
 	if v.Count > 0 {
@@ -187,20 +187,24 @@ func (v *VirtualList) ScrollToEnd() {
 	v.requestLayout()
 }
 
-// LayoutWidget sizes the viewport and mounts rows only during placement.
-func (v *VirtualList) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		v.arrange(rd)
-
-		return 0, 0
-	}
-
+// LayoutWidget fits the viewport and lays out just the rows around its anchor.
+func (v *VirtualList) LayoutWidget(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	unit := rd.LayoutUnit()
+
+	width, height = 12*unit, 8*unit
+
 	if rd.Ctx != nil && rd.Ctx.Root == &v.Base {
-		return 12 * unit, 0
+		height = 0
 	}
 
-	return 12 * unit, 8 * unit
+	if rd.Probing() {
+		return width, height
+	}
+
+	width, height = c.Clamp(width, height)
+	v.arrange(rd, width, height)
+
+	return width, height
 }
 
 // Destroy tells an in-progress mount to free its staged rows instead of inserting them.
@@ -209,7 +213,7 @@ func (v *VirtualList) Destroy() {
 }
 
 // arrange fills the viewport around the current row anchor, reserving a stable scrollbar lane.
-func (v *VirtualList) arrange(rd *rasm.Renderer) {
+func (v *VirtualList) arrange(rd *rasm.Renderer, w, h float32) {
 	if v.arranging {
 		return
 	}
@@ -218,11 +222,9 @@ func (v *VirtualList) arrange(rd *rasm.Renderer) {
 	defer func() { v.arranging = false }()
 
 	v.changed, v.discard = false, false
-	v.anchor()
-	rasm.Natural(v, rd)
+	v.anchor(h)
 
-	r := v.LayoutRect
-	width := max(1, r.W()-scroll.BarWidth(rd))
+	width := max(1, w-scroll.BarWidth(rd))
 
 	estimate := float32(v.Estimate)
 	if estimate <= 0 {
@@ -234,14 +236,14 @@ func (v *VirtualList) arrange(rd *rasm.Renderer) {
 		v.heights.reset(estimate)
 	}
 
-	if r.H() <= 0 || r.W() <= 0 {
+	if h <= 0 || w <= 0 {
 		clear(v.pending)
 		v.trim(0, 0, nil)
 
 		return
 	}
 
-	v.mount(rd)
+	v.mount(rd, h)
 	v.placeRows(rd)
 
 	if v.changed || v.ScrollPos() != v.appliedScroll {
@@ -260,7 +262,7 @@ func (v *VirtualList) arrange(rd *rasm.Renderer) {
 
 	v.Scroll = v.appliedScroll
 	v.seekEnd = false
-	v.following = v.FollowEnd && v.appliedScroll >= int(math.Round(total-float64(r.H())))
+	v.following = v.FollowEnd && v.appliedScroll >= int(math.Round(total-float64(h)))
 }
 
 func (v *VirtualList) queueRefresh(index int) {
@@ -276,11 +278,11 @@ func (v *VirtualList) requestLayout() {
 	v.Relayout()
 }
 
-func (v *VirtualList) anchor() {
+func (v *VirtualList) anchor(height float32) {
 	// Interpret input against the same heights that set the scrollbar range.
-	v.applyScroll()
+	v.applyScroll(height)
 
-	if v.inset < -v.LayoutRect.H() {
+	if v.inset < -height {
 		v.seek(int(math.Round(v.heights.top(v.first) + float64(v.inset))))
 	}
 
@@ -289,7 +291,7 @@ func (v *VirtualList) anchor() {
 	}
 }
 
-func (v *VirtualList) applyScroll() {
+func (v *VirtualList) applyScroll(height float32) {
 	pos := v.ScrollPos()
 	if pos == v.appliedScroll {
 		return
@@ -299,9 +301,9 @@ func (v *VirtualList) applyScroll() {
 
 	v.appliedScroll = pos
 	v.following = false
-	v.seekEnd = pos > 0 && pos >= int(math.Round(v.heights.top(v.Count)-float64(v.LayoutRect.H())))
+	v.seekEnd = pos > 0 && pos >= int(math.Round(v.heights.top(v.Count)-float64(height)))
 
-	if pos > 0 && delta < 0 && delta >= -v.H {
+	if pos > 0 && delta < 0 && float32(delta) >= -height {
 		v.inset += float32(delta)
 
 		return
@@ -328,13 +330,13 @@ func (v *VirtualList) modelIndex(slot int) int {
 	return index
 }
 
-func (v *VirtualList) mount(rd *rasm.Renderer) {
+func (v *VirtualList) mount(rd *rasm.Renderer, height float32) {
 	entering := make([]incoming, 0, 8)
 	refresh := v.pending
 
 	v.pending = nil
 
-	first, last, inset := v.fill(func(index int) float32 {
+	first, last, inset := v.fill(height, func(index int) float32 {
 		offset, missing := slices.BinarySearch(v.gaps, index)
 		row := v.ChildBase(index - v.start - offset)
 
@@ -417,7 +419,7 @@ func (v *VirtualList) buildRow(index int) *rasm.Base {
 	return row
 }
 
-func (v *VirtualList) fill(rowHeight func(int) float32) (first, last int, inset float32) {
+func (v *VirtualList) fill(height float32, rowHeight func(int) float32) (first, last int, inset float32) {
 	first, inset = v.first, v.inset
 	if v.seekEnd || (v.FollowEnd && v.following) || first >= v.Count {
 		first, inset = v.Count, 0
@@ -433,8 +435,6 @@ func (v *VirtualList) fill(rowHeight func(int) float32) (first, last int, inset 
 	if inset < 0 {
 		bottom, inset = bottom+inset, 0
 	}
-
-	height := v.LayoutRect.H()
 
 	for last < v.Count && bottom < height && !v.discard {
 		h := rowHeight(last)
@@ -463,13 +463,16 @@ func (v *VirtualList) fill(rowHeight func(int) float32) (first, last int, inset 
 
 func (v *VirtualList) rowHeight(rd *rasm.Renderer, index int, row *rasm.Base) float32 {
 	h := v.heights.rows[v.heights.origin+index]
-	if parent := row.Parent(); parent != &v.Base && (parent != nil || h > 0) {
+	if parent := row.Parent(); parent != &v.Base && parent != nil {
 		return cmp.Or(h, v.heights.estimate)
 	}
 
-	_, h = rasm.NaturalAtWidth(row, rd, v.width)
+	c := rasm.Constraints{MinWidth: v.width, MaxWidth: v.width, MinHeight: 1, MaxHeight: rasm.Unbounded}
+	if row.Parent() == nil && h > 0 {
+		c = rasm.Tight(v.width, h)
+	}
 
-	height := max(1, h)
+	_, height := rasm.Layout(row, rd, c)
 	if !v.discard {
 		v.heights.set(index, height)
 	}
@@ -478,12 +481,12 @@ func (v *VirtualList) rowHeight(rd *rasm.Renderer, index int, row *rasm.Base) fl
 }
 
 func (v *VirtualList) placeRows(rd *rasm.Renderer) {
-	y := v.LayoutRect.Ymin - v.inset
+	y := -v.inset
 
 	for slot := 0; !v.changed && slot < v.ChildCount(); slot++ {
 		h := cmp.Or(v.heights.rows[v.heights.origin+v.start+slot], v.heights.estimate)
 		if row := v.ChildBase(slot); row.Parent() == &v.Base {
-			rasm.Arrange(row, v.LayoutRect.Xmin, y, v.width, h, rd)
+			rd.Position(row, 0, y)
 		}
 
 		y += h

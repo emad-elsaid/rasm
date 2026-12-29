@@ -70,12 +70,8 @@ func (b *Checkbox) Child(i int) rasm.Widget {
 }
 
 // LayoutWidget reserves 0.7 units for an unlabeled box.
-func (b *Checkbox) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		b.Label.Fit(rd)
-
-		return 0, 0
-	}
+func (b *Checkbox) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	b.Label.Fit(rd)
 
 	w := 0.7 * rd.LayoutUnit() // the box alone
 	if b.Label.Visible() && b.Label.String != "" {

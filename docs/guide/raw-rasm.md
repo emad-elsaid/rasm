@@ -160,7 +160,7 @@ func newTile() *tile {
 }
 
 func (*tile) LayoutWidget(
-	rd *rasm.Renderer, _ rasm.Phase, _ float32,
+	rd *rasm.Renderer, _ rasm.Constraints,
 ) (float32, float32) {
 	return 4 * rd.LayoutUnit(), 2 * rd.LayoutUnit()
 }
@@ -174,14 +174,40 @@ func (w *tile) Draw(rd *rasm.Renderer) {
 }
 ```
 
-The tile requests a fixed size. For a container, use the `phase` and `available`
-arguments to `LayoutWidget`:
+The tile returns its preferred size. `rasm.Layout` keeps the result within
+the parent's minimum and maximum width and height in pixels. Use
+`rasm.Tight(width, height)` to fix both dimensions. Set a maximum to
+`rasm.Unbounded` to let the child choose that dimension.
 
-- During `rasm.PhaseMeasure`, return the preferred width and the height at the
-  proposed width in pixels. Use `rasm.NaturalAtWidth(child, rd, width)` to check
-  a child's size without moving it. Rasm can try several widths before placement.
-- During `rasm.PhaseArrange`, use `w.LayoutRect` and pass fractional coordinates
-  to `rasm.Arrange` for each child. Rasm ignores the returned size.
+For example, a vertical stack with a fixed width can give each child as
+much height as it needs:
+
+```go
+func (s *stack) LayoutWidget(
+	rd *rasm.Renderer, c rasm.Constraints,
+) (float32, float32) {
+	childSize := rasm.Constraints{
+		MinWidth: c.MaxWidth, MaxWidth: c.MaxWidth, MaxHeight: rasm.Unbounded,
+	}
+	var y float32
+	for _, child := range s.ChildBases() {
+		if child.Visible() {
+			_, h := rasm.Layout(child, rd, childSize)
+			rd.Position(child, 0, y)
+			y += h
+		}
+	}
+	return c.MaxWidth, y
+}
+```
+
+`rd.Position` takes offsets from the parent's top left. Rasm adds the
+parent's window coordinates after layout. Use `Placed(rd *rasm.Renderer)`
+for work that needs the final pixel bounds.
+
+Use `rasm.NaturalAtWidth(child, rd, width)` to check a preferred size
+without moving the child. During this query, `rd.Probing()` returns true.
+Skip changes to the child list, such as adding rows to a virtual list.
 
 Use `rd.LayoutUnit()` and `rd.LayoutPad()` for scaled sizes.
 Rasm rounds the edges of each `rasm.Rect` to get `X`, `Y`, `W`, and `H`

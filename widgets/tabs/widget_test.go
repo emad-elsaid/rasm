@@ -93,7 +93,7 @@ func TestTabs_SetScrollX(t *testing.T) {
 	require.Same(t, n.Pages()[1], n.CurrentPage())
 }
 
-func TestTabs_Arrange(t *testing.T) {
+func TestTabs_Placed(t *testing.T) {
 	t.Run("a borrowed page does not select its neighbor", func(t *testing.T) {
 		first, second := labelNode("First"), labelNode("Second")
 		n := rasm.Init(&Tabs{Tabs: []Tab{{Page: first}, {Page: second}}})
@@ -205,7 +205,7 @@ func TestTabs_Arrange(t *testing.T) {
 
 		tabs.Current = 0
 		rasm.Natural(tabs, rd)
-		tabs.arrange(rd)
+		tabs.Placed(rd)
 		require.NotZero(t, p1.Visible())
 		require.Zero(t, p2.Visible())
 
@@ -214,7 +214,7 @@ func TestTabs_Arrange(t *testing.T) {
 		require.Positive(t, tx)
 		tabs.Press(&input.Event{X: tx + tw/2, Y: 5})
 		require.Equal(t, 1, tabs.Current)
-		tabs.arrange(rd)
+		tabs.Placed(rd)
 		require.NotZero(t, p2.Visible())
 		require.Zero(t, p1.Visible())
 
@@ -228,7 +228,7 @@ func TestTabs_Arrange(t *testing.T) {
 		n := overflowTabs(rd, 3000)
 
 		n.ScrollX = 50
-		n.arrange(rd)
+		n.Placed(rd)
 		require.Zero(t, n.ScrollX)
 
 		x, _ := tabGeom(rd, n, 0)
@@ -252,7 +252,7 @@ func TestTabs_Arrange(t *testing.T) {
 		require.Positive(t, n.ScrollX)
 
 		n.SetCurrent(1)
-		n.arrange(rd)
+		n.Placed(rd)
 		requireTabVisible(t, rd, n, 1)
 	})
 
@@ -263,11 +263,11 @@ func TestTabs_Arrange(t *testing.T) {
 
 		n.ScrollX = total - n.W
 		n.W = 400
-		n.arrange(rd)
+		n.Placed(rd)
 		require.Equal(t, total-400, n.ScrollX)
 
 		n.W = 3000
-		n.arrange(rd)
+		n.Placed(rd)
 		require.Zero(t, n.ScrollX)
 	})
 }
@@ -717,7 +717,7 @@ func TestTabsTabAt(t *testing.T) {
 	require.Equal(t, 1, tabsTabAt(rd, n, x1+w1/2, n.Y+5))
 
 	n.ScrollX = 100000
-	n.arrange(rd)
+	n.Placed(rd)
 	require.Equal(t, total-n.W, n.ScrollX)
 	require.Equal(t, -1, tabsTabAt(rd, n, n.X-3, n.Y+5))
 }

@@ -73,8 +73,8 @@ func (w *PathField) SetEnabled(on bool) {
 }
 
 // LayoutWidget returns the preferred size of the controls.
-func (w *PathField) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available float32) (width, height float32) {
-	return w.layout.LayoutWidget(rd, phase, available)
+func (w *PathField) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	return w.layout.LayoutWidget(rd, limits)
 }
 
 // WidgetInfo identifies the pathfield composite.

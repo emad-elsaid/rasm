@@ -10,6 +10,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
@@ -71,6 +72,19 @@ func TestFrame_DrawTree(t *testing.T) {
 }
 
 func TestFrame_LayoutWidget(t *testing.T) {
+	t.Run("an unmanaged child loses its former parent's offset", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		child := geomNode(t, 12, 14)
+		list := rasm.Init(&column.Column{Padding: 4, Content: []rasm.Widget{child}})
+		rasm.Arrange(list, 0, 0, 50, 50, rd)
+		require.Equal(t, 4, child.X)
+
+		f := rasm.Init(&Frame{Content: []rasm.Widget{child}})
+		rasm.Arrange(f, 10, 10, 50, 50, rd)
+		require.Same(t, f, child.ParentWidget())
+		require.Empty(t, child.LayoutRect)
+	})
+
 	t.Run("switch geometry managers", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		c := geomNode(t, 12, 14)
@@ -116,7 +130,7 @@ func TestFrame_LayoutWidget(t *testing.T) {
 		f.SetGridWeight(1, math.MaxInt, 1, 20)
 		f.SetGridWeight(0, 64, 1, 15)
 
-		w, h := f.LayoutWidget(rd, rasm.PhaseMeasure, 0)
+		w, h := f.LayoutWidget(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 		require.InDelta(t, 35, w, 0)
 		require.InDelta(t, 25, h, 0)
 
@@ -130,7 +144,7 @@ func TestFrame_LayoutWidget(t *testing.T) {
 		item.Sticky = rasm.AnchorW | rasm.AnchorE
 		f.SetChildLayout(a, item)
 
-		f.LayoutWidget(rd, rasm.PhaseArrange, f.LayoutRect.W())
+		f.Placed(rd)
 		require.Equal(t, 100, a.W)
 	})
 

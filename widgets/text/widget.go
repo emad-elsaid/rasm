@@ -54,7 +54,7 @@ type Text struct {
 	Wrap                    bool
 	ParagraphStyle          func(rd *rasm.Renderer, index int) (ink [4]uint8, gap float32)
 
-	wrapWidth, iconAlpha      float32
+	iconAlpha                 float32
 	paint                     *runPaint
 	choiceIcon                *icons.Icon
 	ink                       [4]uint8
@@ -209,11 +209,11 @@ func (*Text) WidgetInfo() rasm.Metadata {
 }
 
 // LayoutWidget returns the unwrapped width and the height at the supplied wrap width.
-func (w *Text) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		w.arrange(rd)
+func (w *Text) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	available := limits.MaxWidth
 
-		return 0, 0
+	if limits.MinHeight == limits.MaxHeight && limits.MinWidth == limits.MaxWidth {
+		return limits.MinWidth, limits.MinHeight
 	}
 
 	if iw, ih, ok := w.ImageData.ImageSize(); ok && w.String == "" {
@@ -373,9 +373,9 @@ func (c *rotationCache) store(key rotKey, entry *rotEntry) {
 // Fit covers the parent so control-specific insets can vary with the painted state.
 func (w *Text) Fit(rd *rasm.Renderer) {
 	n := &w.Base
-	if p := n.Parent(); p != nil && !n.Borrowed() {
+	if p := n.Parent(); p != nil && !n.Borrowed() && !rd.Probing() {
 		n.FontScale = p.FontScale
-		rasm.Arrange(n, float32(p.X), float32(p.Y), float32(p.W), float32(p.H), rd)
+		rd.FillParent(n)
 	}
 }
 
@@ -469,20 +469,6 @@ func (w *Text) DrawIcon(rd *rasm.Renderer, r image.Rectangle, ink [4]uint8, enab
 	}
 
 	w.textIconAlpha(rd, r, w.Icon, ink, alpha)
-}
-
-// arrange requests a new natural height when the wrap width changes.
-func (w *Text) arrange(*rasm.Renderer) {
-	width := w.LayoutRect.W()
-	if !w.caption && w.Wrap && w.wrapWidth != width && !w.MeasuredForPlacement() {
-		w.Reflow()
-	}
-
-	w.wrapWidth = width
-
-	if w.ChildCount() == 0 {
-		rasm.AllowScrollTranslation(w)
-	}
 }
 
 func (w *Text) inset(rd *rasm.Renderer) float32 {

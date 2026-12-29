@@ -82,12 +82,18 @@ func (w *Markdown) InvalidateContent() {
 }
 
 // LayoutWidget sizes each table row to its tallest wrapped cell.
-func (w *Markdown) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available float32) (width, height float32) {
-	if ctx := w.Ctx(); phase == rasm.PhaseMeasure && available <= 0 && ctx != nil {
+func (w *Markdown) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	available := limits.MaxWidth
+
+	if ctx := w.Ctx(); available <= 0 && ctx != nil {
 		available = float32(ctx.WinW)
 	}
 
-	return w.layout(rd, available, phase == rasm.PhaseArrange)
+	if available == rasm.Unbounded {
+		available, _ = w.layout(rd, 0)
+	}
+
+	return w.layout(rd, available)
 }
 
 // Draw shades table headers and separates rows.
@@ -114,9 +120,7 @@ func (w *Markdown) Draw(rd *rasm.Renderer) {
 	}
 }
 
-func (w *Markdown) layout(rd *rasm.Renderer, width float32, place bool) (naturalWidth, naturalHeight float32) {
-	bounds := w.LayoutRect
-
+func (w *Markdown) layout(rd *rasm.Renderer, width float32) (naturalWidth, naturalHeight float32) {
 	var height, natural float32
 
 	for i, r := range w.rows {
@@ -133,6 +137,9 @@ func (w *Markdown) layout(rd *rasm.Renderer, width float32, place bool) (natural
 		}
 
 		col := max(1, (width-left)/float32(r.count)-2*pad)
+		if width <= 0 {
+			col = 0
+		}
 
 		var cw, ch float32
 
@@ -142,21 +149,19 @@ func (w *Markdown) layout(rd *rasm.Renderer, width float32, place bool) (natural
 				continue
 			}
 
-			x, y := rasm.Natural(cell, rd)
-			if p, ok := cell.(*richtext.Richtext); ok && width > 0 {
-				y = p.HeightForWidth(rd, col)
-			}
+			x, y := rasm.NaturalAtWidth(cell, rd, col)
 
 			cw, ch = max(cw, x), max(ch, y)
 		}
 
 		natural = max(natural, left+(cw+2*pad)*float32(r.count))
-		if place {
-			x := bounds.Xmin + left + pad
+		if !rd.Probing() && width > 0 {
+			x := left + pad
 
 			for j := range r.count {
 				if cell := w.ChildBase(r.first + j); cell.Parent() == &w.Base {
-					rasm.Arrange(cell, x, bounds.Ymin+height+pad, col, ch, rd)
+					rasm.Layout(cell, rd, rasm.Tight(col, ch))
+					rd.Position(cell, x, height+pad)
 				}
 
 				x += col + 2*pad

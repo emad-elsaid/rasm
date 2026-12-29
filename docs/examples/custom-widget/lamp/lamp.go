@@ -49,13 +49,7 @@ func (*Lamp) WidgetInfo() rasm.Metadata {
 }
 
 // LayoutWidget reserves six by seven UI units.
-func (l *Lamp) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		rasm.AllowScrollTranslation(l)
-
-		return 0, 0
-	}
-
+func (l *Lamp) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	unit := rd.LayoutUnit()
 
 	return 6 * unit, 7 * unit

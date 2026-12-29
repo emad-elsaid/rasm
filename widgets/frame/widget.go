@@ -604,13 +604,7 @@ func (w *Frame) IndependentSize(child *rasm.Base) bool {
 }
 
 // LayoutWidget accounts for the header, padding, and propagated child sizes.
-func (w *Frame) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		w.arrange(rd)
-
-		return 0, 0
-	}
-
+func (w *Frame) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	l, t, r, b := frameInsets(rd, w)
 
 	var pw, ph, gw, gh float32
@@ -629,6 +623,46 @@ func (w *Frame) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (wi
 	}
 
 	return width + l + r, height + t + b
+}
+
+// Placed applies each child's geometry manager inside the frame insets.
+func (w *Frame) Placed(rd *rasm.Renderer) {
+	l, t, r, b := frameInsets(rd, w)
+	bounds := w.LayoutRect
+	x0, y0 := bounds.Xmin+l, bounds.Ymin+t
+	width := max(0, bounds.W()-l-r)
+	height := max(0, bounds.H()-t-b)
+
+	if w.layout.managed[GeomPack] != 0 {
+		doPack(rd, w, x0, y0, width, height)
+	}
+
+	if w.layout.managed[GeomGrid] != 0 {
+		doGrid(rd, w, x0, y0, width, height)
+	}
+
+	translate := t == 0
+
+	for _, c := range w.ChildBases() {
+		if c == &w.Text.Base {
+			w.Fit(rd)
+
+			continue
+		}
+
+		g := w.layout.items[c]
+
+		translate = translate && g.Manager == GeomPlace && g.Anchor == 0 && g.Rely == 0
+		translate = translate && g.Y == 0 && g.Height == 0 && g.Relheight == 1
+
+		if g.Manager == GeomPlace || g.Manager == GeomNone {
+			w.layout.Place(rd, c, x0, y0, width, height)
+		}
+	}
+
+	if translate {
+		rasm.AllowScrollTranslation(w)
+	}
 }
 
 // Draw paints the frame background and optional header.
@@ -807,44 +841,4 @@ func (l *Layout) childSize(rd *rasm.Renderer, c *rasm.Base) (width, height float
 
 func (l *Layout) geomShown(c *rasm.Base) bool {
 	return c.Parent() == l.owner && c.Visible() && l.items[c].Manager != GeomNone
-}
-
-// arrange applies each child's geometry manager inside the frame insets.
-func (w *Frame) arrange(rd *rasm.Renderer) {
-	l, t, r, b := frameInsets(rd, w)
-	bounds := w.LayoutRect
-	x0, y0 := bounds.Xmin+l, bounds.Ymin+t
-	width := max(0, bounds.W()-l-r)
-	height := max(0, bounds.H()-t-b)
-
-	if w.layout.managed[GeomPack] != 0 {
-		doPack(rd, w, x0, y0, width, height)
-	}
-
-	if w.layout.managed[GeomGrid] != 0 {
-		doGrid(rd, w, x0, y0, width, height)
-	}
-
-	translate := t == 0
-
-	for _, c := range w.ChildBases() {
-		if c == &w.Text.Base {
-			w.Fit(rd)
-
-			continue
-		}
-
-		g := w.layout.items[c]
-
-		translate = translate && g.Manager == GeomPlace && g.Anchor == 0 && g.Rely == 0
-		translate = translate && g.Y == 0 && g.Height == 0 && g.Relheight == 1
-
-		if g.Manager == GeomPlace || g.Manager == GeomNone {
-			w.layout.Place(rd, c, x0, y0, width, height)
-		}
-	}
-
-	if translate {
-		rasm.AllowScrollTranslation(w)
-	}
 }

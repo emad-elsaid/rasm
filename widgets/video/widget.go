@@ -202,13 +202,7 @@ func (v *Video) Autoplay() bool {
 }
 
 // LayoutWidget uses the source size or 300 by 150 pixels if unavailable.
-func (v *Video) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		rasm.AllowScrollTranslation(v)
-
-		return 0, 0
-	}
-
+func (v *Video) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	if w, h, ok := v.ImageSize(); ok {
 		return float32(w), float32(h)
 	}

@@ -29,10 +29,14 @@ type Finalizer interface {
 	Destroy()
 }
 
-// Layouter sizes a widget on PhaseMeasure and places its children on PhaseArrange.
+// Layouter chooses a size and positions children relative to its own origin.
 type Layouter interface {
-	// Only measurement returns a preferred width and height at the proposed pixel width.
-	LayoutWidget(rd *Renderer, phase Phase, available float32) (float32, float32)
+	LayoutWidget(rd *Renderer, c Constraints) (float32, float32)
+}
+
+// Placer handles work that requires the final absolute pixel bounds.
+type Placer interface {
+	Placed(rd *Renderer)
 }
 
 // Drawer paints the widget itself.

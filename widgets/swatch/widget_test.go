@@ -65,7 +65,7 @@ func TestSwatch_LayoutWidget(t *testing.T) {
 	sw.Label.SetText("Color")
 	require.Equal(t, "Color", sw.LabelValue())
 
-	w, _ = sw.LayoutWidget(rd, rasm.PhaseMeasure, 0)
+	w, _ = sw.LayoutWidget(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	require.InDelta(t, rd.TextWidth("Color", false)+2*rd.LayoutPad()+3*rd.LayoutUnit(), w, 0)
 
 	s, ok := sw.ToText()

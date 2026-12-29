@@ -686,13 +686,7 @@ func newFrameProbe() *frameProbe {
 	return n
 }
 
-func (n *frameProbe) LayoutWidget(_ *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		rasm.AllowScrollTranslation(n)
-
-		return 0, 0
-	}
-
+func (n *frameProbe) LayoutWidget(_ *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 40, 24
 }
 

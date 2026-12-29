@@ -91,12 +91,8 @@ func (w *PropertyInspector) Child(i int) rasm.Widget {
 }
 
 // LayoutWidget returns the preferred size of the controls.
-func (w *PropertyInspector) LayoutWidget(
-	rd *rasm.Renderer,
-	phase rasm.Phase,
-	available float32,
-) (width, height float32) {
-	return w.layout.LayoutWidget(rd, phase, available)
+func (w *PropertyInspector) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	return w.layout.LayoutWidget(rd, limits)
 }
 
 // WidgetInfo lets passive property labels start link drags.

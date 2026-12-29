@@ -50,13 +50,7 @@ func (*Material) WidgetInfo() rasm.Metadata {
 }
 
 // LayoutWidget reserves a square nine UI units across.
-func (m *Material) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		rasm.AllowScrollTranslation(m)
-
-		return 0, 0
-	}
-
+func (m *Material) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 9 * rd.LayoutUnit(), 9 * rd.LayoutUnit()
 }
 

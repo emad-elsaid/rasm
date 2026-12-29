@@ -86,12 +86,8 @@ func (*OrientationCube) WidgetInfo() rasm.Metadata {
 }
 
 // LayoutWidget requests a square seven units across by default.
-func (w *OrientationCube) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		w.caption.Fit(rd)
-
-		return 0, 0
-	}
+func (w *OrientationCube) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	w.caption.Fit(rd)
 
 	s := w.HeightUnits * rd.LayoutUnit()
 

@@ -283,13 +283,9 @@ func (w *Dial) Cancel() {
 }
 
 // LayoutWidget reserves a round face above the caption.
-func (w *Dial) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		w.Label.Fit(rd)
-		w.valueCaption.Fit(rd)
-
-		return 0, 0
-	}
+func (w *Dial) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	w.Label.Fit(rd)
+	w.valueCaption.Fit(rd)
 
 	return 5 * rd.LayoutUnit(), 6 * rd.LayoutUnit()
 }

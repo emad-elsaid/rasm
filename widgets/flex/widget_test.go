@@ -14,6 +14,40 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestFlex_LayoutWidget(t *testing.T) {
+	t.Run("a column with no height limit stacks before wrapping", func(t *testing.T) {
+		a, b := child(), child()
+		w := &Flex{Direction: Column, Wrap: Wrap, Spacing: NoGap, Content: []rasm.Widget{a, b}}
+		ctx := rasm.NewContext(rasm.Init(&Flex{Direction: Column, Content: []rasm.Widget{w}}))
+
+		defer ctx.Free()
+
+		ctx.Configure(100, 100)
+		require.Equal(t, 20, w.H)
+		require.Equal(t, a.X, b.X)
+		require.Equal(t, a.Y+a.H, b.Y)
+		require.False(t, ctx.LayoutDirty)
+	})
+
+	t.Run("nested rows inherit the aligned corners before layout", func(t *testing.T) {
+		a, b := child(), child()
+		first := &Flex{Content: []rasm.Widget{a}}
+		last := &Flex{Content: []rasm.Widget{b}}
+		root := rasm.Init(&Flex{Direction: Column, Align: true, Content: []rasm.Widget{first, last}})
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		ctx.Configure(100, 100)
+		require.Equal(t, rasm.CnrTL|rasm.CnrTR, a.Corners)
+		require.Equal(t, rasm.CnrBL|rasm.CnrBR, b.Corners)
+		root.SetAlign(false)
+		ctx.Layout()
+		require.Equal(t, rasm.CnrAll, a.Corners)
+		require.Equal(t, rasm.CnrAll, b.Corners)
+	})
+}
+
 func TestLayout_Arrange(t *testing.T) {
 	const zero = ZeroBasis
 
@@ -242,7 +276,7 @@ func TestLayout_Measure(t *testing.T) {
 		rd := rasm.NewRenderer()
 		r := rasm.R(0, 0, 20, 10)
 
-		for _, run := range []func(){func() { f.LayoutWidget(rd, rasm.PhaseMeasure, 20) }, func() { f.ArrangeIn(rd, r) }} {
+		for _, run := range []func(){func() { f.LayoutWidget(rd, rasm.Constraints{MaxWidth: 20, MaxHeight: rasm.Unbounded}) }, func() { f.ArrangeIn(rd, r) }} {
 			c.ResetMeasurement()
 
 			c.ParagraphStyle = func(*rasm.Renderer, int) ([4]uint8, float32) { panic("measure") }

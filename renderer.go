@@ -26,6 +26,7 @@ type Renderer struct {
 	painting *Base
 	full     bool
 	epoch    *LayoutEpoch
+	probing  bool
 	icons    icons.Cache
 
 	Clip image.Rectangle
@@ -966,6 +967,28 @@ func (rd *Renderer) ItemState(key any, target theme.WCol, state int) theme.WCol 
 	}
 
 	return t.sample(rd, target, timing, lerpPalette)
+}
+
+// Probing reports whether layout is querying a preferred size without committing geometry.
+func (rd *Renderer) Probing() bool {
+	return rd.probing
+}
+
+// Position sets the child's offset in its parent's coordinate system.
+func (rd *Renderer) Position(widget Widget, x, y float32) {
+	if !rd.probing {
+		n := BaseOf(widget)
+
+		n.localX, n.localY = x, y
+		n.placement = relativeBounds
+	}
+}
+
+// FillParent sizes a child to the parent's snapped bounds once its size is known.
+func (rd *Renderer) FillParent(widget Widget) {
+	if !rd.probing {
+		BaseOf(widget).placement = fillBounds
+	}
 }
 
 // LayoutEpoch identifies the current measurement pass for width-dependent caches.

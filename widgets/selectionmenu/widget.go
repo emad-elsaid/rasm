@@ -88,10 +88,15 @@ func (w *SelectionMenu) SetSelected(selected bool) {
 }
 
 // LayoutWidget reserves half a row of horizontal padding per caption.
-func (w *SelectionMenu) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, available float32) (width, height float32) {
-	width, _ = w.layout.LayoutWidget(rd, phase, available)
+func (w *SelectionMenu) LayoutWidget(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	height = float32(scalar.IRound(40 * rd.Scale()))
 
-	return width, float32(scalar.IRound(40 * rd.Scale()))
+	_, row := limits.Clamp(0, height)
+
+	limits.MinHeight, limits.MaxHeight = row, row
+	width, _ = w.layout.LayoutWidget(rd, limits)
+
+	return width, height
 }
 
 // DrawTree paints the common surface and the button captions in menu colors.

@@ -490,16 +490,40 @@ func (w *Filebrowser) Draw(rd *rasm.Renderer) {
 }
 
 // LayoutWidget returns the pixel size of a 30 by 18 UI unit browser.
-func (w *Filebrowser) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		w.arrange(rd)
-
-		return 0, 0
-	}
-
+func (w *Filebrowser) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	u := rd.LayoutUnit()
 
 	return fbNaturalW * u, fbNaturalH * u
+}
+
+// Placed lays out the sidebar, listing and controls to fit the available width.
+func (w *Filebrowser) Placed(rd *rasm.Renderer) {
+	f := w.state
+	u := rd.LayoutUnit()
+	r := w.LayoutRect
+
+	var sideW float32
+
+	switch {
+	case r.W() >= fbSideAreaWide*u:
+		sideW = fbSideW * u
+	case r.W() >= fbSideAreaNarrow*u:
+		sideW = fbSideWNarrow * u
+	}
+
+	f.RSide = rasm.R(r.Xmin, r.Ymin, sideW, r.H())
+	if f.Side.Parent() == &w.Base {
+		fbArrangeShown(rd, &f.Side, sideW > 0, r.Xmin, r.Ymin, sideW, r.H())
+	}
+
+	mx, mw := r.Xmin+sideW, r.W()-sideW
+	fbArrangeHeader(rd, f, mx, r.Ymin, mw)
+
+	fbArrangeExec(rd, f, mx, r.Ymax-f.RHeader.H(), mw)
+
+	if f.listing.Parent() == &w.Base {
+		rasm.Arrange(&f.listing, mx, f.RHeader.Ymax, mw, max(0, f.RExec.Ymin-f.RHeader.Ymax), rd)
+	}
 }
 
 // -- the node ----------------------------------------------------------
@@ -960,34 +984,4 @@ func (f *dialog) setFilename(name string) {
 	f.Fname.Text = name
 	f.Fname.Invalidate()
 	f.UpdateExec()
-}
-
-// arrange lays out the sidebar, listing and controls to fit the available width.
-func (w *Filebrowser) arrange(rd *rasm.Renderer) {
-	f := w.state
-	u := rd.LayoutUnit()
-	r := w.LayoutRect
-
-	var sideW float32
-
-	switch {
-	case r.W() >= fbSideAreaWide*u:
-		sideW = fbSideW * u
-	case r.W() >= fbSideAreaNarrow*u:
-		sideW = fbSideWNarrow * u
-	}
-
-	f.RSide = rasm.R(r.Xmin, r.Ymin, sideW, r.H())
-	if f.Side.Parent() == &w.Base {
-		fbArrangeShown(rd, &f.Side, sideW > 0, r.Xmin, r.Ymin, sideW, r.H())
-	}
-
-	mx, mw := r.Xmin+sideW, r.W()-sideW
-	fbArrangeHeader(rd, f, mx, r.Ymin, mw)
-
-	fbArrangeExec(rd, f, mx, r.Ymax-f.RHeader.H(), mw)
-
-	if f.listing.Parent() == &w.Base {
-		rasm.Arrange(&f.listing, mx, f.RHeader.Ymax, mw, max(0, f.RExec.Ymin-f.RHeader.Ymax), rd)
-	}
 }

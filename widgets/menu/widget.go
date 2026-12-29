@@ -450,18 +450,7 @@ func menuHasIcons(items []Item) bool {
 }
 
 // LayoutWidget sizes the popup for its header and visible rows.
-func (n *Menu) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		n.caption.Fit(rd)
-
-		n.unit = rd.LayoutUnit()
-		n.offsets = n.offsets[:0]
-		n.scroll = min(n.scroll, n.scrollLimit())
-		n.reveal(n.Hot)
-
-		return 0, 0
-	}
-
+func (n *Menu) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	items := menuItems(n)
 	uu := rd.LayoutUnit()
 	textW, scW := float32(0), float32(0)
@@ -511,6 +500,16 @@ func (n *Menu) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (wid
 	}
 
 	return w, max(rows, 1)*uu + n.titleHeight(uu) + 0.4*uu
+}
+
+// Placed updates scrolling and reveals the highlighted item.
+func (n *Menu) Placed(rd *rasm.Renderer) {
+	n.caption.Fit(rd)
+
+	n.unit = rd.LayoutUnit()
+	n.offsets = n.offsets[:0]
+	n.scroll = min(n.scroll, n.scrollLimit())
+	n.reveal(n.Hot)
 }
 
 func menuChildRow(n *Menu) int {

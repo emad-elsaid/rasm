@@ -218,7 +218,7 @@ func (w *SelectionHandles) placeMenu(rd *rasm.Renderer, caret, anchor image.Rect
 		anchor = caret
 	}
 
-	mw, mh := w.menu.LayoutWidget(rd, rasm.PhaseMeasure, 0)
+	mw, mh := rasm.NaturalAtWidth(&w.menu, rd, 0)
 	width, h := int(mw), int(mh)
 
 	if width > ctx.WinW {

@@ -33,13 +33,7 @@ type viewportLeaf struct {
 	reset    *viewportLeaf
 }
 
-func (w *viewportLeaf) LayoutWidget(_ *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		rasm.AllowScrollTranslation(w)
-
-		return 0, 0
-	}
-
+func (w *viewportLeaf) LayoutWidget(_ *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	w.measures++
 
 	if w.reset != nil {
@@ -288,16 +282,14 @@ func newViewportTable(count int) (*flex.Flex, []*viewportRow) {
 	return root, rows
 }
 
-func (r *viewportRow) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		r.arrange(rd)
-
-		return 0, 0
-	}
-
+func (r *viewportRow) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	r.measures++
 
 	return 300, 44
+}
+
+func (r *viewportRow) Placed(rd *rasm.Renderer) {
+	r.arrange(rd)
 }
 
 func viewportBounds(n *rasm.Base) []rasm.Rect {

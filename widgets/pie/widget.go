@@ -325,14 +325,31 @@ func pieDirHot(n *Pie, x, y int) int {
 }
 
 // LayoutWidget clamps the menu center to leave room for radial items.
-func (n *Pie) LayoutWidget(rd *rasm.Renderer, phase rasm.Phase, _ float32) (width, height float32) {
-	if phase == rasm.PhaseArrange {
-		n.arrange(rd)
+func (n *Pie) LayoutWidget(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	return 4 * rd.LayoutUnit(), rd.LayoutUnit()
+}
 
-		return 0, 0
+// Placed clamps the menu center to leave room for radial items.
+func (n *Pie) Placed(rd *rasm.Renderer) {
+	n.caption.Fit(rd)
+
+	b := n.LayoutRect
+	r := pieRadius(rd)
+	uu := rd.LayoutUnit()
+	mx, my := r+6*uu, r+2.5*uu
+	ax := b.Xmin + b.W()*0.5
+
+	if n.atX > rasm.PlaceNone {
+		ax = float32(n.atX)
 	}
 
-	return 4 * rd.LayoutUnit(), rd.LayoutUnit()
+	ay := b.Ymin + b.H()*0.5
+	if n.atY > rasm.PlaceNone {
+		ay = float32(n.atY)
+	}
+
+	n.cx = max(b.Xmin+mx, min(b.Xmax-mx, ax))
+	n.cy = max(b.Ymin+my, min(b.Ymax-my, ay))
 }
 
 // Hit routes the entire popup area to the pie menu.
@@ -546,29 +563,6 @@ func (n *Pie) DrawTree(rd *rasm.Renderer) {
 	uu := float32(rasm.RendererOf(n).Unit())
 	pieDrawCenter(rd, n, uu)
 	pieDrawItems(rd, n, uu)
-}
-
-// arrange clamps the menu center to leave room for radial items.
-func (n *Pie) arrange(rd *rasm.Renderer) {
-	n.caption.Fit(rd)
-
-	b := n.LayoutRect
-	r := pieRadius(rd)
-	uu := rd.LayoutUnit()
-	mx, my := r+6*uu, r+2.5*uu
-	ax := b.Xmin + b.W()*0.5
-
-	if n.atX > rasm.PlaceNone {
-		ax = float32(n.atX)
-	}
-
-	ay := b.Ymin + b.H()*0.5
-	if n.atY > rasm.PlaceNone {
-		ay = float32(n.atY)
-	}
-
-	n.cx = max(b.Xmin+mx, min(b.Xmax-mx, ax))
-	n.cy = max(b.Ymin+my, min(b.Ymax-my, ay))
 }
 
 func pieDrawCenter(rd *rasm.Renderer, n *Pie, uu float32) {
