@@ -42,11 +42,9 @@ func (w *TagInput) Init() {
 	}
 
 	w.field.Events = true
-	w.field.Disabled = w.Disabled
 	w.field.Placeholder = w.Placeholder
 
 	w.add.Tooltip = tooltip.Text("Add tag")
-	w.add.Disabled = w.Disabled
 	w.add.Icon = icons.Add()
 	w.add.OnClick = w.submit
 	w.editor.InitFixed(2, func(i int) rasm.Widget {
@@ -116,19 +114,6 @@ func (w *TagInput) Tags() []string {
 	return tags
 }
 
-// SetEnabled toggles editing and chip removal together.
-func (w *TagInput) SetEnabled(on bool) {
-	w.Base.SetEnabled(on)
-
-	for i := range w.chips.ChildCount() {
-		w.chips.ChildBase(i).SetEnabled(on)
-	}
-
-	w.editor.SetEnabled(on)
-	w.field.SetEnabled(on)
-	w.add.SetEnabled(on)
-}
-
 // AddTag appends a trimmed, nonempty tag unless it already exists.
 func (w *TagInput) AddTag(tag string) bool {
 	if !w.insertTag(tag) {
@@ -179,7 +164,7 @@ func (w *TagInput) insertTag(tag string) bool {
 
 	chip := &button.Button{
 		String: tag, Icon: icons.X(),
-		Tooltip: tooltip.Text("Remove " + tag), Disabled: !w.Enabled(),
+		Tooltip: tooltip.Text("Remove " + tag),
 	}
 
 	chip.OnClick = func() {

@@ -1296,7 +1296,7 @@ func TestPanel_Init(t *testing.T) {
 		Pinned:    true,
 		Content:   []rasm.Widget{rasm.Init(&text.Text{String: "body"})},
 	})
-	require.Equal(t, "Title", p.DisplayText())
+	require.Equal(t, "Title", p.TextValue())
 	require.True(t, p.Collapsed)
 	require.True(t, p.Pinned)
 
@@ -1319,7 +1319,7 @@ func TestPanel_Press(t *testing.T) {
 			Content:  []rasm.Widget{rasm.Init(&text.Text{String: "inside"})},
 		})
 		require.Equal(t, "panel", p.Type())
-		require.Equal(t, "First", p.DisplayText())
+		require.Equal(t, "First", p.TextValue())
 
 		body := &p.Body
 

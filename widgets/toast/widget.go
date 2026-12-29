@@ -45,7 +45,7 @@ func (w *Toast) Init() {
 	}
 
 	w.closeButton.Tooltip = tooltip.Text("Dismiss notification")
-	w.closeButton.Disabled = w.Disabled
+
 	w.closeButton.Icon = icons.X()
 	w.closeButton.Flat = true
 	w.closeButton.OnClick = w.Dismiss
@@ -69,12 +69,6 @@ func (w *Toast) Child(i int) rasm.Widget {
 	}
 
 	return nil
-}
-
-// SetEnabled toggles the close button without pausing expiration.
-func (w *Toast) SetEnabled(on bool) {
-	w.Base.SetEnabled(on)
-	w.closeButton.SetEnabled(on)
 }
 
 // Draw paints the notification background.

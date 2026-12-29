@@ -119,8 +119,8 @@ func (w *Richtext) CancelInteraction() {
 	}
 }
 
-// DisplayText returns the accessible plain text without soft line breaks.
-func (w *Richtext) DisplayText() string {
+// TextValue returns the accessible plain text without soft line breaks.
+func (w *Richtext) TextValue() string {
 	return w.text
 }
 

@@ -55,7 +55,7 @@ func TestText_SetText(t *testing.T) {
 	ctx.LayoutDirty = false
 
 	w.SetText("hello")
-	require.Equal(t, "hello", w.DisplayText())
+	require.Equal(t, "hello", w.TextValue())
 	require.Empty(t, ctx.Dirty)
 	require.True(t, ctx.LayoutDirty)
 }

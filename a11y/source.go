@@ -39,7 +39,6 @@ type Context interface {
 
 type (
 	labelProvider       interface{ LabelValue() string }
-	displayTextProvider interface{ DisplayText() string }
 	descriptionProvider interface{ AccessibleDescription() string }
 	inputStyleProvider  interface{ InputStyle() (string, rune) }
 	activeEditor        interface{ ActiveEdit() *text.Editor }

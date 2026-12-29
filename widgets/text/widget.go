@@ -276,8 +276,8 @@ func (w *Text) Draw(rd *rasm.Renderer) {
 	rd.ClipPop()
 }
 
-// DisplayText returns the visible caption.
-func (w *Text) DisplayText() string {
+// TextValue returns the visible caption.
+func (w *Text) TextValue() string {
 	return w.String
 }
 

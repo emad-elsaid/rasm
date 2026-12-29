@@ -48,7 +48,7 @@ func TestSelectionMenu_Init(t *testing.T) {
 			var target *rasm.Base
 
 			s.Ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, _ image.Rectangle) {
-				if b := rasm.As[*button.Button](n.ParentWidget()); b != nil && b.DisplayText() == action {
+				if b := rasm.As[*button.Button](n.ParentWidget()); b != nil && b.TextValue() == action {
 					target = &b.Base
 				}
 			}}
@@ -94,8 +94,8 @@ func TestSelectionMenu_SetSelected(t *testing.T) {
 	defer s.Close()
 
 	s.Frame()
-	require.Equal(t, "Cut", rasm.As[*button.Button](s.Ctx.HitAt(4, 10)).DisplayText())
+	require.Equal(t, "Cut", rasm.As[*button.Button](s.Ctx.HitAt(4, 10)).TextValue())
 	menu.SetSelected(false)
 	s.Frame()
-	require.Equal(t, "Paste", rasm.As[*button.Button](s.Ctx.HitAt(4, 10)).DisplayText())
+	require.Equal(t, "Paste", rasm.As[*button.Button](s.Ctx.HitAt(4, 10)).TextValue())
 }

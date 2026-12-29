@@ -119,7 +119,7 @@ func TestButton_Init(t *testing.T) {
 		btn := rasm.Init(&Button{String: "Run", Icon: icons.Play(), OnClick: func() { clicks++ }})
 		root.Add(btn)
 		require.Equal(t, "button", btn.Type())
-		require.Equal(t, "Run", btn.DisplayText())
+		require.Equal(t, "Run", btn.TextValue())
 		require.Equal(t, icons.Play(), btn.Icon)
 
 		rasm.Click(btn)
@@ -363,7 +363,7 @@ func TestButton_Layout(t *testing.T) {
 		b.Redraw()
 		s.Frame()
 
-		want := plain + rd.TextWidth(b.DisplayText(), true) - rd.TextWidth(b.DisplayText(), false)
+		want := plain + rd.TextWidth(b.TextValue(), true) - rd.TextWidth(b.TextValue(), false)
 		require.Greater(t, want, plain)
 		require.InDelta(t, want, rasm.NaturalW(b, rd), 0.001)
 	})
@@ -382,7 +382,7 @@ func TestButton_Layout(t *testing.T) {
 	empty.SetText("Save changes")
 	require.Greater(t, rasm.NaturalW(empty, rd), w)
 	require.Equal(t, "Accessible name", empty.LabelValue())
-	require.Equal(t, "Save changes", empty.DisplayText())
+	require.Equal(t, "Save changes", empty.TextValue())
 }
 
 func TestButton_Draw(t *testing.T) {
@@ -397,7 +397,7 @@ func TestButton_Draw(t *testing.T) {
 
 		rasm.Arrange(n, 0, 0, 80, 24, rd)
 		rasm.DrawTree(n, rd)
-		require.Equal(t, label, n.DisplayText())
+		require.Equal(t, label, n.TextValue())
 
 		return append([]uint32(nil), r.Pixels()...)
 	}

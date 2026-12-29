@@ -11,6 +11,7 @@ The [original port record](docs/history/port.md) is historical; no external chec
 ## Start here
 
 - Input handlers receive `*input.Event`. The `input` package owns key names, shortcuts, modifiers, cursor shapes and gesture phases.
+- `Base.Enabled()` checks the widget and its current ancestors. `SetEnabled` changes only the local `Disabled` flag, so disabling and restoring a container preserves each child's setting.
 - `events.go` defines the built-in event payloads and routing keys. For events sent to `Base.On` and `Context.On`, `N` is the source widget's base.
 - Text fields use `text.Editor` for live edits, selection, local history and masking. `Context.History` groups committed edits across widgets.
 - `Context.Free` ends input and discards history once. Accessibility and cleanup hooks run before the caller can remount the detached root and header.

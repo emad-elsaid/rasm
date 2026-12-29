@@ -83,11 +83,6 @@ func (w *TextField) SetLabel(s string) {
 	w.Invalidate()
 }
 
-// DisplayText returns the stored text without masking.
-func (w *TextField) DisplayText() string {
-	return w.Text
-}
-
 // TextValue returns the stored text.
 func (w *TextField) TextValue() string {
 	return w.Text

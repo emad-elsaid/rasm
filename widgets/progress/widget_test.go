@@ -49,7 +49,7 @@ func TestProgress_Init(t *testing.T) {
 	pr := rasm.Init(&Progress{Factor: 0.6, String: "60%"})
 	require.Equal(t, "progress", pr.Type())
 	require.InDelta(t, 0.6, pr.Factor, 1e-9)
-	require.Equal(t, "60%", pr.DisplayText())
+	require.Equal(t, "60%", pr.TextValue())
 
 	sep := rasm.Init(&separator.Separator{Factor: 2.0, Line: true})
 	require.Equal(t, "separator", sep.Type())

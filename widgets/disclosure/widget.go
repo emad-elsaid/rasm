@@ -64,8 +64,8 @@ func (w *Disclosure) Child(i int) rasm.Widget {
 	return nil
 }
 
-// DisplayText returns the heading.
-func (w *Disclosure) DisplayText() string {
+// TextValue returns the heading.
+func (w *Disclosure) TextValue() string {
 	return w.Title.String
 }
 

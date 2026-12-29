@@ -23,7 +23,6 @@ type VectorField struct {
 	Fields    []number.Number // Keep the length, order and addresses fixed after Init.
 	OnChange  func([]float64)
 	layout    flex.Layouter
-	suspended []bool
 }
 
 // Init links the supplied fields and labels unnamed axes X, Y, Z, W, then by index.
@@ -65,10 +64,6 @@ func (w *VectorField) Init() {
 
 	number.LinkFields(linked)
 
-	if w.Disabled {
-		w.SetEnabled(false)
-	}
-
 	if w.Hidden {
 		w.SetVisible(false)
 	}
@@ -99,22 +94,6 @@ func (w *VectorField) ChildState(child *rasm.Base) int {
 	}
 
 	return 0
-}
-
-// SetEnabled suspends input without enabling axes disabled individually.
-func (w *VectorField) SetEnabled(on bool) {
-	w.Base.SetEnabled(on)
-
-	if !on && w.suspended == nil {
-		w.suspended = make([]bool, len(w.Fields))
-	}
-
-	for i := range w.suspended {
-		if !on && w.Fields[i].Enabled() || on && w.suspended[i] {
-			w.suspended[i] = !on
-			w.Fields[i].SetEnabled(on)
-		}
-	}
 }
 
 // SetVisible hides the axes with their owner without changing per-axis visibility.

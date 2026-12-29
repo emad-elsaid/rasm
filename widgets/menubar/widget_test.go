@@ -96,7 +96,7 @@ func TestMenubar_Init(t *testing.T) {
 
 		mb := rasm.Init(&menubutton.Menubutton{String: "File", Icon: icons.File(), Items: items})
 		require.Equal(t, "menubutton", mb.Type())
-		require.Equal(t, "File", mb.DisplayText())
+		require.Equal(t, "File", mb.TextValue())
 		require.Equal(t, icons.File(), mb.Icon)
 
 		right := rasm.Init(&text.Text{String: "right"})

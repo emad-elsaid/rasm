@@ -6,7 +6,7 @@ For editable text, use a [text field](/components/text-field) or [text area](/co
 To [initialize a `text.Text` literal](/guide/plugins#initialize-widget-literals) in place,
 call `Init()` or let the parent initialize it.
 
-Call `node.SetText("Ready")` to change the caption and `node.DisplayText()` to read it.
+Call `node.SetText("Ready")` to change the caption and `node.TextValue()` to read it.
 Use `SetTextAlign` and `SetColor` to update its appearance. After you change `Icon` or `Bold`, call `Redraw()` to update the layout.
 
 ## Attributes

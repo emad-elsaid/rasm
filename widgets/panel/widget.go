@@ -113,8 +113,8 @@ func (n *Panel) Child(i int) rasm.Widget {
 	return n.headers.Child(i - 1)
 }
 
-// DisplayText returns the panel heading.
-func (n *Panel) DisplayText() string {
+// TextValue returns the panel heading.
+func (n *Panel) TextValue() string {
 	return n.Title.String
 }
 

@@ -858,7 +858,7 @@ func (f *dialog) UpdateExec() {
 		}
 	}
 
-	if f.BExec.DisplayText() != label {
+	if f.BExec.TextValue() != label {
 		f.BExec.SetText(label)
 		f.BExec.Invalidate()
 	}

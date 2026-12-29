@@ -68,11 +68,6 @@ func (w *Hotkey) SetLabel(label string) {
 	w.Invalidate()
 }
 
-// DisplayText returns the stored shortcut.
-func (w *Hotkey) DisplayText() string {
-	return w.Text
-}
-
 // TextValue returns the current shortcut.
 func (w *Hotkey) TextValue() string {
 	return w.Text

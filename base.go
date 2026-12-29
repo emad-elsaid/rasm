@@ -160,9 +160,15 @@ func (n *Base) SetLayoutHidden(hidden bool) bool {
 	return true
 }
 
-// Enabled reports whether the widget is enabled for interaction.
+// Enabled reports whether the widget and all its ancestors are enabled.
 func (n *Base) Enabled() bool {
-	return !n.Disabled
+	for p := n; p != nil; p = p.parent {
+		if p.Disabled {
+			return false
+		}
+	}
+
+	return true
 }
 
 // Lineage yields the node and its parents up to the root.

@@ -58,7 +58,7 @@ func (n *Badge) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height flo
 
 	h := max(rd.LayoutUnit(), rd.LineHeight())
 	pad := rd.LayoutPad()
-	w := n.Width(rd, n.DisplayText()) + 2*pad
+	w := n.Width(rd, n.TextValue()) + 2*pad
 
 	return max(w, h), h
 }

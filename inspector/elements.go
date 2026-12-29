@@ -169,8 +169,8 @@ func nodeLabel(n *rasm.Base) string {
 	}
 
 	if title == "" && (n.Meta.A11yRole == a11y.RoleLabel || n.Meta.A11yRole == a11y.RoleButton) {
-		if c, ok := n.Widget().(interface{ DisplayText() string }); ok {
-			title = c.DisplayText()
+		if c, ok := n.Widget().(interface{ TextValue() string }); ok {
+			title = c.TextValue()
 		}
 	}
 

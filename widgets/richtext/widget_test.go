@@ -367,7 +367,7 @@ func TestRichtext_Release(t *testing.T) {
 	ctx.Motion(12, 5, 0)
 	ctx.Release(12, 5, 0)
 	require.NotEmpty(t, w.SelectedText())
-	require.NotEqual(t, w.DisplayText(), w.SelectedText())
+	require.NotEqual(t, w.TextValue(), w.SelectedText())
 	ctx.Press(2, 80, 0)
 	ctx.Release(2, 80, 0)
 	require.Equal(t, []string{"/go"}, targets)
@@ -379,7 +379,7 @@ func TestRichtext_SetRuns(t *testing.T) {
 			w := rasm.Init(&Richtext{Runs: []Run{{Text: cluster[:1]}, {Text: cluster[1:] + "b", Bold: true}}})
 			require.Equal(t, cluster, w.Runs[0].Text)
 			require.Equal(t, "b", w.Runs[1].Text)
-			require.Equal(t, cluster+"b", w.DisplayText())
+			require.Equal(t, cluster+"b", w.TextValue())
 		}
 	})
 
@@ -398,7 +398,7 @@ func TestRichtext_SetRuns(t *testing.T) {
 	_, drawErr := ctx.Render(r, 100, 160, true)
 	require.NoError(t, drawErr)
 	require.Empty(t, w.SelectedText())
-	require.Equal(t, "New", w.DisplayText())
+	require.Equal(t, "New", w.TextValue())
 	require.Greater(t, w.HeightForWidth(ctx.RD, 100), ctx.RD.LineHeight())
 }
 

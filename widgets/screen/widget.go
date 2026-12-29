@@ -1172,7 +1172,7 @@ func moveArea(tpl, dst *area.Area) {
 	dst.SetEditor(tpl.Editor())
 
 	dst.SetVisible(tpl.Visible())
-	dst.SetEnabled(tpl.Enabled())
+	dst.SetEnabled(!tpl.Disabled)
 	dst.SetEvents(tpl.EventsEnabled())
 	dst.SetViewEvents(tpl.ViewEventsEnabled())
 

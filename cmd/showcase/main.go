@@ -186,7 +186,7 @@ func (d *demo) watchRender(w rasm.HostWindow) {
 
 		last, frames = now, total
 		// At low rates, wait for a sample free of the label's own redraw.
-		changed = text != d.fps.DisplayText() && (!changed || delta > 2)
+		changed = text != d.fps.TextValue() && (!changed || delta > 2)
 		if changed {
 			d.fps.SetText(text)
 		}

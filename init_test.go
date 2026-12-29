@@ -319,7 +319,7 @@ func TestInit(t *testing.T) {
 			Content:   []rasm.Widget{child},
 		})
 		require.Equal(t, "panel", panel.Type())
-		require.Equal(t, "Body", panel.DisplayText())
+		require.Equal(t, "Body", panel.TextValue())
 		require.True(t, panel.Collapsed)
 		require.True(t, panel.Pinned)
 		require.Equal(t, "Object", panel.Category)
@@ -503,6 +503,30 @@ func TestBind(t *testing.T) {
 }
 
 func TestClick(t *testing.T) {
+	t.Run("disabled ancestor", func(t *testing.T) {
+		clicks := 0
+		b := &button.Button{String: "Save", OnClick: func() { clicks++ }}
+		group := &column.Column{Content: []rasm.Widget{b}}
+		root := &column.Column{Content: []rasm.Widget{group}}
+		s := coretest.New(root, 200, 80)
+		defer s.Close()
+
+		s.Frame()
+		root.SetEnabled(false)
+		s.Click(b.X+2, b.Y+2, 0)
+		rasm.Click(b)
+		require.Zero(t, clicks)
+		require.False(t, b.Text.Enabled())
+		require.False(t, b.Disabled)
+
+		group.SetEnabled(false)
+		root.SetEnabled(true)
+		require.False(t, b.Enabled())
+		group.SetEnabled(true)
+		s.Click(b.X+2, b.Y+2, 0)
+		require.Equal(t, 1, clicks)
+	})
+
 	n := rasm.Init(&button.Button{}).BaseWidget()
 	n.SetEnabled(false)
 

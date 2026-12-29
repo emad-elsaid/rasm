@@ -500,14 +500,14 @@ func TestFilebrowser_SetButton(t *testing.T) {
 	s.Frame()
 
 	exec := &fb.state.BExec
-	require.Equal(t, "Write", exec.DisplayText())
+	require.Equal(t, "Write", exec.TextValue())
 
 	width := exec.W
 
 	fb.Button = "Export selection"
 	fb.Redraw()
 	s.Frame()
-	require.Equal(t, fb.Button, exec.DisplayText())
+	require.Equal(t, fb.Button, exec.TextValue())
 	require.Greater(t, exec.W, width)
 
 	fb.SetFilters([]string{"All\t*", "Text\t*.txt"})
@@ -521,19 +521,19 @@ func TestFilebrowser_SetButton(t *testing.T) {
 
 	s.Ctx.Redraw()
 	s.Frame()
-	require.Equal(t, "Overwrite", exec.DisplayText())
+	require.Equal(t, "Overwrite", exec.TextValue())
 	require.Equal(t, "a.txt", fb.File())
 	require.Equal(t, 1, fb.SelectedCount())
 	require.Equal(t, 1, fb.Filter())
 
 	fb.SetFile("b.txt")
-	require.Equal(t, "Publish", exec.DisplayText())
+	require.Equal(t, "Publish", exec.TextValue())
 
 	fb.Button = ""
 
 	s.Ctx.Redraw()
 	s.Frame()
-	require.Equal(t, "Save", exec.DisplayText())
+	require.Equal(t, "Save", exec.TextValue())
 }
 
 func TestFilebrowser_SetMode(t *testing.T) {
@@ -550,7 +550,7 @@ func TestFilebrowser_SetMode(t *testing.T) {
 	require.Equal(t, FBModeOpen, w.Mode())
 	w.SetMode(FBModeSave)
 	require.Equal(t, FBModeSave, f.Mode)
-	require.Equal(t, "Save", f.BExec.DisplayText())
+	require.Equal(t, "Save", f.BExec.TextValue())
 
 	w.SetMultiple(true)
 	require.True(t, w.Multiple())
@@ -590,10 +590,10 @@ func TestFilebrowser_SetMode(t *testing.T) {
 		w.SetDir(dir)
 		w.SetFile(filepath.Join(dir, "a.txt"))
 		w.SetMode(FBModeSave)
-		require.Equal(t, "Overwrite", f.BExec.DisplayText()) // saving over a file wins
+		require.Equal(t, "Overwrite", f.BExec.TextValue()) // saving over a file wins
 		w.SetFile(filepath.Join(dir, "new.txt"))
 		w.SetButton("Pick")
-		require.Equal(t, "Pick", f.BExec.DisplayText()) // the custom label otherwise
+		require.Equal(t, "Pick", f.BExec.TextValue()) // the custom label otherwise
 	})
 
 	t.Run("getters", func(t *testing.T) {

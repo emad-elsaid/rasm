@@ -208,7 +208,7 @@ func TestBody(t *testing.T) {
 		label := rasm.Init(&text.Text{String: "inside"})
 		pop := rasm.Init(&Popover{String: "Open", Icon: icons.File(), Content: []rasm.Widget{label}})
 		require.Equal(t, "popover", pop.Type())
-		require.Equal(t, "Open", pop.DisplayText())
+		require.Equal(t, "Open", pop.TextValue())
 		require.Equal(t, icons.File(), pop.Icon)
 
 		body := Body(pop)

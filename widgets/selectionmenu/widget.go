@@ -182,7 +182,7 @@ func Items(n *rasm.Base, x, y int) []rasm.MenuItem {
 }
 
 func actionSize(rd *rasm.Renderer, _, child, _ *rasm.Base, item flex.Item) flex.Item {
-	caption := rasm.As[*button.Button](child).DisplayText()
+	caption := rasm.As[*button.Button](child).TextValue()
 	width := scalar.IRound(text.PlainWidth(rd, caption)) + scalar.IRound(40*rd.Scale())/2
 
 	item.Basis = float32(width)

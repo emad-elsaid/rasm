@@ -161,7 +161,7 @@ func showcaseClick(d *demo, root *rasm.Base, text string) {
 	n := coretest.FindWidget(root, func(n *rasm.Base) bool {
 		b, ok := n.Widget().(*button.Button)
 
-		return ok && b.DisplayText() == text
+		return ok && b.TextValue() == text
 	})
 	clickAndRender(d, n)
 }
