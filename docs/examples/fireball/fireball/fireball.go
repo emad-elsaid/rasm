@@ -5,6 +5,7 @@ package fireball
 
 import (
 	_ "embed"
+	"image/color"
 	"math"
 	"time"
 
@@ -97,7 +98,7 @@ func (f *Fireball) DrawTree(rd *rasm.Renderer) {
 	}, f.shade)
 	if err != nil {
 		f.stopTimer()
-		f.message.Paint(rd, rasm.NodeRect(&f.message), err.Error(), [4]uint8{255, 160, 120, 255}, rasm.AlignLeft, 0)
+		f.message.Paint(rd, rasm.NodeRect(&f.message), err.Error(), color.NRGBA{255, 160, 120, 255}, rasm.AlignLeft, 0)
 	}
 }
 

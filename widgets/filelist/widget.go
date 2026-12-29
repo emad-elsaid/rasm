@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
 	"io"
 	"io/fs"
 	"math"
@@ -902,7 +903,7 @@ func fbScrollerRects(n *Filelist, l *fbLayout) (track, thumb image.Rectangle) {
 // -- drawing -----------------------------------------------------------
 
 // fbDrawName clips long names in the middle.
-func fbDrawName(rd *rasm.Renderer, n *Filelist, rect image.Rectangle, s string, col [4]uint8) {
+func fbDrawName(rd *rasm.Renderer, n *Filelist, rect image.Rectangle, s string, col color.NRGBA) {
 	if text.PlainWidth(rd, s) > float32(rect.Dx()) {
 		if line := rd.TextLayout(s, false); line != nil {
 			s = line.MiddleEllipsis(float32(rect.Dx()) - text.PlainWidth(rd, "…"))
@@ -912,7 +913,7 @@ func fbDrawName(rd *rasm.Renderer, n *Filelist, rect image.Rectangle, s string, 
 	n.caption.Paint(rd, rect, s, col, rasm.AlignLeft, 0)
 }
 
-func fbDrawTileBackground(rd *rasm.Renderer, r image.Rectangle, i int, selected, highlighted bool) [4]uint8 {
+func fbDrawTileBackground(rd *rasm.Renderer, r image.Rectangle, i int, selected, highlighted bool) color.NRGBA {
 	w := rd.Theme.ListItem
 	state := 0
 
@@ -925,7 +926,7 @@ func fbDrawTileBackground(rd *rasm.Renderer, r image.Rectangle, i int, selected,
 	if highlighted { // hover: at least 10%
 		state |= rasm.STHover
 
-		w.Inner[3] = min(229, w.Inner[3]) + 26
+		w.Inner.A = min(229, w.Inner.A) + 26
 	}
 
 	w = rd.ItemState(i, w, state)
@@ -971,7 +972,7 @@ func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 	renaming := n.Edit != nil && i == n.RenameRow
 	padx := int(0.1 * float32(rd.Unit()))
 
-	var col [4]uint8
+	var col color.NRGBA
 
 	if !renaming {
 		col = fbDrawTileBackground(rd, t, i, e.Sel, n.Hovered() && i == n.Hot)
@@ -1049,7 +1050,7 @@ func fbDrawHint(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 	c := rd.Theme.FileText
 
 	if f.search == "" {
-		c[3] /= 2
+		c.A /= 2
 	}
 
 	msg := "No items"

@@ -14,7 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestMenubutton_DrawTree(t *testing.T) {
+func TestMenubutton_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
 	ctx, root := coretest.PickerRig(t, rasm.Init(&column.Column{}))
 	mb := rasm.Init(&Menubutton{})

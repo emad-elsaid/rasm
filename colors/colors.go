@@ -4,6 +4,7 @@
 package colors
 
 import (
+	"image/color"
 	"strings"
 
 	"github.com/emad-elsaid/rasm/internal/colorfield"
@@ -20,12 +21,12 @@ func Clamp(c [4]float32) [4]float32 {
 }
 
 // RGBA converts byte color components to floats in [0, 1].
-func RGBA(c [4]uint8) [4]float32 {
-	return [4]float32{float32(c[0]) / 255, float32(c[1]) / 255, float32(c[2]) / 255, float32(c[3]) / 255}
+func RGBA(c color.NRGBA) [4]float32 {
+	return [4]float32{float32(c.R) / 255, float32(c.G) / 255, float32(c.B) / 255, float32(c.A) / 255}
 }
 
 // RGBAAlpha converts a byte color to floats and multiplies its opacity by alpha.
-func RGBAAlpha(c [4]uint8, alpha float32) [4]float32 {
+func RGBAAlpha(c color.NRGBA, alpha float32) [4]float32 {
 	out := RGBA(c)
 
 	out[3] *= alpha
@@ -34,25 +35,21 @@ func RGBAAlpha(c [4]uint8, alpha float32) [4]float32 {
 }
 
 // Over blends c over an opaque background and returns an opaque color.
-func Over(c, back [4]uint8) (out [4]uint8) {
-	for k := range 3 {
-		out[k] = uint8(float32(back[k]) + float32(int(c[k])-int(back[k]))*float32(c[3])/255 + 0.5)
+func Over(c, back color.NRGBA) color.NRGBA {
+	mix := func(x, y uint8) uint8 {
+		return uint8(float32(y) + float32(int(x)-int(y))*float32(c.A)/255 + 0.5)
 	}
 
-	out[3] = 255
-
-	return out
+	return color.NRGBA{mix(c.R, back.R), mix(c.G, back.G), mix(c.B, back.B), 255}
 }
 
 // Shade adds shade to each RGB channel with clamping and preserves alpha.
-func Shade(c [4]uint8, shade int) (out [4]uint8) {
-	for k := range 3 {
-		out[k] = scalar.ClampByte(int(c[k]) + shade)
-	}
+func Shade(c color.NRGBA, shade int) color.NRGBA {
+	c.R = scalar.ClampByte(int(c.R) + shade)
+	c.G = scalar.ClampByte(int(c.G) + shade)
+	c.B = scalar.ClampByte(int(c.B) + shade)
 
-	out[3] = c[3]
-
-	return out
+	return c
 }
 
 // RGBToHSL converts normalized RGB to HSL with hue measured in turns.
@@ -103,14 +100,9 @@ func HSLToRGB(h, s, l float32) (r, g, b float32) {
 	return (nr-0.5)*chroma + l, (ng-0.5)*chroma + l, (nb-0.5)*chroma + l
 }
 
-// ARGB converts a packed 0xAARRGGBB color to normalized RGBA components.
-func ARGB(c uint32) [4]float32 {
-	return [4]float32{
-		float32((c>>16)&0xff) / 255,
-		float32((c>>8)&0xff) / 255,
-		float32(c&0xff) / 255,
-		float32(c>>24) / 255,
-	}
+// ARGB unpacks a straight-alpha 0xAARRGGBB color.
+func ARGB(c uint32) color.NRGBA {
+	return color.NRGBA{uint8(c >> 16 & 255), uint8(c >> 8 & 255), uint8(c & 255), uint8(c >> 24)}
 }
 
 // ParseHex parses #rrggbb or #rrggbbaa, using alpha when the input omits it.
@@ -126,31 +118,28 @@ func ParseHex(s string, alpha float32) ([4]float32, bool) {
 	}
 
 	if len(s) == 6 {
-		v[3] = byte(scalar.Clamp(alpha, 0, 1)*255 + 0.5)
+		v.A = byte(scalar.Clamp(alpha, 0, 1)*255 + 0.5)
 	}
 
 	return RGBA(v), true
 }
 
 // BlendRGB mixes the first three channels in place.
-func BlendRGB(cp, cpstate *[3]uint8, fac float32) {
-	if fac != 0 {
-		for k := range 3 {
-			cp[k] = uint8((1-fac)*float32(cp[k]) + fac*float32(cpstate[k]))
-		}
+func BlendRGB(c, target *color.NRGBA, fac float32) {
+	mix := func(x, y uint8) uint8 {
+		return uint8((1-fac)*float32(x) + fac*float32(y))
 	}
+
+	c.R, c.G, c.B = mix(c.R, target.R), mix(c.G, target.G), mix(c.B, target.B)
 }
 
 // Blend interpolates colors using the fixed-point theme weights.
-func Blend(c1, c2 [4]uint8, fac float32) [4]uint8 {
-	var r [4]uint8
-
+func Blend(c1, c2 color.NRGBA, fac float32) color.NRGBA {
 	faci := int(scalar.Clamp(fac*255+0.5, 0, 255))
-
 	facm := 255 - faci
-	for k := range 4 {
-		r[k] = uint8(min(255, max(0, (faci*int(c1[k])+facm*int(c2[k]))/256)))
+	mix := func(x, y uint8) uint8 {
+		return scalar.ClampByte((faci*int(x) + facm*int(y)) / 256)
 	}
 
-	return r
+	return color.NRGBA{mix(c1.R, c2.R), mix(c1.G, c2.G), mix(c1.B, c2.B), mix(c1.A, c2.A)}
 }

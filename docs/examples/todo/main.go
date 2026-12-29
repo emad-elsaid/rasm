@@ -5,13 +5,13 @@ package main
 
 import (
 	"fmt"
+	"image/color"
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 
 	"github.com/emad-elsaid/rasm/app"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/box"
@@ -40,8 +40,8 @@ type taskList struct {
 	tasks  *column.Column
 	items  []*todoTask
 	status *text.Text
-	accent colors.Color
-	muted  colors.Color
+	accent color.NRGBA
+	muted  color.NRGBA
 }
 
 func (list *taskList) updateStatus() {
@@ -192,8 +192,8 @@ func (list *taskList) addPanel() *panel.Panel {
 func buildWindow(a *app.App) *app.Window {
 	list := taskList{
 		tasks:  rasm.Init(&column.Column{}),
-		accent: colors.Color{0.42, 0.78, 0.62, 1},
-		muted:  colors.Color{0.58, 0.61, 0.66, 1},
+		accent: color.NRGBA{107, 199, 158, 255},
+		muted:  color.NRGBA{148, 156, 168, 255},
 	}
 
 	list.status = rasm.Init(&text.Text{Color: &list.accent, Bold: true})

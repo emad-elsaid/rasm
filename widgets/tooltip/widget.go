@@ -5,6 +5,7 @@ package tooltip
 
 import (
 	"image"
+	"image/color"
 	"strings"
 	"time"
 
@@ -91,7 +92,7 @@ func DrawBackground(rd *rasm.Renderer, r image.Rectangle) {
 	rd.Box(r, rasm.CnrAll, &style)
 }
 
-func paragraphStyle(rd *rasm.Renderer, index int) ([4]uint8, float32) {
+func paragraphStyle(rd *rasm.Renderer, index int) (color.NRGBA, float32) {
 	if index == 0 {
 		return rd.Theme.Tooltip.Text, 0
 	}
@@ -457,15 +458,11 @@ func bounds(ctx *rasm.Context, owner *rasm.Base, width, height int) image.Rectan
 	return r
 }
 
-func valueColor(rd *rasm.Renderer) [4]uint8 {
-	var value [4]uint8
-
-	for i := range 3 {
-		value[i] = uint8(0.8*float32(rd.Theme.Tooltip.Text[i]) +
-			0.2*float32(rd.Theme.Tooltip.Inner[i]) + 0.5)
+func valueColor(rd *rasm.Renderer) color.NRGBA {
+	ink, inner := rd.Theme.Tooltip.Text, rd.Theme.Tooltip.Inner
+	mix := func(t, bg uint8) uint8 {
+		return uint8(0.8*float32(t) + 0.2*float32(bg) + 0.5)
 	}
 
-	value[3] = 255
-
-	return value
+	return color.NRGBA{mix(ink.R, inner.R), mix(ink.G, inner.G), mix(ink.B, inner.B), 255}
 }

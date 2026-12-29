@@ -5,6 +5,7 @@ package tree
 
 import (
 	"image"
+	"image/color"
 	"math"
 	"slices"
 	"strconv"
@@ -83,7 +84,7 @@ type RowIcon struct {
 	Icon     icons.Icon
 	CX, CY   float32
 	Size     float32
-	Color    colors.Color
+	Color    color.NRGBA
 	Selected int
 }
 
@@ -802,15 +803,14 @@ func treeOpen(n *Tree, it *Node, expanded, recursive bool) {
 	}
 }
 
-// treeRowMark draws a mark with the host's callback or built-in icons.
+// treeRowMark sends a mark to the host's row painter.
 func treeRowMark(
 	rd *rasm.Renderer,
 	n *Tree,
 	it *Node,
 	part int, icon icons.Icon,
 	cx, cy float32,
-	color [4]uint8,
-	alpha float32,
+	ink color.NRGBA,
 ) {
 	t := &n.data
 
@@ -818,16 +818,9 @@ func treeRowMark(
 		return
 	}
 
-	if t.rowIcon == nil {
-		c := color
-		rd.Icon(icon, cx, cy, &c, alpha, 0)
-
-		return
-	}
-
 	mark := RowIcon{
 		Item: it, Raster: rd.R, Part: part, Icon: icon,
-		CX: cx, CY: cy, Size: float32(rd.IconSize()), Color: colors.RGBAAlpha(color, alpha),
+		CX: cx, CY: cy, Size: float32(rd.IconSize()), Color: ink,
 	}
 
 	if n.SelMode != 0 {
@@ -1234,7 +1227,7 @@ func (m model) PressRow(row int, e *input.Event) bool {
 	return false
 }
 
-func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]uint8) {
+func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, ink color.NRGBA) {
 	w := m.Tree
 	t := &w.data
 	it := t.rows[row]
@@ -1246,7 +1239,7 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]u
 
 	ax := r.Min.X + depth*ind
 	if len(it.Children) != 0 {
-		w.drawDisclosure(rd, it, float32(ax)+float32(ind)*.5, float32(r.Min.Y+r.Max.Y)*.5, color)
+		w.drawDisclosure(rd, it, float32(ax)+float32(ind)*.5, float32(r.Min.Y+r.Max.Y)*.5, ink)
 	}
 
 	right := r.Max.X
@@ -1270,20 +1263,20 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]u
 		tr := lr
 		if !it.Icon.IsZero() {
 			treeRowMark(rd, w, it, RowIconItem, it.Icon, picture.IconCX(rd, lr, it.Label),
-				float32(lr.Min.Y)+float32(lr.Dy())*0.5, color, 1)
+				float32(lr.Min.Y)+float32(lr.Dy())*0.5, ink)
 
 			tr.Min.X = lr.Min.X + picture.LabelInset(rd)
 		}
 
-		caption.Paint(rd, tr, it.Label, color, rasm.AlignLeft, rd.Pad())
+		caption.Paint(rd, tr, it.Label, ink, rasm.AlignLeft, rd.Pad())
 	} else {
-		lr = picture.DrawIcon(rd, lr, it.Icon, it.Label, color, rasm.AlphaOr(w, 1, 0.5))
-		caption.Paint(rd, lr, it.Label, color, rasm.AlignLeft, rd.Pad())
+		lr = picture.DrawIcon(rd, lr, it.Icon, it.Label, ink, rasm.AlphaOr(w, 1, 0.5))
+		caption.Paint(rd, lr, it.Label, ink, rasm.AlignLeft, rd.Pad())
 	}
 
 	left := xs[1]
 	for i, end := range xs[2 : 2+min(ncols-1, len(it.Values))] {
-		caption.Paint(rd, rasm.Pixels(left, r.Min.Y, end-left, r.Dy()), it.Values[i], color, rasm.AlignLeft, rd.Pad())
+		caption.Paint(rd, rasm.Pixels(left, r.Min.Y, end-left, r.Dy()), it.Values[i], ink, rasm.AlignLeft, rd.Pad())
 
 		left = end
 	}
@@ -1366,9 +1359,9 @@ func (w *Tree) rowIndex(it *Node) int {
 	return -1
 }
 
-func (w *Tree) drawDisclosure(rd *rasm.Renderer, it *Node, x, y float32, color [4]uint8) {
+func (w *Tree) drawDisclosure(rd *rasm.Renderer, it *Node, x, y float32, ink color.NRGBA) {
 	if w.data.rowIcon == nil {
-		rd.DisclosureArrow(it, !it.Collapsed, x, y, color, 1, 0)
+		rd.DisclosureArrow(it, !it.Collapsed, x, y, ink, 1, 0)
 
 		return
 	}
@@ -1378,7 +1371,7 @@ func (w *Tree) drawDisclosure(rd *rasm.Renderer, it *Node, x, y float32, color [
 		icon = icons.DownArrowHlt()
 	}
 
-	treeRowMark(rd, w, it, RowIconDisclosure, icon, x, y, color, 1)
+	treeRowMark(rd, w, it, RowIconDisclosure, icon, x, y, ink)
 }
 
 func drawGuides(rd *rasm.Renderer, r image.Rectangle, depth, ind int) {
@@ -1411,9 +1404,9 @@ func (w *Tree) drawRowToggles(rd *rasm.Renderer, it *Node, r image.Rectangle) {
 		ic := rd.Theme.Text
 
 		if on != 0 {
-			ic[3] = 115
+			ic.A = 115
 		} else {
-			ic[3] = 217
+			ic.A = 217
 		}
 
 		rd.Icon(icon, float32(treeColX(w, k))+float32(rd.Unit())*0.5,

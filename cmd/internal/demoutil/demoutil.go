@@ -6,6 +6,7 @@ package demoutil
 
 import (
 	"fmt"
+	"image/color"
 	"image/png"
 	"log"
 	"os"
@@ -32,11 +33,11 @@ func RGB(px uint32) (r, g, b int) {
 }
 
 // Near compares a pixel with an RGBA color within a per-channel tolerance, ignoring alpha.
-func Near(px uint32, want [4]uint8, tol int) bool {
+func Near(px uint32, want color.NRGBA, tol int) bool {
 	r, g, b := RGB(px)
 
-	return scalar.AbsInt(r-int(want[0])) <= tol && scalar.AbsInt(g-int(want[1])) <= tol &&
-		scalar.AbsInt(b-int(want[2])) <= tol
+	return scalar.AbsInt(r-int(want.R)) <= tol && scalar.AbsInt(g-int(want.G)) <= tol &&
+		scalar.AbsInt(b-int(want.B)) <= tol
 }
 
 // Ink counts non-background pixels in the clipped rectangle.
@@ -55,13 +56,13 @@ func Ink(r *gpu.Raster, x0, y0, x1, y1 int, bg uint32) int {
 }
 
 // ARGB packs RGBA bytes into an ARGB pixel.
-func ARGB(c [4]uint8) uint32 {
-	return uint32(c[3])<<24 | uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
+func ARGB(c color.NRGBA) uint32 {
+	return uint32(c.A)<<24 | uint32(c.R)<<16 | uint32(c.G)<<8 | uint32(c.B)
 }
 
 // CloseRGB compares two pixels within a per-channel tolerance, ignoring alpha.
 func CloseRGB(a, b uint32, d int) bool {
-	return Near(a, [4]uint8{uint8(b >> 16 & 255), uint8(b >> 8 & 255), uint8(b & 255), 255}, d)
+	return Near(a, color.NRGBA{uint8(b >> 16 & 255), uint8(b >> 8 & 255), uint8(b & 255), 255}, d)
 }
 
 // Check prints a successful check or exits on failure.

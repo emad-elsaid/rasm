@@ -100,7 +100,7 @@ func (w *Progress) Draw(rd *rasm.Renderer) {
 	col := rd.WidgetState(&rd.Theme.Progress, st)
 	DrawBar(rd, &col, r, w.Corners, float32(w.Factor))
 
-	w.SetThemeColor(col.Text)
+	rd.Foreground, rd.Background = rd.Theme.Progress.Text, col.Inner
 }
 
 // Metadata exposes the bar as a progress indicator.
@@ -117,6 +117,7 @@ func DrawBar(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, corners int
 	rd.Box(rect, corners, w)
 
 	fill := *w
-	copy(fill.Inner[:3], fill.Item[:3])
+
+	fill.Inner.R, fill.Inner.G, fill.Inner.B = fill.Item.R, fill.Item.G, fill.Item.B
 	rd.Box(bar, corners, &fill)
 }

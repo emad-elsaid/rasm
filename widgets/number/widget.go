@@ -5,6 +5,7 @@ package number
 
 import (
 	"image"
+	"image/color"
 	"maps"
 	"math"
 	"math/bits"
@@ -1170,7 +1171,7 @@ func calcFloatPrecision(prec int, value float64) int {
 	return scalar.Clamp(prec, first+extra, maxPrecision)
 }
 
-func drawArrow(rd *rasm.Renderer, rect image.Rectangle, side byte, ink [4]uint8) {
+func drawArrow(rd *rasm.Renderer, rect image.Rectangle, side byte, ink color.NRGBA) {
 	h := float32(rect.Dy())
 	cx := float32(rect.Min.X) + 0.4*h
 	size := -0.3 * h
@@ -1183,7 +1184,7 @@ func drawArrow(rd *rasm.Renderer, rect image.Rectangle, side byte, ink [4]uint8)
 	rd.Chevron(cx, float32(rect.Min.Y)+0.5*h, size, false, ink)
 }
 
-func drawBackground(rd *rasm.Renderer, rect image.Rectangle, hot, corners, state int) [4]uint8 {
+func drawBackground(rd *rasm.Renderer, rect image.Rectangle, hot, corners, state int) color.NRGBA {
 	w := rd.WidgetState(&rd.Theme.Num, state)
 	if state&rasm.STSelect != 0 {
 		w.Shadetop, w.Shadedown = w.Shadedown, w.Shadetop
@@ -1202,21 +1203,21 @@ func drawBackground(rd *rasm.Renderer, rect image.Rectangle, hot, corners, state
 		return w.Text
 	}
 
-	copy(w.Item[:3], w.Text[:3])
+	w.Item.R, w.Item.G, w.Item.B = w.Text.R, w.Text.G, w.Text.B
 
 	draw := func(r image.Rectangle, mask int, radius float32, side byte, hover bool) {
-		color := w
+		palette := w
 		if hover {
-			rasm.WidgetActiveColor(&color)
+			rasm.WidgetActiveColor(&palette)
 		}
 
-		zone := rd.Shape(r, mask, radius, &color)
+		zone := rd.Shape(r, mask, radius, &palette)
 
 		zone.Outline, zone.Emboss = [4]float32{}, [4]float32{}
 		rd.R.WidgetBase(&zone)
 
 		if side != 0 {
-			drawArrow(rd, r, side, color.Item)
+			drawArrow(rd, r, side, palette.Item)
 		}
 	}
 

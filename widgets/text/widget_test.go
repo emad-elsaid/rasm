@@ -5,12 +5,12 @@ package text
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -21,7 +21,7 @@ func TestText_Init(t *testing.T) {
 	ui := struct {
 		Root  column.Column
 		Title Text
-	}{Title: Text{String: "Settings", Bold: true, Color: &colors.Color{}}}
+	}{Title: Text{String: "Settings", Bold: true, Color: &color.NRGBA{}}}
 	title := &ui.Title
 	ui.Root.Init()
 	title.Init()
@@ -31,7 +31,7 @@ func TestText_Init(t *testing.T) {
 
 	require.Equal(t, "Settings", title.String)
 	require.True(t, title.Bold)
-	require.Equal(t, &colors.Color{}, title.Color)
+	require.Equal(t, &color.NRGBA{}, title.Color)
 
 	title.SetEnabled(false)
 	title.Init()
@@ -146,7 +146,8 @@ func TestText_Draw(t *testing.T) {
 		rd := rasm.NewRenderer()
 		frame := coretest.Frame(rd, 80, 24)
 		rasm.Arrange(w, 0, 0, 80, 24, rd)
-		w.SetThemeColor([4]uint8{})
+
+		rd.Foreground = color.NRGBA{}
 		rasm.DrawTree(w, rd)
 		require.Zero(t, painted(frame))
 	})
@@ -350,12 +351,12 @@ func TestText_Draw(t *testing.T) {
 		w := rasm.Init(&Text{String: "First\nNext", Wrap: true, Align: rasm.AlignStart})
 
 		w.Direction = gpu.FontRTL
-		w.ParagraphStyle = func(rd *rasm.Renderer, index int) ([4]uint8, float32) {
+		w.ParagraphStyle = func(rd *rasm.Renderer, index int) (color.NRGBA, float32) {
 			if index == 0 {
-				return [4]uint8{255, 0, 0, 255}, 0
+				return color.NRGBA{255, 0, 0, 255}, 0
 			}
 
-			return [4]uint8{0, 255, 0, 255}, rd.LineHeight()
+			return color.NRGBA{0, 255, 0, 255}, rd.LineHeight()
 		}
 
 		_, height := w.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
@@ -447,7 +448,7 @@ func TestText_PaintRotated(t *testing.T) {
 			n := rasm.Init(&Text{})
 			ctx := rasm.NewContextWithResources(n, nil, &owner)
 			coretest.Frame(ctx.RD, 120, 200)
-			n.PaintRotated(ctx.RD, 20, 10, "Item", [4]uint8{255, 255, 255, 255})
+			n.PaintRotated(ctx.RD, 20, 10, "Item", color.NRGBA{255, 255, 255, 255})
 
 			entries := *rasm.Cache[rotationCache](ctx)
 			require.Len(t, entries, 1)
@@ -467,7 +468,7 @@ func TestText_PaintRotated(t *testing.T) {
 	rd := rasm.NewRenderer()
 	r := coretest.Frame(rd, 120, 200)
 	// a bare draw of the rotated text helper: some white ink lands
-	rasm.Init(&Text{}).PaintRotated(rd, 20, 10, "Item", [4]uint8{255, 255, 255, 255})
+	rasm.Init(&Text{}).PaintRotated(rd, 20, 10, "Item", color.NRGBA{255, 255, 255, 255})
 
 	var lit int
 
@@ -497,7 +498,7 @@ func TestText_PaintRotated(t *testing.T) {
 			rd.ClipReset(120, 200)
 
 			for i := range 150 {
-				bars[g].PaintRotated(rd, 20, 10, fmt.Sprintf("tab %d-%d", g, i%90), [4]uint8{255, 255, 255, 255})
+				bars[g].PaintRotated(rd, 20, 10, fmt.Sprintf("tab %d-%d", g, i%90), color.NRGBA{255, 255, 255, 255})
 			}
 		})
 	}
@@ -516,7 +517,7 @@ func TestText_PaintRotated(t *testing.T) {
 }
 
 func TestText_UnderlineText(t *testing.T) {
-	col := [4]uint8{255, 255, 255, 255}
+	col := color.NRGBA{255, 255, 255, 255}
 	r := gpu.NewRaster(80, 24)
 	rd := labelFrame(r)
 

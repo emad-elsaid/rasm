@@ -5,6 +5,7 @@ package button
 
 import (
 	"image"
+	"image/color"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
@@ -69,6 +70,12 @@ func (b *Button) LabelValue() string {
 	return b.Label
 }
 
+// SetColor sets the shared foreground of the caption and leading icon.
+func (b *Button) SetColor(c color.NRGBA) {
+	b.Text.SetColor(c)
+	b.art.ChildBase(0).Invalidate()
+}
+
 // SetLabel sets the accessible label without changing the displayed caption.
 func (b *Button) SetLabel(s string) {
 	b.Label = s
@@ -123,18 +130,18 @@ func (b *Button) Key(e *input.Event) int {
 }
 
 // DrawRow paints the caption on a list row supplied by the parent.
-func (b *Button) DrawRow(rd *rasm.Renderer, ink [4]uint8) {
+func (b *Button) DrawRow(rd *rasm.Renderer, ink color.NRGBA) {
 	r := picture.DrawIcon(rd, rasm.NodeRect(b), b.Icon, b.String, ink, rasm.AlphaOr(b, 1, 0.5))
 	b.DrawIn(rd, r, ink, rasm.AlignLeft, rd.Pad())
 }
 
 // DrawCaption paints the button's centered caption on a shared toolbar background.
-func (b *Button) DrawCaption(rd *rasm.Renderer, ink [4]uint8) {
+func (b *Button) DrawCaption(rd *rasm.Renderer, ink color.NRGBA) {
 	b.DrawIn(rd, rasm.NodeRect(&b.Text), ink, rasm.AlignCenter, 0)
 }
 
-// DrawTree paints the button with an image in preference to text.
-func (b *Button) DrawTree(rd *rasm.Renderer) {
+// Draw paints the button surface and selects the caption and icon color.
+func (b *Button) Draw(rd *rasm.Renderer) {
 	r := rasm.NodeRect(b)
 	st := rasm.StateOf(b)
 
@@ -144,6 +151,7 @@ func (b *Button) DrawTree(rd *rasm.Renderer) {
 
 	w := rd.WidgetState(&rd.Theme.Regular, st)
 	if b.Embossed() {
+		rd.Background = w.Inner
 		DrawBackground(rd, &w, r, st, b.Corners)
 	}
 
@@ -153,15 +161,15 @@ func (b *Button) DrawTree(rd *rasm.Renderer) {
 		return
 	}
 
-	b.DrawIn(rd, rasm.NodeRect(&b.Text), w.Text, b.Align, rd.Pad())
+	rd.Foreground = w.Text
 
-	if icon := rasm.As[*picture.Image](b.art.Child(0)); icon != nil {
-		ink := w.Text
-		if b.Color != nil {
-			ink = b.Color.Bytes()
-		}
-
-		rasm.DrawFragment(icon, rd, func() { icon.DrawIcon(rd, ink) })
+	switch {
+	case b.Color != nil:
+		rd.Foreground = *b.Color
+	case st&rasm.STDisabled != 0 && b.Flat:
+		rd.Foreground = rd.Theme.Text
+	case st&rasm.STDisabled != 0:
+		rd.Foreground = rasm.WidgetState(&rd.Theme.Regular, st&^rasm.STDisabled).Text
 	}
 }
 
@@ -211,6 +219,7 @@ func (b *Button) Placed(rd *rasm.Renderer) {
 	}
 
 	if !b.Text.Borrowed() {
+		b.Padding, b.Text.FontScale = rd.Pad(), b.FontScale
 		rasm.Arrange(&b.Text, float32(r.Min.X), float32(r.Min.Y), float32(max(0, r.Dx())), float32(r.Dy()), rd)
 	}
 }

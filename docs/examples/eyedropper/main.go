@@ -5,6 +5,7 @@ package main
 
 import (
 	"fmt"
+	"image/color"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
@@ -19,19 +20,19 @@ func main() {
 	palette := rasm.Init(&canvas.Canvas{})
 	palette.SetGeometry(rasm.Geom{Reqh: 92})
 
-	colors := [][4]float32{
-		{0.9, 0.2, 0.3, 1},
-		{1, 0.65, 0.1, 1},
-		{0.1, 0.8, 0.55, 1},
-		{0.1, 0.5, 1, 1},
-		{0.6, 0.3, 0.95, 1},
+	colors := []color.NRGBA{
+		{230, 51, 77, 255},
+		{255, 166, 26, 255},
+		{26, 204, 140, 255},
+		{26, 128, 255, 255},
+		{153, 77, 242, 255},
 	}
 
-	for i, color := range colors {
+	for i, fill := range colors {
 		x := float32(i * 60)
 		palette.AddItem(&canvas.Item{
 			ID: i + 1, Type: canvas.ItemRoundrect, Radius: 6,
-			Coords: []float32{x, 4, x + 56, 88}, Fill: color,
+			Coords: []float32{x, 4, x + 56, 88}, Fill: fill,
 		})
 	}
 

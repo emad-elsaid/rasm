@@ -108,7 +108,7 @@ func (*Toggle) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "toggle",
 		A11yRole: a11y.RoleButton,
-		Flags:    rasm.ClsInteractive | rasm.ClsValue,
+		Flags:    rasm.ClsInteractive | rasm.ClsValue | rasm.ClsBoundedTree,
 	}
 }
 
@@ -129,6 +129,11 @@ func (b *Toggle) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height fl
 	}
 
 	return width, height
+}
+
+// Placed reserves damage for either icon when the control is squeezed.
+func (b *Toggle) Placed(rd *rasm.Renderer) {
+	b.Meta.Overhang = picture.IconOverhang(rd, b.W, b.H)
 }
 
 // SetIconOn selects the active icon, or the zero value to reuse the normal icon.

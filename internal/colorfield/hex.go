@@ -2,10 +2,13 @@
 
 package colorfield
 
-import "encoding/hex"
+import (
+	"encoding/hex"
+	"image/color"
+)
 
 // DecodeHex accepts RGB or RGBA digits without a prefix, including shorthand.
-func DecodeHex(s string) ([4]byte, bool) {
+func DecodeHex(s string) (color.NRGBA, bool) {
 	var expanded [8]byte
 
 	switch len(s) {
@@ -17,13 +20,13 @@ func DecodeHex(s string) ([4]byte, bool) {
 		s = string(expanded[:2*len(s)])
 	case 6, 8:
 	default:
-		return [4]byte{}, false
+		return color.NRGBA{}, false
 	}
 
 	out := [4]byte{3: 255}
 	if _, err := hex.Decode(out[:], []byte(s)); err != nil {
-		return [4]byte{}, false
+		return color.NRGBA{}, false
 	}
 
-	return out, true
+	return color.NRGBA{out[0], out[1], out[2], out[3]}, true
 }

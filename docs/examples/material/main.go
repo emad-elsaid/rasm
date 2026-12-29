@@ -4,6 +4,8 @@
 package main
 
 import (
+	"image/color"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
 	"github.com/emad-elsaid/rasm/colors"
@@ -23,9 +25,9 @@ func main() {
 	window := a.NewWindowWith("Material", [2]int{620, 484}, app.Opts{}, editor)
 	window.Ctx.SetTheme("dark")
 
-	window.Ctx.Theme.NodeBack = [4]uint8{16, 17, 19, 255}
-	window.Ctx.Theme.NodeGrid = [4]uint8{50, 51, 56, 255}
-	window.Ctx.Theme.NodeBody = [4]uint8{48, 49, 54, 255}
+	window.Ctx.Theme.NodeBack = color.NRGBA{16, 17, 19, 255}
+	window.Ctx.Theme.NodeGrid = color.NRGBA{50, 51, 56, 255}
+	window.Ctx.Theme.NodeBody = color.NRGBA{48, 49, 54, 255}
 	example.Run(window)
 }
 
@@ -56,7 +58,7 @@ func noiseNode() *graphnode.GraphNode {
 	return rasm.Init(&graphnode.GraphNode{
 		Label:           text.Text{String: "Noise Texture"},
 		InitialWidth:    204,
-		BackgroundColor: colors.Color{.4, .32, .55, 1},
+		BackgroundColor: color.NRGBA{102, 82, 140, 255},
 		Outputs:         []graphnode.Socket{factor.Socket},
 		Content: rasm.Init(&column.Column{
 			Content: []rasm.Widget{
@@ -69,9 +71,9 @@ func noiseNode() *graphnode.GraphNode {
 }
 
 func rampNode() *graphnode.GraphNode {
-	color := nodeeditor.Output[*material.Palette]("Color")
+	socket := nodeeditor.Output[*material.Palette]("Color")
 
-	color.Type = "color"
+	socket.Type = "color"
 
 	var ramp *colorramp.ColorRamp
 
@@ -82,7 +84,7 @@ func rampNode() *graphnode.GraphNode {
 			palette[i] = ramp.Evaluate(float64(i) / 511)
 		}
 
-		color.Set(&palette)
+		socket.Set(&palette)
 	}
 
 	ramp = rasm.Init(&colorramp.ColorRamp{
@@ -101,17 +103,17 @@ func rampNode() *graphnode.GraphNode {
 		Label:           text.Text{String: "Color Ramp"},
 		InitialWidth:    224,
 		Location:        [2]float64{14, 200},
-		BackgroundColor: colors.Color{.65, .33, .17, 1},
-		Outputs:         []graphnode.Socket{color.Socket},
+		BackgroundColor: color.NRGBA{166, 84, 43, 255},
+		Outputs:         []graphnode.Socket{socket.Socket},
 		Content:         ramp,
 	})
 }
 
 func previewNode() *graphnode.GraphNode {
 	m := rasm.Init(&material.Material{})
-	color := nodeeditor.Input("Base Color", m.SetPalette)
+	socket := nodeeditor.Input("Base Color", m.SetPalette)
 
-	color.Type = "color"
+	socket.Type = "color"
 
 	factor := nodeeditor.Input("Factor", m.SetFactor)
 
@@ -121,8 +123,8 @@ func previewNode() *graphnode.GraphNode {
 		Label:           text.Text{String: "Material Preview"},
 		InitialWidth:    218,
 		Location:        [2]float64{306, 42},
-		BackgroundColor: colors.Color{.21, .42, .36, 1},
-		Inputs:          []graphnode.Socket{factor, color},
+		BackgroundColor: color.NRGBA{54, 107, 92, 255},
+		Inputs:          []graphnode.Socket{factor, socket},
 		Content:         m,
 	})
 }

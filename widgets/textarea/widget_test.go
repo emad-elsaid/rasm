@@ -5,13 +5,13 @@ package textarea
 import (
 	"crypto/sha256"
 	"fmt"
+	"image/color"
 	"strings"
 	"testing"
 	"time"
 	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
@@ -532,7 +532,7 @@ func TestSetSpans(t *testing.T) {
 		ta := textareaRig(t, 200, 100)
 		SetText(ta, "سلام")
 		SetSpans(ta, []TextSpan{{
-			Start: 0, End: len("س"), BackgroundColor: colors.Color{1, 0, 0, 1}, HasBackgroundColor: true,
+			Start: 0, End: len("س"), BackgroundColor: color.NRGBA{255, 0, 0, 255}, HasBackgroundColor: true,
 		}})
 
 		ctx := ta.Ctx()
@@ -580,7 +580,7 @@ func TestSetSpans(t *testing.T) {
 	// a background span paints an opaque block behind the text
 	SetText(ta, "   ")
 	SetSpans(ta, []TextSpan{{
-		Start: 0, End: 3, BackgroundColor: colors.Color{1, 0, 0, 1}, HasBackgroundColor: true,
+		Start: 0, End: 3, BackgroundColor: color.NRGBA{255, 0, 0, 255}, HasBackgroundColor: true,
 	}})
 
 	ctx := ta.Ctx()
@@ -694,8 +694,8 @@ func TestTextarea_CaretRect(t *testing.T) {
 }
 
 func TestTaDrawLineSpans(t *testing.T) {
-	red := colors.Color{1, 0.1, 0.2, 0.75}
-	blue := colors.Color{0.1, 0.3, 1, 1}
+	red := color.NRGBA{255, 26, 51, 191}
+	blue := color.NRGBA{26, 77, 255, 255}
 
 	for _, tc := range []struct {
 		name   string
@@ -834,11 +834,11 @@ func TestTextarea_Draw(t *testing.T) {
 	sx := ta.X + rd.Pad() + int(rd.TextWidth("  ", false))
 	sy := ta.Y + rd.Pad()/2 + taLineH(ta)/2
 	sel := coretest.Pixel(rd.R, sx, sy)
-	want := blendBytes([4]uint8{24, 24, 24}, rd.ThemeSnapshot().Selection)
+	want := blendBytes(color.NRGBA{24, 24, 24, 255}, rd.ThemeSnapshot().Selection)
 
-	require.InDelta(t, int(want[0]), sel>>16&0xff, 1)
-	require.InDelta(t, int(want[1]), sel>>8&0xff, 1)
-	require.InDelta(t, int(want[2]), sel&0xff, 1)
+	require.InDelta(t, int(want.R), sel>>16&0xff, 1)
+	require.InDelta(t, int(want.G), sel>>8&0xff, 1)
+	require.InDelta(t, int(want.B), sel&0xff, 1)
 
 	// text ink is brighter than the field it sits on
 	SetSelection(ta, 0, 0)
@@ -1412,19 +1412,15 @@ func textareaRig(t *testing.T, w, h int) *Textarea {
 }
 
 // blendBytes is the raster's blend(s, d, 256 * alpha).
-func blendBytes(d, s [4]uint8) [4]uint8 {
-	f := int(float32(s[3])/255*256 + 0.5)
+func blendBytes(d, s color.NRGBA) color.NRGBA {
+	f := int(float32(s.A)/255*256 + 0.5)
 	nf := 256 - f
 
-	var o [4]uint8
-
-	for i := range 3 {
-		o[i] = uint8((int(s[i])*f + int(d[i])*nf + 128) >> 8 & 0xff)
+	mix := func(x, y uint8) uint8 {
+		return uint8((int(x)*f + int(y)*nf + 128) >> 8 & 0xff)
 	}
 
-	o[3] = 255
-
-	return o
+	return color.NRGBA{mix(s.R, d.R), mix(s.G, d.G), mix(s.B, d.B), 255}
 }
 
 func textCommands(buf *gpu.CommandBuffer) []string {

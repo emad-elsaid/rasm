@@ -98,12 +98,7 @@ func (b *Radio) Draw(rd *rasm.Renderer) {
 		rd.R.Circle(cx, cy, s*0.14*dotSize, 0, dot)
 	}
 
-	tc := rd.Theme.Option.Text
-	if !b.Enabled() {
-		tc[3] /= 2
-	}
-
-	b.Label.SetThemeColor(tc)
+	rd.Foreground = rd.Theme.Option.Text
 }
 
 // Metadata identifies an interactive radio option.

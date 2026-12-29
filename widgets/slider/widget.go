@@ -179,7 +179,8 @@ func drawSlider(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, state, c
 	rd.R.WidgetBase(&track)
 
 	fill := *w
-	copy(fill.Inner[:3], w.Item[:3])
+
+	fill.Inner.R, fill.Inner.G, fill.Inner.B = w.Item.R, w.Item.G, w.Item.B
 
 	if state&rasm.STSelect == 0 {
 		fill.Shadetop, fill.Shadedown = fill.Shadedown, fill.Shadetop

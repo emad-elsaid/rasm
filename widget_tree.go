@@ -79,7 +79,9 @@ func drawLift(rd *Renderer) *Base {
 
 func drawTreeIn(n *Base, rd *Renderer, paint func()) {
 	c, tree := n.widget.(TreeDrawer)
-	if paint == nil && !tree && !drawLift(rd).IsWithin(n) {
+	bounded := !tree || n.damageReady && n.Meta.Flags&ClsBoundedTree != 0
+
+	if paint == nil && bounded && !drawLift(rd).IsWithin(n) {
 		margin := max(classMargin(n), n.Reach)
 		rect := Pixels(n.X-margin, n.Y-margin, n.W+2*margin, n.H+2*margin)
 
@@ -90,6 +92,7 @@ func drawTreeIn(n *Base, rd *Renderer, paint func()) {
 
 	parent := rd.painting
 	scale := rd.TextScale
+	foreground, background := rd.Foreground, rd.Background
 
 	rd.painting = n
 	if paint == nil {
@@ -100,6 +103,7 @@ func drawTreeIn(n *Base, rd *Renderer, paint func()) {
 	}
 
 	defer func() {
+		rd.Foreground, rd.Background = foreground, background
 		rd.TextScale = scale
 		rd.painting = parent
 

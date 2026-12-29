@@ -205,7 +205,7 @@ func pickerEnumDrawLabel(rd *rasm.Renderer, n *Enum) {
 
 	c := rd.Theme.Text
 	if !n.Enabled() {
-		c[3] /= 2
+		c.A /= 2
 	}
 
 	rasm.As[*text.Text](n.labels.Child(0)).Paint(rd, lr, n.Label, c, rasm.AlignLeft, rd.Pad())

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
+	"image/color"
 	"math"
 	"slices"
 	"strings"
@@ -1217,7 +1218,7 @@ func cornerOffsets(rad float32) [4][2]float32 {
 }
 
 // roundedCorners fills the space outside the rounded corners.
-func roundedCorners(rd *rasm.Renderer, space image.Rectangle, rect *rasm.Rect, color [4]float32, corners int) {
+func roundedCorners(rd *rasm.Renderer, space image.Rectangle, rect *rasm.Rect, ink [4]float32, corners int) {
 	rad := area.EditorRadius(rd)
 	vec := cornerOffsets(rad)
 
@@ -1228,7 +1229,7 @@ func roundedCorners(rd *rasm.Renderer, space image.Rectangle, rect *rasm.Rect, c
 		pts[i][1] = wy(space, y)
 	}
 	poly := func() {
-		rd.R.Polygon(append([][2]float32(nil), pts[:]...), color)
+		rd.R.Polygon(append([][2]float32(nil), pts[:]...), ink)
 	}
 
 	if corners&rasm.CnrTL != 0 {
@@ -1280,7 +1281,7 @@ func roundedCorners(rd *rasm.Renderer, space image.Rectangle, rect *rasm.Rect, c
 	}
 }
 
-func themeColor(c [4]uint8, alphaFac float32) [4]float32 {
+func themeColor(c color.NRGBA, alphaFac float32) [4]float32 {
 	out := colors.RGBA(c)
 
 	out[3] *= alphaFac

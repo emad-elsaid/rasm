@@ -3,10 +3,10 @@
 package canvas
 
 import (
+	"image/color"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/frame"
@@ -15,17 +15,17 @@ import (
 )
 
 func TestCanvas_SetBackgroundColor(t *testing.T) {
-	c := &Canvas{BackgroundColor: colors.Color{1, 0, 0, 1}}
-	root := rasm.Init(&frame.Frame{BackgroundColor: colors.Color{0, 1, 0, 1}, Content: []rasm.Widget{c}})
+	c := &Canvas{BackgroundColor: color.NRGBA{255, 0, 0, 255}}
+	root := rasm.Init(&frame.Frame{BackgroundColor: color.NRGBA{0, 255, 0, 255}, Content: []rasm.Widget{c}})
 	root.SetChildLayout(c, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
 
 	s := coretest.New(root, 16, 16)
 	defer s.Close()
 
 	require.Equal(t, uint32(0xff0000), s.Frame().Pixels()[0])
-	c.SetBackgroundColor(c.BackgroundColor.WithAlpha(0))
+	c.SetBackgroundColor(color.NRGBA{R: 255})
 	require.Equal(t, uint32(0x00ff00), s.Frame().Pixels()[0])
-	root.SetBackgroundColor(colors.Color{0, 0, 1, 1})
+	root.SetBackgroundColor(color.NRGBA{0, 0, 255, 255})
 	require.Equal(t, uint32(0x0000ff), s.Frame().Pixels()[0])
 }
 
@@ -59,7 +59,7 @@ func TestCitemBBoxEx(t *testing.T) {
 
 	citemAssign(&ci, &Item{
 		ID: 1, Type: ItemLine, Coords: []float32{10, 10, 50, 10},
-		Width: 2, Fill: colors.Color{0, 0, 0, 1},
+		Width: 2, Fill: color.NRGBA{0, 0, 0, 255},
 	})
 
 	tight, ok := citemBBoxEx(rd, &ci, true)
@@ -137,7 +137,7 @@ func TestCitemSame(t *testing.T) {
 }
 
 func TestCanvas_PutItem(t *testing.T) {
-	c := rasm.Init(&Canvas{BackgroundColor: colors.Color{0, 0, 0, 1}})
+	c := rasm.Init(&Canvas{BackgroundColor: color.NRGBA{0, 0, 0, 255}})
 	c.SetEvents(true)
 	c.SetHitItems(true)
 
@@ -233,7 +233,7 @@ func TestCanvas_Hit(t *testing.T) {
 	c.SetHitItems(true)
 	c.SetItem(&Item{
 		ID: 1, Type: ItemRect, Coords: []float32{10, 10, 40, 40},
-		Fill: colors.Color{1, 0, 0, 1},
+		Fill: color.NRGBA{255, 0, 0, 255},
 	})
 	require.Same(t, c.BaseWidget(), c.Hit(20, 20))
 	require.Nil(t, c.Hit(60, 60))
@@ -241,7 +241,7 @@ func TestCanvas_Hit(t *testing.T) {
 	// Hidden items and items excluded from hit testing let the pointer through.
 	c.SetItem(&Item{
 		ID: 1, Type: ItemRect, Coords: []float32{10, 10, 40, 40},
-		Fill: colors.Color{1, 0, 0, 1}, NoHit: 1,
+		Fill: color.NRGBA{255, 0, 0, 255}, NoHit: 1,
 	})
 	require.Nil(t, c.Hit(20, 20))
 

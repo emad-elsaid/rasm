@@ -275,7 +275,7 @@ func (*Hotkey) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "hotkey",
 		A11yRole: a11y.RoleTextInput,
-		Flags:    rasm.ClsInteractive | rasm.ClsValue,
+		Flags:    rasm.ClsInteractive | rasm.ClsValue | rasm.ClsBoundedTree,
 		Caps:     rasm.CapNoIme,
 	}
 }

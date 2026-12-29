@@ -5,6 +5,7 @@ package timeline
 
 import (
 	"image"
+	"image/color"
 	"math"
 	"slices"
 	"strconv"
@@ -22,7 +23,7 @@ type Event struct {
 	Start, Duration float64
 	Track           int
 	Label           string
-	BackgroundColor colors.Color
+	BackgroundColor color.NRGBA
 	Child           rasm.Widget // Optional interactive content in place of the marker.
 }
 
@@ -260,12 +261,12 @@ func (w *Timeline) DrawTree(rd *rasm.Renderer) {
 			continue
 		}
 
-		color := e.BackgroundColor
-		if color == (colors.Color{}) {
-			color = colors.RGBA(rd.Theme.Selection)
+		bg := e.BackgroundColor
+		if bg == (color.NRGBA{}) {
+			bg = rd.Theme.Selection
 		}
 
-		rd.FillF(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), color)
+		rd.Fill(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), bg)
 
 		if e.Child == nil && e.Label != "" && r.Dx() > rd.Unit() {
 			rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())

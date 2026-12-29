@@ -6,6 +6,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"image/color"
 	"log"
 	"os"
 	"time"
@@ -22,19 +23,15 @@ import (
 const W, H = 720, 480
 
 // blend is the raster's src-over blend at the source's alpha.
-func blend(d, s [4]uint8) [4]uint8 {
-	f := uint16(float32(s[3])/255*256 + 0.5)
+func blend(d, s color.NRGBA) color.NRGBA {
+	f := uint16(float32(s.A)/255*256 + 0.5)
 	nf := 256 - f
 
-	var o [4]uint8
-
-	for i := range 3 {
-		o[i] = uint8((uint16(s[i])*f + uint16(d[i])*nf + 128) >> 8)
+	mix := func(x, y uint8) uint8 {
+		return uint8((uint16(x)*f + uint16(y)*nf + 128) >> 8)
 	}
 
-	o[3] = 255
-
-	return o
+	return color.NRGBA{mix(s.R, d.R), mix(s.G, d.G), mix(s.B, d.B), 255}
 }
 
 func main() {
@@ -122,7 +119,7 @@ func main() {
 	root.Add(ta1)
 	textarea.SetSpans(ta1, []textarea.TextSpan{{
 		Start: 13, End: 17,
-		Color: [4]float32{0.95, 0.60, 0.25, 1}, HasColor: true,
+		Color: color.NRGBA{242, 153, 64, 255}, HasColor: true,
 	}})
 
 	root.Add(rasm.Init(&text.Text{String: "Focused area: four leading spaces selected"}))
@@ -151,7 +148,7 @@ func checkSelection(win rasm.HostWindow, ta2 *textarea.Textarea) bool {
 	caretX := x0 + int(win.Renderer().TextWidth("    ", false))
 	caretY := y1 + 3
 
-	background := func(y int) [4]uint8 {
+	background := func(y int) color.NRGBA {
 		w := theme.Textfield
 		if w.Shaded == 0 {
 			return w.InnerSel
@@ -166,7 +163,7 @@ func checkSelection(win rasm.HostWindow, ta2 *textarea.Textarea) bool {
 	checks := []struct {
 		name string
 		x, y int
-		want [4]uint8
+		want color.NRGBA
 		tol  int
 	}{
 		{"focused background", bgX, bgY, background(bgY), 1},
@@ -181,7 +178,7 @@ func checkSelection(win rasm.HostWindow, ta2 *textarea.Textarea) bool {
 
 		ok = ok && pass
 		fmt.Printf("check %-18s (%3d,%3d) got=#%06x want=#%02x%02x%02x pass=%v\n",
-			c.name, c.x, c.y, px&0xFFFFFF, c.want[0], c.want[1], c.want[2], pass)
+			c.name, c.x, c.y, px&0xFFFFFF, c.want.R, c.want.G, c.want.B, pass)
 	}
 
 	textPass := checkTextInk(win, ta2, caretX, y1, lh)

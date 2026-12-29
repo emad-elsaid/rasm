@@ -4,6 +4,7 @@ package nodeeditor
 
 import (
 	"fmt"
+	"image/color"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -1366,13 +1367,13 @@ func nodePx(r *gpu.Raster, x, y int) uint32 {
 	return pxAt(r, x, y)
 }
 
-func nodeRGBA(c [4]uint8) uint32 {
-	return uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
+func nodeRGBA(c color.NRGBA) uint32 {
+	return uint32(c.R)<<16 | uint32(c.G)<<8 | uint32(c.B)
 }
 
-func nodeNear(a uint32, c [4]uint8, d int) bool {
+func nodeNear(a uint32, c color.NRGBA, d int) bool {
 	ar, ag, ab := int((a>>16)&255), int((a>>8)&255), int(a&255)
-	for _, v := range [][3]int{{ar, int(c[0]), d}, {ag, int(c[1]), d}, {ab, int(c[2]), d}} {
+	for _, v := range [][3]int{{ar, int(c.R), d}, {ag, int(c.G), d}, {ab, int(c.B), d}} {
 		if v[0]-v[1] > v[2] || v[1]-v[0] > v[2] {
 			return false
 		}

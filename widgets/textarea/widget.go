@@ -5,6 +5,7 @@ package textarea
 
 import (
 	"image"
+	"image/color"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -27,7 +28,7 @@ import (
 // TextSpan styles a byte range of text.
 type TextSpan struct {
 	Start, End                   int
-	Color, BackgroundColor       colors.Color
+	Color, BackgroundColor       color.NRGBA
 	HasColor, HasBackgroundColor bool
 }
 
@@ -896,7 +897,7 @@ func taDrawLineSpans(
 	offset int,
 	x float32,
 	line image.Rectangle,
-	def [4]uint8,
+	def color.NRGBA,
 ) {
 	base := rd.TextBaseline(line)
 	if len(spans) == 0 {
@@ -947,9 +948,9 @@ func taDrawClipped(
 	spans []TextSpan,
 	offset int,
 	x, base float32,
-	def [4]uint8,
+	def color.NRGBA,
 ) {
-	var pending *colors.Color
+	var pending *color.NRGBA
 
 	left, right := 0, 0
 	flush := func() {
@@ -993,7 +994,7 @@ func taDrawClipped(
 	flush()
 }
 
-func taSameInk(a, b *colors.Color) bool {
+func taSameInk(a, b *color.NRGBA) bool {
 	return a == b || a != nil && b != nil && *a == *b
 }
 
@@ -1017,8 +1018,8 @@ func taBlank(rd *rasm.Renderer, s string) bool {
 	return true
 }
 
-func taForeground(spans []TextSpan, pos, end int) (int, *colors.Color) {
-	var ink *colors.Color
+func taForeground(spans []TextSpan, pos, end int) (int, *color.NRGBA) {
+	var ink *color.NRGBA
 
 	for i := range spans {
 		span := &spans[i]
@@ -1055,34 +1056,34 @@ func taBackgrounds(
 		}
 
 		if layout == nil {
-			rd.FillF(x+rd.TextWidth(s[:start], false), y, rd.TextWidth(s[start:end], false), h, span.BackgroundColor)
+			rd.Fill(x+rd.TextWidth(s[:start], false), y, rd.TextWidth(s[start:end], false), h, span.BackgroundColor)
 
 			continue
 		}
 
 		for l, r := range layout.Selection(start, end) {
-			rd.FillF(x+l, y, r-l, h, span.BackgroundColor)
+			rd.Fill(x+l, y, r-l, h, span.BackgroundColor)
 		}
 	}
 }
 
-func taPaintLine(rd *rasm.Renderer, x, base float32, s string, ink *colors.Color, def [4]uint8, layout *text.Run) {
+func taPaintLine(rd *rasm.Renderer, x, base float32, s string, ink *color.NRGBA, def color.NRGBA, layout *text.Run) {
 	switch {
 	case layout.Contextual():
 		c := colors.RGBA(def)
 		if ink != nil {
-			c = *ink
+			c = colors.RGBA(*ink)
 		}
 
 		taTextF(rd, x, base, s, c, layout)
 	case ink == nil:
 		rasm.DrawTextAt(rd, x, base, s, def, false)
 	default:
-		taTextF(rd, x, base, s, *ink, nil)
+		taTextF(rd, x, base, s, colors.RGBA(*ink), nil)
 	}
 }
 
-func taDrawCaretLine(rd *rasm.Renderer, n *Textarea, a, b int, x float32, line *image.Rectangle, def [4]uint8) {
+func taDrawCaretLine(rd *rasm.Renderer, n *Textarea, a, b int, x float32, line *image.Rectangle, def color.NRGBA) {
 	t := &n.textareaData
 	c := &t.ime
 	at := scalar.Clamp(t.caret, a, b)

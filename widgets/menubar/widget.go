@@ -83,5 +83,6 @@ func (n *Menubar) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height f
 
 // Draw fills the bar with the header background.
 func (n *Menubar) Draw(rd *rasm.Renderer) {
-	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Theme.HeaderBg)
+	rd.Background = rd.Theme.HeaderBg
+	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Background)
 }

@@ -3,6 +3,8 @@
 package toggle
 
 import (
+	"image"
+	"slices"
 	"testing"
 	"time"
 
@@ -10,11 +12,34 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
 func TestToggle_DrawTree(t *testing.T) {
+	t.Run("partial repaint includes a protruding icon", func(t *testing.T) {
+		w := &Toggle{Flat: true, Icon: icons.Checkmark(), Label: text.Text{String: "Open"}}
+		root := rasm.Init(&frame.Frame{Content: []rasm.Widget{w}})
+		root.SetChildLayout(w, frame.Item{Manager: frame.GeomPlace, Width: 4, Height: 24})
+
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		r := gpu.NewRaster(100, 40)
+		_, err := ctx.Render(r, 100, 40, true)
+		require.NoError(t, err)
+
+		full := slices.Clone(r.Pixels())
+
+		ctx.DirtyRect(image.Rect(12, 0, 24, 24))
+
+		_, err = ctx.Render(r, 100, 40, false)
+		require.NoError(t, err)
+		require.Equal(t, full, r.Pixels())
+	})
+
 	t.Run("changing switch mode matches a fresh toggle", func(t *testing.T) {
 		w := rasm.Init(&Toggle{Label: text.Text{String: "Label"}})
 		s := coretest.New(w, 200, 30)

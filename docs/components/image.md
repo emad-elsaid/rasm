@@ -10,7 +10,7 @@ in your app. The examples use `import _ "image/png"`.
 | Attribute | Type | Description |
 |---|---|---|
 | `Icon` | `icons.Icon` | Built-in icon to display instead of the image source. |
-| `Tint` | `*[4]uint8` | Red, green, and blue channels for icons without a built-in color. |
+| `Tint` | `*color.NRGBA` | Red, green, and blue channels for icons without a built-in color. |
 | `Source` | `string` | Initial image path. |
 | `FS` | `fs.FS` | Initial filesystem. Nil reads from disk. |
 | `ImageFit` | `int` | Zero means `rasm.FitFill`. Other choices are `rasm.FitContain`, `rasm.FitCover`, `rasm.FitNone`, and `rasm.FitScaleDown`. |

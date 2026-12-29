@@ -88,6 +88,7 @@ const (
 	ClsButtons     = 1 << 3
 	ClsDrags       = 1 << 4
 	ClsCollapsible = 1 << 5 // hides its content while collapsed
+	ClsBoundedTree = 1 << 6 // DrawTree stays within the subtree's layout bounds and declared overhang
 )
 
 // Visible reports whether both the widget and its parent layout allow it to appear.

@@ -658,13 +658,13 @@ func (n *Panel) Draw(rd *rasm.Renderer) {
 			pad = 0.1 * uu // sub-panels: inset by 0.1 units
 		}
 
-		col := rd.Theme.PanelBack
+		rd.Background = rd.Theme.PanelBack
 		if sub {
-			col = rd.Theme.PanelSubBack
+			rd.Background = rd.Theme.PanelSubBack
 		}
 
 		rd.RoundBox(float32(n.X)+pad, float32(n.Y+hh), float32(n.W)-2*pad, float32(n.H-hh)-pad, rad,
-			rasm.CnrBL|rasm.CnrBR, colors.RGBA(col))
+			rasm.CnrBL|rasm.CnrBR, colors.RGBA(rd.Background))
 	}
 
 	if !sub {

@@ -6,6 +6,7 @@ package curve
 import (
 	"cmp"
 	"image"
+	"image/color"
 	"math"
 	"slices"
 	"sort"
@@ -102,7 +103,7 @@ func Evaluate(n *Curve, ch int, x float32) float32 {
 }
 
 // Outline draws a rectangle border in the supplied color.
-func Outline(rd *rasm.Renderer, r image.Rectangle, c [4]uint8) {
+func Outline(rd *rasm.Renderer, r image.Rectangle, c color.NRGBA) {
 	wb := gpu.WidgetBase{
 		Rect:      [4]float32{float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy())},
 		Corners:   rasm.CnrAll,

@@ -4,6 +4,7 @@
 package codeview
 
 import (
+	"image/color"
 	"strconv"
 	"strings"
 
@@ -205,13 +206,13 @@ func (w *Codeview) DrawTree(rd *rasm.Renderer) {
 	end := min(len(w.lines), (rd.Clip.Max.Y-y+w.Scroll+lh-1)/lh)
 
 	if w.LineNumbers {
-		color := rgb(style.Get(chroma.Comment).Colour)
+		ink := rgb(style.Get(chroma.Comment).Colour)
 
 		for i := first; i < end; i++ {
 			base := rd.TextBaseline(rasm.Pixels(w.X, y+i*lh-w.Scroll, w.W, lh))
 			s := strconv.Itoa(i + 1)
 			x := w.LayoutRect.Xmin + w.gutter - rd.LayoutPad() - monoWidth(rd, s)
-			w.caption.PaintAt(rd, x, base, s, color, true)
+			w.caption.PaintAt(rd, x, base, s, ink, true)
 		}
 	}
 
@@ -261,8 +262,8 @@ func (w *Codeview) drawLine(rd *rasm.Renderer, style *chroma.Style, i int, base 
 
 		next := x + w.widths[i][j]
 		if next > float32(rd.Clip.Min.X) {
-			color := rgb(style.Get(tok.Type).Colour)
-			w.caption.PaintAt(rd, x, base, tok.Value, color, true)
+			ink := rgb(style.Get(tok.Type).Colour)
+			w.caption.PaintAt(rd, x, base, tok.Value, ink, true)
 		}
 
 		x = next
@@ -396,6 +397,6 @@ func monoWidth(rd *rasm.Renderer, s string) float32 {
 	return static.FontWidth(rd, "monospace", 0, rd.FontSize(), s)
 }
 
-func rgb(c chroma.Colour) [4]uint8 {
-	return [4]uint8{c.Red(), c.Green(), c.Blue(), 255}
+func rgb(c chroma.Colour) color.NRGBA {
+	return color.NRGBA{c.Red(), c.Green(), c.Blue(), 255}
 }

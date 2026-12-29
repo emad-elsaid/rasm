@@ -5,6 +5,7 @@ package rasm
 import (
 	"errors"
 	"image"
+	"image/color"
 	"math"
 	"slices"
 
@@ -30,6 +31,9 @@ type Renderer struct {
 	icons    icons.Cache
 
 	Clip image.Rectangle
+
+	Foreground color.NRGBA // Default ink inherited by descendants.
+	Background color.NRGBA // Current surface color, without an implicit fill.
 
 	TextScale     float32 // Node font scale.
 	TextDirection int     // FontLTR or FontRTL for a wrapped paragraph, zero for automatic.
@@ -97,11 +101,11 @@ func RendererOf(widget Widget) *Renderer {
 }
 
 // DrawTextAt draws the shadow and text at whole-pixel coordinates without fitting to a box.
-func DrawTextAt(rd *Renderer, x, baseline float32, s string, color [4]uint8, bold bool) {
+func DrawTextAt(rd *Renderer, x, baseline float32, s string, ink color.NRGBA, bold bool) {
 	family, flags := rd.FontFamily(), rd.textFlags(bold)
 	px := scalar.FloorF(x + 0.5)
 	py := scalar.FloorF(baseline + 0.5)
-	c := colors.RGBA(color)
+	c := colors.RGBA(ink)
 	// Both shadow styles use filtering.
 	if rd.TextShadow() && (rd.Shadow == 1 || rd.Shadow == 3) {
 		rd.R.SetFont(family, flags|gpu.FontShadow)
@@ -115,7 +119,7 @@ func DrawTextAt(rd *Renderer, x, baseline float32, s string, color [4]uint8, bol
 }
 
 func rendererWithTheme(t *theme.Theme) *Renderer {
-	return &Renderer{TextScale: 1, Shadow: 1, Theme: t}
+	return &Renderer{TextScale: 1, Shadow: 1, Theme: t, Foreground: t.Text, Background: t.RegionBg}
 }
 
 // Sample returns a packed ARGB pixel from the last rendered buffer, if available.
@@ -129,6 +133,9 @@ func (rd *Renderer) Sample(x, y int) (uint32, bool) {
 
 // BeginFrame attaches the raster and resets clipping to the frame bounds.
 func (rd *Renderer) BeginFrame(r *gpu.Raster, w, h int) {
+	palette := rd.ThemeSnapshot()
+
+	rd.Foreground, rd.Background = palette.Text, palette.RegionBg
 	rd.prepared = nil
 	rd.clipPeak = 0
 	rd.R = r
@@ -207,7 +214,7 @@ func (rd *Renderer) ClipVisible(r image.Rectangle) bool {
 }
 
 // Fill paints a rectangle with an RGBA byte color.
-func (rd *Renderer) Fill(x, y, w, h float32, c [4]uint8) {
+func (rd *Renderer) Fill(x, y, w, h float32, c color.NRGBA) {
 	rd.R.FillRect(x, y, w, h, colors.RGBA(c))
 }
 
@@ -372,7 +379,7 @@ func (rd *Renderer) Shape(rect image.Rectangle, corners int, rad float32, w *the
 		p.Outline = colors.RGBA(w.Outline)
 	}
 
-	if w.Outline[3] != 0 && w.NoEmboss == 0 {
+	if w.Outline.A != 0 && w.NoEmboss == 0 {
 		p.Emboss = colors.RGBA(rd.Theme.Emboss)
 	}
 
@@ -398,7 +405,7 @@ func (rd *Renderer) Box(rect image.Rectangle, corners int, w *theme.WCol) {
 }
 
 // Chevron draws a mirrored arrowhead, reversing direction for a negative size.
-func (rd *Renderer) Chevron(cx, cy, size float32, vertical bool, ink [4]uint8) {
+func (rd *Renderer) Chevron(cx, cy, size float32, vertical bool, ink color.NRGBA) {
 	uv := [5][2]float32{{0.05, 0.63}, {0.63, 0.63}, {0.79, 0.79}, {0.79, 0.8}, {0.05, 0.8}}
 
 	for _, sign := range [2]float32{-1, 1} {
@@ -528,7 +535,7 @@ func (rd *Renderer) Checker(x, y, w, h float32) {
 }
 
 // Icon draws an icon centered at (cx, cy).
-func (rd *Renderer) Icon(icon icons.Icon, cx, cy float32, color *[4]uint8, alpha, size float32) {
+func (rd *Renderer) Icon(icon icons.Icon, cx, cy float32, ink *color.NRGBA, alpha, size float32) {
 	if icon.IsZero() {
 		return
 	}
@@ -546,13 +553,13 @@ func (rd *Renderer) Icon(icon icons.Icon, cx, cy float32, color *[4]uint8, alpha
 	)
 
 	switch tint := icon.Tint(); {
-	case color != nil:
-		c = colors.RGBA(*color)
+	case ink != nil:
+		c = colors.RGBA(*ink)
 	case tint != nil:
 		c = *tint
 		border = rd.Theme.IconBorder
 	default:
-		c = colors.RGBA(rd.Theme.Text)
+		c = colors.RGBA(rd.Foreground)
 		if !svg {
 			c[3] *= 0.9
 		}
@@ -571,7 +578,7 @@ func (rd *Renderer) Icon(icon icons.Icon, cx, cy float32, color *[4]uint8, alpha
 }
 
 // DisclosureArrow rotates a right-facing indicator down as its item expands.
-func (rd *Renderer) DisclosureArrow(key any, open bool, cx, cy float32, color [4]uint8, alpha, size float32) {
+func (rd *Renderer) DisclosureArrow(key any, open bool, cx, cy float32, tintColor color.NRGBA, alpha, size float32) {
 	f := rd.Tween(key, float32(scalar.Btoi(open)), rd.Theme.Motion.Expansion)
 	if f == 0 || f == 1 {
 		name := icons.RightArrow()
@@ -579,7 +586,7 @@ func (rd *Renderer) DisclosureArrow(key any, open bool, cx, cy float32, color [4
 			name = icons.DownArrowHlt()
 		}
 
-		rd.Icon(name, cx, cy, &color, alpha, size)
+		rd.Icon(name, cx, cy, &tintColor, alpha, size)
 
 		return
 	}
@@ -591,14 +598,14 @@ func (rd *Renderer) DisclosureArrow(key any, open bool, cx, cy float32, color [4
 	s, c := math.Sincos(float64(f) * math.Pi / 2)
 	x, y := float32(c)*size/8, float32(s)*size/8
 
-	ink := colors.RGBAAlpha(color, alpha)
+	ink := colors.RGBAAlpha(tintColor, alpha)
 	for _, side := range [...]float32{-2, 2} {
 		rd.R.Line(cx-x-side*y, cy-y+side*x, cx+x, cy+y, size/16, ink)
 	}
 }
 
 // TurningTriangle turns a right-facing arrow through a fraction of a quarter turn.
-func (rd *Renderer) TurningTriangle(f, cx, cy float32, color [4]float32, size float32) {
+func (rd *Renderer) TurningTriangle(f, cx, cy float32, ink [4]float32, size float32) {
 	if size <= 0 {
 		size = float32(rd.IconSize())
 	}
@@ -609,7 +616,7 @@ func (rd *Renderer) TurningTriangle(f, cx, cy float32, color [4]float32, size fl
 		{cx - x*.65 + y, cy - y*.65 - x},
 		{cx - x*.65 - y, cy - y*.65 + x},
 		{cx + x, cy + y},
-	}, color)
+	}, ink)
 }
 
 // Tria draws a triangle pointing right ('h'), down ('v'), left ('l') or up ('t').
@@ -676,14 +683,14 @@ func (rd *Renderer) ScrollerDraw(track, thumb image.Rectangle, alpha int, presse
 	alphaFac := (float32(alpha)/255.0)*(1.0-0.4) + 0.4
 	wc := rd.Theme.Scroll
 
-	if wc.Inner[3] == 0 {
-		wc.Inner[3] = uint8(0.25 * float32(alpha))
+	if wc.Inner.A == 0 {
+		wc.Inner.A = uint8(0.25 * float32(alpha))
 	} else {
-		wc.Inner[3] = uint8(float32(wc.Inner[3]) * alphaFac)
+		wc.Inner.A = uint8(float32(wc.Inner.A) * alphaFac)
 	}
 
-	wc.Item[3] = uint8(float32(wc.Item[3]) * alphaFac)
-	wc.Outline[3] = 0 // also disables the emboss
+	wc.Item.A = uint8(float32(wc.Item.A) * alphaFac)
+	wc.Outline.A = 0 // also disables the emboss
 	rd.DrawTrack(track, thumb, wc, pressed)
 }
 
@@ -720,13 +727,7 @@ func (rd *Renderer) DrawTrack(rect, slider image.Rectangle, style theme.WCol, pr
 	}
 
 	if pressed {
-		for k := range 3 {
-			if w.Inner[k] >= 250 {
-				w.Inner[k] = 255
-			} else {
-				w.Inner[k] += 5
-			}
-		}
+		w.Inner = colors.Shade(w.Inner, 5)
 	}
 
 	w.NoEmboss = 1
@@ -924,7 +925,7 @@ func (rd *Renderer) WidgetState(palette *theme.WCol, state int) theme.WCol {
 	if state&STNoEmboss != 0 {
 		w.Text = rd.Theme.Text
 		if state&STDisabled != 0 {
-			w.Text[3] /= 2
+			w.Text.A /= 2
 		} else if state&(STHover|STSelect) != 0 {
 			w.Text = rd.Theme.TextHi
 		}

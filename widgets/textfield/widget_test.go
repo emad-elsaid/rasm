@@ -3,6 +3,7 @@
 package textfield
 
 import (
+	"image/color"
 	"strings"
 	"testing"
 	"time"
@@ -182,7 +183,7 @@ func TestHandleKey(t *testing.T) {
 
 func TestTextField_Metadata(t *testing.T) {
 	field := rasm.Init(&TextField{})
-	require.Equal(t, rasm.ClsInteractive|rasm.ClsValue|rasm.ClsDrags, field.Meta.Flags)
+	require.Equal(t, rasm.ClsInteractive|rasm.ClsValue|rasm.ClsDrags|rasm.ClsBoundedTree, field.Meta.Flags)
 	require.Equal(t, input.CursorText, field.Meta.Cursor)
 	require.True(t, func() bool {
 		_, ok := field.Widget().(rasm.Editor)
@@ -799,12 +800,12 @@ func TestTextField_DrawTree(t *testing.T) {
 	})
 
 	t.Run("TeDrawSelectionAndMask", func(t *testing.T) {
-		color := [4]uint8{230, 230, 230, 255}
+		ink := color.NRGBA{230, 230, 230, 255}
 		rect := rasm.Pixels(10, 10, 100, 20)
 		r := coretest.Frame(rd, 120, 40)
 		te := text.NewEditor("abc", false)
 		te.Key(nil, nil, "", "a", input.Ctrl)
-		DrawEdit(te, rd, &rect, color)
+		DrawEdit(te, rd, &rect, ink)
 
 		p := coretest.Pixel(r, 20, 14)
 		require.Greater(t, int(p&0xFF), int((p>>16)&0xFF)+20, "the selection is blue")
@@ -812,13 +813,13 @@ func TestTextField_DrawTree(t *testing.T) {
 		r = coretest.Frame(rd, 120, 40)
 		te = text.NewEditor("abc", false)
 		te.Mask = '*'
-		DrawEdit(te, rd, &rect, color)
+		DrawEdit(te, rd, &rect, ink)
 
 		masked := append([]uint32(nil), r.Pixels()...)
 
 		r = coretest.Frame(rd, 120, 40)
 		te = text.NewEditor("abc", false)
-		DrawEdit(te, rd, &rect, color)
+		DrawEdit(te, rd, &rect, ink)
 		require.NotEqual(t, masked, r.Pixels(), "masked glyphs differ from plain text")
 	})
 
@@ -827,7 +828,7 @@ func TestTextField_DrawTree(t *testing.T) {
 
 		rect := rasm.Pixels(10, 10, 60, 20)
 		te := text.NewEditor(strings.Repeat("x", 100), false)
-		DrawEdit(te, rd, &rect, [4]uint8{230, 230, 230, 255})
+		DrawEdit(te, rd, &rect, color.NRGBA{230, 230, 230, 255})
 		require.Greater(t, te.Scroll, float32(0))
 	})
 

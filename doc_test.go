@@ -12,6 +12,7 @@ import (
 	"go/token"
 	"go/types"
 	stdimage "image"
+	"image/color"
 	"io"
 	"os"
 	"os/exec"
@@ -921,7 +922,7 @@ func sampleInputs(tb testing.TB) []rasm.Widget {
 
 	items := []string{"One", "Two", "Three"}
 	content := func() *text.Text { return rasm.Init(&text.Text{String: "Scene"}) }
-	color := colors.Color{0.2, 0.5, 0.8, 1}
+	blue := colors.Color{0.2, 0.5, 0.8, 1}
 
 	return []rasm.Widget{
 		rasm.Init(&area.Area{EditorName: "Scene", Body: content()}),
@@ -935,10 +936,10 @@ func sampleInputs(tb testing.TB) []rasm.Widget {
 		rasm.Init(&checkbox.Checkbox{Label: text.Text{String: "Visible"}, Value: 1}),
 		rasm.Init(&codeeditor.CodeEditor{Text: "package main"}),
 		rasm.Init(&codeview.Codeview{Source: "package main"}),
-		samplePicker(color),
+		samplePicker(blue),
 		rasm.Init(&colorramp.ColorRamp{
 			Initial: []colorramp.ColorStop{
-				{Color: color},
+				{Color: blue},
 				{Pos: 1, Color: colors.Color{1, 1, 1, 1}},
 			},
 		}),
@@ -963,10 +964,10 @@ func sampleInputs(tb testing.TB) []rasm.Widget {
 		sampleGraph(),
 		rasm.Init(&graphnode.GraphNode{Label: text.Text{String: "Source"}, Content: content()}),
 		rasm.Init(&grid.Grid{Content: []rasm.Widget{content(), content()}}),
-		rasm.Init(&gridview.Gridview{Tiles: []gridview.GridItem{{Label: "Scene", Color: &color}}}),
+		rasm.Init(&gridview.Gridview{Tiles: []gridview.GridItem{{Label: "Scene", Color: new(blue.NRGBA())}}}),
 		rasm.Init(&histogram.Histogram{Bins: []float64{0.1, 0.3, 0.8, 0.4}}),
 		rasm.Init(&hotkey.Hotkey{Label: "Save", Text: "Ctrl+S"}),
-		rasm.Init(&hsvcontrol.HSVControl{Picker: samplePicker(color)}),
+		rasm.Init(&hsvcontrol.HSVControl{Picker: samplePicker(blue)}),
 		rasm.Init(&idselector.IDSelector{
 			Browse: dropdown.Dropdown{Items: items}, Name: textfield.TextField{Text: "Two"},
 		}),
@@ -1027,7 +1028,7 @@ func sampleViews() []rasm.Widget {
 
 	items := []string{"One", "Two", "Three"}
 	content := func() *text.Text { return rasm.Init(&text.Text{String: "Scene"}) }
-	color := colors.Color{0.2, 0.5, 0.8, 1}
+	blue := colors.Color{0.2, 0.5, 0.8, 1}
 	region := func() *area.Area { return rasm.Init(&area.Area{EditorName: "Scene", Body: content()}) }
 	tools := rasm.Init(&panel.Panel{Title: text.Text{String: "Scene"}, Content: []rasm.Widget{content()}})
 
@@ -1045,7 +1046,7 @@ func sampleViews() []rasm.Widget {
 		rasm.Init(&slider.Slider{Label: text.Text{String: "Mix"}, Value: 0.6}),
 		rasm.Init(&divider.Divider{}),
 		rasm.Init(&split.Split{Left: content(), Right: content()}),
-		rasm.Init(&swatch.Swatch{Label: text.Text{String: "Color"}, Color: color}),
+		rasm.Init(&swatch.Swatch{Label: text.Text{String: "Color"}, Color: blue}),
 		rasm.Init(&table.Table[string]{
 			Columns: []table.Column[string]{{Title: "Name", Text: func(s string) string { return s }}},
 			Data:    items,
@@ -1082,8 +1083,8 @@ func sampleViews() []rasm.Widget {
 	}
 }
 
-func samplePicker(color colors.Color) *colorpicker.ColorPicker {
-	s := rasm.Init(&swatch.Swatch{Label: text.Text{String: "Color"}, Color: color})
+func samplePicker(c colors.Color) *colorpicker.ColorPicker {
+	s := rasm.Init(&swatch.Swatch{Label: text.Text{String: "Color"}, Color: c})
 
 	return rasm.Init(&colorpicker.ColorPicker{Swatch: s})
 }
@@ -1131,7 +1132,7 @@ func sampleCanvas() rasm.Widget {
 			ID:     1,
 			Type:   canvas.ItemRect,
 			Coords: []float32{10, 10, 80, 80},
-			Fill:   [4]float32{1, 0, 0, 1},
+			Fill:   color.NRGBA{255, 0, 0, 255},
 		},
 	)
 

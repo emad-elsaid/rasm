@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"image"
+	"image/color"
 	"log"
 	"os"
 	"time"
@@ -213,13 +214,13 @@ func (s *scene) checkPixels(win rasm.HostWindow, divider int) bool {
 		rectOf(s.mainL), rectOf(s.mainR), rectOf(s.footer))
 
 	ok := true
-	check := func(name string, x, y int, want [4]uint8, tol int) {
+	check := func(name string, x, y int, want color.NRGBA, tol int) {
 		px := demoutil.Px(r, x, y)
 		pass := demoutil.Near(px, want, tol)
 
 		ok = ok && pass
 		fmt.Printf("check %-16s (%3d,%3d) got=#%06x want=#%02x%02x%02x pass=%v\n",
-			name, x, y, px&0xFFFFFF, want[0], want[1], want[2], pass)
+			name, x, y, px&0xFFFFFF, want.R, want.G, want.B, pass)
 	}
 	check("left header", s.hdrL.X+s.hdrL.W-8, s.hdrL.Y+2, theme.AreaHeader, 2)
 	check("right header", s.hdrR.X+s.hdrR.W-8, s.hdrR.Y+2, theme.AreaHeader, 2)
@@ -255,7 +256,7 @@ func (s *scene) checkDrag(win rasm.HostWindow, ctx *rasm.Context, divider int) b
 	px := demoutil.Px(win.Raster(), divider+70, winY)
 	pass := demoutil.Near(px, want, 2)
 	fmt.Printf("check %-16s (%3d,%3d) got=#%06x want=#%02x%02x%02x pass=%v\n",
-		"divider moved", divider+70, winY, px&0xFFFFFF, want[0], want[1], want[2], pass)
+		"divider moved", divider+70, winY, px&0xFFFFFF, want.R, want.G, want.B, pass)
 
 	// drag it back
 	ctx.Press(divider+70, winY, 0)

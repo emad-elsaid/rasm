@@ -3,6 +3,7 @@
 package theme
 
 import (
+	"image/color"
 	"math"
 	"strings"
 
@@ -10,8 +11,8 @@ import (
 )
 
 // Color resolves a short, canonical or custom color key against the active palette.
-func Color(t *Theme, d *Definition, key string) ([4]uint8, bool) {
-	var zero [4]uint8
+func Color(t *Theme, d *Definition, key string) (color.NRGBA, bool) {
+	var zero color.NRGBA
 
 	if key == "" {
 		return zero, false
@@ -54,7 +55,7 @@ func Num(t *Theme, d *Definition, key string) (float64, bool) {
 }
 
 // SetColor updates a canonical or legacy color key.
-func SetColor(t *Theme, key string, c [4]uint8) bool {
+func SetColor(t *Theme, key string, c color.NRGBA) bool {
 	i := findThemeKey(key)
 
 	return i >= 0 && themeKeySetColor(t, themeKeyAt(i), c)
@@ -121,7 +122,7 @@ func menuWCol(t *Theme, set int) *WCol {
 	return nil
 }
 
-func wcolColor(w *WCol, field int) *[4]uint8 {
+func wcolColor(w *WCol, field int) *color.NRGBA {
 	switch field {
 	case colOutline:
 		return &w.Outline
@@ -142,7 +143,7 @@ func wcolColor(w *WCol, field int) *[4]uint8 {
 	return nil
 }
 
-func themeColorPtr(t *Theme, slot int) *[4]uint8 {
+func themeColorPtr(t *Theme, slot int) *color.NRGBA {
 	switch slot {
 	case thRegionBg:
 		return &t.RegionBg
@@ -174,7 +175,7 @@ func themeColorPtr(t *Theme, slot int) *[4]uint8 {
 	return editorColorPtr(t, slot)
 }
 
-func editorColorPtr(t *Theme, slot int) *[4]uint8 {
+func editorColorPtr(t *Theme, slot int) *color.NRGBA {
 	switch slot {
 	case thFileBack:
 		return &t.FileBack
@@ -213,7 +214,7 @@ func editorColorPtr(t *Theme, slot int) *[4]uint8 {
 	return nil
 }
 
-func themeKeyColor(t *Theme, k themeKey) *[4]uint8 {
+func themeKeyColor(t *Theme, k themeKey) *color.NRGBA {
 	if k.set >= 0 {
 		return wcolColor(themeWCol(t, k.set), k.field)
 	}
@@ -221,7 +222,7 @@ func themeKeyColor(t *Theme, k themeKey) *[4]uint8 {
 	return themeColorPtr(t, k.field)
 }
 
-func themeKeySetColor(t *Theme, k themeKey, c [4]uint8) bool {
+func themeKeySetColor(t *Theme, k themeKey, c color.NRGBA) bool {
 	if k.kind != tkColor {
 		return false
 	}

@@ -6,6 +6,7 @@ package inspector
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"runtime/metrics"
 	"slices"
 	"strconv"
@@ -15,7 +16,6 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -111,7 +111,7 @@ func Attach(ctx *rasm.Context) *Inspector {
 	i.tag = rasm.Init(&text.Text{
 		Align: rasm.AlignCenter,
 		Bold:  true,
-		Color: &colors.Color{228.0 / 255, 243.0 / 255, 1, 1},
+		Color: &color.NRGBA{228, 243, 255, 255},
 	})
 	i.tabs = rasm.Init(&tabs.Tabs{
 		Tabs: []tabs.Tab{
@@ -712,8 +712,8 @@ func (i *Inspector) properties() rasm.Widget {
 
 func (i *Inspector) header() rasm.Widget {
 	status := rasm.Init(&badge.Badge{
-		String: "Attached", Color: &colors.Color{1, 1, 1, 1},
-		BackgroundColor: &colors.Color{0.08, 0.38, 0.3, 1},
+		String: "Attached", Color: &color.NRGBA{255, 255, 255, 255},
+		BackgroundColor: &color.NRGBA{20, 97, 77, 255},
 	})
 	controls := rasm.Init(&row.Row{
 		Items:   []flex.Item{{}, flex.Portion(1), {}, {}},
@@ -1964,10 +1964,10 @@ func (i *Inspector) performancePage() rasm.Widget {
 				Items:   []flex.Item{{}, {}, {}, {}, flex.Portion(1)},
 				Spacing: 10,
 				Content: []rasm.Widget{
-					legend("Layout", colors.Color{0.3, 0.7, 1, 1}),
-					legend("Paint", colors.Color{0.67, 0.45, 1, 1}),
-					legend("Submit", colors.Color{1, 0.66, 0.25, 1}),
-					legend("Other", colors.Color{0.58, 0.65, 0.7, 1}),
+					legend("Layout", color.NRGBA{77, 179, 255, 255}),
+					legend("Paint", color.NRGBA{171, 115, 255, 255}),
+					legend("Submit", color.NRGBA{255, 168, 64, 255}),
+					legend("Other", color.NRGBA{148, 166, 179, 255}),
 					rasm.Init(&text.Text{String: "60 Hz budget  ·  16.67 ms", Muted: true, Align: rasm.AlignRight}),
 				},
 			}),

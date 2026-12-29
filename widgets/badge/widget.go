@@ -4,6 +4,8 @@
 package badge
 
 import (
+	"image/color"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
@@ -17,7 +19,7 @@ type Badge struct {
 	tooltip.Support
 	text.Text
 
-	BackgroundColor *colors.Color // Nil uses the theme fill.
+	BackgroundColor *color.NRGBA // Nil uses the theme fill.
 }
 
 // Init binds the badge at its final address.
@@ -47,7 +49,7 @@ func (n *Badge) Child(i int) rasm.Widget {
 }
 
 // SetBackgroundColor overrides the pill fill or restores the theme with nil.
-func (n *Badge) SetBackgroundColor(c *colors.Color) {
+func (n *Badge) SetBackgroundColor(c *color.NRGBA) {
 	n.BackgroundColor = c
 	n.Invalidate()
 }
@@ -93,11 +95,12 @@ func (n *Badge) Draw(rd *rasm.Renderer) {
 		return
 	}
 
-	bg := colors.RGBA(rd.Theme.Progress.Item)
+	rd.Background = rd.Theme.Progress.Item
 	if n.BackgroundColor != nil {
-		bg = *n.BackgroundColor
+		rd.Background = *n.BackgroundColor
 	}
 
+	bg := colors.RGBA(rd.Background)
 	if !n.Enabled() {
 		bg[3] *= 0.5
 	}

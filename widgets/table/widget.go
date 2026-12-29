@@ -6,6 +6,7 @@ package table
 import (
 	"cmp"
 	"image"
+	"image/color"
 	"slices"
 	"strings"
 
@@ -450,14 +451,14 @@ func (m model[T]) DrawHeader(rd *rasm.Renderer, r image.Rectangle) {
 	}
 }
 
-func (m model[T]) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]uint8) {
+func (m model[T]) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, ink color.NRGBA) {
 	w := m.table
 
 	record := w.Row(row)
 	for j, c := range w.Columns {
 		cell := rasm.Pixels(w.edges[j], r.Min.Y, w.edges[j+1]-w.edges[j], r.Dy())
 		caption := w.RowLabel(row)
-		caption.Paint(rd, cell, c.Text(record), color, c.Align, rd.Pad())
+		caption.Paint(rd, cell, c.Text(record), ink, c.Align, rd.Pad())
 	}
 }
 

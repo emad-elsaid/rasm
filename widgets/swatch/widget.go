@@ -114,7 +114,9 @@ func (*Swatch) Metadata() rasm.Metadata {
 
 // ToText formats the four channels as lowercase #rrggbbaa.
 func (w *Swatch) ToText() (string, bool) {
-	return fmt.Sprintf("#%x", w.Color.Bytes()), true
+	c := w.Color.NRGBA()
+
+	return fmt.Sprintf("#%02x%02x%02x%02x", c.R, c.G, c.B, c.A), true
 }
 
 // FromText accepts hex colors and uses the current alpha when omitted.

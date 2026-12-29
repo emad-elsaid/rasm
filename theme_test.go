@@ -3,6 +3,7 @@ package rasm
 
 import (
 	"fmt"
+	"image/color"
 	"math"
 	"os"
 	"path/filepath"
@@ -11,7 +12,6 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/text"
 	"github.com/emad-elsaid/rasm/theme"
@@ -172,7 +172,7 @@ func TestContext_SetTextShadow(t *testing.T) {
 
 		return r
 	}
-	col := [4]uint8{255, 255, 255, 255}
+	col := color.NRGBA{255, 255, 255, 255}
 
 	// the window is opaque: the shadow blends over its background
 	white := [4]float32{1, 1, 1, 1}
@@ -250,7 +250,7 @@ func TestContext_TextMode(t *testing.T) {
 		r := gpu.NewRaster(200, 40)
 		rd := ctx.RD
 		rd.BeginFrame(r, 200, 40)
-		DrawTextAt(rd, 4, 25, "library", [4]uint8{255, 255, 255, 255}, false)
+		DrawTextAt(rd, 4, 25, "library", color.NRGBA{255, 255, 255, 255}, false)
 		rd.EndFrame()
 
 		return r.Pixels()
@@ -284,38 +284,38 @@ func TestContext_ThemeColor(t *testing.T) {
 
 		palette := []struct {
 			key  string
-			want [4]uint8
+			want color.NRGBA
 		}{
-			{"region.background", [4]uint8{48, 48, 48, 255}},
-			{"button.background", [4]uint8{84, 84, 84, 255}},
-			{"checkbox.background", [4]uint8{84, 84, 84, 255}},
-			{"slider.background", [4]uint8{84, 84, 84, 255}},
-			{"panel.background", [4]uint8{61, 61, 61, 255}},
-			{"panel.sub_background", [4]uint8{0, 0, 0, 31}},
-			{"panel.border", [4]uint8{255, 255, 255, 17}},
-			{"text", [4]uint8{230, 230, 230, 255}},
-			{"text.highlight", [4]uint8{255, 255, 255, 255}},
-			{"widget.emboss", [4]uint8{0, 0, 0, 38}},
-			{"caret", [4]uint8{113, 168, 255, 255}},
-			{"selection.background", [4]uint8{71, 114, 179, 128}},
-			{"menu.background", [4]uint8{40, 40, 40, 255}},
-			{"text_field.fill", [4]uint8{255, 255, 255, 51}},
-			{"tooltip.text", [4]uint8{217, 217, 217, 255}},
-			{"popup.background", [4]uint8{24, 24, 24, 255}},
-			{"curve.fill", [4]uint8{0, 0, 0, 89}},
-			{"pie_menu.fill", [4]uint8{84, 84, 84, 255}},
-			{"file_browser.space.background", [4]uint8{40, 40, 40, 255}},
-			{"file_browser.row_alternate", [4]uint8{255, 255, 255, 4}},
-			{"node_editor.grid", [4]uint8{48, 48, 48, 255}},
-			{"node_editor.node.selected", [4]uint8{237, 87, 0, 255}},
-			{"area_header.background", [4]uint8{48, 48, 48, 255}},
-			{"editor.outline.active", [4]uint8{255, 255, 255, 42}},
+			{"region.background", color.NRGBA{48, 48, 48, 255}},
+			{"button.background", color.NRGBA{84, 84, 84, 255}},
+			{"checkbox.background", color.NRGBA{84, 84, 84, 255}},
+			{"slider.background", color.NRGBA{84, 84, 84, 255}},
+			{"panel.background", color.NRGBA{61, 61, 61, 255}},
+			{"panel.sub_background", color.NRGBA{0, 0, 0, 31}},
+			{"panel.border", color.NRGBA{255, 255, 255, 17}},
+			{"text", color.NRGBA{230, 230, 230, 255}},
+			{"text.highlight", color.NRGBA{255, 255, 255, 255}},
+			{"widget.emboss", color.NRGBA{0, 0, 0, 38}},
+			{"caret", color.NRGBA{113, 168, 255, 255}},
+			{"selection.background", color.NRGBA{71, 114, 179, 128}},
+			{"menu.background", color.NRGBA{40, 40, 40, 255}},
+			{"text_field.fill", color.NRGBA{255, 255, 255, 51}},
+			{"tooltip.text", color.NRGBA{217, 217, 217, 255}},
+			{"popup.background", color.NRGBA{24, 24, 24, 255}},
+			{"curve.fill", color.NRGBA{0, 0, 0, 89}},
+			{"pie_menu.fill", color.NRGBA{84, 84, 84, 255}},
+			{"file_browser.space.background", color.NRGBA{40, 40, 40, 255}},
+			{"file_browser.row_alternate", color.NRGBA{255, 255, 255, 4}},
+			{"node_editor.grid", color.NRGBA{48, 48, 48, 255}},
+			{"node_editor.node.selected", color.NRGBA{237, 87, 0, 255}},
+			{"area_header.background", color.NRGBA{48, 48, 48, 255}},
+			{"editor.outline.active", color.NRGBA{255, 255, 255, 42}},
 		}
 		for _, tc := range palette {
 			t.Run(tc.key, func(t *testing.T) {
 				got, ok := ctx.ThemeColor(tc.key)
 				require.True(t, ok)
-				require.Equal(t, colors.RGBA(tc.want), got)
+				require.Equal(t, tc.want, got)
 			})
 		}
 
@@ -347,18 +347,18 @@ func TestContext_ThemeColor(t *testing.T) {
 		// Short color keys.
 		shorts := []struct {
 			key  string
-			want [4]uint8
+			want color.NRGBA
 		}{
-			{"regular.inner", [4]uint8{84, 84, 84, 255}},
-			{"pulldown.text", [4]uint8{217, 217, 217, 255}},
-			{"scroll.item", [4]uint8{84, 84, 84, 255}},
-			{"panel_back", [4]uint8{61, 61, 61, 255}},
-			{"region_bg", [4]uint8{48, 48, 48, 255}},
+			{"regular.inner", color.NRGBA{84, 84, 84, 255}},
+			{"pulldown.text", color.NRGBA{217, 217, 217, 255}},
+			{"scroll.item", color.NRGBA{84, 84, 84, 255}},
+			{"panel_back", color.NRGBA{61, 61, 61, 255}},
+			{"region_bg", color.NRGBA{48, 48, 48, 255}},
 		}
 		for _, tc := range shorts {
 			got, ok := ctx.ThemeColor(tc.key)
 			require.True(t, ok, tc.key)
-			require.Equal(t, colors.RGBA(tc.want), got, tc.key)
+			require.Equal(t, tc.want, got, tc.key)
 		}
 
 		_, ok := ctx.ThemeColor("nope")
@@ -393,7 +393,7 @@ func TestContext_ThemeColor(t *testing.T) {
 
 			got, ok := ctx.ThemeColor("button.text")
 			require.True(t, ok)
-			require.Equal(t, colors.RGBA([4]uint8{4, 5, 6, 255}), got)
+			require.Equal(t, color.NRGBA{4, 5, 6, 255}, got)
 		}
 	})
 
@@ -420,10 +420,10 @@ func TestContext_ThemeColor(t *testing.T) {
 		require.True(t, ctx.ApplyTheme(reg, "Reload"))
 		require.Equal(t, "Reload", ctx.ThemeName())
 
-		color, ok := ctx.ThemeColor("text")
+		ink, ok := ctx.ThemeColor("text")
 
 		require.True(t, ok)
-		require.Equal(t, colors.RGBA([4]uint8{7, 8, 9, 255}), color)
+		require.Equal(t, color.NRGBA{7, 8, 9, 255}, ink)
 	})
 }
 
@@ -445,20 +445,20 @@ func TestContext_ThemeNum(t *testing.T) {
 
 	cases := []struct {
 		key  string
-		want [4]uint8
+		want color.NRGBA
 	}{
-		{"region.background", [4]uint8{250, 250, 250, 255}},
-		{"region_bg", [4]uint8{250, 250, 250, 255}},
-		{"tool_button.text", [4]uint8{0x11, 0x22, 0x33, 255}},
-		{"button.text", [4]uint8{0x44, 0x55, 0x66, 255}}, // exact wins over the alias
-		{"button.background.selected", [4]uint8{0x10, 0x10, 0x10, 255}},
-		{"number_field.background", [4]uint8{0x0a, 0x0b, 0x0c, 255}},
-		{"user_interface.wcol_num.inner", [4]uint8{0x0a, 0x0b, 0x0c, 255}},
+		{"region.background", color.NRGBA{250, 250, 250, 255}},
+		{"region_bg", color.NRGBA{250, 250, 250, 255}},
+		{"tool_button.text", color.NRGBA{0x11, 0x22, 0x33, 255}},
+		{"button.text", color.NRGBA{0x44, 0x55, 0x66, 255}}, // exact wins over the alias
+		{"button.background.selected", color.NRGBA{0x10, 0x10, 0x10, 255}},
+		{"number_field.background", color.NRGBA{0x0a, 0x0b, 0x0c, 255}},
+		{"user_interface.wcol_num.inner", color.NRGBA{0x0a, 0x0b, 0x0c, 255}},
 	}
 	for _, tc := range cases {
 		got, ok := ctx.ThemeColor(tc.key)
 		require.True(t, ok, tc.key)
-		require.Equal(t, colors.RGBA(tc.want), got, tc.key)
+		require.Equal(t, tc.want, got, tc.key)
 	}
 
 	num, ok := ctx.ThemeNum("button.border.width")
@@ -488,11 +488,11 @@ func TestContext_ThemeNum(t *testing.T) {
 	t.Run("CustomThemeKeys", func(t *testing.T) {
 		c, ok := ctx.ThemeColor("muted.foreground")
 		require.True(t, ok)
-		require.Equal(t, colors.RGBA([4]uint8{0x86, 0x96, 0xa0, 255}), c)
+		require.Equal(t, color.NRGBA{0x86, 0x96, 0xa0, 255}, c)
 
 		c, ok = ctx.ThemeColor("Muted.Foreground")
 		require.True(t, ok)
-		require.Equal(t, colors.RGBA([4]uint8{0x86, 0x96, 0xa0, 255}), c)
+		require.Equal(t, color.NRGBA{0x86, 0x96, 0xa0, 255}, c)
 
 		num, ok := ctx.ThemeNum("bubble.radius")
 		require.True(t, ok)
@@ -503,7 +503,7 @@ func TestContext_ThemeNum(t *testing.T) {
 
 		_, ok = ctx.ThemeNum("muted.foreground")
 		require.False(t, ok)
-		require.False(t, ctx.ThemeSetColor("muted.foreground", [4]float32{1, 1, 1, 1}))
+		require.False(t, ctx.ThemeSetColor("muted.foreground", color.NRGBA{255, 255, 255, 255}))
 
 		// gone with the theme
 		require.True(t, ctx.ApplyTheme(reg, "dark"))
@@ -525,17 +525,17 @@ func TestContext_ThemeSetColor(t *testing.T) {
 
 	gen := ctx.measureEpoch
 
-	red := [4]float32{1, 0, 0, 1}
+	red := color.NRGBA{255, 0, 0, 255}
 	require.True(t, ctx.ThemeSetColor("button.background", red))
 
 	c, ok := ctx.ThemeColor("button.background")
 	require.True(t, ok)
-	require.Equal(t, [4]float32{1, 0, 0, 1}, c)
+	require.Equal(t, color.NRGBA{255, 0, 0, 255}, c)
 	require.True(t, ctx.ThemeSetColor("user_interface.wcol_regular.inner", red))
 
 	c, _ = ctx.ThemeColor("regular.inner")
 
-	require.Equal(t, [4]float32{1, 0, 0, 1}, c)
+	require.Equal(t, color.NRGBA{255, 0, 0, 255}, c)
 	require.False(t, ctx.ThemeSetColor("button.border.width", red))
 	require.False(t, ctx.ThemeSetColor("button.nonsense", red))
 
@@ -639,8 +639,8 @@ func TestContext_ApplyTheme(t *testing.T) {
 
 		require.False(t, b.ApplyTheme(right, "Left only"))
 		require.False(t, b.SetTheme("Left only"))
-		require.Equal(t, [4]uint8{18, 52, 86, 255}, a.ThemeSnapshot().Text)
-		require.Equal(t, [4]uint8{171, 205, 239, 255}, b.ThemeSnapshot().Text)
+		require.Equal(t, color.NRGBA{18, 52, 86, 255}, a.ThemeSnapshot().Text)
+		require.Equal(t, color.NRGBA{171, 205, 239, 255}, b.ThemeSnapshot().Text)
 		require.Equal(t, 2, left.Added())
 		require.Equal(t, 1, left.Ignored())
 
@@ -648,14 +648,14 @@ func TestContext_ApplyTheme(t *testing.T) {
 		require.Equal(t, 2, left.Count())
 		require.Equal(t, "SHARED", left.NameAt(0))
 		require.Equal(t, "Left only", left.NameAt(1))
-		require.Equal(t, [4]uint8{18, 52, 86, 255}, a.ThemeSnapshot().Text)
+		require.Equal(t, color.NRGBA{18, 52, 86, 255}, a.ThemeSnapshot().Text)
 
-		left.At(0).Text = [4]uint8{}
+		left.At(0).Text = color.NRGBA{}
 
 		require.True(t, a.ApplyTheme(left, "shared"))
 		require.Empty(t, RendererOf(a.Root).FontFamily())
-		require.Equal(t, [4]uint8{1, 2, 3, 255}, a.ThemeSnapshot().Text)
-		require.Equal(t, [4]uint8{171, 205, 239, 255}, b.ThemeSnapshot().Text)
+		require.Equal(t, color.NRGBA{1, 2, 3, 255}, a.ThemeSnapshot().Text)
+		require.Equal(t, color.NRGBA{171, 205, 239, 255}, b.ThemeSnapshot().Text)
 	})
 	t.Run("Count", func(t *testing.T) {
 		ctx := NewContext(nil)
@@ -714,7 +714,7 @@ func TestContext_ApplyTheme(t *testing.T) {
 
 		c, ok := ctx.ThemeColor("text")
 		require.True(t, ok)
-		require.Equal(t, colors.RGBA([4]uint8{1, 2, 3, 255}), c)
+		require.Equal(t, color.NRGBA{1, 2, 3, 255}, c)
 	})
 	t.Run("At", func(t *testing.T) {
 		ctx := NewContext(nil)
@@ -739,7 +739,7 @@ func TestContext_ApplyTheme(t *testing.T) {
 		require.Nil(t, reg.At(before+2))
 
 		require.NotNil(t, reg.At(before))
-		require.Equal(t, [4]uint8{1, 2, 3, 255}, reg.At(before).Text)
+		require.Equal(t, color.NRGBA{1, 2, 3, 255}, reg.At(before).Text)
 		require.InDelta(t, 0.9, reg.At(before).Regular.Roundness, 1e-6)
 		require.InDelta(t, 0.4, reg.At(before).PanelRoundness, 1e-6)
 
@@ -754,19 +754,19 @@ func TestContext_ApplyTheme(t *testing.T) {
 
 		c, ok := ctx.ThemeColor("region.background")
 		require.True(t, ok)
-		require.Equal(t, colors.RGBA([4]uint8{250, 250, 250, 255}), c)
+		require.Equal(t, color.NRGBA{250, 250, 250, 255}, c)
 
 		// the same name replaces the older theme
 		require.NoError(t, reg.LoadJSON([]byte(`{"themes":[{"name":"REGA","colors":{"text":"#040506"}}]}`)))
 		require.Equal(t, 1, reg.Added())
 		require.Equal(t, before+2, reg.Count())
-		require.Equal(t, [4]uint8{4, 5, 6, 255}, reg.At(before).Text)
+		require.Equal(t, color.NRGBA{4, 5, 6, 255}, reg.At(before).Text)
 
 		require.True(t, ctx.ApplyTheme(reg, "dark"))
 
 		c, ok = ctx.ThemeColor("text")
 		require.True(t, ok)
-		require.Equal(t, colors.RGBA([4]uint8{230, 230, 230, 255}), c)
+		require.Equal(t, color.NRGBA{230, 230, 230, 255}, c)
 	})
 	t.Run("LoadJSON", func(t *testing.T) {
 		ctx := NewContext(nil)
@@ -796,7 +796,7 @@ func TestContext_ApplyTheme(t *testing.T) {
 		require.Equal(t, count, reg.Count())
 		require.Same(t, active, ctx.ThemeSnapshot())
 		require.Same(t, generation, ctx.measureEpoch)
-		require.Equal(t, [4]uint8{1, 2, 3, 255}, reg.At(count-1).Text)
+		require.Equal(t, color.NRGBA{1, 2, 3, 255}, reg.At(count-1).Text)
 
 		value, ok := ctx.ThemeNum("custom.old")
 

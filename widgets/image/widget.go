@@ -5,6 +5,7 @@ package image
 
 import (
 	"image"
+	"image/color"
 	"io/fs"
 
 	"github.com/emad-elsaid/rasm"
@@ -22,7 +23,7 @@ type Image struct {
 	rasm.ImageData
 
 	Icon   icons.Icon
-	Tint   *[4]uint8
+	Tint   *color.NRGBA
 	Source string // Initial path, consumed by Init.
 	FS     fs.FS  // Initial filesystem, consumed by Init.
 }
@@ -93,29 +94,26 @@ func (n *Image) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height flo
 
 // Draw fits the current image frame to the widget bounds.
 func (n *Image) Draw(rd *rasm.Renderer) {
-	if !n.Icon.IsZero() {
-		ink := rd.Theme.Text
-		if n.Tint != nil {
-			ink = *n.Tint
-		}
-
-		n.DrawIcon(rd, ink)
+	if n.Icon.IsZero() {
+		box := [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)}
+		rd.DrawNodeImageFit(&n.ImageData, n.ImageFit, n.ImageFrame, box, rasm.AlphaOr(n, 1, 0.5))
 
 		return
 	}
 
-	box := [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)}
-	rd.DrawNodeImageFit(&n.ImageData, n.ImageFit, n.ImageFrame, box, rasm.AlphaOr(n, 1, 0.5))
-}
-
-// DrawIcon paints the icon in its assigned bounds with the current control color.
-func (n *Image) DrawIcon(rd *rasm.Renderer, ink [4]uint8) {
 	if n.W <= 0 || n.H <= 0 {
 		return
 	}
 
+	tint := n.Tint
+	if n.Icon.Tint() != nil {
+		tint = nil
+	} else if tint == nil {
+		tint = &rd.Foreground
+	}
+
 	rd.ClipPush(n.X, n.Y, n.W, n.H)
-	DrawIcon(rd, rasm.NodeRect(n), n.Icon, "", ink, rasm.AlphaOr(n, 1, 0.5))
+	rd.Icon(n.Icon, float32(n.X)+float32(n.W)/2, float32(n.Y)+float32(n.H)/2, tint, rasm.AlphaOr(n, 1, 0.5), 0)
 	rd.ClipPop()
 }
 
@@ -162,7 +160,7 @@ func IconLabel(id icons.Icon, label *text.Text) *row.Row {
 	mark.Meta.SetDecorative()
 
 	if label.Color != nil {
-		mark.Tint = new(label.Color.Bytes())
+		mark.Tint = new(*label.Color)
 	}
 
 	return rasm.Init(&row.Row{Spacing: flex.NoGap, Items: []flex.Item{
@@ -183,6 +181,13 @@ func IconCX(rd *rasm.Renderer, r image.Rectangle, label string) float32 {
 // LabelInset returns the space before the label for an icon and its padding.
 func LabelInset(rd *rasm.Renderer) int {
 	return rd.IconSize() + scalar.IRound(2*rd.Scale())
+}
+
+// IconOverhang covers a full-size leading icon in a smaller control, in widget units.
+func IconOverhang(rd *rasm.Renderer, width, height int) float32 {
+	unit, size := float32(rd.Unit()), float32(rd.IconSize())
+
+	return max(0, 0.2*unit+size-float32(width), (size-float32(height))/2) / unit
 }
 
 // ChoiceAlpha dims inactive selection icons.
@@ -216,23 +221,23 @@ func IconWidth(rd *rasm.Renderer, icon icons.Icon, label string) float32 {
 	return width
 }
 
-// DrawIcon paints a leading or centered icon and returns the space left for text.
+// DrawIcon uses the label's RGB and a separate icon opacity, then returns the space left for text.
 func DrawIcon(
 	rd *rasm.Renderer,
 	r image.Rectangle,
 	icon icons.Icon,
 	label string,
-	ink [4]uint8,
+	ink color.NRGBA,
 	alpha float32,
 ) image.Rectangle {
 	if icon.IsZero() {
 		return r
 	}
 
-	var tint *[4]uint8
+	var tint *color.NRGBA
 
 	if icon.Tint() == nil {
-		tint = &[4]uint8{ink[0], ink[1], ink[2], 255}
+		tint = &color.NRGBA{ink.R, ink.G, ink.B, 255}
 	}
 
 	rd.Icon(icon, IconCX(rd, r, label), float32(r.Min.Y)+float32(r.Dy())*0.5, tint, alpha, 0)

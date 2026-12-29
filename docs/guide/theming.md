@@ -51,17 +51,22 @@ Use `ctx.ThemeColor` and `ctx.ThemeNum` to read custom keys.
 
 ## Colors
 
-Import `github.com/emad-elsaid/rasm/colors` to work with widget colors.
-`colors.Color` stores four `float32` values from 0 to 1 for red, green, blue,
-and alpha. It implements `color.Color`, so you can convert between widget
-colors and standard library colors:
+Theme colors and widget styles use `color.NRGBA` from `image/color`.
+Each channel ranges from 0 to 255. Alpha 0 means transparent.
+Color editors use `colors.Color` from `github.com/emad-elsaid/rasm/colors`
+to keep fractional values during edits.
 
 ```go
-c := colors.Color{0.2, 0.5, 0.9, 1}
-nrgba := c.NRGBA()
-white := colors.ColorOf(color.White)
-faded := c.WithAlpha(0.5)
+ink := color.NRGBA{R: 51, G: 128, B: 230, A: 255}
+label.SetColor(ink)
+swatch.SetColor(colors.ColorOf(ink))
+label.SetColor(swatch.ColorValue().NRGBA())
 ```
+
+During drawing, `rd.Foreground` and `rd.Background` apply to the current
+widget and its descendants. The renderer restores both values before drawing
+the next sibling. Setting `rd.Background` alone paints no pixels.
+Text and icons use the foreground unless they specify their own color.
 
 `theme.Theme` contains widget color groups such as `Regular`, `Option`, `Num`,
 `Menu`, `Progress`, and `Tab`. It also defines colors for regions, panels,

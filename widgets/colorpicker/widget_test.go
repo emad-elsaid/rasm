@@ -4,6 +4,7 @@ package colorpicker_test
 
 import (
 	"image"
+	"image/color"
 	"runtime"
 	"testing"
 	"time"
@@ -469,21 +470,21 @@ func TestColorPicker_SetHSV(t *testing.T) {
 
 		a := &p.Area
 		tl := pixel(r, a.X+2, a.Y+2)
-		require.True(t, pixNear(tl, [4]uint8{255, 255, 255}, 12), "SV top-left white, got %08x", tl)
+		require.True(t, pixNear(tl, color.NRGBA{255, 255, 255, 255}, 12), "SV top-left white, got %08x", tl)
 
 		tr := pixel(r, a.X+a.W-4, a.Y+3)
-		require.True(t, pixNear(tr, [4]uint8{0, 255, 0}, 10), "SV top-right hue, got %08x", tr)
+		require.True(t, pixNear(tr, color.NRGBA{0, 255, 0, 255}, 10), "SV top-right hue, got %08x", tr)
 
 		br := pixel(r, a.X+a.W-4, a.Y+a.H-4)
-		require.True(t, pixNear(br, [4]uint8{0, 0, 0}, 8), "SV bottom-right black, got %08x", br)
+		require.True(t, pixNear(br, color.NRGBA{0, 0, 0, 255}, 8), "SV bottom-right black, got %08x", br)
 
 		bl := pixel(r, a.X+3, a.Y+a.H-4)
-		require.True(t, pixNear(bl, [4]uint8{0, 0, 0}, 8), "SV bottom-left black, got %08x", bl)
+		require.True(t, pixNear(bl, color.NRGBA{0, 0, 0, 255}, 8), "SV bottom-left black, got %08x", bl)
 
 		// hue strip at 5/6 is magenta; the cursor sits at 1/3 (green)
 		hs := &p.Strip
 		magenta := pixel(r, hs.X+hs.W*5/6, hs.Y+hs.H/2)
-		require.True(t, pixNear(magenta, [4]uint8{255, 0, 255}, 12), "hue 5/6 magenta, got %08x", magenta)
+		require.True(t, pixNear(magenta, color.NRGBA{255, 0, 255, 255}, 12), "hue 5/6 magenta, got %08x", magenta)
 	})
 }
 
@@ -607,7 +608,7 @@ func TestColorPicker_HSV(t *testing.T) {
 		area := &p.Area
 		cx, cy, rad := float32(area.X+area.W/2), float32(area.Y+area.H/2), float32(area.W/2-1)
 		center := pixel(r, int(cx), int(cy))
-		require.True(t, pixNear(center, [4]uint8{128, 128, 128}, 5),
+		require.True(t, pixNear(center, color.NRGBA{128, 128, 128, 255}, 5),
 			"wheel center is unsaturated at value 1/2, got %08x", center)
 
 		// right of the wheel: hue 3/4 (blue-violet)
@@ -618,10 +619,10 @@ func TestColorPicker_HSV(t *testing.T) {
 		// value strip: top at full value, bottom black
 		strip := &p.Strip
 		top := pixel(r, strip.X+3, strip.Y+3)
-		require.True(t, pixNear(top, [4]uint8{255, 0, 0}, 8), "strip top is red, got %08x", top)
+		require.True(t, pixNear(top, color.NRGBA{255, 0, 0, 255}, 8), "strip top is red, got %08x", top)
 
 		bot := pixel(r, strip.X+3, strip.Y+strip.H-4)
-		require.True(t, pixNear(bot, [4]uint8{0, 0, 0}, 8), "strip bottom is black, got %08x", bot)
+		require.True(t, pixNear(bot, color.NRGBA{0, 0, 0, 255}, 8), "strip bottom is black, got %08x", bot)
 
 		// HSV sliders: H=0, S=1, V=1/2, so S's track fills and H's does not
 		hpx := pixel(r, p.Sliders[0].X+p.Sliders[0].W-4, p.Sliders[0].Y+p.Sliders[0].H/2)
@@ -785,12 +786,12 @@ func enumSegmentOf(t *testing.T, n *enum.Enum, i int) image.Rectangle {
 	return rasm.Pixels(int(a.X), int(a.Y), int(a.W), int(a.H))
 }
 
-func pixNear(p uint32, c [4]uint8, d int) bool {
+func pixNear(p uint32, c color.NRGBA, d int) bool {
 	r := int(p >> 16 & 0xff)
 	g := int(p >> 8 & 0xff)
 	b := int(p & 0xff)
 
-	return scalar.AbsInt(r-int(c[0])) <= d && scalar.AbsInt(g-int(c[1])) <= d && scalar.AbsInt(b-int(c[2])) <= d
+	return scalar.AbsInt(r-int(c.R)) <= d && scalar.AbsInt(g-int(c.G)) <= d && scalar.AbsInt(b-int(c.B)) <= d
 }
 
 func pixel(r *gpu.Raster, x, y int) uint32 {

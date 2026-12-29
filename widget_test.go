@@ -6,6 +6,7 @@ package rasm_test
 
 import (
 	"image"
+	"image/color"
 	"slices"
 	"testing"
 
@@ -13,7 +14,6 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
@@ -115,7 +115,7 @@ func (d *dot) Layout(_ *rasm.Renderer, _ rasm.Constraints) (width, height float3
 }
 
 func (d *dot) Draw(rd *rasm.Renderer) {
-	rd.FillF(float32(d.X), float32(d.Y), float32(d.W), float32(d.H), colors.RGBA([4]uint8{255, 0, 0, 255}))
+	rd.Fill(float32(d.X), float32(d.Y), float32(d.W), float32(d.H), color.NRGBA{255, 0, 0, 255})
 }
 
 func TestBase_Children(t *testing.T) {
@@ -2437,12 +2437,12 @@ func (b *inlineButton) Frame() {
 }
 
 func (b *inlineButton) Draw(rd *rasm.Renderer) {
-	color := [4]uint8{255, 0, 0, 255}
+	ink := color.NRGBA{255, 0, 0, 255}
 	if b.name == "Top" {
-		color = [4]uint8{0, 255, 0, 255}
+		ink = color.NRGBA{0, 255, 0, 255}
 	}
 
-	rd.FillF(float32(b.X), float32(b.Y), float32(b.W), float32(b.H), colors.RGBA(color))
+	rd.Fill(float32(b.X), float32(b.Y), float32(b.W), float32(b.H), ink)
 }
 
 func (b *inlineButton) Destroy() {

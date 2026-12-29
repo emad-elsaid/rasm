@@ -125,8 +125,20 @@ func (n *Menubutton) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, heigh
 	return width, height
 }
 
-// DrawTree highlights the label while hovered or open.
-func (n *Menubutton) DrawTree(rd *rasm.Renderer) {
+// Placed keeps the caption at the control's font scale.
+func (n *Menubutton) Placed(rd *rasm.Renderer) {
+	n.Meta.Overhang = 0
+	if !n.Icon.IsZero() {
+		n.Meta.Overhang = image.IconOverhang(rd, n.W, n.H)
+	}
+
+	if !n.Text.Borrowed() {
+		n.Text.FontScale = n.FontScale
+	}
+}
+
+// Draw highlights the label while hovered or open.
+func (n *Menubutton) Draw(rd *rasm.Renderer) {
 	r := rasm.Pixels(n.X, n.Y, n.W, n.H)
 	open := menu.OwnsPopup(&n.Base)
 	st := 0
@@ -139,16 +151,21 @@ func (n *Menubutton) DrawTree(rd *rasm.Renderer) {
 	if st != 0 {
 		w.Inner, w.Text = w.InnerSel, w.TextSel
 	} else {
-		w.Inner[3], w.Outline[3] = 0, 0
+		w.Inner.A, w.Outline.A = 0, 0
 	}
 
 	w = rd.ItemState(nil, w, st)
-	if w.Inner[3] != 0 || w.Outline[3] != 0 {
+	if w.Inner.A != 0 || w.Outline.A != 0 {
 		button.DrawBackground(rd, &w, r, st, rasm.CnrAll)
 	}
 
 	image.DrawIcon(rd, r, n.Icon, n.String, w.Text, rasm.AlphaOr(n, 1, 0.5))
-	n.DrawIn(rd, rasm.NodeRect(&n.Text), w.Text, n.Align, 0)
+
+	if w.Inner.A != 0 {
+		rd.Background = w.Inner
+	}
+
+	rd.Foreground = w.Text
 }
 
 // SetMenuItems replaces the owned menu specification with a copy.

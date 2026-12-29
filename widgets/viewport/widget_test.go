@@ -4,6 +4,7 @@ package viewport
 
 import (
 	"image"
+	"image/color"
 	"testing"
 	"time"
 
@@ -188,7 +189,7 @@ func TestViewport_Draw(t *testing.T) {
 			Fallback: func(rd *rasm.Renderer, rect image.Rectangle, err error) {
 				require.ErrorIs(t, err, gpu.ErrNoDevice)
 				require.Equal(t, rasm.Pixels(4, 4, 8, 8), rect)
-				rd.Fill(0, 0, 16, 16, [4]uint8{255, 0, 0, 255})
+				rd.Fill(0, 0, 16, 16, color.NRGBA{255, 0, 0, 255})
 			},
 		})
 

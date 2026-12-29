@@ -2,13 +2,17 @@
 
 package theme
 
-import "github.com/emad-elsaid/rasm/internal/scalar"
+import (
+	"image/color"
+
+	"github.com/emad-elsaid/rasm/internal/scalar"
+)
 
 type themeEntry struct {
 	key          int
 	aliasTargets []string
 	isColor      bool
-	color        [4]uint8
+	color        color.NRGBA
 	num          float64
 }
 

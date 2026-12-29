@@ -4,6 +4,7 @@ package screen
 
 import (
 	"image"
+	"image/color"
 	"slices"
 	"strconv"
 	"strings"
@@ -433,8 +434,8 @@ func TestScreen_DrawTree(t *testing.T) {
 	r.layout()
 	r.render(600, 400)
 
-	rgba32 := func(c [4]uint8) uint32 {
-		return uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
+	rgba32 := func(c color.NRGBA) uint32 {
+		return uint32(c.R)<<16 | uint32(c.G)<<8 | uint32(c.B)
 	}
 	// the area header of the right area
 	require.Equal(t, rgba32(rasm.DefaultTheme().AreaHeader), pixel(r.r, 400, 10))

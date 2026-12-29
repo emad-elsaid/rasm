@@ -6,6 +6,7 @@ package rasm_test
 
 import (
 	"fmt"
+	"image/color"
 	"slices"
 	"strconv"
 	"strings"
@@ -182,7 +183,7 @@ func reportFrameTimes(b *testing.B, samples []time.Duration) {
 	b.ReportMetric(float64(samples[(len(samples)*95-1)/100])/1e6, "ms/p95")
 }
 
-func benchColor(rgb uint32) colors.Color {
+func benchColor(rgb uint32) color.NRGBA {
 	return colors.ARGB(0xff000000 | rgb)
 }
 
@@ -573,22 +574,22 @@ func benchHighlights(s string) []textarea.TextSpan {
 		offset = start + len(word)
 		comment = comment || strings.HasPrefix(word, "//")
 
-		color := uint32(0xd6deeb)
+		ink := uint32(0xd6deeb)
 
 		switch {
 		case comment:
-			color = 0x6a7a94
+			ink = 0x6a7a94
 		case slices.Contains([]string{"pub", "fn", "let", "if", "return", "as", "mut"}, word):
-			color = 0xc792ea
+			ink = 0xc792ea
 		case strings.Contains(word, `"`):
-			color = 0xa5d6a7
+			ink = 0xa5d6a7
 		case word[0] >= '0' && word[0] <= '9':
-			color = 0xf2a272
+			ink = 0xf2a272
 		case strings.Contains(word, "("):
-			color = 0x82aaff
+			ink = 0x82aaff
 		}
 
-		spans = append(spans, textarea.TextSpan{Start: start, End: offset, HasColor: true, Color: benchColor(color)})
+		spans = append(spans, textarea.TextSpan{Start: start, End: offset, HasColor: true, Color: benchColor(ink)})
 	}
 
 	return spans

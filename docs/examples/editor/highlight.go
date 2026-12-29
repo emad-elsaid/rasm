@@ -3,6 +3,7 @@
 package main
 
 import (
+	"image/color"
 	"regexp"
 	"strings"
 
@@ -56,7 +57,7 @@ func highlight(ext, src string) (string, []textarea.TextSpan) {
 		start, end := loc[0], loc[1]
 		word := src[start:end]
 
-		var fg [4]float32
+		var fg color.NRGBA
 
 		switch word {
 		case "if", "else", "elif", "for", "in", "range",
@@ -64,28 +65,28 @@ func highlight(ext, src string) (string, []textarea.TextSpan) {
 			"while", "do", "try", "catch", "except", "finally", "raise", "throw",
 			"defer", "go", "select", "chan", "fallthrough",
 			"yield", "await", "async", "match", "loop", "fi", "then", "done":
-			fg = [4]float32{1, .53, .64, 1}
+			fg = color.NRGBA{255, 135, 163, 255}
 		case "func", "fn", "function", "def", "class", "type", "struct",
 			"const", "var", "let", "mut", "static", "interface", "enum",
 			"package", "import", "from", "export", "as", "use",
 			"pub", "public", "private", "new", "impl", "trait", "typedef",
 			"void", "map", "string", "int", "float", "float64", "bool", "char", "byte", "error":
-			fg = [4]float32{.56, .73, 1, 1}
+			fg = color.NRGBA{143, 186, 255, 255}
 		case "true", "false", "nil", "null", "True", "False", "None", "undefined", "self", "this":
-			fg = [4]float32{.8, .64, 1, 1}
+			fg = color.NRGBA{204, 163, 255, 255}
 		default:
 			switch {
 			case word[0] == '/' || word[0] == '#':
-				fg = [4]float32{.53, .65, .69, 1}
+				fg = color.NRGBA{135, 166, 176, 255}
 			case word[0] == '"' || word[0] == '\'' || word[0] == '`':
-				fg = [4]float32{.69, .84, .53, 1}
+				fg = color.NRGBA{176, 214, 135, 255}
 				if tokens == jsonTokens && strings.HasPrefix(strings.TrimLeft(src[end:], " \t"), ":") {
-					fg = [4]float32{.56, .78, 1, 1}
+					fg = color.NRGBA{143, 199, 255, 255}
 				}
 			case word[0] >= '0' && word[0] <= '9':
-				fg = [4]float32{1, .7, .42, 1}
+				fg = color.NRGBA{255, 179, 107, 255}
 			case end < len(src) && src[end] == '(':
-				fg = [4]float32{.45, .85, .85, 1}
+				fg = color.NRGBA{115, 217, 217, 255}
 			default:
 				continue
 			}

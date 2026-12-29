@@ -2,9 +2,11 @@
 
 package theme
 
+import "image/color"
+
 // WCol defines widget colors, shading and border styles.
 type WCol struct {
-	Outline, OutlineSel, Inner, InnerSel, Item, Text, TextSel [4]uint8
+	Outline, OutlineSel, Inner, InnerSel, Item, Text, TextSel color.NRGBA
 	Shaded                                                    uint8
 	Shadetop                                                  int16
 	Shadedown                                                 int16

@@ -30,6 +30,21 @@ func TestImage_Layout(t *testing.T) {
 }
 
 func TestImage_Draw(t *testing.T) {
+	t.Run("inherited alpha and explicit tint", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		frame := coretest.Frame(rd, 32, 32)
+		mark := rasm.Init(&Image{Icon: icons.Checkmark()})
+		rasm.Arrange(mark, 0, 0, 32, 32, rd)
+
+		rd.Foreground = color.NRGBA{R: 255}
+		rasm.DrawTree(mark, rd)
+		require.Equal(t, make([]uint32, 32*32), frame.Pixels())
+
+		mark.Tint = &color.NRGBA{G: 255, A: 255}
+		rasm.DrawTree(mark, rd)
+		require.NotEqual(t, make([]uint32, 32*32), frame.Pixels())
+	})
+
 	t.Run("centered icon", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		frame := coretest.Frame(rd, 60, 20)

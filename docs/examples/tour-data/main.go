@@ -4,8 +4,9 @@
 package main
 
 import (
+	"image/color"
+
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/gridview"
@@ -34,8 +35,8 @@ func main() {
 	grid := rasm.Init(&gridview.Gridview{
 		Tiles: []gridview.GridItem{
 			{Label: "Material", Icon: icons.Material()},
-			{Label: "Red", Color: &colors.Color{0.9, 0.2, 0.2, 1}},
-			{Label: "Green", Color: &colors.Color{0.2, 0.9, 0.2, 1}},
+			{Label: "Red", Color: &color.NRGBA{230, 51, 51, 255}},
+			{Label: "Green", Color: &color.NRGBA{51, 230, 51, 255}},
 		},
 		Tile:        3,
 		HeightUnits: 2,

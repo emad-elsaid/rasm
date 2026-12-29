@@ -70,5 +70,6 @@ func (n *Areaheader) Placed(rd *rasm.Renderer) {
 
 // Draw fills the header band with the theme background.
 func (n *Areaheader) Draw(rd *rasm.Renderer) {
-	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Theme.AreaHeader)
+	rd.Background = rd.Theme.AreaHeader
+	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Background)
 }

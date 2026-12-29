@@ -5,6 +5,7 @@ package gridview
 
 import (
 	"image"
+	"image/color"
 	"math"
 	"slices"
 
@@ -32,14 +33,14 @@ type Gridview struct {
 	Value       float64
 	NoUndo      bool
 	Tile        float32
-	colors      []colors.Color
+	colors      []color.NRGBA
 }
 
 // GridItem shows Color when its alpha is positive and Icon otherwise.
 type GridItem struct {
 	Label string
 	Icon  icons.Icon
-	Color *colors.Color
+	Color *color.NRGBA
 }
 
 // Init binds the gridview at its final address.
@@ -178,7 +179,7 @@ func (w *Gridview) TileItems() []GridItem {
 			out[i].Icon = marks[i]
 		}
 
-		if i < len(w.colors) && w.colors[i] != (colors.Color{}) {
+		if i < len(w.colors) && w.colors[i] != (color.NRGBA{}) {
 			out[i].Color = new(w.colors[i])
 		}
 	}
@@ -195,7 +196,7 @@ func (w *Gridview) SetTiles(items []GridItem) {
 	labels := make([]string, len(items))
 	marks := make([]icons.Icon, len(items))
 
-	w.colors = make([]colors.Color, len(items))
+	w.colors = make([]color.NRGBA, len(items))
 	for i, it := range items {
 		labels[i] = it.Label
 		marks[i] = it.Icon
@@ -267,19 +268,19 @@ func (w *Gridview) Destroy() {
 }
 
 // Colors returns a copy of the tile colors.
-func (w *Gridview) Colors() []colors.Color {
+func (w *Gridview) Colors() []color.NRGBA {
 	if w == nil {
 		return nil
 	}
 
-	out := make([]colors.Color, len(w.colors))
+	out := make([]color.NRGBA, len(w.colors))
 	copy(out, w.colors)
 
 	return out
 }
 
 // SetColors copies the tile colors and schedules a redraw.
-func (w *Gridview) SetColors(palette []colors.Color) {
+func (w *Gridview) SetColors(palette []color.NRGBA) {
 	w.colors = slices.Clone(palette)
 	w.Invalidate()
 }
@@ -415,14 +416,14 @@ func (w *Gridview) DrawTree(rd *rasm.Renderer) {
 
 		style := rasm.WidgetState(&rd.Theme.ListItem, st)
 		if !sel {
-			style.Inner[0], style.Inner[1], style.Inner[2] = rd.Theme.Text[0], rd.Theme.Text[1], rd.Theme.Text[2]
+			style.Inner = rd.Theme.Text
 
 			if hot {
 				st |= rasm.STHover
 
-				style.Inner[3] = 28
+				style.Inner.A = 28
 			} else {
-				style.Inner[3] = 11
+				style.Inner.A = 11
 			}
 		}
 
@@ -432,8 +433,9 @@ func (w *Gridview) DrawTree(rd *rasm.Renderer) {
 		pad := 0.35 * uu
 		pw, ph := float32(t.Dx())-2*pad, float32(t.Dy())-2*pad-uu
 
-		if i < len(w.colors) && w.colors[i][3] > 0 {
-			rd.RoundBox(float32(t.Min.X)+pad, float32(t.Min.Y)+pad, pw, ph, 0.2*uu, rasm.CnrAll, w.colors[i])
+		if i < len(w.colors) && w.colors[i].A > 0 {
+			fill := colors.RGBA(w.colors[i])
+			rd.RoundBox(float32(t.Min.X)+pad, float32(t.Min.Y)+pad, pw, ph, 0.2*uu, rasm.CnrAll, fill)
 		} else {
 			icon := w.ItemIconAt(i)
 			rd.Icon(icon, float32(t.Min.X)+float32(t.Dx())*0.5,

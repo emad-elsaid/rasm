@@ -3,12 +3,12 @@ package rasm_test
 
 import (
 	"image"
+	"image/color"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -19,6 +19,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/reorderable"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/virtuallist"
 	"github.com/stretchr/testify/require"
 )
@@ -80,10 +81,10 @@ func TestNaturalAtWidth(t *testing.T) {
 			calls := 0
 			label := &text.Text{String: "Open recent files", Wrap: true}
 
-			label.ParagraphStyle = func(*rasm.Renderer, int) ([4]uint8, float32) {
+			label.ParagraphStyle = func(*rasm.Renderer, int) (color.NRGBA, float32) {
 				calls++
 
-				return [4]uint8{}, 0
+				return color.NRGBA{}, 0
 			}
 
 			var root rasm.Widget = label
@@ -147,6 +148,61 @@ func TestNaturalAtWidth(t *testing.T) {
 }
 
 func TestDrawTreeIn(t *testing.T) {
+	t.Run("button palette applies only to its contents", func(t *testing.T) {
+		b := &button.Button{String: "Open"}
+		label := &text.Text{String: "Next"}
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{b, label}})
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		ctx.SetAnimations(false)
+		ctx.SetTheme("light")
+		b.SetActiveDefault(true)
+
+		var seen []color.NRGBA
+
+		ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, _ image.Rectangle) {
+			if n == &b.Text.Base || n == &label.Base {
+				rd := rasm.RendererOf(n)
+
+				seen = append(seen, rd.Foreground, rd.Background)
+			}
+		}}
+
+		_, err := ctx.Render(gpu.NewRaster(200, 80), 200, 80, true)
+		require.NoError(t, err)
+
+		p := ctx.ThemeSnapshot()
+		require.Equal(t, []color.NRGBA{p.Regular.TextSel, p.Regular.InnerSel, p.Text, p.RegionBg}, seen)
+	})
+
+	t.Run("partial repaint skips distant controls", func(t *testing.T) {
+		first := &button.Button{String: "Open"}
+		last := &textfield.TextField{Label: "Name", Text: "Cube"}
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{first, &text.Text{String: "Gap"}, last}})
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		frame := gpu.NewRaster(200, 100)
+		_, err := ctx.Render(frame, 200, 100, true)
+		require.NoError(t, err)
+
+		var drawn []*rasm.Base
+
+		ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, _ image.Rectangle) {
+			drawn = append(drawn, n)
+		}}
+
+		first.Invalidate()
+
+		_, err = ctx.Render(frame, 200, 100, false)
+		require.NoError(t, err)
+		require.True(t, slices.Contains(drawn, &first.Base))
+		require.False(t, slices.Contains(drawn, &last.Base))
+	})
+
 	parent, child := &scaleTree{}, &scaleTree{}
 	rasm.InitBase(parent, parent.Component())
 	rasm.InitBase(child)
@@ -195,7 +251,7 @@ func TestBase_Redraw(t *testing.T) {
 		r := s.Frame()
 		require.Same(t, &stack.Base, s.Ctx.Grab)
 
-		first.Color = &colors.Color{1, 0, 0, 1}
+		first.Color = &color.NRGBA{255, 0, 0, 255}
 		first.Redraw()
 
 		_, err := s.Ctx.Render(r, 200, 200, false)
@@ -296,7 +352,7 @@ func TestBase_Redraw(t *testing.T) {
 				title.Bold = true
 				sidebar.Padding = tc.padding
 			} else {
-				title.Color = &colors.Color{1, 0, 0, 1}
+				title.Color = &color.NRGBA{255, 0, 0, 255}
 			}
 
 			require.False(t, ctx.NeedsRender())
@@ -404,7 +460,7 @@ func TestBase_Redraw(t *testing.T) {
 		require.Zero(t, sidebar.H)
 		require.Positive(t, title.H)
 
-		title.Color = &colors.Color{1, 0, 0, 1}
+		title.Color = &color.NRGBA{255, 0, 0, 255}
 
 		sidebar.Redraw()
 

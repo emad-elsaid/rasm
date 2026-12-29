@@ -101,7 +101,7 @@ func TestDemo_SetupTabs(t *testing.T) {
 
 		r := d.app.RenderRaster(0, 0, false)
 		require.Equal(t, want.PanelBack, d.app.Ctx.ThemeSnapshot().PanelBack)
-		require.Equal(t, uint32(want.RegionBg[0]), r.Pixels()[0]&255)
+		require.Equal(t, uint32(want.RegionBg.R), r.Pixels()[0]&255)
 
 		if want.PanelBack == theme.LightTheme().PanelBack {
 			require.Equal(t, "theme light", d.themeName.String)

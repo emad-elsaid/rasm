@@ -4,6 +4,7 @@ package progress
 
 import (
 	"image"
+	"image/color"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -84,8 +85,8 @@ func TestProgress_Init(t *testing.T) {
 func TestDrawBar(t *testing.T) {
 	r := gpu.NewRaster(60, 20)
 	w := theme.WCol{
-		Inner: [4]uint8{10, 20, 30, 255}, Item: [4]uint8{200, 100, 50, 255},
-		Outline: [4]uint8{1, 2, 3, 255},
+		Inner: color.NRGBA{10, 20, 30, 255}, Item: color.NRGBA{200, 100, 50, 255},
+		Outline: color.NRGBA{1, 2, 3, 255},
 	}
 	rd := rasm.NewRenderer()
 	rd.BeginFrame(r, r.Width(), r.Height())

@@ -2,7 +2,10 @@
 
 package theme
 
-import "time"
+import (
+	"image/color"
+	"time"
+)
 
 //go:generate go run ../scripts/presets.go
 
@@ -12,19 +15,19 @@ type Theme struct {
 	Regular, Tool, Toggle, Radio, Option, Textfield, Num, Numslider, Menu,
 	Pulldown, MenuBack, MenuItem, ListItem, Box, Scroll, Progress, Tooltip,
 	Tab, PieMenu, Curve WCol
-	RegionBg, HeaderBg, TabsBg                         [4]uint8
-	PanelHeader, PanelBack, PanelSubBack, PanelOutline [4]uint8
-	Text, TextHi, Emboss, Cursor, Selection            [4]uint8
+	RegionBg, HeaderBg, TabsBg                         color.NRGBA
+	PanelHeader, PanelBack, PanelSubBack, PanelOutline color.NRGBA
+	Text, TextHi, Emboss, Cursor, Selection            color.NRGBA
 	NoTextShadow                                       bool
 	IconBorder                                         uint8 // Black outline opacity for default icon tints.
 	MenuShadowFac                                      float32
 	MenuShadowWidth                                    int
 	PanelRoundness                                     float32
-	FileBack, FileText, FileHeader, FileRowAlternate   [4]uint8
+	FileBack, FileText, FileHeader, FileRowAlternate   color.NRGBA
 	NodeBack, NodeGrid, NodeWire, NodeBody, NodeOutline,
-	NodeSelected, NodeActive [4]uint8
-	AreaHeader                                       [4]uint8
-	EditorBorder, EditorOutline, EditorOutlineActive [4]uint8
+	NodeSelected, NodeActive color.NRGBA
+	AreaHeader                                       color.NRGBA
+	EditorBorder, EditorOutline, EditorOutlineActive color.NRGBA
 }
 
 // DefaultMotion returns the shared control timings for both presets.

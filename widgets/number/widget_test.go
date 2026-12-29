@@ -3,10 +3,10 @@
 package number
 
 import (
+	"image/color"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
@@ -707,7 +707,7 @@ func TestNumber_DrawTree(t *testing.T) {
 
 		before := append([]uint32(nil), frame.Pixels()...)
 
-		w.Label.SetColor(colors.Color{1, 0, 0, 1})
+		w.Label.SetColor(color.NRGBA{255, 0, 0, 255})
 
 		_, err = ctx.Render(frame, 200, 32, false)
 		require.NoError(t, err)

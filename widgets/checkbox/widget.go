@@ -112,7 +112,10 @@ func (b *Checkbox) Draw(rd *rasm.Renderer) {
 	check := rd.Tween("check", float32(scalar.Btof(b.Value != 0)), rd.Theme.Motion.Selection)
 	DrawOption(rd, &w, &r, st, check)
 
-	b.Label.SetThemeColor(w.Text)
+	rd.Foreground = w.Text
+	if st&rasm.STDisabled != 0 {
+		rd.Foreground.A = rd.Theme.Option.Text.A
+	}
 }
 
 // Metadata places the checkbox in the shared toggle drag group.

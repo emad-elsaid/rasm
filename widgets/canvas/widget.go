@@ -5,6 +5,7 @@ package canvas
 
 import (
 	"image"
+	"image/color"
 	"math"
 	"slices"
 
@@ -21,7 +22,7 @@ type Item struct {
 	ID                  int
 	Type                int
 	Coords              []float32
-	Fill, Outline       colors.Color
+	Fill, Outline       color.NRGBA
 	Width, Radius, Size float32
 	Start, Extent       float32
 	Text                string
@@ -61,7 +62,7 @@ type Canvas struct {
 
 	caption         text.Text
 	layout          frame.Layout
-	BackgroundColor colors.Color
+	BackgroundColor color.NRGBA
 	Scroll, ScrollX int
 	data            canvasData
 }
@@ -106,7 +107,7 @@ func (n *Canvas) Child(i int) rasm.Widget {
 }
 
 // SetBackgroundColor sets the canvas fill, clearing it for zero alpha.
-func (n *Canvas) SetBackgroundColor(c colors.Color) {
+func (n *Canvas) SetBackgroundColor(c color.NRGBA) {
 	n.BackgroundColor = c
 	n.Invalidate()
 }
@@ -593,7 +594,7 @@ func (n *Canvas) Placed(rd *rasm.Renderer) {
 	}
 }
 
-func drawPolyline(r *gpu.Raster, pts []float32, npts int, ox, oy float32, c colors.Color,
+func drawPolyline(r *gpu.Raster, pts []float32, npts int, ox, oy float32, c [4]float32,
 	width float32, closed bool,
 ) {
 	for k := 0; k+1 < npts; k++ {
@@ -649,7 +650,7 @@ func canvasItemDraw(rd *rasm.Renderer, caption *text.Text, ci *cItem, ox, oy flo
 	case ItemRect, ItemRoundrect:
 		canvasRect(rd, it, ox, oy, lw)
 	case ItemShadow:
-		if len(p) < 8 || !(it.Fill[3] > 0) {
+		if len(p) < 8 || it.Fill.A == 0 {
 			return
 		}
 
@@ -661,7 +662,7 @@ func canvasItemDraw(rd *rasm.Renderer, caption *text.Text, ci *cItem, ox, oy flo
 			ox + min(p[4], p[6]), oy + min(p[5], p[7]),
 			scalar.FAbs(p[6] - p[4]), scalar.FAbs(p[7] - p[5]),
 		}
-		r.BoxShadow(shape, it.Radius, it.Width, it.Fill, box, it.Size)
+		r.BoxShadow(shape, it.Radius, it.Width, colors.RGBA(it.Fill), box, it.Size)
 	case ItemOval, ItemArc:
 		canvasEllipse(rd, it, ox, oy, lw)
 	case ItemLine:
@@ -677,12 +678,12 @@ func canvasItemDraw(rd *rasm.Renderer, caption *text.Text, ci *cItem, ox, oy flo
 	}
 }
 
-func (it *Item) canvasColor() colors.Color {
-	if it.Fill[3] > 0 {
-		return it.Fill
+func (it *Item) canvasColor() [4]float32 {
+	if it.Fill.A > 0 {
+		return colors.RGBA(it.Fill)
 	}
 
-	return it.Outline
+	return colors.RGBA(it.Outline)
 }
 
 func canvasRect(rd *rasm.Renderer, it *Item, ox, oy, lw float32) {
@@ -697,24 +698,24 @@ func canvasRect(rd *rasm.Renderer, it *Item, ox, oy, lw float32) {
 	h := scalar.FAbs(p[3] - p[1])
 
 	r := rd.R
-	fill := it.Fill[3] > 0
-	outline := it.Outline[3] > 0
+	fill := it.Fill.A > 0
+	outline := it.Outline.A > 0
 	rounded := it.Type == ItemRoundrect || it.Radius > 0
 
 	if !rounded {
 		if fill {
-			r.FillRect(x, y, w, h, it.Fill)
+			r.FillRect(x, y, w, h, colors.RGBA(it.Fill))
 		}
 
 		if outline {
-			r.FrameRect(x, y, w, h, lw, it.Outline)
+			r.FrameRect(x, y, w, h, lw, colors.RGBA(it.Outline))
 		}
 
 		return
 	}
 
 	if fill && !outline {
-		r.RoundRect(x, y, w, h, it.Radius, it.Fill)
+		r.RoundRect(x, y, w, h, it.Radius, colors.RGBA(it.Fill))
 
 		return
 	}
@@ -727,11 +728,12 @@ func canvasRect(rd *rasm.Renderer, it *Item, ox, oy, lw float32) {
 		Pixelsize: lw,
 	}
 	if fill {
-		wb.Inner1, wb.Inner2 = it.Fill, it.Fill
+		wb.Inner1 = colors.RGBA(it.Fill)
+		wb.Inner2 = wb.Inner1
 	}
 
 	if outline {
-		wb.Outline = it.Outline
+		wb.Outline = colors.RGBA(it.Outline)
 	}
 
 	r.WidgetBase(&wb)
@@ -742,17 +744,17 @@ func canvasPolygon(rd *rasm.Renderer, it *Item, ox, oy, lw float32) {
 	p := it.Coords
 	np := len(p) / 2
 
-	if np >= 3 && it.Fill[3] > 0 {
+	if np >= 3 && it.Fill.A > 0 {
 		pts := make([][2]float32, np)
 		for k := range np {
 			pts[k] = [2]float32{ox + p[2*k], oy + p[2*k+1]}
 		}
 
-		r.Polygon(pts, it.Fill)
+		r.Polygon(pts, colors.RGBA(it.Fill))
 	}
 
-	if it.Outline[3] > 0 {
-		drawPolyline(r, p, np, ox, oy, it.Outline, lw, true)
+	if it.Outline.A > 0 {
+		drawPolyline(r, p, np, ox, oy, colors.RGBA(it.Outline), lw, true)
 	}
 }
 
@@ -763,8 +765,8 @@ func canvasEllipse(rd *rasm.Renderer, it *Item, ox, oy, lw float32) {
 	}
 
 	r := rd.R
-	fill := it.Fill[3] > 0
-	outline := it.Outline[3] > 0
+	fill := it.Fill.A > 0
+	outline := it.Outline.A > 0
 	cx := ox + (p[0]+p[2])*0.5
 	cy := oy + (p[1]+p[3])*0.5
 	rx := scalar.FAbs(p[2]-p[0]) * 0.5
@@ -772,11 +774,11 @@ func canvasEllipse(rd *rasm.Renderer, it *Item, ox, oy, lw float32) {
 
 	if it.Type == ItemOval {
 		if fill {
-			r.Ellipse(cx, cy, rx, ry, 0, it.Fill)
+			r.Ellipse(cx, cy, rx, ry, 0, colors.RGBA(it.Fill))
 		}
 
 		if outline {
-			r.Ellipse(cx, cy, rx, ry, lw, it.Outline)
+			r.Ellipse(cx, cy, rx, ry, lw, colors.RGBA(it.Outline))
 		}
 
 		return
@@ -798,12 +800,12 @@ func canvasEllipse(rd *rasm.Renderer, it *Item, ox, oy, lw float32) {
 	}
 
 	if fill {
-		r.Polygon(pts[:], it.Fill)
+		r.Polygon(pts[:], colors.RGBA(it.Fill))
 	}
 
 	if outline {
 		for k := 1; k <= seg; k++ {
-			r.Line(pts[k][0], pts[k][1], pts[k+1][0], pts[k+1][1], lw, it.Outline)
+			r.Line(pts[k][0], pts[k][1], pts[k+1][0], pts[k+1][1], lw, colors.RGBA(it.Outline))
 		}
 	}
 }
@@ -841,8 +843,9 @@ func outsideCanvasClip(rd *rasm.Renderer, ci *cItem, ox, oy float32, clip image.
 
 // Draw paints the canvas background and display list.
 func (n *Canvas) Draw(rd *rasm.Renderer) {
-	if n.BackgroundColor[3] > 0 {
-		rd.FillF(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), n.BackgroundColor)
+	if n.BackgroundColor.A > 0 {
+		rd.Background = n.BackgroundColor
+		rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), n.BackgroundColor)
 	}
 
 	d := &n.data

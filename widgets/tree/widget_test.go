@@ -623,7 +623,7 @@ func TestTree_SetRowIcon(t *testing.T) {
 	require.Equal(t, 1, marks[1].Selected)
 	require.Equal(t, itemIcon, marks[1].Item.Icon)
 	require.Greater(t, marks[1].CX, marks[0].CX, "the item icon follows the disclosure")
-	require.Equal(t, []float32{1, 1, 1}, marks[1].Color[:3])
+	require.Equal(t, rd.Theme.ListItem.TextSel, marks[1].Color)
 
 	treeOpen(tr, root, false, false)
 

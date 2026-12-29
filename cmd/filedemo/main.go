@@ -8,6 +8,7 @@ import (
 	"flag"
 	"fmt"
 	"image"
+	"image/color"
 	"log"
 	"math"
 	"os"
@@ -31,13 +32,13 @@ import (
 type inkCheck struct {
 	name string
 	rect image.Rectangle
-	ink  [4]uint8
+	ink  color.NRGBA
 	need int
 }
 
 const W, H = 1000, 620
 
-func inkCount(r *gpu.Raster, rect image.Rectangle, ink [4]uint8) int {
+func inkCount(r *gpu.Raster, rect image.Rectangle, ink color.NRGBA) int {
 	count := 0
 
 	for y := rect.Min.Y; y < rect.Max.Y; y++ {
@@ -296,7 +297,7 @@ func checkColors(r *gpu.Raster, list *filelist.Filelist, sample bool) bool {
 	type check struct {
 		name string
 		x, y int
-		want [4]uint8
+		want color.NRGBA
 		tol  int
 	}
 
@@ -324,7 +325,7 @@ func checkColors(r *gpu.Raster, list *filelist.Filelist, sample bool) bool {
 		ok = ok && pass
 		fmt.Printf("check %-18s (%3d,%3d) got=#%06x want=#%02x%02x%02x pass=%v\n",
 			c.name, c.x, c.y, px&0xFFFFFF,
-			c.want[0], c.want[1], c.want[2], pass)
+			c.want.R, c.want.G, c.want.B, pass)
 	}
 
 	return ok

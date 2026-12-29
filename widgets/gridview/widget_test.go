@@ -3,11 +3,11 @@
 package gridview
 
 import (
+	"image/color"
 	"math"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
@@ -156,7 +156,7 @@ func TestGridview_DrawTree(t *testing.T) {
 	require.NotEqual(t, sel, plain, "unselected tiles keep the preview tint")
 
 	// a preview color replaces the icon rectangle
-	g.SetColors([]colors.Color{{1, 0, 0, 1}})
+	g.SetColors([]color.NRGBA{{255, 0, 0, 255}})
 	rasm.DrawTree(g, rd)
 
 	preview := pixel(r, t0.Min.X+t0.Dx()/2, t0.Min.Y+30)
@@ -168,18 +168,18 @@ func TestGridview_Colors(t *testing.T) {
 
 	grid := rasm.Init(&Gridview{Tiles: []GridItem{{Label: "Red"}}})
 
-	red := colors.Color{1, 0, 0, 1}
-	palette := []colors.Color{red}
+	red := color.NRGBA{255, 0, 0, 255}
+	palette := []color.NRGBA{red}
 	grid.SetColors(palette)
 
-	palette[0] = colors.Color{}
+	palette[0] = color.NRGBA{}
 
 	snapshot := grid.Colors()
-	require.Equal(t, []colors.Color{red}, snapshot)
+	require.Equal(t, []color.NRGBA{red}, snapshot)
 
-	snapshot[0] = colors.Color{}
+	snapshot[0] = color.NRGBA{}
 
-	require.Equal(t, []colors.Color{red}, grid.Colors())
+	require.Equal(t, []color.NRGBA{red}, grid.Colors())
 }
 
 func TestGridview_SetTile(t *testing.T) {
@@ -201,7 +201,7 @@ func TestGridview_Init(t *testing.T) {
 		gv := rasm.Init(&Gridview{
 			Tiles: []GridItem{
 				{Label: "mat", Icon: icons.NodeMaterial()},
-				{Label: "red", Color: &colors.Color{1, 0, 0, 1}},
+				{Label: "red", Color: &color.NRGBA{255, 0, 0, 255}},
 			},
 			Value:       1,
 			Tile:        3,
@@ -255,8 +255,8 @@ func TestGridview_TileItems(t *testing.T) {
 	grid := rasm.Init(&Gridview{Tiles: []GridItem{{Label: "x"}}})
 	root.Add(grid)
 	grid.SetTiles([]GridItem{
-		{Label: "p", Icon: icons.NodeMaterial(), Color: &colors.Color{1, 0, 0, 0}},
-		{Label: "q", Color: &colors.Color{0, 0, 0, 0.5}},
+		{Label: "p", Icon: icons.NodeMaterial(), Color: &color.NRGBA{255, 0, 0, 0}},
+		{Label: "q", Color: &color.NRGBA{0, 0, 0, 128}},
 		{Label: "default"},
 	})
 
@@ -266,7 +266,7 @@ func TestGridview_TileItems(t *testing.T) {
 	require.Equal(t, "p", got[0].Label)
 	require.Equal(t, icons.NodeMaterial(), got[0].Icon)
 	require.Equal(t, "q", got[1].Label)
-	require.Equal(t, &colors.Color{0, 0, 0, 0.5}, got[1].Color)
+	require.Equal(t, &color.NRGBA{0, 0, 0, 128}, got[1].Color)
 	require.Nil(t, got[2].Color)
 
 	got[0].Label = "renamed"

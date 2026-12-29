@@ -68,7 +68,7 @@ view := rasm.Init(&viewport.Viewport{
 		rd.Fill(
 			float32(r.Min.X), float32(r.Min.Y),
 			float32(r.Dx()), float32(r.Dy()),
-			[4]uint8{40, 40, 40, 255},
+			color.NRGBA{40, 40, 40, 255},
 		)
 	},
 })
