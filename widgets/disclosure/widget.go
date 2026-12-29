@@ -110,12 +110,18 @@ func (w *Disclosure) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, heigh
 	if !rd.Probing() && !w.Title.Borrowed() {
 		cw, ch := c.Clamp(width, height)
 
-		w.Title.FontScale = w.FontScale
 		rasm.Layout(&w.Title, rd, rasm.Tight(max(0, cw-u), min(u, ch)))
 		rd.Position(&w.Title, u, 0)
 	}
 
 	return width, height
+}
+
+// Placed synchronizes the heading scale for painting.
+func (w *Disclosure) Placed(*rasm.Renderer) {
+	if !w.Title.Borrowed() {
+		w.Title.FontScale = w.FontScale
+	}
 }
 
 // Hit routes only heading clicks to the disclosure.

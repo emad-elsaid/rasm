@@ -1272,7 +1272,7 @@ func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]u
 			treeRowMark(rd, w, it, RowIconItem, it.Icon, picture.IconCX(rd, lr, it.Label),
 				float32(lr.Min.Y)+float32(lr.Dy())*0.5, color, 1)
 
-			tr.Min.X = picture.LabelX(rd, lr)
+			tr.Min.X = lr.Min.X + picture.LabelInset(rd)
 		}
 
 		caption.Paint(rd, tr, it.Label, color, rasm.AlignLeft, rd.Pad())
@@ -1352,6 +1352,7 @@ func (w *Tree) rowsChanged() {
 		w.RenameRow = w.rowIndex(t.renameItem)
 	}
 
+	w.Relayout()
 	w.Invalidate()
 }
 

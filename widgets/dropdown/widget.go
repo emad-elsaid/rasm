@@ -118,8 +118,6 @@ func (n *Dropdown) DrawTree(rd *rasm.Renderer) {
 
 	i := int(n.Value)
 	if n.IconOnly {
-		n.caption.String = ""
-
 		icon := n.ItemIcon(i)
 		if i < 0 || i >= len(n.Items) {
 			icon = n.FallbackIcon

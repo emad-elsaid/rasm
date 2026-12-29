@@ -73,13 +73,19 @@ func (w *Progress) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height 
 		cw, ch := c.Clamp(width, height)
 		pad := rd.LayoutPad()
 
-		w.Text.FontScale = w.FontScale
 		rasm.Layout(&w.Text, rd, rasm.Tight(max(0, cw-2*pad), ch))
 		rd.Position(&w.Text, pad, 0)
 		rasm.AllowScrollTranslation(w)
 	}
 
 	return width, height
+}
+
+// Placed synchronizes the caption scale for painting.
+func (w *Progress) Placed(*rasm.Renderer) {
+	if !w.Text.Borrowed() {
+		w.Text.FontScale = w.FontScale
+	}
 }
 
 // Draw fills the bar according to Factor and centers any text over it.

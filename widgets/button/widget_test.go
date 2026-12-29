@@ -385,7 +385,17 @@ func TestButton_Layout(t *testing.T) {
 	require.Equal(t, "Save changes", empty.TextValue())
 }
 
-func TestButton_Draw(t *testing.T) {
+func TestButton_DrawTree(t *testing.T) {
+	t.Run("drawing a list row preserves button alignment", func(t *testing.T) {
+		b := rasm.Init(&Button{String: "Open"})
+		rd := rasm.NewRenderer()
+		coretest.Frame(rd, 140, 28)
+		rasm.Arrange(b, 0, 0, 140, 28, rd)
+		b.SetTextAlign(rasm.AlignRight)
+		b.DrawRow(rd, rd.Theme.Text)
+		require.Equal(t, rasm.AlignRight, b.Align)
+	})
+
 	t.Run("leading icon and label are separate children", func(t *testing.T) {
 		b := rasm.Init(&Button{Flat: true, Icon: icons.Checkmark(), String: "Open"})
 		rd := rasm.NewRenderer()

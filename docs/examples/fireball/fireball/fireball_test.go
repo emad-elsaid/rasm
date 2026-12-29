@@ -30,6 +30,7 @@ func TestFireball_Tick(t *testing.T) {
 			s.Frame()
 
 			f.speed = 0
+			f.RequestFrame(0)
 
 			if tc.draw {
 				s.Frame()
@@ -38,6 +39,7 @@ func TestFireball_Tick(t *testing.T) {
 			s.Advance(tc.pause)
 
 			f.speed = 1
+			f.RequestFrame(0)
 
 			s.Frame()
 			s.Advance(8 * time.Millisecond)

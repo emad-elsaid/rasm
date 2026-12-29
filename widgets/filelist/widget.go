@@ -1097,11 +1097,9 @@ func fbDrawColumnHeader(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 		float32(n.Y+l.headerH)-0.5, 1, divc)
 }
 
-// DrawTree clamps scrolling and paints visible entries beneath a fixed header.
+// DrawTree paints visible entries beneath a fixed header.
 func (w *Filelist) DrawTree(rd *rasm.Renderer) {
 	l := fbListLayout(rd, w)
-
-	w.Scroll = scalar.Clamp(w.Scroll, 0, fbMaxScroll(w, &l))
 
 	first := max(0, (w.Scroll-l.padTop)/l.itemH)
 	rows := fbViewH(w, &l)/l.itemH + 2
@@ -1364,6 +1362,13 @@ func (w *Filelist) CursorAt(x, y int) int {
 // Layout returns the pixel size of a 16 by 8 UI unit listing.
 func (w *Filelist) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	return 16 * rd.LayoutUnit(), 8 * rd.LayoutUnit()
+}
+
+// Placed clamps the scroll offset to the visible listing.
+func (w *Filelist) Placed(rd *rasm.Renderer) {
+	l := fbListLayout(rd, w)
+
+	w.Scroll = scalar.Clamp(w.Scroll, 0, fbMaxScroll(w, &l))
 }
 
 // View returns the first row, visible row count and total row count for axis zero.
@@ -2542,6 +2547,10 @@ func (f *Browser) fbFilterSortKeep(active, anchor string) {
 
 	f.active = f.fbRowOf(active)
 	f.anchor = f.fbRowOf(anchor)
+
+	if f.List != nil {
+		f.List.Relayout()
+	}
 
 	if originalName != "" {
 		f.List.RenameRow = f.fbRowOf(originalName)

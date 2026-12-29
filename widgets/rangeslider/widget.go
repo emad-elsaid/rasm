@@ -109,6 +109,7 @@ func (w *RangeSlider) SetValues(low, high float64) {
 	}
 
 	if !w.dragging {
+		w.tracking = false
 		rasm.RecordUndo(w, rasm.UndoNumbers)
 	}
 
@@ -303,7 +304,6 @@ func (w *RangeSlider) DrawTree(rd *rasm.Renderer) {
 
 	if w.tracking {
 		timing = theme.Transition{}
-		w.tracking = w.dragging
 	}
 
 	a := x + width*rd.Tween("low", float32((w.Low-w.Min)/(w.Max-w.Min)), timing)

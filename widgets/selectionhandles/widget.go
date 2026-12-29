@@ -31,7 +31,6 @@ type SelectionHandles struct {
 	Owner              rasm.Widget
 	editor             editor
 	menu               selectionmenu.SelectionMenu
-	bounds             [2]image.Rectangle
 	offset             image.Point
 	reverse, collapsed bool
 	held, dragging     bool
@@ -163,23 +162,18 @@ func (w *SelectionHandles) DrawTree(rd *rasm.Renderer) {
 	w.menu.SetLayoutVisible(false)
 
 	if ctx == nil || c == nil {
-		w.bounds = [2]image.Rectangle{}
-
 		return
 	}
 
 	radius := max(4, scalar.IRound(9*ctx.Scale()))
-	caret := w.place(c, radius, ctx.WinW, ctx.WinH)
+	caret, bounds := w.place(c, radius, ctx)
 
-	owner := rasm.BaseOf(w.editor)
 	for i, p := range [2]image.Rectangle{caret, c.Anchor} {
-		if p.Dy() == 0 || owner.Ctx() != nil && ctx.HitAt(p.Min.X, p.Min.Y+p.Dy()/2) != owner {
-			w.bounds[i] = image.Rectangle{}
-
+		box := bounds[i]
+		if box.Empty() {
 			continue
 		}
 
-		box := w.bounds[i]
 		color := rd.Theme.Cursor
 		rd.Fill(float32(p.Min.X), float32(p.Min.Y), float32(max(1, radius/5)), float32(p.Dy()), color)
 		rd.RoundBox(
@@ -196,7 +190,7 @@ func (w *SelectionHandles) DrawTree(rd *rasm.Renderer) {
 	selected := c.Anchor.Dy() > 0
 	showMenu := (selected || w.held) && !w.dragging && (ctx.Grab == nil || ctx.Grab.IsWithin(&w.menu.Base))
 
-	if showMenu && w.bounds[0].Dx() > 0 {
+	if showMenu && !bounds[0].Empty() {
 		w.placeMenu(rd, caret, c.Anchor)
 	}
 }
@@ -242,14 +236,19 @@ func (w *SelectionHandles) placeMenu(rd *rasm.Renderer, caret, anchor image.Rect
 }
 
 // place positions the handles below the endpoints and returns the caret in window pixels.
-func (w *SelectionHandles) place(c *text.Composition, r, width, height int) image.Rectangle {
-	w.bounds = [2]image.Rectangle{}
+func (w *SelectionHandles) place(
+	c *text.Composition,
+	r int,
+	ctx *rasm.Context,
+) (caret image.Rectangle, bounds [2]image.Rectangle) {
+	owner := rasm.BaseOf(w.editor)
 
-	caret := image.Rect(c.CaretX, c.CaretY, c.CaretX+1, c.CaretY+c.CaretH)
+	caret = image.Rect(c.CaretX, c.CaretY, c.CaretX+1, c.CaretY+c.CaretH)
+
 	first := caret.Min.Y < c.Anchor.Min.Y || caret.Min.Y == c.Anchor.Min.Y && caret.Min.X < c.Anchor.Min.X
 
 	for i, p := range [2]image.Rectangle{caret, c.Anchor} {
-		if p.Dy() == 0 {
+		if p.Dy() == 0 || w.Parent() == owner && ctx.HitAt(p.Min.X, p.Min.Y+p.Dy()/2) != owner {
 			continue
 		}
 
@@ -263,19 +262,25 @@ func (w *SelectionHandles) place(c *text.Composition, r, width, height int) imag
 			}
 		}
 
-		x = scalar.Clamp(x, r, width-r)
-		y = min(y, height-2*r)
-		w.bounds[i] = image.Rect(x-r, y, x+r, y+2*r)
+		x = scalar.Clamp(x, r, ctx.WinW-r)
+		y = min(y, ctx.WinH-2*r)
+		bounds[i] = image.Rect(x-r, y, x+r, y+2*r)
 	}
 
-	return caret
+	return caret, bounds
 }
 
 func (w *SelectionHandles) nearest(x, y int) int {
-	radius := scalar.IRound(22 * rasm.RendererOf(w).Scale())
+	c, ctx := w.composition(), w.Ctx()
+	if c == nil || ctx == nil {
+		return -1
+	}
+
+	_, bounds := w.place(c, max(4, scalar.IRound(9*ctx.Scale())), ctx)
+	radius := scalar.IRound(22 * ctx.Scale())
 	best, hit := radius*radius, -1
 
-	for i, r := range w.bounds {
+	for i, r := range bounds {
 		if r.Dx() == 0 || y < r.Min.Y-r.Dy()/4 {
 			continue
 		}

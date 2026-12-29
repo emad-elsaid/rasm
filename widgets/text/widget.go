@@ -142,7 +142,7 @@ func (w *Text) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height
 
 	inset := w.Inset + 2*float32(w.Padding)
 
-	width, height = w.layoutText(rd, image.Rectangle{}, 0, available-inset, [4]uint8{}, false, available > 0)
+	width, height = w.layoutText(rd, image.Rectangle{}, 0, available-inset, [4]uint8{}, w.Align, false, available > 0)
 
 	// Natural scales the height again for enlarged fonts.
 	return inset + width, height / max(1, w.FontScale)
@@ -158,7 +158,7 @@ func (w *Text) Draw(rd *rasm.Renderer) {
 		}
 	}
 
-	w.drawPadded(rd, rasm.NodeRect(w), ink, w.Padding)
+	w.drawPadded(rd, rasm.NodeRect(w), ink, w.Align, w.Padding)
 }
 
 // SetThemeColor supplies the owning control's current state color during drawing.
@@ -260,11 +260,16 @@ func (c *rotationCache) store(key rotKey, entry *rotEntry) {
 	(*c)[key] = entry
 }
 
-// Paint draws a row or fragment during a custom tree traversal.
+// Paint updates a recycled caption and draws it in the supplied box.
 func (w *Text) Paint(rd *rasm.Renderer, box image.Rectangle, s string, ink [4]uint8, align, pad int) {
 	w.String, w.Align = s, align
+	w.DrawIn(rd, box, ink, align, pad)
+}
+
+// DrawIn paints the current caption without changing its alignment or padding.
+func (w *Text) DrawIn(rd *rasm.Renderer, box image.Rectangle, ink [4]uint8, align, pad int) {
 	rasm.DrawFragment(w, rd, func() {
-		w.drawPadded(rd, box, ink, pad)
+		w.drawPadded(rd, box, ink, align, pad)
 	})
 }
 
@@ -317,7 +322,7 @@ func (w *Text) foreground(ink [4]uint8) [4]uint8 {
 	return ink
 }
 
-func (w *Text) drawPadded(rd *rasm.Renderer, r image.Rectangle, ink [4]uint8, pad int) float32 {
+func (w *Text) drawPadded(rd *rasm.Renderer, r image.Rectangle, ink [4]uint8, align, pad int) float32 {
 	if r.Empty() || w.String == "" {
 		return 0
 	}
@@ -334,13 +339,13 @@ func (w *Text) drawPadded(rd *rasm.Renderer, r image.Rectangle, ink [4]uint8, pa
 		x, avail = w.LayoutRect.Xmin, w.LayoutRect.W()
 	}
 
-	width, _ := w.layoutText(rd, r, x+float32(pad)+w.Inset, avail-2*float32(pad)-w.Inset, ink, true, true)
+	width, _ := w.layoutText(rd, r, x+float32(pad)+w.Inset, avail-2*float32(pad)-w.Inset, ink, align, true, true)
 
 	return width
 }
 
 func (w *Text) layoutText(
-	rd *rasm.Renderer, r image.Rectangle, x, avail float32, ink [4]uint8, paint, constrained bool,
+	rd *rasm.Renderer, r image.Rectangle, x, avail float32, ink [4]uint8, align int, paint, constrained bool,
 ) (naturalWidth, naturalHeight float32) {
 	original := rd.TextDirection
 	defer func() { rd.TextDirection = original }()
@@ -384,7 +389,7 @@ func (w *Text) layoutText(
 					run = paragraph.Line(start, end)
 				}
 
-				width = max(width, w.drawLine(rd, row.Snap(), x, avail, p[start:end], color, offset+start, run))
+				width = max(width, w.drawLine(rd, row.Snap(), x, avail, p[start:end], color, align, offset+start, run))
 			}
 
 			height += h
@@ -465,7 +470,7 @@ func (w *Text) lines(
 }
 
 func (w *Text) drawLine(
-	rd *rasm.Renderer, r image.Rectangle, x, avail float32, s string, color [4]uint8, start int, run *text.Run,
+	rd *rasm.Renderer, r image.Rectangle, x, avail float32, s string, color [4]uint8, align, start int, run *text.Run,
 ) float32 {
 	if s == "" {
 		return 0
@@ -484,7 +489,7 @@ func (w *Text) drawLine(
 		tw = w.Width(rd, drawn)
 	}
 
-	switch lineAlignment(rd, s, w.Bold, w.Align) {
+	switch lineAlignment(rd, s, w.Bold, align) {
 	case rasm.AlignRight:
 		x += avail - tw
 	case rasm.AlignCenter:

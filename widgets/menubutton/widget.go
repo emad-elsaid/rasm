@@ -113,16 +113,20 @@ func (n *Menubutton) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, heigh
 		cw, ch := c.Clamp(width, height)
 		pad := rd.LayoutPad()
 
-		n.Text.FontScale = n.FontScale
-		rasm.Layout(&n.Text, rd, rasm.Tight(max(0, cw-2*pad), ch))
-		rd.Position(&n.Text, pad, 0)
+		left := pad
+		if !n.Icon.IsZero() {
+			left += float32(image.LabelInset(rd))
+		}
+
+		rasm.Layout(&n.Text, rd, rasm.Tight(max(0, cw-left-pad), ch))
+		rd.Position(&n.Text, left, 0)
 	}
 
 	return width, height
 }
 
-// Draw highlights the label while hovered or open.
-func (n *Menubutton) Draw(rd *rasm.Renderer) {
+// DrawTree highlights the label while hovered or open.
+func (n *Menubutton) DrawTree(rd *rasm.Renderer) {
 	r := rasm.Pixels(n.X, n.Y, n.W, n.H)
 	open := menu.OwnsPopup(&n.Base)
 	st := 0
@@ -143,9 +147,8 @@ func (n *Menubutton) Draw(rd *rasm.Renderer) {
 		button.DrawBackground(rd, &w, r, st, rasm.CnrAll)
 	}
 
-	r = image.DrawIcon(rd, r, n.Icon, n.String, w.Text, rasm.AlphaOr(n, 1, 0.5))
-	n.Inset = float32(r.Min.X - n.X)
-	n.SetThemeColor(w.Text)
+	image.DrawIcon(rd, r, n.Icon, n.String, w.Text, rasm.AlphaOr(n, 1, 0.5))
+	n.DrawIn(rd, rasm.NodeRect(&n.Text), w.Text, n.Align, 0)
 }
 
 // SetMenuItems replaces the owned menu specification with a copy.

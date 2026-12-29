@@ -52,6 +52,8 @@ func (w *Codeview) Init() {
 	rasm.InitBase(w)
 
 	w.caption.Meta.SetDecorative()
+
+	w.caption.Bold = true
 	w.syncSource()
 }
 
@@ -179,7 +181,6 @@ func (w *Codeview) DrawTree(rd *rasm.Renderer) {
 	w.measureLines(rd)
 	rd.Fill(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), rd.Theme.HeaderBg)
 
-	w.caption.Bold = true
 	w.caption.Paint(
 		rd,
 		rasm.Pixels(w.X, w.Y, width, rd.Unit()),
@@ -188,8 +189,6 @@ func (w *Codeview) DrawTree(rd *rasm.Renderer) {
 		rasm.AlignLeft,
 		rd.Pad(),
 	)
-
-	w.caption.Bold = false
 
 	y := w.Y + rd.Unit()
 	if w.H <= rd.Unit() || w.W <= 0 {

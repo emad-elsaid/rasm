@@ -85,6 +85,9 @@ func (w *Viewport) View(axis int) (first, vis, total int) {
 func (w *Viewport) SetView(axis, first int) {
 	if axis == 0 {
 		w.Scroll = first
+		if first < 0 || first > w.maxScroll() {
+			w.base.Relayout()
+		}
 	}
 }
 
@@ -105,6 +108,8 @@ func (w *Viewport) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 
 // Placed recycles labels for the visible rows.
 func (w *Viewport) Placed(*rasm.Renderer) {
+	w.Scroll = scalar.Clamp(w.Scroll, 0, w.maxScroll())
+
 	count := 2 + max(0, w.base.H)/w.RowHeight()
 
 	text.Recycle(&w.labels, count)
@@ -285,7 +290,7 @@ func (w *Viewport) Key(e *input.Event) int {
 	return 0
 }
 
-// DrawTree clamps the scroll offset and paints the visible rows.
+// DrawTree paints the visible rows.
 func (w *Viewport) DrawTree(rd *rasm.Renderer) {
 	box := rd.Theme.Box
 
@@ -300,8 +305,6 @@ func (w *Viewport) DrawTree(rd *rasm.Renderer) {
 	rd.Box(rasm.NodeRect(w.base), w.base.Corners, &box)
 
 	p, rh, sb, count := w.RowPad(), w.RowHeight(), w.BarWidth(), w.model.Count()
-
-	w.Scroll = scalar.Clamp(w.Scroll, 0, w.maxScroll())
 
 	sel := w.model.Selected()
 

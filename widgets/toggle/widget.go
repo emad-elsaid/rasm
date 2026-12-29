@@ -67,8 +67,8 @@ func (b *Toggle) SetEmboss(on bool) {
 	b.UpdateStyle(&b.Flat, !on, false)
 }
 
-// Draw uses the alternate icon when on and dims only the icon when idle.
-func (b *Toggle) Draw(rd *rasm.Renderer) {
+// DrawTree uses the alternate icon when on and dims only the icon when idle.
+func (b *Toggle) DrawTree(rd *rasm.Renderer) {
 	r := rasm.NodeRect(b)
 	st := rasm.StateOf(b)
 	on := b.Value != 0
@@ -97,9 +97,10 @@ func (b *Toggle) Draw(rd *rasm.Renderer) {
 		r = picture.DrawIcon(rd, r, icon, b.Label.String, w.Text, picture.ChoiceAlpha(icon, st))
 	}
 
-	b.Label.Inset = float32(r.Min.X - b.X)
-	b.Label.Align = rasm.AlignCenter
-	b.Label.SetThemeColor(w.Text)
+	box := rasm.NodeRect(&b.Label)
+
+	box.Min.X += r.Min.X - b.X
+	b.Label.DrawIn(rd, box, w.Text, rasm.AlignCenter, 0)
 }
 
 // Metadata exposes a value button in the toggle drag group.
@@ -123,7 +124,6 @@ func (b *Toggle) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height fl
 		cw, ch := c.Clamp(width, height)
 		pad := rd.LayoutPad()
 
-		b.Label.FontScale = b.FontScale
 		rasm.Layout(&b.Label, rd, rasm.Tight(max(0, cw-2*pad), ch))
 		rd.Position(&b.Label, pad, 0)
 	}
@@ -150,9 +150,8 @@ func (b *Toggle) drawSwitch(rd *rasm.Renderer, r image.Rectangle, w theme.WCol, 
 	rd.RoundBox(x, y-rad, 1.6*u, 2*rad, rad, rasm.CnrAll, colors.RGBA(w.Inner))
 	rd.R.Circle(x+rad+f*(1.6*u-2*rad), y, rad*.75, 0, colors.RGBA(w.Text))
 
-	r.Min.X += scalar.IRound(1.6 * u)
+	box := rasm.NodeRect(&b.Label)
 
-	b.Label.Inset = float32(r.Min.X - b.X)
-	b.Label.Align = rasm.AlignLeft
-	b.Label.SetThemeColor(w.Text)
+	box.Min.X += scalar.IRound(1.6 * u)
+	b.Label.DrawIn(rd, box, w.Text, rasm.AlignLeft, 0)
 }

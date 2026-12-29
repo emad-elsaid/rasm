@@ -254,15 +254,12 @@ func (w *CodeEditor) Placed(rd *rasm.Renderer) {
 		return
 	}
 
-	w.hint.FontScale = w.FontScale
 	rasm.Arrange(&w.hint, float32(w.X), float32(w.Y+w.H-rd.Unit()), float32(w.W), float32(rd.Unit()), rd)
 }
 
-// Draw overlays the selected completion or the diagnostic under the caret.
-func (w *CodeEditor) Draw(rd *rasm.Renderer) {
-	w.Textarea.Draw(rd)
-
-	w.hint.String = ""
+// DrawTree overlays the selected completion or the diagnostic under the caret.
+func (w *CodeEditor) DrawTree(rd *rasm.Renderer) {
+	w.Draw(rd)
 
 	if w.Ctx() == nil || w.Ctx().Focus != &w.Base || w.end > 0 {
 		return
@@ -278,10 +275,8 @@ func (w *CodeEditor) Draw(rd *rasm.Renderer) {
 	rd.ClipPush(w.X, w.Y, w.W, w.H)
 	rd.Fill(float32(w.X), float32(line.Min.Y), float32(w.W), float32(h), [4]uint8{32, 36, 48, 255})
 
-	w.hint.String, w.hint.Padding = msg, 4
-	w.hint.SetThemeColor([4]uint8{255, 255, 255, 255})
-
 	rd.ClipPop()
+	w.hint.Paint(rd, rasm.NodeRect(&w.hint), msg, [4]uint8{255, 255, 255, 255}, w.hint.Align, 4)
 }
 
 func (w *CodeEditor) sourceOffset(i int) int {

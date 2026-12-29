@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/selectionhandles"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
@@ -17,6 +18,22 @@ import (
 )
 
 func TestSelectionHandles_Hit(t *testing.T) {
+	t.Run("handles above editor in the same frame", func(t *testing.T) {
+		field := rasm.Init(&textarea.Textarea{Text: "word"})
+		handles := rasm.Init(&selectionhandles.SelectionHandles{Owner: field})
+		root := rasm.Init(&frame.Frame{Content: []rasm.Widget{field, handles}})
+
+		for _, child := range []rasm.Widget{field, handles} {
+			root.SetChildLayout(child, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
+		}
+
+		s := coretest.New(root, 400, 200)
+		defer s.Close()
+
+		field.Ime().SetCaret(120, 80, 1, 20)
+		require.Same(t, &handles.Base, s.Ctx.HitAt(120, 109))
+	})
+
 	field := rasm.Init(&textarea.Textarea{Text: "word"})
 	field.Ime().SetCaret(120, 80, 1, 20)
 	field.Ime().SetAnchor(rasm.Pixels(80, 80, 1, 20))

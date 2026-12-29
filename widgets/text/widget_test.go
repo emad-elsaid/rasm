@@ -521,7 +521,7 @@ func TestText_UnderlineText(t *testing.T) {
 	rd := labelFrame(r)
 
 	line := rasm.Init(&Text{String: "File"})
-	line.drawPadded(rd, image.Rect(0, 0, 80, 24), col, rd.Pad())
+	line.drawPadded(rd, image.Rect(0, 0, 80, 24), col, line.Align, rd.Pad())
 
 	plain := painted(r)
 
@@ -530,7 +530,7 @@ func TestText_UnderlineText(t *testing.T) {
 	ru := gpu.NewRaster(80, 24)
 	rd.BeginFrame(ru, ru.Width(), ru.Height())
 
-	line.drawPadded(rd, image.Rect(0, 0, 80, 24), col, rd.Pad())
+	line.drawPadded(rd, image.Rect(0, 0, 80, 24), col, line.Align, rd.Pad())
 	require.Greater(t, painted(ru), plain, "the menu key underline paints")
 }
 
@@ -542,7 +542,7 @@ func TestText_DrawPadded(t *testing.T) {
 		rasm.Arrange(caption, 0, 0, 160, 100, rd)
 
 		row := image.Rect(10, 40, 150, 60)
-		caption.drawPadded(rd, row, rasm.DefaultTheme().Text, 0)
+		caption.drawPadded(rd, row, rasm.DefaultTheme().Text, caption.Align, 0)
 
 		count := 0
 
@@ -574,7 +574,7 @@ func TestText_DrawPadded(t *testing.T) {
 			r.Clear(0, 0, 200, 40)
 
 			caption := rasm.Init(&Text{String: tc.s, Align: tc.align})
-			caption.drawPadded(rd, rasm.Pixels(0, 0, 200, 40), rasm.DefaultTheme().Text, rd.Pad())
+			caption.drawPadded(rd, rasm.Pixels(0, 0, 200, 40), rasm.DefaultTheme().Text, caption.Align, rd.Pad())
 
 			count := 0
 
@@ -595,7 +595,7 @@ func TestText_DrawPadded(t *testing.T) {
 
 		line := strings.Repeat("i", 510) + "éXYZ"
 		caption := rasm.Init(&Text{String: line + "\ni"})
-		got := caption.drawPadded(rd, rasm.Pixels(0, 0, 8192, 60), rasm.DefaultTheme().Text, rd.Pad())
+		got := caption.drawPadded(rd, rasm.Pixels(0, 0, 8192, 60), rasm.DefaultTheme().Text, caption.Align, rd.Pad())
 		require.InDelta(t, rd.TextWidth(line, false), got, 0)
 	})
 
@@ -607,7 +607,7 @@ func TestText_DrawPadded(t *testing.T) {
 		full := "the quick brown fox jumps over the lazy dog"
 		rect := rasm.Pixels(0, 0, 80, 24)
 		caption := rasm.Init(&Text{String: full})
-		drawn := caption.drawPadded(rd, rect, rasm.DefaultTheme().Text, rd.Pad())
+		drawn := caption.drawPadded(rd, rect, rasm.DefaultTheme().Text, caption.Align, rd.Pad())
 		require.Less(t, drawn, rd.TextWidth(full, false))
 		require.Greater(t, drawn, float32(10))
 	})
@@ -617,7 +617,7 @@ func TestText_DrawPadded(t *testing.T) {
 		rd := labelFrame(r)
 
 		caption := rasm.Init(&Text{String: "some long text"})
-		w := caption.drawPadded(rd, rasm.Pixels(0, 0, 6, 20), rasm.DefaultTheme().Text, rd.Pad())
+		w := caption.drawPadded(rd, rasm.Pixels(0, 0, 6, 20), rasm.DefaultTheme().Text, caption.Align, rd.Pad())
 		require.Greater(t, w, float32(0)) // at least the ellipsis
 	})
 }

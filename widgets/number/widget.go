@@ -29,11 +29,10 @@ type Number struct {
 	tooltip.Support
 	Field
 
-	valueCaption text.Text
-	Hot          int
-	Selected     bool
-	multi        []dragField
-	multiX0      int
+	Hot      int
+	Selected bool
+	multi    []dragField
+	multiX0  int
 }
 
 // Field holds numeric text editing, range and linked drag state.
@@ -44,6 +43,7 @@ type Field struct {
 	OnChange       func(value float64)
 	Edit           *editing.Editor
 	Label          text.Text
+	ValueCaption   text.Text
 	Suffix         string
 	Value, Defval  float64
 	Vmin, Vmax     float64
@@ -104,8 +104,6 @@ func (w *Number) Init() {
 	}
 
 	rasm.InitBase(w, &w.Field)
-	w.Label.Meta.SetDecorative()
-	w.valueCaption.Meta.SetDecorative()
 
 	w.Hot = -1
 	w.Configure(0.1)
@@ -122,7 +120,7 @@ func (w *Number) Child(i int) rasm.Widget {
 	case 0:
 		return &w.Label
 	case 1:
-		return &w.valueCaption
+		return &w.ValueCaption
 	}
 
 	return nil
@@ -130,6 +128,9 @@ func (w *Number) Child(i int) rasm.Widget {
 
 // Configure initializes the editing range, reset target and format.
 func (w *Field) Configure(step float64) {
+	w.Label.Meta.SetDecorative()
+	w.ValueCaption.Meta.SetDecorative()
+
 	if w.Vmin != 0 {
 		w.HasMin = true
 	}
@@ -396,6 +397,7 @@ func (w *Field) Activate() {
 	}
 
 	if edit := textfield.BeginEdit(w.OwnerBase(), value, true); edit != nil {
+		w.ValueCaption.String = ""
 		w.Edit = edit
 	}
 }
@@ -757,7 +759,6 @@ func (w *Number) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height fl
 // DrawTree paints the numeric field and its editing or display text.
 func (w *Number) DrawTree(rd *rasm.Renderer) {
 	if w.Edit != nil {
-		w.valueCaption.String = ""
 		w.DrawEditing(rd)
 
 		return
@@ -768,7 +769,7 @@ func (w *Number) DrawTree(rd *rasm.Renderer) {
 
 	ink := drawBackground(rd, r, w.Hot, w.Corners, st)
 	Inset(&r)
-	text.Pair(rd, r, &w.Label, &w.valueCaption, w.Display(), ink)
+	text.Pair(rd, r, &w.Label, &w.ValueCaption, w.Display(), ink)
 }
 
 // SetMin sets the lower bound when the field exists.

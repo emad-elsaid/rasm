@@ -1191,6 +1191,22 @@ func TestTree_Select(t *testing.T) {
 	require.Nil(t, tree.Selected())
 }
 
+func TestNode_SetExpanded(t *testing.T) {
+	root := &Node{Label: "root", Children: []*Node{{Label: "a"}, {Label: "b"}, {Label: "c"}}}
+	w := rasm.Init(&Tree{Roots: []*Node{root}, Rows: 2})
+	s := coretest.New(w, 200, 60)
+
+	defer s.Close()
+
+	w.SetScroll(2)
+	s.Frame()
+	require.Positive(t, w.Scroll)
+
+	root.SetExpanded(false)
+	s.Frame()
+	require.Zero(t, w.Scroll)
+}
+
 func TestTree_Reveal(t *testing.T) {
 	t.Run("opening ancestors updates the active rename row", func(t *testing.T) {
 		leaf := &Node{Label: "leaf"}

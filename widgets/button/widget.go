@@ -27,7 +27,6 @@ type Button struct {
 	Label         string
 	OnClick       rasm.ClickAction
 	art           rasm.ChildList
-	tint          [4]uint8
 	Flat          bool
 	PassEnter     bool
 	activeDefault bool
@@ -37,6 +36,8 @@ type Button struct {
 func (b *Button) Init() {
 	rasm.InitBase(b, &b.ImageData, &b.OnClick, &b.art)
 	b.Text.Meta.SetDecorative()
+
+	b.Align = rasm.AlignCenter
 }
 
 // ChildCount includes the caption even when an image covers it.
@@ -124,18 +125,16 @@ func (b *Button) Key(e *input.Event) int {
 // DrawRow paints the caption on a list row supplied by the parent.
 func (b *Button) DrawRow(rd *rasm.Renderer, ink [4]uint8) {
 	r := picture.DrawIcon(rd, rasm.NodeRect(b), b.Icon, b.String, ink, rasm.AlphaOr(b, 1, 0.5))
-	b.Paint(rd, r, b.String, ink, rasm.AlignLeft, rd.Pad())
+	b.DrawIn(rd, r, ink, rasm.AlignLeft, rd.Pad())
 }
 
 // DrawCaption paints the button's centered caption on a shared toolbar background.
 func (b *Button) DrawCaption(rd *rasm.Renderer, ink [4]uint8) {
-	b.Align, b.Padding = rasm.AlignCenter, 0
-	b.SetThemeColor(ink)
-	rasm.DrawTree(&b.Text, rd)
+	b.DrawIn(rd, rasm.NodeRect(&b.Text), ink, rasm.AlignCenter, 0)
 }
 
-// Draw paints the button with an image in preference to text.
-func (b *Button) Draw(rd *rasm.Renderer) {
+// DrawTree paints the button with an image in preference to text.
+func (b *Button) DrawTree(rd *rasm.Renderer) {
 	r := rasm.NodeRect(b)
 	st := rasm.StateOf(b)
 
@@ -150,14 +149,19 @@ func (b *Button) Draw(rd *rasm.Renderer) {
 
 	if b.HasImage() {
 		rd.DrawNodeImage(&b.ImageData, r, rasm.AlphaOr(b, 1, 0.5))
+
+		return
 	}
 
-	b.Align, b.Padding = rasm.AlignCenter, rd.Pad()
-	b.SetThemeColor(w.Text)
+	b.DrawIn(rd, rasm.NodeRect(&b.Text), w.Text, b.Align, rd.Pad())
 
-	b.tint = w.Text
-	if b.Color != nil {
-		b.tint = b.Color.Bytes()
+	if icon := rasm.As[*picture.Image](b.art.Child(0)); icon != nil {
+		ink := w.Text
+		if b.Color != nil {
+			ink = b.Color.Bytes()
+		}
+
+		rasm.DrawFragment(icon, rd, func() { icon.DrawIcon(rd, ink) })
 	}
 }
 
@@ -169,7 +173,7 @@ func (*Button) Metadata() rasm.Metadata {
 // Layout sizes to the image if present, otherwise to the button text.
 func (b *Button) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	if !b.Icon.IsZero() && b.art.ChildCount() == 0 && !rd.Probing() {
-		icon := &picture.Image{Tint: &b.tint}
+		icon := &picture.Image{}
 		if b.art.Add(icon) {
 			icon.Meta.SetDecorative()
 		}
@@ -202,12 +206,11 @@ func (b *Button) Placed(rd *rasm.Renderer) {
 		rasm.Arrange(icon, x-size/2, float32(r.Min.Y), size, float32(r.Dy()), rd)
 
 		if size > 0 && b.String != "" {
-			r.Min.X = picture.LabelX(rd, r)
+			r.Min.X += picture.LabelInset(rd)
 		}
 	}
 
 	if !b.Text.Borrowed() {
-		b.Text.FontScale = b.FontScale
 		rasm.Arrange(&b.Text, float32(r.Min.X), float32(r.Min.Y), float32(max(0, r.Dx())), float32(r.Dy()), rd)
 	}
 }

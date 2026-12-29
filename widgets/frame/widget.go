@@ -690,6 +690,12 @@ func (w *Frame) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height flo
 
 // Placed applies each child's geometry manager inside the frame insets.
 func (w *Frame) Placed(rd *rasm.Renderer) {
+	if !w.CachePaint || w.Widget() != w {
+		w.paint = nil
+	} else if w.paint == nil {
+		w.paint = &panelPaint{}
+	}
+
 	l, t, r, b := frameInsets(rd, w)
 	bounds := w.LayoutRect
 	x0, y0 := bounds.Xmin+l, bounds.Ymin+t
@@ -759,8 +765,8 @@ func (w *Frame) Hit(x, y int) *rasm.Base {
 
 // DrawTree paints the frame and clips managed children to its bounds.
 func (w *Frame) DrawTree(rd *rasm.Renderer) {
-	if !w.CachePaint || w.Widget() != w || rd.Ctx == nil || rd.Ctx.Trace != nil {
-		w.paint = nil
+	if w.paint == nil || !w.CachePaint || rd.Ctx == nil || rd.Ctx.Trace != nil {
+		w.paint.reset()
 		w.layout.DrawManaged(rd)
 
 		return
@@ -776,15 +782,7 @@ func (w *Frame) DrawTree(rd *rasm.Renderer) {
 		return
 	}
 
-	if !w.paint.valid(w, rd) {
-		w.paint = &panelPaint{
-			revision: w.PaintRevision(), rect: w.LayoutRect, epoch: rd.LayoutEpoch(), theme: rd.ThemeSnapshot(),
-			scale: rd.Scale(), fontScale: rd.TextScale,
-			shadow: rd.Shadow, direction: rd.TextDirection, textShadow: rd.TextShadow(),
-		}
-	}
-
-	w.paint.cache.Draw(rd.R, func() { rasm.DrawFilteredKids(&w.Base, rd, w.layout.geomShown) })
+	w.paint.draw(w, rd)
 }
 
 // SetPadding sets the inset between the frame and its children in pixels.
@@ -798,6 +796,24 @@ func (w *Frame) SetPadding(px int) {
 // SetNoPropagate prevents child sizes from determining the frame's natural size.
 func (w *Frame) SetNoPropagate(on bool) {
 	w.UpdateStyle(&w.NoPropagate, on, true)
+}
+
+func (p *panelPaint) reset() {
+	if p != nil {
+		*p = panelPaint{}
+	}
+}
+
+func (p *panelPaint) draw(w *Frame, rd *rasm.Renderer) {
+	if !p.valid(w, rd) {
+		*p = panelPaint{
+			revision: w.PaintRevision(), rect: w.LayoutRect, epoch: rd.LayoutEpoch(), theme: rd.ThemeSnapshot(),
+			scale: rd.Scale(), fontScale: rd.TextScale,
+			shadow: rd.Shadow, direction: rd.TextDirection, textShadow: rd.TextShadow(),
+		}
+	}
+
+	p.cache.Draw(rd.R, func() { rasm.DrawFilteredKids(&w.Base, rd, w.layout.geomShown) })
 }
 
 // Managed reports whether a visible child uses the manager.

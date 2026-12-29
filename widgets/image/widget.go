@@ -94,24 +94,29 @@ func (n *Image) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height flo
 // Draw fits the current image frame to the widget bounds.
 func (n *Image) Draw(rd *rasm.Renderer) {
 	if !n.Icon.IsZero() {
-		if n.W <= 0 || n.H <= 0 {
-			return
-		}
-
 		ink := rd.Theme.Text
 		if n.Tint != nil {
 			ink = *n.Tint
 		}
 
-		rd.ClipPush(n.X, n.Y, n.W, n.H)
-		DrawIcon(rd, rasm.NodeRect(n), n.Icon, "", ink, rasm.AlphaOr(n, 1, 0.5))
-		rd.ClipPop()
+		n.DrawIcon(rd, ink)
 
 		return
 	}
 
 	box := [4]float32{float32(n.X), float32(n.Y), float32(n.W), float32(n.H)}
 	rd.DrawNodeImageFit(&n.ImageData, n.ImageFit, n.ImageFrame, box, rasm.AlphaOr(n, 1, 0.5))
+}
+
+// DrawIcon paints the icon in its assigned bounds with the current control color.
+func (n *Image) DrawIcon(rd *rasm.Renderer, ink [4]uint8) {
+	if n.W <= 0 || n.H <= 0 {
+		return
+	}
+
+	rd.ClipPush(n.X, n.Y, n.W, n.H)
+	DrawIcon(rd, rasm.NodeRect(n), n.Icon, "", ink, rasm.AlphaOr(n, 1, 0.5))
+	rd.ClipPop()
 }
 
 // Metadata exposes the image as noninteractive content.
@@ -175,9 +180,9 @@ func IconCX(rd *rasm.Renderer, r image.Rectangle, label string) float32 {
 	return float32(r.Min.X) + float32(r.Dx())*0.5
 }
 
-// LabelX returns the left edge of the label after the icon and its padding.
-func LabelX(rd *rasm.Renderer, r image.Rectangle) int {
-	return r.Min.X + rd.IconSize() + scalar.IRound(2*rd.Scale())
+// LabelInset returns the space before the label for an icon and its padding.
+func LabelInset(rd *rasm.Renderer) int {
+	return rd.IconSize() + scalar.IRound(2*rd.Scale())
 }
 
 // ChoiceAlpha dims inactive selection icons.
@@ -232,7 +237,7 @@ func DrawIcon(
 
 	rd.Icon(icon, IconCX(rd, r, label), float32(r.Min.Y)+float32(r.Dy())*0.5, tint, alpha, 0)
 
-	r.Min.X = LabelX(rd, r)
+	r.Min.X += LabelInset(rd)
 
 	return r
 }

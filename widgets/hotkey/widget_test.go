@@ -97,7 +97,7 @@ func TestHotkey_Activate(t *testing.T) {
 	require.Same(t, hk.BaseWidget(), ctx.Focus)
 }
 
-func TestHotkey_Draw(t *testing.T) {
+func TestHotkey_DrawTree(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	t.Run("HotkeyDrawStates", func(t *testing.T) {

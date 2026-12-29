@@ -14,7 +14,25 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestToggle_Draw(t *testing.T) {
+func TestToggle_DrawTree(t *testing.T) {
+	t.Run("changing switch mode matches a fresh toggle", func(t *testing.T) {
+		w := rasm.Init(&Toggle{Label: text.Text{String: "Label"}})
+		s := coretest.New(w, 200, 30)
+
+		defer s.Close()
+
+		s.Frame()
+
+		for _, mode := range []bool{true, false} {
+			w.Switch = mode
+			w.Redraw()
+
+			fresh := coretest.New(&Toggle{Switch: mode, Label: text.Text{String: "Label"}}, 200, 30)
+			require.Equal(t, fresh.Frame().Pixels(), s.Frame().Pixels())
+			fresh.Close()
+		}
+	})
+
 	t.Run("flat toggle selects the active icon", func(t *testing.T) {
 		draw := func(on bool, w Toggle) []uint32 {
 			if on {

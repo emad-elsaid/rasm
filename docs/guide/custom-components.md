@@ -20,7 +20,7 @@ change its hue and brightness while the flame stands still.
 go run ./docs/examples/fireball
 ```
 
-Fireball and Lamp both embed `rasm.Base`. In `Draw`, Fireball
+Fireball and Lamp both embed `rasm.Base`. In `DrawTree`, Fireball
 runs a fragment shader through the renderer, while Lamp
 paints circles, rectangles, and lines. Neither widget manages a graphics context.
 
@@ -100,11 +100,14 @@ Pass `""` instead of `fireShader` to exercise `f.shade` on a GPU machine.
 Omit the last argument to receive `gpu.ErrShaderUnavailable` instead.
 
 `rd.Shader` returns compilation errors to the caller. This example draws
-the diagnostic with `TextIn` so you can spot typos.
+the diagnostic with `Text.Paint` so you can spot typos.
 
 ### 5. Schedule one redraw at a time
 
-The last part of `Draw` stops scheduling when speed is zero. Resetting
+<<< @/examples/fireball/fireball/fireball.go#fireball-schedule
+
+`Frame` runs after layout on first display, resize, and request.
+It stops the timer when speed is zero. Resetting
 `last` prevents a jump after a pause. Otherwise `Ctx()` finds the host and
 `CanSchedule()` checks that it runs timers. The `timer == nil` guard prevents
 multiple redraws from starting multiple timers. `After(16*time.Millisecond, f.tick)` asks
@@ -114,8 +117,8 @@ the event loop to call `tick` once after about 16 milliseconds.
 
 `tick` ignores canceled timers and clears the completed timer. If the
 animation is running, it multiplies the elapsed interval by the current
-speed, saves the new clock reading, and calls `Invalidate`. That marks the
-widget for repaint. The next `Draw` schedules the next tick.
+speed, saves the new clock reading, and calls `RequestFrame(0)` and `Invalidate`.
+The next `Frame` schedules the next tick, and `DrawTree` paints the flame.
 
 ### 6. Stop the timer when you remove the widget {#_6-stop-the-timer-when-the-widget-is-removed}
 

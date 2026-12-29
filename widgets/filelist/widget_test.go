@@ -560,6 +560,26 @@ func TestBrowser_Navigate(t *testing.T) {
 }
 
 func TestBrowser_FilterSort(t *testing.T) {
+	t.Run("filter shrinks a scrolled listing", func(t *testing.T) {
+		dir := t.TempDir()
+		for _, name := range []string{"a", "b", "c", "d", "e", "f"} {
+			require.NoError(t, os.WriteFile(filepath.Join(dir, name), nil, 0o600))
+		}
+
+		f := newBareBrowser(dir)
+		s := coretest.New(f.List, 300, 100)
+
+		defer s.Close()
+
+		f.List.SetScroll(200)
+		s.Frame()
+		require.Positive(t, f.List.Scroll)
+
+		f.SetSearch("missing")
+		s.Frame()
+		require.Zero(t, f.List.Scroll)
+	})
+
 	t.Run("FBListingSort", func(t *testing.T) {
 		dir := t.TempDir()
 		base := time.Date(2026, 12, 7, 12, 0, 0, 0, time.Local)

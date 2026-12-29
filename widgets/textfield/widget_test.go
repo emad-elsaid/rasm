@@ -773,7 +773,7 @@ func TestTextField_Drag(t *testing.T) {
 	require.Greater(t, n.Edit.Caret, 3)
 }
 
-func TestTextField_Draw(t *testing.T) {
+func TestTextField_DrawTree(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	t.Run("TextFieldDrawsInnerAndCaret", func(t *testing.T) {

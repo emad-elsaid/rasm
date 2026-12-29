@@ -296,7 +296,7 @@ func TestCodeEditor_Style(t *testing.T) {
 	require.True(t, slices.Equal(render(), got))
 }
 
-func TestCodeEditor_Draw(t *testing.T) {
+func TestCodeEditor_DrawTree(t *testing.T) {
 	render := func(w *CodeEditor) []uint32 {
 		w.Text = "func f() {}"
 		w.Init()

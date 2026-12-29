@@ -736,16 +736,17 @@ func TestNumber_DrawTree(t *testing.T) {
 		s.Frame()
 		require.NotNil(t, w.Edit)
 		require.Equal(t, "Count", w.LabelValue())
+		require.Empty(t, w.ValueCaption.String)
 
 		s.Key("5", "5", 0)
 		s.Key("", "Return", 0)
 		s.Frame()
 		require.Equal(t, "Count", w.Label.String)
-		require.Equal(t, "5", w.valueCaption.String)
+		require.Equal(t, "5", w.ValueCaption.String)
 
 		w.Label.SetVisible(false)
 		s.Frame()
-		require.Equal(t, rasm.AlignCenter, w.valueCaption.Align)
+		require.Equal(t, rasm.AlignCenter, w.ValueCaption.Align)
 	})
 
 	rd := rasm.NewRenderer()

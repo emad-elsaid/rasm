@@ -149,6 +149,7 @@ func (w *TextField) Reset() {
 // Activate opens the editor with the whole value selected.
 func (w *TextField) Activate() {
 	if edit := BeginEdit(w, w.Text, true); edit != nil {
+		w.caption.String = ""
 		w.Edit = edit
 	}
 }
@@ -285,6 +286,7 @@ func (w *TextField) Press(e *input.Event) int {
 			return 0
 		}
 
+		w.caption.String = ""
 		w.Edit = edit
 	}
 
@@ -371,7 +373,6 @@ func (w *TextField) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height
 		cw, ch := c.Clamp(width, height)
 		left := float32(w.inset(rd))
 
-		w.caption.FontScale = w.FontScale
 		rasm.Layout(&w.caption, rd, rasm.Tight(max(0, cw-left), ch))
 		rd.Position(&w.caption, left, 0)
 	}
@@ -456,8 +457,8 @@ func nodeMaskString(m rune) string {
 	return string(m)
 }
 
-// Draw paints the field and its optionally masked text.
-func (w *TextField) Draw(rd *rasm.Renderer) {
+// DrawTree paints the field and its optionally masked text.
+func (w *TextField) DrawTree(rd *rasm.Renderer) {
 	r := rasm.NodeRect(w)
 	editing := w.Edit != nil
 	st := rasm.StateOf(w)
@@ -480,7 +481,6 @@ func (w *TextField) Draw(rd *rasm.Renderer) {
 	if editing {
 		r.Min.X += w.inset(rd)
 
-		w.caption.String = ""
 		DrawEdit(w.Edit, rd, &r, colors.Text)
 
 		return
@@ -502,8 +502,7 @@ func (w *TextField) Draw(rd *rasm.Renderer) {
 		shown = w.Label + ": " + shown
 	}
 
-	w.caption.String, w.caption.Padding = shown, rd.Pad()
-	w.caption.SetThemeColor(tc)
+	w.caption.Paint(rd, rasm.NodeRect(&w.caption), shown, tc, w.caption.Align, rd.Pad())
 }
 
 // TouchOverlay supplies touch controls while selecting unmasked text.
