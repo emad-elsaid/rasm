@@ -40,7 +40,7 @@ func TestBase_SetViewEvents(t *testing.T) {
 	n.SetViewEvents(true)
 
 	// A scroll change emits exactly one EvView.
-	Arrange(n, 0, 0, 100, 20, CtxRenderer(ctx))
+	Layout(n, CtxRenderer(ctx), Tight(100, 20)).At(CtxRenderer(ctx), 0, 0)
 
 	n.configured = true
 

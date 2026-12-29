@@ -148,16 +148,12 @@ func (w *GraphEditor) View() (lo, hi Point) {
 
 // Position maps graph coordinates to window pixels after layout.
 func (w *GraphEditor) Position(p Point) (px, py float32) {
-	x, y, width, height := w.plot()
-	f := p.sub(w.lo)
-	span := w.hi.sub(w.lo)
-
-	return float32(x + width*f.Time/span.Time), float32(y + height*(1-f.Value/span.Value))
+	return w.project(w.Box(), p)
 }
 
 // At maps window pixels to graph coordinates without snapping.
 func (w *GraphEditor) At(px, py int) Point {
-	x, y, width, height := w.plot()
+	x, y, width, height := w.plot(w.Box())
 	span := w.hi.sub(w.lo)
 
 	return w.lo.add(
@@ -267,10 +263,16 @@ func (w *GraphEditor) Wheel(e *input.Event) int {
 
 // DrawTree paints labeled axes, cubic segments, tangent arms and keyframes.
 func (w *GraphEditor) DrawTree(rd *rasm.Renderer) {
-	rd.ClipPush(w.X, w.Y, w.W, w.H)
+	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H)
 	defer rd.ClipPop()
 
-	rd.Fill(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), rd.Theme.Curve.Inner)
+	rd.Fill(
+		float32(rd.Bounds.X),
+		float32(rd.Bounds.Y),
+		float32(rd.Bounds.W),
+		float32(rd.Bounds.H),
+		rd.Theme.Curve.Inner,
+	)
 	w.grid(rd)
 
 	ink := colors.RGBA(rd.Theme.Text)
@@ -288,7 +290,7 @@ func (w *GraphEditor) DrawTree(rd *rasm.Renderer) {
 	}
 
 	for i, k := range w.keys {
-		x, y := w.Position(k.Point)
+		x, y := w.project(rd.Bounds, k.Point)
 		if i == w.selected {
 			rd.R.Circle(x, y, 1.65*r, 0, accent)
 		}
@@ -297,11 +299,19 @@ func (w *GraphEditor) DrawTree(rd *rasm.Renderer) {
 	}
 }
 
-func (w *GraphEditor) plot() (x, y, width, height float64) {
-	u := rasm.RendererOf(w).Unit()
-	dx, dy := min(3*u, w.W/4), min(u, w.H/4)
+func (w *GraphEditor) project(b rasm.Bounds, p Point) (px, py float32) {
+	x, y, width, height := w.plot(b)
+	f := p.sub(w.lo)
+	span := w.hi.sub(w.lo)
 
-	return float64(w.X + dx), float64(w.Y + dy), float64(max(1, w.W-dx-dy)), float64(max(1, w.H-2*dy))
+	return float32(x + width*f.Time/span.Time), float32(y + height*(1-f.Value/span.Value))
+}
+
+func (w *GraphEditor) plot(b rasm.Bounds) (x, y, width, height float64) {
+	u := rasm.RendererOf(w).Unit()
+	dx, dy := min(3*u, b.W/4), min(u, b.H/4)
+
+	return float64(b.X + dx), float64(b.Y + dy), float64(max(1, b.W-dx-dy)), float64(max(1, b.H-2*dy))
 }
 
 func (w *GraphEditor) hit(x, y int) (int, part, Point) {
@@ -391,21 +401,21 @@ func snap(x, step float64) float64 {
 
 func (w *GraphEditor) grid(rd *rasm.Renderer) {
 	u := rd.Unit()
-	x, y, width, height := w.plot()
+	x, y, width, height := w.plot(rd.Bounds)
 	line := colors.RGBAAlpha(rd.Theme.Text, 0.15)
 
 	ticks(w.lo.Time, w.hi.Time, int(width)/(4*u), func(t float64, label string) {
-		px, _ := w.Position(Point{Time: t})
+		px, _ := w.project(rd.Bounds, Point{Time: t})
 		rd.FillF(px, float32(y), 1, float32(height), line)
 
 		box := rasm.Pixels(int(px)-2*u, int(y+height), 4*u, u)
 		w.caption.Paint(rd, box, label, rd.Theme.Text, rasm.AlignCenter, 0)
 	})
 	ticks(w.lo.Value, w.hi.Value, int(height)/(2*u), func(v float64, label string) {
-		_, py := w.Position(Point{Value: v})
+		_, py := w.project(rd.Bounds, Point{Value: v})
 		rd.FillF(float32(x), py, float32(width), 1, line)
 
-		box := rasm.Pixels(w.X, int(py)-u/2, int(x)-w.X, u)
+		box := rasm.Pixels(rd.Bounds.X, int(py)-u/2, int(x)-rd.Bounds.X, u)
 		w.caption.Paint(rd, box, label, rd.Theme.Text, rasm.AlignRight, u/4)
 	})
 }
@@ -415,19 +425,19 @@ func (w *GraphEditor) handle(rd *rasm.Renderer, p, q Point, r float32) {
 		return
 	}
 
-	x, y := w.Position(p)
-	tx, ty := w.Position(q)
+	x, y := w.project(rd.Bounds, p)
+	tx, ty := w.project(rd.Bounds, q)
 	rd.R.Line(x, y, tx, ty, rd.Px(), colors.RGBAAlpha(rd.Theme.Text, 0.6))
 	rd.R.Circle(tx, ty, r, 0, colors.RGBA(rd.Theme.Text))
 	rd.R.Circle(tx, ty, r*0.6, 0, colors.RGBA(rd.Theme.Curve.Inner))
 }
 
 func (w *GraphEditor) stroke(rd *rasm.Renderer, s [4]Point, color [4]float32) {
-	x, y := w.Position(s[0])
+	x, y := w.project(rd.Bounds, s[0])
 	ax, ay := x, y
-	bx, by := w.Position(s[1])
-	cx, cy := w.Position(s[2])
-	dx, dy := w.Position(s[3])
+	bx, by := w.project(rd.Bounds, s[1])
+	cx, cy := w.project(rd.Bounds, s[2])
+	dx, dy := w.project(rd.Bounds, s[3])
 
 	const steps = 64
 

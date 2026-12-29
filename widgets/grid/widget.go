@@ -95,10 +95,13 @@ func (n *Grid) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height
 		var w, hh float32
 
 		if limits.MinWidth != limits.MaxWidth {
-			w, hh = rasm.NaturalAtWidth(c, rd, cell)
+			w, hh = rasm.Layout(c, rd, rasm.Loose(cell)).Preferred()
 		} else {
-			w, hh = rasm.Layout(c, rd, rasm.Constraints{MinWidth: cell, MaxWidth: cell, MaxHeight: rasm.Unbounded})
-			rd.Position(c, x, y)
+			w, hh = rd.Place(
+				rasm.Layout(c, rd, rasm.Constraints{MinWidth: cell, MaxWidth: cell, MaxHeight: rasm.Unbounded}),
+				x,
+				y,
+			)
 		}
 
 		cw = max(cw, w)

@@ -53,8 +53,8 @@ func (state *bounceState) Layout(_ *rasm.Renderer, _ rasm.Constraints) (width, h
 }
 
 func (state *bounceState) Frame() {
-	if state.W > 0 && state.H > 0 {
-		state.step(float32(state.W), float32(state.H))
+	if state.Box().W > 0 && state.Box().H > 0 {
+		state.step(float32(state.Box().W), float32(state.Box().H))
 	}
 
 	state.Invalidate() // immediate-mode frame: damage the whole node
@@ -67,12 +67,12 @@ func (state *bounceState) Draw(rd *rasm.Renderer) {
 		return
 	}
 
-	rd.ClipPush(state.X, state.Y, state.W, state.H)
+	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H)
 
 	defer rd.ClipPop()
 
-	x, y := float32(state.X), float32(state.Y)
-	w, h := float32(state.W), float32(state.H)
+	x, y := float32(rd.Bounds.X), float32(rd.Bounds.Y)
+	w, h := float32(rd.Bounds.W), float32(rd.Bounds.H)
 	r.FillRect(x, y, w, h, [4]float32{0.055, 0.065, 0.085, 1})
 	r.DrawText(x+12, y+22, "custom node · click to spawn a ball", 12, [4]float32{0.65, 0.70, 0.80, 1})
 

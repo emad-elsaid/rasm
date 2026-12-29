@@ -67,6 +67,22 @@ func TestOpenPie(t *testing.T) {
 }
 
 func TestPie_Key(t *testing.T) {
+	t.Run("redraw updates shortcuts after editing items", func(t *testing.T) {
+		s := coretest.New(rasm.Init(&column.Column{}), 640, 480)
+		defer s.Close()
+
+		OpenPie(s.Ctx, []rasm.MenuItem{{Text: "West", Enabled: 1}}, "", 320, 240)
+
+		n := rasm.As[*Pie](s.Ctx.Popups.At(0))
+
+		n.Items[0].Text = "North"
+		n.Items = append(n.Items, rasm.MenuItem{Text: "East", Enabled: 1})
+		n.Redraw()
+		s.Frame()
+		require.Equal(t, 'n', n.accel[0])
+		require.Equal(t, 'e', n.accel[1])
+	})
+
 	t.Run("release selects after a palette command opens the pie", func(t *testing.T) {
 		s := coretest.New(rasm.Init(&column.Column{}), 640, 480)
 

@@ -67,7 +67,10 @@ func TestVideo_Poster(t *testing.T) {
 
 	raster := coretest.Frame(rd, 20, 16)
 
-	widget.W, widget.H = 20, 16
+	layoutRD := rasm.RendererOf(widget)
+	rasm.Layout(widget, layoutRD, rasm.Tight(20, 16)).At(layoutRD, 0, 0)
+
+	rd.Bounds = widget.Box()
 	widget.Draw(rd)
 	require.Equal(t, Error, player.State())
 	require.NotZero(t, pixel(raster, 10, 8)&0xffffff)
@@ -80,7 +83,9 @@ func TestVideo_Draw(t *testing.T) {
 
 	rd := rasm.NewRenderer()
 	r := coretest.Frame(rd, 12, 4)
-	rasm.Arrange(view, 0, 0, 12, 4, rd)
+	rasm.Layout(view, rd, rasm.Tight(12, 4)).At(rd, 0, 0)
+
+	rd.Bounds = view.Box()
 	view.Draw(rd)
 	require.NotZero(t, r.Pixels()[0])
 	require.Equal(t, "fill", view.Fit())
@@ -88,6 +93,8 @@ func TestVideo_Draw(t *testing.T) {
 	view.ImageFit = rasm.FitContain
 
 	clear(r.Pixels())
+
+	rd.Bounds = view.Box()
 	view.Draw(rd)
 	require.Zero(t, r.Pixels()[0])
 	require.NotZero(t, r.Pixels()[6])
@@ -676,11 +683,11 @@ func TestPlayer_Seek(t *testing.T) {
 
 		require.False(t, v.seeking)
 
-		require.Equal(t, a.W, b.W)
+		require.Equal(t, a.Box().W, b.Box().W)
 
 		for y := range 96 {
 			line := r.Pixels()[y*384 : (y+1)*384]
-			require.Equal(t, line[a.X:a.X+a.W], line[b.X:b.X+b.W])
+			require.Equal(t, line[a.Box().X:a.Box().X+a.Box().W], line[b.Box().X:b.Box().X+b.Box().W])
 		}
 	})
 

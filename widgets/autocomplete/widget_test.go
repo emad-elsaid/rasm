@@ -78,7 +78,7 @@ func TestAutocomplete_Key(t *testing.T) {
 			switch tc.key {
 			case "click":
 				p := s.Ctx.Popups.At(0)
-				s.Click(p.X+p.W/2, p.Y+p.H/2, 0)
+				s.Click(p.Box().X+p.Box().W/2, p.Box().Y+p.Box().H/2, 0)
 			case "":
 			default:
 				if tc.key == "Return" {

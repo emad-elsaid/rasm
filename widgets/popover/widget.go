@@ -108,7 +108,7 @@ func (n *Popover) Hit(x, y int) *rasm.Base {
 
 // DrawTree paints only the button, highlighting it while the popup is open.
 func (n *Popover) DrawTree(rd *rasm.Renderer) {
-	r := rasm.Pixels(n.X, n.Y, n.W, n.H)
+	r := rd.Bounds.Pixels()
 	if !n.Visible() || !rd.ClipVisible(r) {
 		return
 	}
@@ -119,7 +119,7 @@ func (n *Popover) DrawTree(rd *rasm.Renderer) {
 	}
 
 	w := rd.WidgetState(&rd.Theme.Menu, st)
-	menu.DrawButton(rd, &w, &r, st, n.Corners)
+	menu.DrawButton(rd, &w, &r, st, rd.Bounds.Corners)
 
 	r = image.DrawIcon(rd, r, n.Icon, n.String, w.Text, rasm.AlphaOr(n, 1, 0.5))
 	n.Paint(rd, r, n.String, w.Text, rasm.AlignLeft, rd.Pad())

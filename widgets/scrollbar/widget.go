@@ -124,7 +124,7 @@ func (w *Scrollbar) Draw(rd *rasm.Renderer) {
 		thumb = image.Rectangle{}
 	}
 
-	scroll.DrawTrack(rd, &w.Base, track, thumb)
+	scroll.DrawTrack(rd, &w.Base, track.Add(rd.Offset()), thumb.Add(rd.Offset()))
 }
 
 // SetFirst sets the first visible fraction, clamped to [0, 1].
@@ -157,17 +157,17 @@ func (w *Scrollbar) SetVertical(on bool) {
 // rects returns the track, the thumb and the track length along the axis.
 func (w *Scrollbar) rects() (track, thumb image.Rectangle, length int) {
 	v := !w.Horizontal
-	thick := w.H
+	thick := w.Box().H
 
 	if v {
-		thick = w.W
+		thick = w.Box().W
 	}
 
 	inset := max(1, thick/5)
 	if v {
-		track = rasm.Pixels(w.X+inset, w.Y+1, w.W-2*inset, w.H-2)
+		track = rasm.Pixels(w.Box().X+inset, w.Box().Y+1, w.Box().W-2*inset, w.Box().H-2)
 	} else {
-		track = rasm.Pixels(w.X+1, w.Y+inset, w.W-2, w.H-2*inset)
+		track = rasm.Pixels(w.Box().X+1, w.Box().Y+inset, w.Box().W-2, w.Box().H-2*inset)
 	}
 
 	length = track.Dx()

@@ -102,11 +102,11 @@ func (w *SelectionMenu) Layout(rd *rasm.Renderer, limits rasm.Constraints) (widt
 // DrawTree paints the common surface and the button captions in menu colors.
 func (w *SelectionMenu) DrawTree(rd *rasm.Renderer) {
 	rd.RoundBox(
-		float32(w.X),
-		float32(w.Y),
-		float32(w.W),
-		float32(w.H),
-		float32(w.H)/5,
+		float32(rd.Bounds.X),
+		float32(rd.Bounds.Y),
+		float32(rd.Bounds.W),
+		float32(rd.Bounds.H),
+		float32(rd.Bounds.H)/5,
 		rasm.CnrAll,
 		colors.RGBA(rd.Theme.MenuBack.Inner),
 	)
@@ -131,8 +131,8 @@ func Items(n *rasm.Base, x, y int) []rasm.MenuItem {
 				&input.Event{
 					X:      x,
 					Y:      y,
-					Lx:     x - n.X,
-					Ly:     y - n.Y,
+					Lx:     x - n.Box().X,
+					Ly:     y - n.Box().Y,
 					Inside: n.Contains(x, y),
 					Button: 3,
 					Mods:   input.Button3,

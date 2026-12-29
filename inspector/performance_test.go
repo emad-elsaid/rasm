@@ -50,8 +50,8 @@ func TestInspector_PerformancePage(t *testing.T) {
 
 	t.Run("double clicking a measurement never opens a rename field", func(t *testing.T) {
 		for range 2 {
-			panel.Press(rows.X+40, rows.RowY(0)+6, 0)
-			panel.Release(rows.X+40, rows.RowY(0)+6, 0)
+			panel.Press(rows.Box().X+40, rows.RowY(0)+6, 0)
+			panel.Release(rows.Box().X+40, rows.RowY(0)+6, 0)
 		}
 
 		_, editable := any(rows).(interface{ BeginRename(row int) })
@@ -61,7 +61,7 @@ func TestInspector_PerformancePage(t *testing.T) {
 	})
 
 	t.Run("header sorts durations numerically without reordering timeline", func(t *testing.T) {
-		x, y := rows.X+rows.W*3/16, rows.Y+rows.HeaderHeight()/2
+		x, y := rows.Box().X+rows.Box().W*3/16, rows.Box().Y+rows.HeaderHeight()/2
 		panel.Press(x, y, 0)
 		panel.Release(x, y, 0)
 		require.Contains(t, first(), "Slow")
@@ -70,8 +70,8 @@ func TestInspector_PerformancePage(t *testing.T) {
 		require.Equal(t, "#2", first())
 		require.Equal(t, 20*time.Millisecond, p.samples[0].Elapsed)
 
-		panel.Press(p.chart.X+5, p.chart.Y+5, 0)
-		panel.Release(p.chart.X+5, p.chart.Y+5, 0)
+		panel.Press(p.chart.Box().X+5, p.chart.Box().Y+5, 0)
+		panel.Release(p.chart.Box().X+5, p.chart.Box().Y+5, 0)
 		require.Same(t, rows.Row(2), p.selected)
 	})
 	t.Run("minimum follows selected metric and persists during recording", func(t *testing.T) {

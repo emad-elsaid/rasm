@@ -18,7 +18,6 @@ type Breadcrumb struct {
 	rasm.Base
 
 	Path       []string
-	layout     flex.Layouter
 	trail      rasm.ChildList
 	OnNavigate func(int)
 }
@@ -29,14 +28,8 @@ func (w *Breadcrumb) Init() {
 		return
 	}
 
-	w.layout = flex.Layouter{Spacing: flex.NoGap, DefaultItem: flex.Item{Shrink: 1}}
-	w.layout.Bind(w, nil, &w.trail)
+	rasm.InitBase(w, &w.trail)
 	w.InvalidateContent()
-}
-
-// Detached clears the removed control's layout rules and cached size.
-func (w *Breadcrumb) Detached(child *rasm.Base) {
-	w.layout.Detached(child)
 }
 
 // Metadata identifies the path as a horizontal layout.
@@ -92,13 +85,26 @@ func (w *Breadcrumb) InvalidateContent() {
 }
 
 // Layout includes ancestors temporarily hidden by a narrow layout.
-func (w *Breadcrumb) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+func (w *Breadcrumb) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	for child := range w.Children() {
-		cw, ch := rasm.Natural(child, rd)
+		cw, ch := rasm.Layout(child, rd, rasm.Loose(0)).Preferred()
 
 		width += cw
 
 		height = max(height, ch)
+	}
+
+	if c.MinWidth == c.MaxWidth {
+		cw, ch := c.Clamp(width, height)
+
+		var trail []*rasm.Base
+
+		for i := w.first(rd, cw); i < w.ChildCount(); i++ {
+			trail = append(trail, w.ChildBase(i))
+		}
+
+		l := flex.Layouter{Spacing: flex.NoGap, DefaultItem: flex.Item{Shrink: 1}}
+		l.Layout(rd, rasm.Tight(cw, ch), trail...)
 	}
 
 	return width, height
@@ -106,18 +112,32 @@ func (w *Breadcrumb) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, heigh
 
 // Placed keeps the deepest complete trail that fits, always showing the current location.
 func (w *Breadcrumb) Placed(rd *rasm.Renderer) {
-	r := w.LayoutRect
+	start := w.first(rd, w.Box().LayoutRect.W())
+	for i, child := range w.ChildBases() {
+		child.SetLayoutHidden(i < start)
+	}
+}
+
+func (w *Breadcrumb) first(rd *rasm.Renderer, available float32) int {
 	start := w.ChildCount() - 1
 
 	if start < 0 {
-		return
+		return 0
 	}
 
-	width := rasm.NaturalW(w.ChildBase(start), rd)
+	width := rasm.Layout(w.ChildBase(start), rd, rasm.Loose(0)).PreferredWidth
 
 	for start >= 2 {
-		pair := rasm.NaturalW(w.ChildBase(start-2), rd) + rasm.NaturalW(w.ChildBase(start-1), rd)
-		if width+pair > r.W() {
+		pair := rasm.Layout(
+			w.ChildBase(start-2),
+			rd,
+			rasm.Loose(0),
+		).PreferredWidth + rasm.Layout(
+			w.ChildBase(start-1),
+			rd,
+			rasm.Loose(0),
+		).PreferredWidth
+		if width+pair > available {
 			break
 		}
 
@@ -126,11 +146,7 @@ func (w *Breadcrumb) Placed(rd *rasm.Renderer) {
 		start -= 2
 	}
 
-	for i, child := range w.ChildBases() {
-		child.SetLayoutHidden(i < start)
-	}
-
-	w.layout.Arrange(rd)
+	return start
 }
 
 func (w *Breadcrumb) matchesPath() bool {

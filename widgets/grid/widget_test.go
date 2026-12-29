@@ -17,7 +17,7 @@ func TestGrid_Layout(t *testing.T) {
 		g := rasm.Init(&Grid{Content: []rasm.Widget{&text.Text{String: "a"}, &text.Text{String: "long"}}})
 		g.SetSpacing(flex.NoGap)
 
-		w, h := rasm.Layout(g, rd, rasm.Constraints{MaxWidth: rasm.Unbounded, MaxHeight: rasm.Unbounded})
+		w, h := rasm.Layout(g, rd, rasm.Constraints{MaxWidth: rasm.Unbounded, MaxHeight: rasm.Unbounded}).Size()
 		require.InDelta(t, 2*rd.TextWidth("long", false), w, 0.001)
 		require.InDelta(t, rd.LineHeight(), h, 0.001)
 	})
@@ -25,18 +25,18 @@ func TestGrid_Layout(t *testing.T) {
 	t.Run("reset columns on redraw", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		g := rasm.Init(&Grid{Columns: 1, Content: []rasm.Widget{&text.Text{String: "a"}, &text.Text{String: "b"}}})
-		_, h := rasm.Natural(g, rd)
-		rasm.Arrange(g, 0, 0, 100, h, rd)
-		require.Greater(t, g.ChildBase(1).Y, g.ChildBase(0).Y)
+		_, h := rasm.Layout(g, rd, rasm.Loose(0)).Preferred()
+		rasm.Layout(g, rd, rasm.Tight(100, h)).At(rd, 0, 0)
+		require.Greater(t, g.ChildBase(1).Box().Y, g.ChildBase(0).Box().Y)
 
 		g.Columns = 0
 		g.Redraw()
 
-		_, reset := rasm.Natural(g, rd)
+		_, reset := rasm.Layout(g, rd, rasm.Loose(0)).Preferred()
 		require.Less(t, reset, h)
-		rasm.Arrange(g, 0, 0, 100, h, rd)
-		require.Equal(t, g.ChildBase(0).Y, g.ChildBase(1).Y)
-		require.Greater(t, g.ChildBase(1).X, g.ChildBase(0).X)
+		rasm.Layout(g, rd, rasm.Tight(100, h)).At(rd, 0, 0)
+		require.Equal(t, g.ChildBase(0).Box().Y, g.ChildBase(1).Box().Y)
+		require.Greater(t, g.ChildBase(1).Box().X, g.ChildBase(0).Box().X)
 	})
 
 	t.Run("Scaled defaults and pixel overrides", func(t *testing.T) {
@@ -49,19 +49,19 @@ func TestGrid_Layout(t *testing.T) {
 
 		rd.ViewScale = 1.25
 
-		w, h := rasm.Natural(g, rd)
-		rasm.Arrange(g, 0, 0, w, h, rd)
+		w, h := rasm.Layout(g, rd, rasm.Loose(0)).Preferred()
+		rasm.Layout(g, rd, rasm.Tight(w, h)).At(rd, 0, 0)
 
 		a, b := g.ChildBase(0), g.ChildBase(1)
-		require.InDelta(t, rd.LayoutUnit()/4, w-b.LayoutRect.Xmax, 0.0001)
-		require.InDelta(t, rd.LayoutUnit()/4, h-a.LayoutRect.Ymax, 0.0001)
-		require.InDelta(t, rd.LayoutUnit()/8, b.LayoutRect.Xmin-a.LayoutRect.Xmax, 0.0001)
+		require.InDelta(t, rd.LayoutUnit()/4, w-b.Box().LayoutRect.Xmax, 0.0001)
+		require.InDelta(t, rd.LayoutUnit()/4, h-a.Box().LayoutRect.Ymax, 0.0001)
+		require.InDelta(t, rd.LayoutUnit()/8, b.Box().LayoutRect.Xmin-a.Box().LayoutRect.Xmax, 0.0001)
 
 		g.SetPadding(2)
 		g.SetSpacingUnits(0)
-		rasm.Arrange(g, 0, 0, w, h, rd)
-		require.Equal(t, 2, a.X)
-		require.Equal(t, a.X+a.W, b.X)
+		rasm.Layout(g, rd, rasm.Tight(w, h)).At(rd, 0, 0)
+		require.Equal(t, 2, a.Box().X)
+		require.Equal(t, a.Box().X+a.Box().W, b.Box().X)
 	})
 
 	t.Run("Adjacent columns share half-pixel boundaries", func(t *testing.T) {
@@ -72,13 +72,14 @@ func TestGrid_Layout(t *testing.T) {
 			g.Add(rasm.Init(&text.Text{String: "x"}))
 		}
 
-		rasm.Arrange(g, 0, 0, 103, 30, rasm.NewRenderer())
+		rd := rasm.NewRenderer()
+		rasm.Layout(g, rd, rasm.Tight(103, 30)).At(rd, 0, 0)
 
 		right := 0
 		for _, c := range g.ChildBases() {
-			require.Equal(t, right, c.X)
+			require.Equal(t, right, c.Box().X)
 
-			right += c.W
+			right += c.Box().W
 		}
 
 		require.Equal(t, 103, right)
@@ -92,8 +93,9 @@ func TestGrid_Layout(t *testing.T) {
 			g.Add(rasm.Init(&text.Text{String: "x"}))
 		}
 
-		rasm.Arrange(g, 0, 0, 113.5, 30, rasm.NewRenderer())
-		require.Equal(t, g.W, g.ChildBase(6).X+g.ChildBase(6).W)
+		rd := rasm.NewRenderer()
+		rasm.Layout(g, rd, rasm.Tight(113.5, 30)).At(rd, 0, 0)
+		require.Equal(t, g.Box().W, g.ChildBase(6).Box().X+g.ChildBase(6).Box().W)
 	})
 
 	rd := rasm.NewRenderer()
@@ -105,9 +107,9 @@ func TestGrid_Layout(t *testing.T) {
 	g.Add(b)
 	g.Add(c)
 
-	rasm.Arrange(g, 0, 0, 100, 90, rd)
-	require.Equal(t, 0, a.X)
-	require.Equal(t, 54, b.X) // cw 46 + gap 8
-	require.Equal(t, 0, c.X)  // second row
-	require.Greater(t, c.Y, a.Y)
+	rasm.Layout(g, rd, rasm.Tight(100, 90)).At(rd, 0, 0)
+	require.Equal(t, 0, a.Box().X)
+	require.Equal(t, 54, b.Box().X) // cw 46 + gap 8
+	require.Equal(t, 0, c.Box().X)  // second row
+	require.Greater(t, c.Box().Y, a.Box().Y)
 }

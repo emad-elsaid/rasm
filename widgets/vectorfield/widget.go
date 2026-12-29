@@ -22,7 +22,6 @@ type VectorField struct {
 	Title    text.Text
 	Fields   []number.Number // Keep the length, order and addresses fixed after Init.
 	OnChange func([]float64)
-	layout   flex.Layouter
 }
 
 // Init links the supplied fields and labels unnamed axes X, Y, Z, W, then by index.
@@ -33,9 +32,7 @@ func (w *VectorField) Init() {
 
 	const axes = "XYZW"
 
-	w.layout = flex.Layouter{Direction: flex.Column, Align: true, Resolve: w.axisItem}
-
-	w.layout.Bind(w, nil)
+	rasm.InitBase(w)
 
 	linked := make([]*number.Field, len(w.Fields))
 
@@ -89,7 +86,7 @@ func (w *VectorField) Child(i int) rasm.Widget {
 
 // ChildState suppresses the emboss between adjacent axes.
 func (w *VectorField) ChildState(child *rasm.Base) int {
-	if child != &w.Title.Base && child.Corners&(rasm.CnrBL|rasm.CnrBR) == 0 {
+	if child != &w.Title.Base && child.Box().Corners&(rasm.CnrBL|rasm.CnrBR) == 0 {
 		return rasm.STAlignDown
 	}
 
@@ -112,31 +109,33 @@ func (w *VectorField) SetTooltip(content rasm.Widget) {
 	}
 }
 
-// Layout returns the preferred size of the controls.
+// Layout stacks the joined axes below the optional caption.
 func (w *VectorField) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
-	w.Title.SetLayoutHidden(w.Title.String == "")
+	var top float32
 
-	return w.layout.Measure(rd, c.MaxWidth)
-}
+	if w.Title.String != "" && w.Title.Visible() {
+		title := rasm.Layout(
+			&w.Title,
+			rd,
+			rasm.Constraints{MinWidth: c.MinWidth, MaxWidth: c.MaxWidth, MaxHeight: rasm.Unbounded},
+		)
 
-// Placed positions the controls in the assigned bounds.
-func (w *VectorField) Placed(rd *rasm.Renderer) {
-	w.Title.SetLayoutHidden(w.Title.String == "")
-	w.layout.Arrange(rd)
-
-	if !w.Title.Visible() {
-		return
+		width = title.PreferredWidth
+		top = title.H + rd.SpaceY()
+		rd.Place(title, 0, 0)
 	}
 
-	w.Title.Corners = w.Corners
-
+	axes := make([]*rasm.Base, 0, len(w.Fields))
 	for i := range w.Fields {
 		if w.Fields[i].Visible() {
-			w.Fields[i].Corners |= w.Corners & (rasm.CnrTL | rasm.CnrTR)
-
-			return
+			axes = append(axes, &w.Fields[i].Base)
 		}
 	}
+
+	l := flex.Layouter{Direction: flex.Column, Align: true, Insets: flex.Insets{Top: top}}
+	cw, ch := l.Layout(rd, c, axes...)
+
+	return max(width, cw), ch
 }
 
 // Metadata identifies the vectorfield composite.
@@ -219,14 +218,6 @@ func (w *VectorField) Key(e *input.Event) int {
 	}
 
 	return 1
-}
-
-func (w *VectorField) axisItem(rd *rasm.Renderer, _, child, _ *rasm.Base, item flex.Item) flex.Item {
-	if child == &w.Title.Base {
-		item.Margin.Bottom = rd.SpaceY()
-	}
-
-	return item
 }
 
 func (w *VectorField) notify() {

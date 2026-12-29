@@ -48,7 +48,7 @@ func TestNodeRect(t *testing.T) {
 	ctx, root := rig()
 	n := newTestCaption("").BaseWidget()
 
-	n.X, n.Y, n.W, n.H = 10, 20, 30, 40
+	n.geometry().X, n.geometry().Y, n.geometry().W, n.geometry().H = 10, 20, 30, 40
 	root.Add(n)
 
 	require.Equal(t, Pixels(10, 20, 30, 40), NodeRect(n))

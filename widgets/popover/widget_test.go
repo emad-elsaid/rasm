@@ -64,7 +64,7 @@ func TestPopover_Press(t *testing.T) {
 		s.Frame()
 		require.Equal(t, 1, s.Ctx.Popups.Len())
 
-		x, y := field.X+5, field.Y+field.H/2
+		x, y := field.Box().X+5, field.Box().Y+field.Box().H/2
 		s.Click(x, y, 0)
 		s.Key("", "a", input.Ctrl)
 
@@ -101,7 +101,7 @@ func TestPopover_Press(t *testing.T) {
 		root.Add(p)
 		ctx.Layout()
 
-		w, h := rasm.Natural(p, rd)
+		w, h := rasm.Layout(p, rd, rasm.Loose(0)).Preferred()
 		require.InDelta(t, rasm.Unit(), h, 0)
 		require.GreaterOrEqual(t, w, float32(2*rasm.Unit()))
 
@@ -120,11 +120,11 @@ func TestPopover_Press(t *testing.T) {
 		require.Same(t, pop, ctx.Popups.At(0), "rejecting the caption keeps the body open")
 
 		// the panel measures around the body with its padding
-		pw, _ := rasm.Natural(pop, rd)
+		pw, _ := rasm.Layout(pop, rd, rasm.Loose(0)).Preferred()
 		require.GreaterOrEqual(t, pw, float32(10*rasm.Unit()+2*popoverPad()))
 
 		// the panel's hit test finds the body, else itself
-		rasm.Arrange(pop, 0, 0, pw, rd.LayoutUnit()+2*float32(popoverPad()), rd)
+		rasm.Layout(pop, rd, rasm.Tight(pw, rd.LayoutUnit()+2*float32(popoverPad()))).At(rd, 0, 0)
 
 		tester, ok := pop.Widget().(rasm.HitTester)
 		require.True(t, ok)
@@ -138,13 +138,15 @@ func TestPopover_Press(t *testing.T) {
 		// the popover draws its text over a menubut backdrop
 		r := coretest.Frame(rd, 160, 40)
 
-		p.X, p.Y, p.W, p.H = 10, 5, 90, rasm.Unit()
+		rasm.Layout(p, rd, rasm.Tight(90, float32(rasm.Unit()))).At(rd, 10, 5)
+
+		rd.Bounds = p.Box()
 		p.DrawTree(rd)
 
 		ink := 0
 
-		for y := p.Y; y < p.Y+p.H; y++ {
-			for x := p.X; x < p.X+p.W/2; x++ {
+		for y := p.Box().Y; y < p.Box().Y+p.Box().H; y++ {
+			for x := p.Box().X; x < p.Box().X+p.Box().W/2; x++ {
 				if coretest.Pixel(r, x, y) != 0 {
 					ink++
 				}
@@ -164,7 +166,7 @@ func TestPopover_Press(t *testing.T) {
 
 		pop := rasm.Init(&Popover{})
 
-		pop.X, pop.Y, pop.W, pop.H = 0, 0, 80, 24
+		rasm.Layout(pop, rd, rasm.Tight(80, 24)).At(rd, 0, 0)
 
 		Body(pop).Add(rasm.Init(&text.Text{}))
 		root.Add(pop)
@@ -175,14 +177,16 @@ func TestPopover_Press(t *testing.T) {
 		// The panel paints the popup background.
 		pp := ctx.Popups.At(0)
 
-		pp.X, pp.Y, pp.W, pp.H = 10, 10, 100, 40
+		rasm.Layout(pp, rd, rasm.Tight(100, 40)).At(rd, 10, 10)
 
 		drawer, ok := pp.Widget().(rasm.Drawer)
 		require.True(t, ok)
+
+		rd.Bounds = pp.Box()
 		drawer.Draw(rd)
 
 		bg := colors.RGBA(rasm.DefaultTheme().MenuBack.Inner)
-		px := coretest.Pixel(r, pp.X+pp.W/2, pp.Y+pp.H/2)
+		px := coretest.Pixel(r, pp.Box().X+pp.Box().W/2, pp.Box().Y+pp.Box().H/2)
 		require.InDelta(t, bg[2], float64(px&0xFF)/255, 0.03)
 	})
 }
@@ -192,7 +196,8 @@ func TestBody(t *testing.T) {
 		ctx, root := coretest.PickerRig(t, rasm.Init(&column.Column{}))
 		pop := rasm.Init(&Popover{})
 
-		pop.X, pop.Y, pop.W, pop.H = 0, 0, 80, 24
+		rd := rasm.RendererOf(pop)
+		rasm.Layout(pop, rd, rasm.Tight(80, 24)).At(rd, 0, 0)
 
 		body := Body(pop)
 		keep := rasm.Init(&text.Text{String: "survives"}).BaseWidget()

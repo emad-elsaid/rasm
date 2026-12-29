@@ -39,16 +39,19 @@ func (b *Button) Init() {
 	b.Text.Meta.SetDecorative()
 
 	b.Align = rasm.AlignCenter
+	b.Padding = text.ThemePadding
 	b.InvalidateContent()
 }
 
 // InvalidateContent adds a leading image when the button first receives an icon.
 func (b *Button) InvalidateContent() {
 	if !b.Icon.IsZero() && b.art.ChildCount() == 0 {
-		icon := &picture.Image{}
+		icon := &picture.Image{Icon: b.Icon}
 		if b.art.Add(icon) {
 			icon.Meta.SetDecorative()
 		}
+	} else if icon := rasm.As[*picture.Image](b.art.Child(0)); icon != nil {
+		icon.Icon = b.Icon
 	}
 }
 
@@ -116,9 +119,13 @@ func (b *Button) Press(e *input.Event) int {
 	return 1
 }
 
-// Release fires a click only if the pointer is still inside.
+// Release fires a click only when the button is still under the pointer.
 func (b *Button) Release(e *input.Event) int {
 	if e.Inside {
+		if ctx := b.Ctx(); ctx != nil && ctx.Grab == &b.Base && ctx.GrabHitAt(e.X, e.Y) != &b.Base {
+			return 1
+		}
+
 		b.click()
 	}
 
@@ -142,18 +149,18 @@ func (b *Button) Key(e *input.Event) int {
 
 // DrawRow paints the caption on a list row supplied by the parent.
 func (b *Button) DrawRow(rd *rasm.Renderer, ink color.NRGBA) {
-	r := picture.DrawIcon(rd, rasm.NodeRect(b), b.Icon, b.String, ink, rasm.AlphaOr(b, 1, 0.5))
+	r := picture.DrawIcon(rd, rasm.NodeRect(b).Add(rd.Offset()), b.Icon, b.String, ink, rasm.AlphaOr(b, 1, 0.5))
 	b.DrawIn(rd, r, ink, rasm.AlignLeft, rd.Pad())
 }
 
 // DrawCaption paints the button's centered caption on a shared toolbar background.
 func (b *Button) DrawCaption(rd *rasm.Renderer, ink color.NRGBA) {
-	b.DrawIn(rd, rasm.NodeRect(&b.Text), ink, rasm.AlignCenter, 0)
+	b.DrawIn(rd, rasm.NodeRect(&b.Text).Add(rd.Offset()), ink, rasm.AlignCenter, 0)
 }
 
 // Draw paints the button surface and selects the caption and icon color.
 func (b *Button) Draw(rd *rasm.Renderer) {
-	r := rasm.NodeRect(b)
+	r := rd.Bounds.Pixels()
 	st := rasm.StateOf(b)
 
 	if b.Pressed() {
@@ -163,7 +170,7 @@ func (b *Button) Draw(rd *rasm.Renderer) {
 	w := rd.WidgetState(&rd.Theme.Regular, st)
 	if b.Embossed() {
 		rd.Background = w.Inner
-		DrawBackground(rd, &w, r, st, b.Corners)
+		DrawBackground(rd, &w, r, st, rd.Bounds.Corners)
 	}
 
 	if b.HasImage() {
@@ -190,40 +197,36 @@ func (*Button) Metadata() rasm.Metadata {
 }
 
 // Layout sizes to the image if present, otherwise to the button text.
-func (b *Button) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	if iw, ih, ok := b.ImageSize(); ok { // The image replaces the text.
-		return float32(iw) + rd.LayoutPad(), max(rd.LayoutUnit(), float32(ih)+rd.LayoutPad()/2)
+func (b *Button) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+	width, height = Measure(rd, &b.Text, b.Icon)
+	if iw, ih, ok := b.ImageSize(); ok {
+		width, height = float32(iw)+rd.LayoutPad(), max(rd.LayoutUnit(), float32(ih)+rd.LayoutPad()/2)
 	}
 
-	return Measure(rd, &b.Text, b.Icon)
-}
-
-// Placed reserves a leading icon slot before positioning the text.
-func (b *Button) Placed(rd *rasm.Renderer) {
-	r := rasm.NodeRect(b)
+	cw, ch := c.Clamp(width, height)
 	if b.HasImage() {
-		r = image.Rectangle{}
+		cw, ch = 0, 0
 	}
+
+	left := float32(0)
 
 	if icon := rasm.As[*picture.Image](b.art.Child(0)); icon != nil && icon.Parent() == &b.Base {
-		icon.Icon = b.Icon
-
-		x := picture.IconCX(rd, r, b.String)
 		size := float32(rd.IconSize())
-
-		if b.Icon.IsZero() || r.Empty() || !b.Text.Visible() {
+		if b.Icon.IsZero() || cw <= 0 || ch <= 0 || !b.Text.Visible() {
 			size = 0
 		}
 
-		rasm.Arrange(icon, x-size/2, float32(r.Min.Y), size, float32(r.Dy()), rd)
+		x := picture.IconCX(rd, rasm.R(0, 0, cw, ch).Snap(), b.String)
+		rd.Place(rasm.Layout(icon, rd, rasm.Tight(size, ch)), x-size/2, 0)
 
 		if size > 0 && b.String != "" {
-			r.Min.X += picture.LabelInset(rd)
+			left = float32(picture.LabelInset(rd))
 		}
 	}
 
-	b.Padding = rd.Pad()
-	rasm.Arrange(&b.Text, float32(r.Min.X), float32(r.Min.Y), float32(max(0, r.Dx())), float32(r.Dy()), rd)
+	rd.Place(rasm.Layout(&b.Text, rd, rasm.Tight(max(0, cw-left), ch)), left, 0)
+
+	return width, height
 }
 
 func (b *Button) click() {

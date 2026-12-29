@@ -67,7 +67,7 @@ func (s *sidebar) Press(*input.Event) int {
 func (a *sidebarAction) AttachTo(owner *rasm.Base) {
 	a.attachments++
 
-	a.width, _ = rasm.Natural(owner, rasm.NewRenderer())
+	a.width, _ = rasm.Layout(owner, rasm.NewRenderer(), rasm.Loose(0)).Preferred()
 	rasm.On(owner, rasm.Handlers{Click: a.click})
 }
 
@@ -101,7 +101,7 @@ func TestColumn_InitFor(t *testing.T) {
 		require.Equal(t, 1, ui.action.attachments)
 
 		s.Click(5, 5, 0)
-		s.Click(ui.Apply.X+1, ui.Apply.Y+1, 0)
+		s.Click(ui.Apply.Box().X+1, ui.Apply.Box().Y+1, 0)
 		s.Close()
 	}
 
@@ -130,13 +130,13 @@ func TestColumn_Init(t *testing.T) {
 		defer s.Close()
 
 		s.Frame()
-		require.Equal(t, 4, a.X)
-		require.Equal(t, a.Y+a.H, b.Y)
+		require.Equal(t, 4, a.Box().X)
+		require.Equal(t, a.Box().Y+a.Box().H, b.Box().Y)
 
 		w.SetSpacingUnits(1)
 		w.Init()
 		s.Frame()
-		require.Equal(t, a.Y+a.H+s.Ctx.RD.Unit(), b.Y)
+		require.Equal(t, a.Box().Y+a.Box().H+s.Ctx.RD.Unit(), b.Box().Y)
 	})
 
 	t.Run("FractionalFill", func(t *testing.T) {
@@ -149,11 +149,11 @@ func TestColumn_Init(t *testing.T) {
 			Content: []rasm.Widget{a, b},
 		})
 
-		rasm.Arrange(col, 1.5, 0.25, 100.5, 51.5, rd)
-		require.Equal(t, rasm.R(1.5, 0.25, 100.5, 25.75), a.LayoutRect)
-		require.InDelta(t, a.LayoutRect.Ymax, b.LayoutRect.Ymin, 0)
-		require.InDelta(t, col.LayoutRect.Ymax, b.LayoutRect.Ymax, 0)
-		require.Equal(t, a.Y+a.H, b.Y)
+		rasm.Layout(col, rd, rasm.Tight(100.5, 51.5)).At(rd, 1.5, 0.25)
+		require.Equal(t, rasm.R(1.5, 0.25, 100.5, 25.75), a.Box().LayoutRect)
+		require.InDelta(t, a.Box().LayoutRect.Ymax, b.Box().LayoutRect.Ymin, 0)
+		require.InDelta(t, col.Box().LayoutRect.Ymax, b.Box().LayoutRect.Ymax, 0)
+		require.Equal(t, a.Box().Y+a.Box().H, b.Box().Y)
 	})
 
 	t.Run("ColumnLayout", func(t *testing.T) {
@@ -163,26 +163,26 @@ func TestColumn_Init(t *testing.T) {
 		col.Add(a)
 		col.Add(b)
 
-		w, h := rasm.Natural(col, rd)
+		w, h := rasm.Layout(col, rd, rasm.Loose(0)).Preferred()
 		// the widest label plus padding, stacked with the button space
-		wa, ha := rasm.Natural(a, rd)
-		_, hb := rasm.Natural(b, rd)
+		wa, ha := rasm.Layout(a, rd, rasm.Loose(0)).Preferred()
+		_, hb := rasm.Layout(b, rd, rasm.Loose(0)).Preferred()
 
 		require.GreaterOrEqual(t, w, wa)
 		require.GreaterOrEqual(t, h, ha+hb+2)
 
 		// arrangement places children top to bottom at full width
-		rasm.Arrange(col, 0, 0, 200, h, rd)
-		require.Equal(t, 0, a.X)
-		require.Equal(t, b.Y, a.Y+a.H+2)
-		require.Equal(t, 200, a.W)
-		require.Equal(t, 200, b.W)
+		rasm.Layout(col, rd, rasm.Tight(200, h)).At(rd, 0, 0)
+		require.Equal(t, 0, a.Box().X)
+		require.Equal(t, b.Box().Y, a.Box().Y+a.Box().H+2)
+		require.Equal(t, 200, a.Box().W)
+		require.Equal(t, 200, b.Box().W)
 
 		// the aligned stack rounds only the ends
 		col.SetAlign(true)
-		col.Arrange(rd)
-		require.Equal(t, rasm.CnrTL|rasm.CnrTR, a.Corners)
-		require.Equal(t, rasm.CnrBL|rasm.CnrBR, b.Corners)
+		rasm.Layout(col, rd, rasm.Tight(200, h)).At(rd, 0, 0)
+		require.Equal(t, rasm.CnrTL|rasm.CnrTR, a.Box().Corners)
+		require.Equal(t, rasm.CnrBL|rasm.CnrBR, b.Box().Corners)
 		col.SetAlign(false)
 	})
 
@@ -197,14 +197,14 @@ func TestColumn_Init(t *testing.T) {
 		col.SetItem(filler, flex.Item{Grow: 1})
 		col.Add(plain)
 
-		_, nh := rasm.Natural(plain, rd)
-		_, fh := rasm.Natural(filler, rd) // an empty column is one unit tall
+		_, nh := rasm.Layout(plain, rd, rasm.Loose(0)).Preferred()
+		_, fh := rasm.Layout(filler, rd, rasm.Loose(0)).Preferred() // an empty column is one unit tall
 
-		rasm.Arrange(col, 0, 0, 100, fh+nh+100, rd)
+		rasm.Layout(col, rd, rasm.Tight(100, fh+nh+100)).At(rd, 0, 0)
 
-		spare := float32(100 - 2)                 // minus the one inter-child gap
-		require.InDelta(t, fh+spare, filler.H, 2) // the filler takes the spare
-		require.InDelta(t, nh, plain.LayoutRect.H(), 0)
+		spare := float32(100 - 2)                       // minus the one inter-child gap
+		require.InDelta(t, fh+spare, filler.Box().H, 2) // the filler takes the spare
+		require.InDelta(t, nh, plain.Box().LayoutRect.H(), 0)
 	})
 
 	t.Run("RenderSmoke", func(t *testing.T) {
@@ -222,8 +222,8 @@ func TestColumn_Init(t *testing.T) {
 		root.Add(t1)
 		root.Add(t2)
 
-		w, h := rasm.Natural(root, rd)
-		rasm.Arrange(root, 0, 0, w, h, rd)
+		w, h := rasm.Layout(root, rd, rasm.Loose(0)).Preferred()
+		rasm.Layout(root, rd, rasm.Tight(w, h)).At(rd, 0, 0)
 
 		rasm.DrawTree(root, rd)
 
@@ -254,11 +254,11 @@ func TestColumn_Init(t *testing.T) {
 		rd.BeginFrame(r, 200, 100)
 		ctx.Layout()
 
-		placed := lbl.X
+		placed := lbl.Box().X
 
 		require.True(t, ctx.SetTheme("light"))
 		ctx.Layout() // re-arranges at the new epoch even when rects match
-		require.Equal(t, placed, lbl.X)
+		require.Equal(t, placed, lbl.Box().X)
 	})
 	t.Run("StackMapping", func(t *testing.T) {
 		a, b := rasm.Init(&text.Text{String: "a"}), rasm.Init(&text.Text{String: "b"})

@@ -226,17 +226,17 @@ func tilePx(n *Gridview) int {
 func gridCols(n *Gridview) int {
 	p := rasm.RendererOf(n).Pad()
 
-	return max(1, (n.W-p)/(tilePx(n)+p))
+	return max(1, (n.Box().W-p)/(tilePx(n)+p))
 }
 
 func gridTile(n *Gridview, i int) image.Rectangle {
 	t, p, cols := tilePx(n), rasm.RendererOf(n).Pad(), gridCols(n)
-	gap := float32(n.W-cols*t) / float32(cols+1)
+	gap := float32(n.Box().W-cols*t) / float32(cols+1)
 	r, c := i/cols, i%cols
 
 	return rasm.Pixels(
-		scalar.IRound(float32(n.X)+gap+float32(c)*(float32(t)+gap)),
-		n.Y+p+(r-n.Scroll)*(t+p),
+		scalar.IRound(float32(n.Box().X)+gap+float32(c)*(float32(t)+gap)),
+		n.Box().Y+p+(r-n.Scroll)*(t+p),
 		t,
 		t,
 	)
@@ -255,7 +255,7 @@ func gridIndexAt(n *Gridview, x, y int) int {
 }
 
 func gridVisibleRows(n *Gridview) int {
-	return max(1, n.H/(tilePx(n)+rasm.RendererOf(n).Pad()))
+	return max(1, n.Box().H/(tilePx(n)+rasm.RendererOf(n).Pad()))
 }
 
 func gridContentRows(n *Gridview) int {
@@ -396,17 +396,17 @@ func (w *Gridview) Key(e *input.Event) int {
 
 // DrawTree paints visible tile previews and labels.
 func (w *Gridview) DrawTree(rd *rasm.Renderer) {
-	r := rasm.NodeRect(w)
+	r := rd.Bounds.Pixels()
 	box := rd.Theme.Box
-	rd.Box(r, w.Corners, &box)
-	rd.ClipPush(w.X+1, w.Y+1, w.W-2, w.H-2)
+	rd.Box(r, rd.Bounds.Corners, &box)
+	rd.ClipPush(rd.Bounds.X+1, rd.Bounds.Y+1, rd.Bounds.W-2, rd.Bounds.H-2)
 
 	uu := float32(rd.Unit())
 
 	first, end := w.visibleTiles()
 	for i := first; i < min(end, first+w.labels.ChildCount()); i++ {
-		t := gridTile(w, i)
-		if t.Max.Y < w.Y || t.Min.Y > w.Y+w.H {
+		t := gridTile(w, i).Add(rd.Offset())
+		if t.Max.Y < rd.Bounds.Y || t.Min.Y > rd.Bounds.Y+rd.Bounds.H {
 			continue
 		}
 
@@ -525,7 +525,7 @@ func (w *Gridview) visibleTiles() (start, end int) {
 	first := max(0, w.Scroll*cols)
 	pad := rasm.RendererOf(w).Pad()
 	step := max(1, tilePx(w)+pad)
-	rows := max(0, (w.H-pad+step-1)/step)
+	rows := max(0, (w.Box().H-pad+step-1)/step)
 
 	return first, min(len(w.Items), first+cols*rows)
 }

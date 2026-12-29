@@ -121,7 +121,7 @@ func TestWindow_Show(t *testing.T) {
 		require.NoError(t, drawErr)
 
 		tree := tools.view.tree
-		p.Motion(tree.X+50, tree.RowY(0)+5, 0)
+		p.Motion(tree.Box().X+50, tree.RowY(0)+5, 0)
 		p.Key("", "c", input.Ctrl|input.Shift)
 		require.NotNil(t, ctx.Trace.Pick)
 		p.Key("", "Escape", 0)
@@ -177,12 +177,12 @@ func TestWindow_Show(t *testing.T) {
 		require.NoError(t, drawErr)
 
 		f := tools.view.picker
-		tools.panel.Press(f.X+5, f.Y+5, 0)
-		tools.panel.Release(f.X+5, f.Y+5, 0)
+		tools.panel.Press(f.Box().X+5, f.Box().Y+5, 0)
+		tools.panel.Release(f.Box().X+5, f.Box().Y+5, 0)
 		root.Add(rasm.Init(&button.Button{String: "Added"}))
-		ctx.Motion(b.X+5, b.Y+5, 0)
-		ctx.Press(b.X+5, b.Y+5, 0)
-		ctx.Release(b.X+5, b.Y+5, 0)
+		ctx.Motion(b.Box().X+5, b.Box().Y+5, 0)
+		ctx.Press(b.Box().X+5, b.Box().Y+5, 0)
+		ctx.Release(b.Box().X+5, b.Box().Y+5, 0)
 
 		_, drawErr = ctx.Render(parent.raster, 300, 180, false)
 		require.NoError(t, drawErr)

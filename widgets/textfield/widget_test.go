@@ -254,7 +254,7 @@ func TestTextField_SetValueString(t *testing.T) {
 		}
 	}
 
-	s.Click(field.W/2, field.H/2, 0)
+	s.Click(field.Box().W/2, field.Box().H/2, 0)
 	s.Key("a", "a", 0)
 	s.Key("", "Return", 0)
 	s.Key("", "k", input.Ctrl)
@@ -277,7 +277,7 @@ func TestTextField_Key(t *testing.T) {
 
 		defer s.Close()
 
-		s.Click(field.W/2, field.H/2, 0)
+		s.Click(field.Box().W/2, field.Box().H/2, 0)
 		s.Key("a", "a", 0)
 		s.SetClipboard("b")
 		s.Key("", "v", input.Ctrl)
@@ -309,7 +309,7 @@ func TestTextField_Key(t *testing.T) {
 			}
 		}
 
-		s.Click(field.W/2, field.H/2, 0)
+		s.Click(field.Box().W/2, field.Box().H/2, 0)
 		s.Key("a", "a", 0)
 		s.Key("b", "b", 0)
 		require.Empty(t, field.Text)
@@ -326,7 +326,7 @@ func TestTextField_Key(t *testing.T) {
 		defer s.Close()
 
 		for _, field := range []*TextField{a, b, a} {
-			s.Click(field.X+field.W/2, field.Y+field.H/2, 0)
+			s.Click(field.Box().X+field.Box().W/2, field.Box().Y+field.Box().H/2, 0)
 			s.Key("x", "x", 0)
 		}
 
@@ -346,15 +346,15 @@ func TestTextField_Key(t *testing.T) {
 		defer s.Close()
 
 		s.Ctx.History.Limit = 1
-		s.Click(field.X+field.W/2, field.Y+field.H/2, 0)
+		s.Click(field.Box().X+field.Box().W/2, field.Box().Y+field.Box().H/2, 0)
 		s.Key("a", "a", 0)
 		s.Key("", "Return", 0)
 		require.Equal(t, "a", field.Text)
 
-		s.Click(field.X+field.W/2, field.Y+field.H/2, 0)
+		s.Click(field.Box().X+field.Box().W/2, field.Box().Y+field.Box().H/2, 0)
 		s.Key("", "End", 0)
 		s.Key("b", "b", 0)
-		s.Click(btn.X+btn.W/2, btn.Y+btn.H/2, 0)
+		s.Click(btn.Box().X+btn.Box().W/2, btn.Box().Y+btn.Box().H/2, 0)
 		require.Equal(t, "ab", field.Text)
 
 		require.True(t, s.Ctx.History.Undo())
@@ -369,7 +369,7 @@ func TestTextField_Key(t *testing.T) {
 		defer s.Close()
 
 		field.OnChange = func(string) { s.Ctx.Key("", "Left", 0) }
-		s.Click(field.W/2, field.H/2, 0)
+		s.Click(field.Box().W/2, field.Box().H/2, 0)
 		s.Key("a", "a", 0)
 		s.Key("b", "b", 0)
 		require.Equal(t, "ba", field.Text)
@@ -387,7 +387,7 @@ func TestTextField_Key(t *testing.T) {
 		field.OnChange = func(string) { s.Ctx.Key("", "Left", 0) }
 
 		for _, key := range []string{"a", "b"} {
-			s.Click(field.W/2, field.H/2, 0)
+			s.Click(field.Box().W/2, field.Box().H/2, 0)
 			s.Key(key, key, 0)
 			s.Key("", "Return", 0)
 		}
@@ -445,7 +445,7 @@ func TestTextField_Key(t *testing.T) {
 
 			defer s.Close()
 
-			s.Click(field.W/2, field.H/2, 0)
+			s.Click(field.Box().W/2, field.Box().H/2, 0)
 			s.Key("a", "a", 0)
 			s.Key("b", "b", 0)
 			require.Equal(t, "AB", field.Text)
@@ -469,7 +469,7 @@ func TestTextField_Key(t *testing.T) {
 
 		defer s.Close()
 
-		s.Click(field.W/2, field.H/2, 0)
+		s.Click(field.Box().W/2, field.Box().H/2, 0)
 		s.Key("a", "a", 0)
 		s.Key("b", "b", 0)
 		require.Equal(t, "ab", field.Text)
@@ -546,7 +546,7 @@ func TestTextField_Key(t *testing.T) {
 			}
 		}
 
-		require.Equal(t, 1, ctx.Press(n.X+n.W/2, n.Y+n.H/2, 0))
+		require.Equal(t, 1, ctx.Press(n.Box().X+n.Box().W/2, n.Box().Y+n.Box().H/2, 0))
 		require.Same(t, n.BaseWidget(), ctx.Focus)
 		require.NotNil(t, n.Edit)
 		require.Equal(t, "abc", n.Edit.Text)
@@ -575,7 +575,7 @@ func TestTextField_Key(t *testing.T) {
 		ctx.LayoutDirty = true
 		ctx.Layout()
 
-		ctx.Press(n.X+n.W/2, n.Y+n.H/2, 0)
+		ctx.Press(n.Box().X+n.Box().W/2, n.Box().Y+n.Box().H/2, 0)
 		ctx.Key("x", "x", 0)
 		require.Equal(t, "keepx", n.Edit.Text)
 		require.Equal(t, 1, ctx.Key("", "Escape", 0))
@@ -591,7 +591,7 @@ func TestTextField_Key(t *testing.T) {
 		ctx.LayoutDirty = true
 		ctx.Layout()
 
-		ctx.Press(n.X+n.W/2, n.Y+n.H/2, 0)
+		ctx.Press(n.Box().X+n.Box().W/2, n.Box().Y+n.Box().H/2, 0)
 		ctx.Key("", "a", input.Ctrl)
 		require.Equal(t, 0, n.Edit.Anchor)
 		require.Equal(t, 3, n.Edit.Caret)
@@ -618,7 +618,7 @@ func TestTextField_Key(t *testing.T) {
 		ctx.LayoutDirty = true
 		ctx.Layout()
 
-		ctx.Press(a.X+a.W/2, a.Y+a.H/2, 0)
+		ctx.Press(a.Box().X+a.Box().W/2, a.Box().Y+a.Box().H/2, 0)
 		require.Same(t, a.BaseWidget(), ctx.Focus)
 		ctx.Key("", "Tab", 0)
 		require.Nil(t, a.Edit)
@@ -638,7 +638,9 @@ func TestTextField_Key(t *testing.T) {
 		ctx := rasm.NewContext(root)
 
 		ctx.WinW, ctx.WinH = 200, 100
-		root.X, root.Y, root.W, root.H = 0, 0, 200, 100
+
+		rd := rasm.RendererOf(root)
+		rasm.Layout(root, rd, rasm.Tight(200, 100)).At(rd, 0, 0)
 
 		ctx.Layout()
 		a.Activate()
@@ -670,7 +672,7 @@ func TestTextField_Drag(t *testing.T) {
 
 		scaled.TextScale = 2
 
-		x, y := field.X+scaled.Pad(), field.Y+field.H/2
+		x, y := field.Box().X+scaled.Pad(), field.Box().Y+field.Box().H/2
 		end := x + int(scaled.TextWidth("MMMM", false))
 
 		s.Press(x+int(scaled.TextWidth("MM", false)), y, 0)
@@ -679,6 +681,8 @@ func TestTextField_Drag(t *testing.T) {
 		require.NotNil(t, field.Edit)
 		require.Equal(t, 2, field.Edit.Anchor)
 		require.Equal(t, 4, field.Edit.Caret)
+		s.Frame()
+		require.InDelta(t, end, field.Edit.Ime.CaretX, 1)
 		require.InDelta(t, 1, s.Ctx.RD.TextScale, 0)
 	})
 
@@ -692,8 +696,8 @@ func TestTextField_Drag(t *testing.T) {
 
 		s.Frame()
 
-		x := float32(field.X+s.Ctx.RD.Pad()) + s.Ctx.RD.TextWidth("•", false)
-		y := float32(field.Y + field.H/2)
+		x := float32(field.Box().X+s.Ctx.RD.Pad()) + s.Ctx.RD.TextWidth("•", false)
+		y := float32(field.Box().Y + field.Box().H/2)
 		s.Touch(1, input.TouchDown, x, y, 0)
 		s.Touch(1, input.TouchMove, x+4, y, 0)
 		s.Advance(600 * time.Millisecond)
@@ -714,9 +718,9 @@ func TestTextField_Drag(t *testing.T) {
 		s.Frame()
 
 		x := func(prefix string) float32 {
-			return float32(field.X+s.Ctx.RD.Pad()) + s.Ctx.RD.TextWidth(prefix, false)
+			return float32(field.Box().X+s.Ctx.RD.Pad()) + s.Ctx.RD.TextWidth(prefix, false)
 		}
-		y := float32(field.Y + field.H/2)
+		y := float32(field.Box().Y + field.Box().H/2)
 		s.Touch(1, input.TouchDown, x("one t"), y, 0)
 		s.Advance(600 * time.Millisecond)
 		s.Touch(1, input.TouchUp, x("one t"), y, 0)
@@ -724,7 +728,7 @@ func TestTextField_Drag(t *testing.T) {
 		require.Equal(t, 4, field.Edit.Anchor)
 		require.Equal(t, 7, field.Edit.Caret)
 
-		y = float32(field.Y + field.H + 10)
+		y = float32(field.Box().Y + field.Box().H + 10)
 		for _, drag := range [][2]string{{"one ", "o"}, {"one two", "one two th"}} {
 			s.Touch(1, input.TouchDown, x(drag[0]), y, 0)
 			s.Touch(1, input.TouchMove, x(drag[1]), y, 0)
@@ -746,8 +750,8 @@ func TestTextField_Drag(t *testing.T) {
 
 		s.Frame()
 
-		x := float32(field.X+s.Ctx.RD.Pad()) + s.Ctx.RD.TextWidth("o", false)
-		y := float32(field.Y + field.H/2)
+		x := float32(field.Box().X+s.Ctx.RD.Pad()) + s.Ctx.RD.TextWidth("o", false)
+		y := float32(field.Box().Y + field.Box().H/2)
 
 		s.Touch(1, input.TouchDown, x, y, 0)
 		s.Touch(1, input.TouchMove, x+4, y, 0)
@@ -771,8 +775,8 @@ func TestTextField_Drag(t *testing.T) {
 
 		s.Frame()
 
-		x := float32(field.X + s.Ctx.RD.Pad())
-		y := float32(field.Y + field.H/2)
+		x := float32(field.Box().X + s.Ctx.RD.Pad())
+		y := float32(field.Box().Y + field.Box().H/2)
 		end := x + s.Ctx.RD.TextWidth("one tw", false)
 
 		s.Touch(1, input.TouchDown, x, y, 0)
@@ -810,18 +814,18 @@ func TestTextField_DrawTree(t *testing.T) {
 		ctx.LayoutDirty = true
 		ctx.Layout()
 		coretest.Draw(rd, root)
-		require.Equal(t, uint32(0x001D1D1D), coretest.Pixel(rd.R, n.X+n.W-5, n.Y+n.H/2))
+		require.Equal(t, uint32(0x001D1D1D), coretest.Pixel(rd.R, n.Box().X+n.Box().W-5, n.Box().Y+n.Box().H/2))
 
 		// an empty focused field puts the solid caret at the left text edge
 		n.Text = ""
 		ctx.LayoutDirty = true
 		ctx.Layout()
-		ctx.Press(n.X+n.W/2, n.Y+n.H/2, 0)
+		ctx.Press(n.Box().X+n.Box().W/2, n.Box().Y+n.Box().H/2, 0)
 		coretest.Draw(rd, root)
 		require.Equal(
 			t,
 			uint32(0x0071A8FF),
-			coretest.Pixel(rd.R, n.X+rd.Pad(), n.Y+n.H/2),
+			coretest.Pixel(rd.R, n.Box().X+rd.Pad(), n.Box().Y+n.Box().H/2),
 		)
 	})
 
@@ -854,6 +858,7 @@ func TestTextField_DrawTree(t *testing.T) {
 
 		rect := rasm.Pixels(10, 10, 60, 20)
 		te := text.NewEditor(strings.Repeat("x", 100), false)
+		PositionEdit(te, rd, rect)
 		DrawEdit(te, rd, &rect, color.NRGBA{230, 230, 230, 255})
 		require.Greater(t, te.Scroll, float32(0))
 	})
@@ -861,7 +866,7 @@ func TestTextField_DrawTree(t *testing.T) {
 	t.Run("TextFieldPlaceholderAndMaskDraw", func(t *testing.T) {
 		n := rasm.Init(&TextField{})
 		caption := rasm.As[*static.Text](n.Child(0))
-		rasm.Arrange(n, 0, 0, 100, 20, rd)
+		rasm.Layout(n, rd, rasm.Tight(100, 20)).At(rd, 0, 0)
 
 		draw := func() []uint32 {
 			r := coretest.Frame(rd, 120, 24)
@@ -875,14 +880,14 @@ func TestTextField_DrawTree(t *testing.T) {
 		n.SetPlaceholder("Search")
 		n.SetMask("*")
 		require.NotEqual(t, empty, draw())
-		require.Equal(t, "Search", caption.String)
+		require.Empty(t, caption.String)
 
 		n.SetTextValue("secret")
 
 		masked := draw()
 
 		require.NotEqual(t, empty, masked)
-		require.Equal(t, "******", caption.String)
+		require.Empty(t, caption.String)
 		n.SetMask("")
 		n.SetTextValue("******")
 		require.Equal(t, masked, draw())
@@ -907,6 +912,7 @@ func TestDrawEdit(t *testing.T) {
 		te.Ime.Cursor = len(te.Ime.Text)
 
 		rect := rasm.Pixels(0, 0, 240, 32)
+		PositionEdit(te, rd, rect)
 		DrawEdit(te, rd, &rect, rasm.DefaultTheme().Text)
 		require.Equal(t, rd.Pad(), te.Ime.CaretX)
 	})

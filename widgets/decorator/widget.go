@@ -39,7 +39,7 @@ func (b *Decorator) Draw(rd *rasm.Renderer) {
 	on := rd.Tween("keyframe", float32(scalar.Btoi(b.Value != 0)), rd.Theme.Motion.Selection)
 	hover := rd.Tween("hover", float32(scalar.Btoi(b.Hovered())), rd.Theme.Motion.Hover)
 	alpha := rd.Tween("enabled", rasm.AlphaOr(b, 1, .5), rd.Theme.Motion.Color)
-	x, y := float32(b.X)+float32(b.W)*.5, float32(b.Y)+float32(b.H)*.5
+	x, y := float32(rd.Bounds.X)+float32(rd.Bounds.W)*.5, float32(rd.Bounds.Y)+float32(rd.Bounds.H)*.5
 	c := rd.Theme.Text
 
 	c.A = uint8(102 + 51*hover)

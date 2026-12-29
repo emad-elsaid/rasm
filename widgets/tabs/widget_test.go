@@ -3,6 +3,7 @@
 package tabs
 
 import (
+	"image"
 	"testing"
 	"time"
 
@@ -78,7 +79,7 @@ func TestStrip_Select(t *testing.T) {
 	require.Equal(t, []string{"tap", "change"}, calls)
 
 	x, w := tabGeom(rasm.RendererOf(n), n, 1)
-	s.Click(x+w/2, n.Y+tabH(n)/2, 0)
+	s.Click(x+w/2, n.Box().Y+tabH(n)/2, 0)
 	require.Equal(t, []string{"tap", "change", "tap", "change"}, calls)
 }
 
@@ -138,7 +139,7 @@ func TestTabs_Placed(t *testing.T) {
 		s.Click(x+w/2, 10, 0)
 		s.Frame()
 		require.Same(t, second, n.CurrentPage())
-		require.Positive(t, second.W)
+		require.Positive(t, second.Box().W)
 	})
 
 	t.Run("HiddenLoopSleepsAndResumes", func(t *testing.T) {
@@ -201,10 +202,10 @@ func TestTabs_Placed(t *testing.T) {
 		tabs.Add(p1)
 		tabs.Add(p2)
 
-		rasm.Arrange(tabs, 0, 0, 200, 100, rd)
+		rasm.Layout(tabs, rd, rasm.Tight(200, 100)).At(rd, 0, 0)
 
 		tabs.Current = 0
-		rasm.Natural(tabs, rd)
+		rasm.Layout(tabs, rd, rasm.Loose(0))
 		tabs.Placed(rd)
 		require.NotZero(t, p1.Visible())
 		require.Zero(t, p2.Visible())
@@ -232,8 +233,8 @@ func TestTabs_Placed(t *testing.T) {
 		require.Zero(t, n.ScrollX)
 
 		x, _ := tabGeom(rd, n, 0)
-		require.Equal(t, n.X, x)
-		require.Zero(t, n.Wheel(&input.Event{Y: n.Y + 2, Delta: -1}))
+		require.Equal(t, n.Box().X, x)
+		require.Zero(t, n.Wheel(&input.Event{Y: n.Box().Y + 2, Delta: -1}))
 		require.Zero(t, n.ScrollX)
 	})
 
@@ -242,7 +243,7 @@ func TestTabs_Placed(t *testing.T) {
 		n := overflowTabs(rd, 150)
 		total := tabsExtent(rd, n)
 		n.SelectTab(len(tabLabels) - 1)
-		require.Equal(t, total-n.W, n.ScrollX)
+		require.Equal(t, total-n.Box().W, n.ScrollX)
 		requireTabVisible(t, rd, n, len(tabLabels)-1)
 		n.SelectTab(0)
 		require.Zero(t, n.ScrollX)
@@ -261,18 +262,17 @@ func TestTabs_Placed(t *testing.T) {
 		n := overflowTabs(rd, 150)
 		total := tabsExtent(rd, n)
 
-		n.ScrollX = total - n.W
-		n.W = 400
-		n.Placed(rd)
+		n.ScrollX = total - n.Box().W
+
+		rasm.Layout(n, rd, rasm.Tight(400, float32(n.Box().H))).At(rd, float32(n.Box().X), float32(n.Box().Y))
 		require.Equal(t, total-400, n.ScrollX)
 
-		n.W = 3000
-		n.Placed(rd)
+		rasm.Layout(n, rd, rasm.Tight(3000, float32(n.Box().H))).At(rd, float32(n.Box().X), float32(n.Box().Y))
 		require.Zero(t, n.ScrollX)
 	})
 }
 
-func TestStrip_ArrangePage(t *testing.T) {
+func TestStrip_SyncPage(t *testing.T) {
 	t.Run("touch cleanup resizes earlier sibling after focus clears", func(t *testing.T) {
 		first := labelNode("first")
 		page := &touchPage{layer: rasm.InitBase(&resizeLayer{first: first})}
@@ -283,7 +283,7 @@ func TestStrip_ArrangePage(t *testing.T) {
 
 		s.Frame()
 
-		height := first.H
+		height := first.Box().H
 
 		require.True(t, s.Ctx.TakeFocus(page))
 		require.True(t, s.Ctx.ShowTouchOverlay())
@@ -292,7 +292,7 @@ func TestStrip_ArrangePage(t *testing.T) {
 
 		n.Select(1)
 		s.Ctx.Layout()
-		require.Greater(t, first.H, height)
+		require.Greater(t, first.Box().H, height)
 		require.False(t, s.Ctx.LayoutDirty)
 	})
 
@@ -309,15 +309,15 @@ func TestStrip_ArrangePage(t *testing.T) {
 
 		s.Frame()
 
-		height := first.H
+		height := first.Box().H
 
-		s.Press(page.X+5, page.Y+5, 0)
+		s.Press(page.Box().X+5, page.Box().Y+5, 0)
 		require.Same(t, &page.Base, s.Ctx.Grab)
 		require.Nil(t, s.Focus())
 		n.Select(1)
 		s.Ctx.Layout()
 		require.Nil(t, s.Ctx.Grab)
-		require.Greater(t, first.H, height)
+		require.Greater(t, first.Box().H, height)
 		require.False(t, s.Ctx.LayoutDirty)
 	})
 
@@ -338,7 +338,7 @@ func TestStrip_ArrangePage(t *testing.T) {
 			defer s.Close()
 
 			s.Frame()
-			s.Press(page.X+5, page.Y+5, 0)
+			s.Press(page.Box().X+5, page.Box().Y+5, 0)
 			require.Same(t, &page.Base, s.Ctx.Grab)
 			inner.Select(1)
 			s.Ctx.Layout()
@@ -483,7 +483,7 @@ func TestStrip_ArrangePage(t *testing.T) {
 		require.Len(t, n.Pages(), 2)
 		require.Same(t, other, n.Page())
 		require.True(t, reused.Visible())
-		require.Positive(t, reused.W)
+		require.Positive(t, reused.Box().W)
 		require.True(t, n.caption.Visible())
 	})
 
@@ -577,7 +577,7 @@ func TestStrip_ArrangePage(t *testing.T) {
 
 			s.Frame()
 
-			height := first.H
+			height := first.Box().H
 
 			s.Ctx.FocusNode(field)
 			s.Key("z", "z", 0)
@@ -587,7 +587,7 @@ func TestStrip_ArrangePage(t *testing.T) {
 			s.Ctx.Layout()
 			require.Nil(t, s.Focus())
 			require.Equal(t, "z", field.Text)
-			require.Greater(t, first.H, height)
+			require.Greater(t, first.Box().H, height)
 		})
 	}
 
@@ -603,7 +603,7 @@ func TestStrip_ArrangePage(t *testing.T) {
 		require.True(t, s.Ctx.ShowTouchOverlay())
 		s.Frame()
 
-		x, y := float32(20), float32(field.Y-30)
+		x, y := float32(20), float32(field.Box().Y-30)
 		s.Touch(1, input.TouchDown, x, y, 0)
 
 		hit := s.Ctx.Grab
@@ -622,8 +622,8 @@ func TestTabs_Layout(t *testing.T) {
 		rd := rasm.NewRenderer()
 		page := &text.Text{String: "one two three four five six", Wrap: true}
 		n := rasm.Init(&Tabs{Tabs: []Tab{{Page: labelNode("A")}, {Page: page}}})
-		_, want := rasm.NaturalAtWidth(page, rd, 60)
-		_, height := rasm.NaturalAtWidth(n, rd, 60)
+		_, want := rasm.Layout(page, rd, rasm.Loose(60)).Preferred()
+		_, height := rasm.Layout(n, rd, rasm.Loose(60)).Preferred()
 		require.InDelta(t, want+1.25*rd.LayoutUnit(), height, 0.001)
 	})
 
@@ -631,12 +631,12 @@ func TestTabs_Layout(t *testing.T) {
 		rd := rasm.NewRenderer()
 		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "Files", Page: labelNode("I")}}})
 
-		w, _ := rasm.Natural(n, rd)
+		w, _ := rasm.Layout(n, rd, rasm.Loose(0)).Preferred()
 		require.InDelta(t, rd.TextWidth("Files", false)+2*rd.LayoutUnit()+2, w, 0)
 
 		n.SetItems([]string{"A long tab title that exceeds the strip width limit"})
 
-		w, _ = rasm.Natural(n, rd)
+		w, _ = rasm.Layout(n, rd, rasm.Loose(0)).Preferred()
 		require.InDelta(t, 12*rd.LayoutUnit(), w, 0)
 	})
 
@@ -648,8 +648,8 @@ func TestTabs_Layout(t *testing.T) {
 	page := labelNode("wide page")
 	tabs.Add(page)
 
-	w, h := rasm.Natural(tabs, rd)
-	pw, ph := rasm.Natural(page, rd)
+	w, h := rasm.Layout(tabs, rd, rasm.Loose(0)).Preferred()
+	pw, ph := rasm.Layout(page, rd, rasm.Loose(0)).Preferred()
 	require.InDelta(t, 1.25*rd.LayoutUnit()+ph, h, 0)
 	require.GreaterOrEqual(t, w, pw)
 
@@ -675,8 +675,8 @@ func TestTabH(t *testing.T) {
 
 	a11y.Install(s.Ctx)
 	s.Frame()
-	require.Positive(t, tabs.X)
-	require.Positive(t, tabs.Y)
+	require.Positive(t, tabs.Box().X)
+	require.Positive(t, tabs.Box().Y)
 
 	nodes, _ := a11y.Tree(s.Ctx, "")
 	rd := rasm.RendererOf(tabs)
@@ -715,7 +715,7 @@ func TestTabsTabAt(t *testing.T) {
 	rd := rasm.NewRenderer()
 	n := overflowTabs(rd, 150)
 	total := tabsExtent(rd, n)
-	require.Greater(t, total, n.W)
+	require.Greater(t, total, n.Box().W)
 
 	x0, _ := tabGeom(rd, n, 1)
 
@@ -723,19 +723,19 @@ func TestTabsTabAt(t *testing.T) {
 
 	x1, w1 := tabGeom(rd, n, 1)
 	require.Equal(t, x0-40, x1)
-	require.Equal(t, 1, tabsTabAt(rd, n, x1+w1/2, n.Y+5))
+	require.Equal(t, 1, tabsTabAt(rd, n, x1+w1/2, n.Box().Y+5))
 
 	n.ScrollX = 100000
 	n.Placed(rd)
-	require.Equal(t, total-n.W, n.ScrollX)
-	require.Equal(t, -1, tabsTabAt(rd, n, n.X-3, n.Y+5))
+	require.Equal(t, total-n.Box().W, n.ScrollX)
+	require.Equal(t, -1, tabsTabAt(rd, n, n.Box().X-3, n.Box().Y+5))
 }
 
 func TestTabs_Wheel(t *testing.T) {
 	t.Run("TabsWheelScrollsOnlyWhenOverflowing", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		n := overflowTabs(rd, 150)
-		in := n.Y + 2
+		in := n.Box().Y + 2
 		require.Equal(t, 1, n.Wheel(&input.Event{Y: in, Delta: -1}))
 		require.Positive(t, n.ScrollX)
 
@@ -747,7 +747,7 @@ func TestTabs_Wheel(t *testing.T) {
 		n.Wheel(&input.Event{Y: in, WheelY: -30})
 
 		require.Equal(t, 30, n.ScrollX)
-		require.Zero(t, n.Wheel(&input.Event{Y: n.Y + tabH(n) + 5, Delta: -1}))
+		require.Zero(t, n.Wheel(&input.Event{Y: n.Box().Y + tabH(n) + 5, Delta: -1}))
 
 		wide := overflowTabs(rd, 3000)
 		require.Zero(t, wide.Wheel(&input.Event{Y: in, Delta: -1}))
@@ -756,14 +756,41 @@ func TestTabs_Wheel(t *testing.T) {
 	t.Run("TabsCtrlWheelStillCycles", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		n := overflowTabs(rd, 150)
-		require.Equal(t, 1, n.Wheel(&input.Event{Y: n.Y + 2, Mods: input.Ctrl, Delta: -1}))
+		require.Equal(t, 1, n.Wheel(&input.Event{Y: n.Box().Y + 2, Mods: input.Ctrl, Delta: -1}))
 		require.Equal(t, 1, n.Current)
-		require.Equal(t, 1, n.Wheel(&input.Event{Y: n.Y + 2, Mods: input.Ctrl, Delta: 1}))
+		require.Equal(t, 1, n.Wheel(&input.Event{Y: n.Box().Y + 2, Mods: input.Ctrl, Delta: 1}))
 		require.Equal(t, 0, n.Current)
 	})
 }
 
 func TestMeasureTabs(t *testing.T) {
+	t.Run("backend inspects another strip while measuring", func(t *testing.T) {
+		n := &Tabs{Tabs: []Tab{{Title: "One"}, {Title: "Two"}}}
+		other := &Tabs{Tabs: []Tab{{Title: "Other"}}}
+		s := coretest.New(&column.Column{Content: []rasm.Widget{n, other}}, 300, 180)
+
+		defer s.Close()
+
+		r := gpu.NewRaster(300, 180)
+		r.AttachSink(&gpu.FuncSink{MeasureTextFunc: func(_ string, _ int, _ float32, label string) (float32, bool) {
+			if label == "Two" {
+				require.True(t, other.A11yItem(0, &a11y.Node{}))
+			}
+
+			return float32(len(label)), true
+		}})
+
+		rd := s.Ctx.RD
+		rd.BeginFrame(r, 300, 180)
+
+		defer rd.EndFrame()
+
+		var item a11y.Node
+
+		require.True(t, n.A11yItem(1, &item))
+		require.InDelta(t, 3+2*rd.Unit()+2, item.X, 0)
+	})
+
 	t.Run("direct title edit moves the next tab", func(t *testing.T) {
 		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}, {Title: "B"}}})
 		rd := rasm.RendererOf(n)
@@ -828,17 +855,38 @@ func TestMeasureTabs(t *testing.T) {
 	n := overflowTabs(rd, 150)
 	tx, tw := tabGeom(rd, n, 3)
 
-	n.ScrollX = tx - n.X - tw/2 // half off the left edge
+	n.ScrollX = tx - n.Box().X - tw/2 // half off the left edge
 	tx, tw = tabGeom(rd, n, 3)
-	n.Press(&input.Event{X: tx + tw - 3, Y: n.Y + 5})
+	n.Press(&input.Event{X: tx + tw - 3, Y: n.Box().Y + 5})
 	require.Equal(t, 3, n.Current)
 
 	x, _ := tabGeom(rd, n, 3)
-	require.GreaterOrEqual(t, x, n.X+tabH(n))
+	require.GreaterOrEqual(t, x, n.Box().X+tabH(n))
 	requireTabVisible(t, rd, n, 3)
 }
 
 func TestTabs_Press(t *testing.T) {
+	t.Run("remount after paging cancels the intermediate offset", func(t *testing.T) {
+		n := overflowTabs(rasm.NewRenderer(), 190)
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{n}})
+		s := coretest.New(root, 190, 120)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Click(n.Box().W-4, 10, 0)
+		require.Positive(t, n.ScrollX)
+		s.Ctx.Playback.Tick(s.Now())
+		s.Advance(45 * time.Millisecond)
+		s.Ctx.Playback.Tick(s.Now())
+		require.Less(t, n.DisplayOffset(n.ScrollX), n.ScrollX)
+
+		root.Remove(n)
+		root.Add(n)
+		s.Frame()
+		require.Equal(t, n.ScrollX, n.DisplayOffset(n.ScrollX))
+	})
+
 	t.Run("SelectSecondPage", func(t *testing.T) {
 		pageA, pageB := rasm.Init(&column.Column{}), rasm.Init(&column.Column{})
 		pageA.Add(rasm.Init(&text.Text{String: "A"}))
@@ -863,7 +911,7 @@ func TestTabs_Press(t *testing.T) {
 		s.Ctx.SetAnimations(false)
 
 		x, width := tabGeom(s.Ctx.RD, tabsWidget, 1)
-		s.Click(x+width/2, tabsWidget.Y+3, 0)
+		s.Click(x+width/2, tabsWidget.Box().Y+3, 0)
 		require.Equal(t, 1, changed)
 		require.Equal(t, 1, tabsWidget.Current)
 
@@ -878,12 +926,14 @@ func TestTabs_Press(t *testing.T) {
 
 		defer s.Close()
 
+		s.Ctx.Playback.Tick(s.Now())
 		s.Frame()
 		require.False(t, s.Ctx.Animating())
-		s.Click(n.W-4, 10, 0)
+		s.Click(n.Box().W-4, 10, 0)
 
 		goal := n.ScrollX
 		require.Positive(t, goal)
+		s.Ctx.Playback.Tick(s.Now())
 		s.Frame()
 
 		x, _ := tabGeom(rd, n, 0)
@@ -896,6 +946,7 @@ func TestTabs_Press(t *testing.T) {
 		rasm.DrawTree(n, frame)
 		frame.ClipPop()
 		s.Advance(60 * time.Millisecond)
+		s.Ctx.Playback.Tick(s.Now())
 		s.Frame()
 
 		x, _ = tabGeom(rd, n, 0)
@@ -903,23 +954,27 @@ func TestTabs_Press(t *testing.T) {
 		require.Positive(t, -x)
 		require.Less(t, -x, goal)
 		s.Click(5, 10, 0)
+		s.Ctx.Playback.Tick(s.Now())
 		s.Frame()
 
 		reverse, _ := tabGeom(rd, n, 0)
 		require.Equal(t, x, reverse)
 		s.Advance(60 * time.Millisecond)
+		s.Ctx.Playback.Tick(s.Now())
 		s.Frame()
 
 		back, _ := tabGeom(rd, n, 0)
 
 		require.Greater(t, back, x)
 		n.Wheel(&input.Event{Y: 10, WheelY: -9})
+		s.Ctx.Playback.Tick(s.Now())
 		s.Frame()
 		require.Equal(t, 9-back, n.ScrollX)
 
 		x, _ = tabGeom(rd, n, 0)
 		require.Equal(t, -n.ScrollX, x)
 		s.Advance(time.Second)
+		s.Ctx.Playback.Tick(s.Now())
 		s.Frame()
 		require.False(t, s.Ctx.Animating())
 	})
@@ -930,28 +985,48 @@ func TestTabs_Press(t *testing.T) {
 	cw := tabH(n)
 
 	n.Current = 2
-	n.Press(&input.Event{X: n.X + 2, Y: n.Y + 5}) // no left chevron at the start
+	n.Press(&input.Event{X: n.Box().X + 2, Y: n.Box().Y + 5}) // no left chevron at the start
 	require.Equal(t, 0, n.Current)
-	n.Press(&input.Event{X: n.X + n.W - cw/2, Y: n.Y + 5})
+	n.Press(&input.Event{X: n.Box().X + n.Box().W - cw/2, Y: n.Box().Y + 5})
 	require.Positive(t, n.ScrollX)
 	require.Equal(t, 0, n.Current)
 
 	mid := n.ScrollX
-	require.Equal(t, 1, n.PointerMove(&input.Event{X: n.X + cw/2, Y: n.Y + 5}))
-	n.Press(&input.Event{X: n.X + cw/2, Y: n.Y + 5})
+	require.Equal(t, 1, n.PointerMove(&input.Event{X: n.Box().X + cw/2, Y: n.Box().Y + 5}))
+	n.Press(&input.Event{X: n.Box().X + cw/2, Y: n.Box().Y + 5})
 	require.Less(t, n.ScrollX, mid)
 	require.Equal(t, 0, n.Current)
 
 	for range 20 {
-		n.Press(&input.Event{X: n.X + n.W - cw/2, Y: n.Y + 5})
+		n.Press(&input.Event{X: n.Box().X + n.Box().W - cw/2, Y: n.Box().Y + 5})
 	}
 
-	require.Equal(t, total-n.W, n.ScrollX)
-	n.Press(&input.Event{X: n.X + n.W - 2, Y: n.Y + 5}) // no right chevron at the end
+	require.Equal(t, total-n.Box().W, n.ScrollX)
+	n.Press(&input.Event{X: n.Box().X + n.Box().W - 2, Y: n.Box().Y + 5}) // no right chevron at the end
 	require.Equal(t, len(tabLabels)-1, n.Current)
 }
 
 func TestTabs_Draw(t *testing.T) {
+	t.Run("inspecting another strip during caption paint", func(t *testing.T) {
+		n := &Tabs{Tabs: []Tab{{Title: "One"}, {Title: "Two"}}}
+		other := &Tabs{Tabs: []Tab{{Title: "Other"}}}
+		s := coretest.New(&column.Column{Content: []rasm.Widget{n, other}}, 300, 180)
+
+		defer s.Close()
+
+		captions := 0
+
+		s.Ctx.Trace = &rasm.Trace{Draw: func(b *rasm.Base, _ image.Rectangle) {
+			if b == &n.caption.Base {
+				captions++
+
+				other.A11yItem(0, &a11y.Node{})
+			}
+		}}
+		s.Frame()
+		require.Equal(t, 2, captions)
+	})
+
 	t.Run("selection glides across the intermediate tab", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "One"}, {Title: "Two"}, {Title: "Six"}}})
@@ -990,13 +1065,15 @@ func TestTabs_Draw(t *testing.T) {
 		sentinel := pixel(r, 0, 0)
 		n := overflowTabs(rd, 150)
 
-		rasm.Arrange(n, 100, 10, float32(n.W), 120, rd)
+		rasm.Layout(n, rd, rasm.Tight(float32(n.Box().W), 120)).At(rd, 100, 10)
+
+		rd.Bounds = n.Box()
 		n.Draw(rd)
 
 		th := tabH(n)
-		for y := n.Y + 2; y < n.Y+th; y++ {
+		for y := n.Box().Y + 2; y < n.Box().Y+th; y++ {
 			for x := range 500 {
-				if x < n.X || x >= n.X+n.W {
+				if x < n.Box().X || x >= n.Box().X+n.Box().W {
 					require.Equal(t, sentinel, pixel(r, x, y), "x=%d y=%d", x, y)
 				}
 			}
@@ -1011,12 +1088,13 @@ func TestTabs_Draw(t *testing.T) {
 			r := coretest.Frame(rd, 500, 100)
 			overflow := overflowTabs(rd, w)
 
-			rasm.Arrange(overflow, 100, 10, float32(w), 120, rd)
+			rasm.Layout(overflow, rd, rasm.Tight(float32(w), 120)).At(rd, 100, 10)
 
 			overflow.ScrollX = off
+			rd.Bounds = overflow.Box()
 			overflow.Draw(rd)
 
-			return pixel(r, overflow.X+cw/2, y), pixel(r, overflow.X+overflow.W-cw/2, y)
+			return pixel(r, overflow.Box().X+cw/2, y), pixel(r, overflow.Box().X+overflow.Box().W-cw/2, y)
 		}
 		wideL, wideR := draw(3000, 0)
 		l0, r0 := draw(150, 0)
@@ -1097,7 +1175,7 @@ func TestTabs_A11yItem(t *testing.T) {
 	}
 
 	require.Equal(t, count, calls)
-	rasm.Arrange(n, 0, 0, 160, 100, rd)
+	rasm.Layout(n, rd, rasm.Tight(160, 100)).At(rd, 0, 0)
 	require.Equal(t, 1, n.A11yDo(count-1, a11y.Click))
 	require.True(t, n.A11yItem(count-1, &item))
 	require.InDelta(t, 160, item.X+item.W, 0)
@@ -1604,7 +1682,7 @@ func overflowTabs(rd *rasm.Renderer, w int) *Tabs {
 		t.Add(labelNode("page"))
 	}
 
-	rasm.Arrange(t, 10, 20, float32(w), 120, rd)
+	rasm.Layout(t, rd, rasm.Tight(float32(w), 120)).At(rd, 10, 20)
 
 	return t
 }
@@ -1619,22 +1697,22 @@ func tabsExtent(rd *rasm.Renderer, t *Tabs) int {
 
 	t.ScrollX = off
 
-	return x + w - t.X
+	return x + w - t.Box().X
 }
 
 func requireTabVisible(t *testing.T, rd *rasm.Renderer, n *Tabs, i int) {
 	t.Helper()
 
 	x, w := tabGeom(rd, n, i)
-	require.GreaterOrEqual(t, x, n.X)
-	require.LessOrEqual(t, x+w, n.X+n.W)
+	require.GreaterOrEqual(t, x, n.Box().X)
+	require.LessOrEqual(t, x+w, n.Box().X+n.Box().W)
 }
 
 func tabGeom(rd *rasm.Renderer, n *Tabs, i int) (x, w int) {
 	g := measureTabs(rd, n)
 	tab := g.tabs[i]
 
-	return n.X - g.offset(n) + tab.x, tab.width
+	return n.Box().X - g.offset(n) + tab.x, tab.width
 }
 
 func fillSentinel(r *gpu.Raster, w, h int) {

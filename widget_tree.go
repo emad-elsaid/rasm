@@ -48,7 +48,7 @@ func DrawFilteredKids(n *Base, rd *Renderer, shown func(*Base) bool) {
 }
 
 func drawNode(n *Base, rd *Renderer, paint func()) {
-	if rd.Ctx != nil && rd.Ctx.closed || !n.Visible() {
+	if rd.Ctx != nil && rd.Ctx.closed || !n.Visible() || n.current == nil {
 		return
 	}
 
@@ -57,7 +57,7 @@ func drawNode(n *Base, rd *Renderer, paint func()) {
 	}
 
 	if n.Geom != nil && n.Geom.HasClip {
-		c := n.Geom.Clip
+		c := n.Geom.Clip.Add(rd.offset)
 		rd.ClipPush(c.Min.X, c.Min.Y, c.Dx(), c.Dy())
 		drawTreeIn(n, rd, paint)
 		rd.ClipPop()
@@ -77,20 +77,28 @@ func drawLift(rd *Renderer) *Base {
 }
 
 func drawTreeIn(n *Base, rd *Renderer, paint func()) {
+	g := n.current
 	c, tree := n.widget.(TreeDrawer)
-	bounded := !tree || n.damageReady && n.Meta.Flags&ClsBoundedTree != 0
+	bounded := !tree || g.damageReady && n.Meta.Flags&ClsBoundedTree != 0
 
 	if paint == nil && bounded && !drawLift(rd).IsWithin(n) {
-		margin := max(classMargin(n), n.Reach)
-		rect := Pixels(n.X-margin, n.Y-margin, n.W+2*margin, n.H+2*margin)
+		margin := max(classMargin(n), g.Reach)
+		rect := Pixels(g.X+rd.offset.X-margin, g.Y+rd.offset.Y-margin, g.W+2*margin, g.H+2*margin)
 
 		if !rd.ClipVisible(rect) {
 			return
 		}
 	}
 
-	parent := rd.painting
-	scale := rd.TextScale
+	previous, offset := rd.Bounds, rd.offset
+	if paint == nil {
+		rd.Bounds = g.Bounds
+		if rd.offset.X != 0 || rd.offset.Y != 0 {
+			rd.Bounds = rd.Bounds.translated(rd.offset.X, rd.offset.Y)
+		}
+	}
+
+	parent, scale := rd.painting, rd.TextScale
 	foreground, background := rd.Foreground, rd.Background
 
 	rd.painting = n
@@ -100,8 +108,8 @@ func drawTreeIn(n *Base, rd *Renderer, paint func()) {
 
 	defer func() {
 		rd.Foreground, rd.Background = foreground, background
-		rd.TextScale = scale
-		rd.painting = parent
+		rd.painting, rd.TextScale = parent, scale
+		rd.Bounds, rd.offset = previous, offset
 
 		if n.visuals != nil && (rd.Ctx == nil || !rd.Ctx.closed) {
 			full := NodeRect(n).In(rd.Clip)

@@ -36,11 +36,12 @@ func TestArea_Editor(t *testing.T) {
 	t.Run("sidebar as main body", func(t *testing.T) {
 		body := rasm.Init(&sidebar.Sidebar{})
 		a := rasm.Init(&Area{EditorName: "Properties", Body: body})
-		rasm.Arrange(a, 0, 0, 400, 300, rasm.NewRenderer())
+		rd := rasm.NewRenderer()
+		rasm.Layout(a, rd, rasm.Tight(400, 300)).At(rd, 0, 0)
 		require.Same(t, body, a.RegionByName(RegionWindow))
 		require.Nil(t, a.Region(RgnUI))
 		require.Empty(t, RegionName(body))
-		require.Equal(t, a.LayoutRect, body.LayoutRect)
+		require.Equal(t, a.Box().LayoutRect, body.Box().LayoutRect)
 	})
 
 	header := rasm.Init(&text.Text{String: "header"})
@@ -127,7 +128,9 @@ func TestArea_MaxRegionSize(t *testing.T) {
 	a := rasm.Init(&Area{EditorName: "editor"})
 	ch := rasm.Init(&text.Text{}).BaseWidget()
 	require.True(t, a.AddRegion(&Region{Content: ch, Type: RgnChannels}))
-	rasm.Arrange(a, 0, 0, 600, 400, rasm.NewRenderer())
+
+	rd := rasm.NewRenderer()
+	rasm.Layout(a, rd, rasm.Tight(600, 400)).At(rd, 0, 0)
 	require.Equal(t, 599, a.maxRegionSize(ch, aeRightToTopLeft))
 }
 
@@ -143,7 +146,7 @@ func TestArea_Detached(t *testing.T) {
 		defer s.Close()
 
 		s.Frame()
-		s.Ctx.Press(side.X, 300, 0)
+		s.Ctx.Press(side.Box().X, 300, 0)
 		require.True(t, a.rmd.active)
 		a.Remove(side)
 		s.Frame()
@@ -372,7 +375,8 @@ func TestArea_AddRegion(t *testing.T) {
 		require.True(t, a.AddRegion(side))
 		require.True(t, side.Hidden)
 
-		rasm.Arrange(a, 0, 0, 600, 400, rasm.NewRenderer())
+		rd := rasm.NewRenderer()
+		rasm.Layout(a, rd, rasm.Tight(600, 400)).At(rd, 0, 0)
 		require.True(t, side.Hidden)
 		require.Equal(t, RgnAlignLeft, side.Alignment)
 		require.Equal(t, 230, side.Size)
@@ -457,8 +461,8 @@ func TestArea_Layout(t *testing.T) {
 		a := rasm.Init(&Area{Body: label, Regions: []*Region{
 			{Content: &sidebar.Sidebar{}, Size: 80, NoOverlap: true},
 		}})
-		_, height := rasm.NaturalAtWidth(a, rd, 60+80*rd.Scale())
-		_, want := rasm.NaturalAtWidth(label, rd, 60)
+		_, height := rasm.Layout(a, rd, rasm.Loose(60+80*rd.Scale())).Preferred()
+		_, want := rasm.Layout(label, rd, rasm.Loose(60)).Preferred()
 		require.InDelta(t, want, height, 0.001)
 	})
 
@@ -466,7 +470,7 @@ func TestArea_Layout(t *testing.T) {
 	child := &sidebar.Sidebar{}
 	a := rasm.Init(&Area{Regions: []*Region{{Content: child}}})
 	before, _ := a.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
-	rasm.Arrange(a, 0, 0, 600, 400, rd)
+	rasm.Layout(a, rd, rasm.Tight(600, 400)).At(rd, 0, 0)
 
 	after, _ := a.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	require.InDelta(t, before, after, 0.001)

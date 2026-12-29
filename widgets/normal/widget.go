@@ -85,7 +85,7 @@ func (n *Normal) Press(e *input.Event) int {
 
 // Drag updates the vector when the pointer selects a new direction.
 func (n *Normal) Drag(e *input.Event) int {
-	cx, cy, r := normalGeom(n)
+	cx, cy, r := normalGeom(n.Box())
 	if !n.dragging || r <= 0 {
 		return 0
 	}
@@ -148,17 +148,17 @@ func (n *Normal) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height fl
 	return s, s
 }
 
-func normalGeom(n *Normal) (cx, cy, r float32) {
-	r = float32(min(n.W, n.H))*0.5 - 2
-	cx = float32(n.X) + float32(n.W)*0.5
-	cy = float32(n.Y) + float32(n.H)*0.5
+func normalGeom(b rasm.Bounds) (cx, cy, r float32) {
+	r = float32(min(b.W, b.H))*0.5 - 2
+	cx = float32(b.X) + float32(b.W)*0.5
+	cy = float32(b.Y) + float32(b.H)*0.5
 
 	return cx, cy, r
 }
 
 // Draw shades a sphere using the current normal.
 func (n *Normal) Draw(rd *rasm.Renderer) {
-	cx, cy, r := normalGeom(n)
+	cx, cy, r := normalGeom(rd.Bounds)
 	rim := [4]float32{0.1, 0.1, 0.1, 1}
 	rd.R.Circle(cx, cy, r+1.5, 0, rim)
 

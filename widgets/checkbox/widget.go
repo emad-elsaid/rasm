@@ -70,35 +70,32 @@ func (b *Checkbox) Child(i int) rasm.Widget {
 }
 
 // Layout reserves 0.7 units for an unlabeled box.
-func (b *Checkbox) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+func (b *Checkbox) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	if !b.Label.Visible() || b.Label.String == "" {
 		return 0.7 * rd.LayoutUnit(), rd.LayoutUnit()
 	}
 
-	width, height = rasm.NaturalAtWidth(&b.Label, rd, 0)
+	width, height = rasm.Layout(&b.Label, rd, rasm.Loose(0)).Preferred()
 	height = max(rd.LayoutUnit(), height)
 
-	return height + width + rd.LayoutPad(), height
+	width += height + rd.LayoutPad()
+
+	cw, ch := c.Clamp(width, height)
+	PlaceLabel(rd, &b.Label, cw, ch, 0)
+
+	return width, height
 }
 
-// Placed reserves the square and its trailing gap before the label.
-func (b *Checkbox) Placed(rd *rasm.Renderer) {
-	PlaceLabel(rd, &b.Base, &b.Label, 0)
-}
-
-// PlaceLabel positions the label after a checkbox or radio indicator.
-func PlaceLabel(rd *rasm.Renderer, p *rasm.Base, label *text.Text, pad int) {
-	_, x := optionRect(rd, rasm.NodeRect(p))
-	width := max(0, p.X+p.W-x-pad)
-
-	x += pad - pad/2
-
-	rasm.Arrange(label, float32(x), float32(p.Y), float32(width), float32(p.H), rd)
+// PlaceLabel positions the caption after the indicator and its gap.
+func PlaceLabel(rd *rasm.Renderer, label *text.Text, w, h float32, pad int) {
+	_, x := optionRect(rd, rasm.R(0, 0, w, h).Snap())
+	width := max(0, w-float32(x+pad))
+	rd.Place(rasm.Layout(label, rd, rasm.Tight(width, h)), float32(x+pad-pad/2), 0)
 }
 
 // Draw checks the box for nonzero values and dims disabled text.
 func (b *Checkbox) Draw(rd *rasm.Renderer) {
-	r := rasm.NodeRect(b)
+	r := rd.Bounds.Pixels()
 	st := rasm.StateOf(b)
 
 	if b.Value != 0 {

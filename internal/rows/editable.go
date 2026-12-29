@@ -43,6 +43,17 @@ func BindEditable(w *Editable, owner rasm.Widget, m editableModel) {
 	Bind(&w.Viewport, owner, m)
 }
 
+// UpdateIME keeps the rename caret visible in the selected row.
+func (w *Editable) UpdateIME(rd *rasm.Renderer) {
+	if w.Edit == nil {
+		return
+	}
+
+	b, pad := w.base.Box(), w.RowPad()
+	row := rasm.Pixels(b.X+pad, w.RowY(w.RenameRow), b.W-2*pad-w.BarWidth(), w.RowHeight())
+	textfield.PositionEdit(w.Edit, rd, row)
+}
+
 // Marked reports whether the row has a selection mark.
 func (w *Editable) Marked(row int) bool {
 	return w.actions.RowMarked(row)

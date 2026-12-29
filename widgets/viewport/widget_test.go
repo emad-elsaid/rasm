@@ -68,7 +68,7 @@ func TestViewport_Press(t *testing.T) {
 		rasm.PopupPlaceOf(s.Ctx.Popups.At(0)).CaptureKeys = true
 		s.Frame()
 
-		x, y := v.X+5, v.Y+5
+		x, y := v.Box().X+5, v.Box().Y+5
 		s.Press(x, y, 0)
 		s.Motion(x+20, y, input.Button1)
 		s.Release(x+20, y, 0)
@@ -98,7 +98,7 @@ func TestViewport_Press(t *testing.T) {
 			if path == "direct" {
 				require.Zero(t, v.Press(&input.Event{Button: 1}))
 			} else {
-				s.Click(v.X+10, v.Y+10, 0)
+				s.Click(v.Box().X+10, v.Box().Y+10, 0)
 			}
 
 			require.Nil(t, v.Ctx())
@@ -193,7 +193,10 @@ func TestViewport_Draw(t *testing.T) {
 			},
 		})
 
-		v.X, v.Y, v.W, v.H = 4, 4, 8, 8
+		layoutRD := rasm.RendererOf(v)
+		rasm.Layout(v, layoutRD, rasm.Tight(8, 8)).At(layoutRD, 4, 4)
+
+		rd.Bounds = v.Box()
 		v.Draw(rd)
 		rd.EndFrame()
 

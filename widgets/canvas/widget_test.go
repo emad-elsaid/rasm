@@ -45,8 +45,10 @@ func TestCanvas_SetChildLayout(t *testing.T) {
 	item := frame.Item{Manager: frame.GeomPlace, X: 5, Y: 7, Width: 60, Height: 20}
 	require.True(t, c.SetChildLayout(child, item))
 	require.False(t, c.SetChildLayout(child, frame.Item{Manager: frame.GeomGrid}))
-	rasm.Arrange(c, 0, 0, 100, 100, rasm.NewRenderer())
-	require.Equal(t, rasm.R(5, 7, 60, 20), child.LayoutRect)
+
+	rd := rasm.NewRenderer()
+	rasm.Layout(c, rd, rasm.Tight(100, 100)).At(rd, 0, 0)
+	require.Equal(t, rasm.R(5, 7, 60, 20), child.Box().LayoutRect)
 
 	c.Remove(child)
 	require.Equal(t, frame.Item{}, c.ChildLayout(child))
@@ -193,7 +195,7 @@ func TestCanvasFind(t *testing.T) {
 
 	c := rasm.Init(&Canvas{})
 
-	w, _ := rasm.Natural(c, rd)
+	w, _ := rasm.Layout(c, rd, rasm.Loose(0)).Preferred()
 	require.InDelta(t, 10*rd.LayoutUnit(), w, 0.0001)
 
 	c.SetItem(&Item{ID: 1, Type: ItemRect, Coords: []float32{0, 0, 10, 10}})
@@ -229,7 +231,8 @@ func TestCanvas_Hit(t *testing.T) {
 	c := rasm.Init(&Canvas{})
 	c.SetEvents(true)
 
-	c.X, c.Y, c.W, c.H = 0, 0, 100, 100
+	rd := rasm.RendererOf(c)
+	rasm.Layout(c, rd, rasm.Tight(100, 100)).At(rd, 0, 0)
 	c.SetHitItems(true)
 	c.SetItem(&Item{
 		ID: 1, Type: ItemRect, Coords: []float32{10, 10, 40, 40},

@@ -68,21 +68,21 @@ func TestPanel_Layout(t *testing.T) {
 		p.Body.Add(label)
 
 		rd := rasm.NewRenderer()
-		rasm.Arrange(p, 0, 0, 400, 100, rd)
+		rasm.Layout(p, rd, rasm.Tight(400, 100)).At(rd, 0, 0)
 
-		_, height := rasm.NaturalAtWidth(p, rd, 80)
-		rasm.Arrange(p, 0, 0, 80, height, rd)
-		require.LessOrEqual(t, label.LayoutRect.Ymax, p.Body.LayoutRect.Ymax)
-		require.InDelta(t, p.LayoutRect.Ymax, p.Body.LayoutRect.Ymax, 0.001)
+		_, height := rasm.Layout(p, rd, rasm.Loose(80)).Preferred()
+		rasm.Layout(p, rd, rasm.Tight(80, height)).At(rd, 0, 0)
+		require.LessOrEqual(t, label.Box().LayoutRect.Ymax, p.Body.Box().LayoutRect.Ymax)
+		require.InDelta(t, p.Box().LayoutRect.Ymax, p.Body.Box().LayoutRect.Ymax, 0.001)
 	})
 
 	t.Run("header gaps", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		a, b := labelNode("A"), labelNode("B")
 		p := rasm.Init(&Panel{Header: []rasm.Widget{a, b}})
-		width, height := rasm.Natural(p, rd)
-		rasm.Arrange(p, 0, 0, width, height, rd)
-		require.InDelta(t, b.LayoutRect.Xmax+2*rd.LayoutUnit(), width, 0.001)
+		width, height := rasm.Layout(p, rd, rasm.Loose(0)).Preferred()
+		rasm.Layout(p, rd, rasm.Tight(width, height)).At(rd, 0, 0)
+		require.InDelta(t, b.Box().LayoutRect.Xmax+2*rd.LayoutUnit(), width, 0.001)
 	})
 
 	rd := rasm.NewRenderer()
@@ -99,21 +99,21 @@ func TestPanel_Layout(t *testing.T) {
 	body.Add(first)
 	body.Add(second)
 
-	w, h := rasm.Natural(p, rd)
+	w, h := rasm.Layout(p, rd, rasm.Loose(0)).Preferred()
 	require.Positive(t, w)
-	rasm.Arrange(p, 0, 0, w, h, rd)
+	rasm.Layout(p, rd, rasm.Tight(w, h)).At(rd, 0, 0)
 
-	require.Equal(t, 5, second.Y-first.Y-first.H)
-	require.InDelta(t, h, second.LayoutRect.Ymax+rd.LayoutPad(), 0.0001)
+	require.Equal(t, 5, second.Box().Y-first.Box().Y-first.Box().H)
+	require.InDelta(t, h, second.Box().LayoutRect.Ymax+rd.LayoutPad(), 0.0001)
 	require.True(t, rasm.Is[*Panel](p))
 
 	rd.ViewScale = 1.25
-	w, h = rasm.Natural(p, rd)
-	rasm.Arrange(p, 0.25, 0.75, w, h, rd)
-	require.InDelta(t, rd.LayoutPad(), first.LayoutRect.Xmin-body.LayoutRect.Xmin, 0.0001)
-	require.InDelta(t, 31.375, body.LayoutRect.Ymin, 0.0001)
-	require.InDelta(t, p.LayoutRect.Ymax, body.LayoutRect.Ymax, 0.0001)
-	require.Equal(t, body.Y, p.Y+panelHeaderH(p))
+	w, h = rasm.Layout(p, rd, rasm.Loose(0)).Preferred()
+	rasm.Layout(p, rd, rasm.Tight(w, h)).At(rd, 0.25, 0.75)
+	require.InDelta(t, rd.LayoutPad(), first.Box().LayoutRect.Xmin-body.Box().LayoutRect.Xmin, 0.0001)
+	require.InDelta(t, 31.375, body.Box().LayoutRect.Ymin, 0.0001)
+	require.InDelta(t, p.Box().LayoutRect.Ymax, body.Box().LayoutRect.Ymax, 0.0001)
+	require.Equal(t, body.Box().Y, p.Box().Y+panelHeaderH(p))
 }
 
 func TestPanel_Toggle(t *testing.T) {
@@ -129,18 +129,18 @@ func TestPanel_Toggle(t *testing.T) {
 
 	ctx.WinW, ctx.WinH = 200, 200
 
-	rasm.Arrange(p, 0, 0, 200, 200, rd)
+	rasm.Layout(p, rd, rasm.Tight(200, 200)).At(rd, 0, 0)
 	panelSetOpen(p, false)
 	require.True(t, p.Collapsed)
-	rasm.Arrange(p, 0, 0, 200, 200, rd)
+	rasm.Layout(p, rd, rasm.Tight(200, 200)).At(rd, 0, 0)
 	require.Zero(t, p.Body.Visible())
 
 	panelSetOpen(p, true)
-	rasm.Arrange(p, 0, 0, 200, 200, rd)
+	rasm.Layout(p, rd, rasm.Tight(200, 200)).At(rd, 0, 0)
 	require.NotZero(t, p.Body.Visible())
 	require.False(t, p.Collapsed)
 
-	_, h := rasm.Natural(p, rd)
+	_, h := rasm.Layout(p, rd, rasm.Loose(0)).Preferred()
 	require.Greater(t, h, 1.25*rd.LayoutUnit())
 }
 
@@ -156,13 +156,13 @@ func TestPanel_Draw(t *testing.T) {
 
 		for _, collapsed := range []bool{true, false} {
 			h := panelHeaderH(p)
-			s.Click(p.X+10, p.Y+h/2, 0)
+			s.Click(p.Box().X+10, p.Box().Y+h/2, 0)
 			require.Equal(t, collapsed, p.Collapsed)
 			s.Frame()
 			s.Advance(59 * time.Millisecond)
 
 			r := s.Frame()
-			x := p.X + h/5 + s.Ctx.IconSize()/2
+			x := p.Box().X + h/5 + s.Ctx.IconSize()/2
 			y := int(panelIconY(p))
 			pixel := func(x, y int) uint32 { return r.Pixels()[y*r.Width()+x] }
 
@@ -194,21 +194,23 @@ func TestPanel_Draw(t *testing.T) {
 		ctx := rasm.NewContext(root)
 
 		ctx.WinW, ctx.WinH = 200, 120
-		root.X, root.Y, root.W, root.H = 0, 0, 200, 120
+
+		layoutRD := rasm.RendererOf(root)
+		rasm.Layout(root, layoutRD, rasm.Tight(200, 120)).At(layoutRD, 0, 0)
 
 		ctx.Layout()
 
-		require.Positive(t, p.H)
+		require.Positive(t, p.Box().H)
 		rasm.DrawTree(root, rd)
 		require.Equal(t, icons.Pinned(), p.Icon)
 
 		// the header is the theme's panel header color
-		hp := pixel(r, p.X+p.W-20, p.Y+4)
+		hp := pixel(r, p.Box().X+p.Box().W-20, p.Box().Y+4)
 		hc := colors.RGBA(rd.ThemeSnapshot().PanelHeader)
 		require.InDelta(t, hc[0], float64((hp>>16)&0xFF)/255, 0.02, "header red")
 
 		// the open body is the panel back color
-		bp := pixel(r, p.X+10, p.Y+panelHeaderH(p)+10)
+		bp := pixel(r, p.Box().X+10, p.Box().Y+panelHeaderH(p)+10)
 		bc := colors.RGBA(rd.ThemeSnapshot().PanelBack)
 		require.InDelta(t, bc[0], float64((bp>>16)&0xFF)/255, 0.02, "body red")
 	})
@@ -267,10 +269,10 @@ func TestPanel_Drag(t *testing.T) {
 
 		s.Ctx.SetAnimations(false)
 
-		gx, gy := p1.X+p1.W-3, p1.Y+5
+		gx, gy := p1.Box().X+p1.Box().W-3, p1.Box().Y+5
 		s.Press(gx, gy, 0)
-		s.Motion(gx, p2.Y+p2.H/2+2, 0)
-		s.Release(gx, p2.Y+p2.H/2+2, 0)
+		s.Motion(gx, p2.Box().Y+p2.Box().H/2+2, 0)
+		s.Release(gx, p2.Box().Y+p2.Box().H/2+2, 0)
 		require.Equal(t, 0, movedFrom)
 		require.Equal(t, 1, movedTo)
 		require.Same(t, p2, orderRoot.Child(0))
@@ -301,7 +303,7 @@ func TestPanel_Drag(t *testing.T) {
 		s.Frame()
 
 		at := grip(a)
-		y := b.Y + b.H - 1
+		y := b.Box().Y + b.Box().H - 1
 		s.Press(at.X, at.Y, 0)
 		s.Motion(at.X, y, 0)
 		s.Release(at.X, y, 0)
@@ -337,26 +339,26 @@ func TestPanel_Drag(t *testing.T) {
 			defer s.Close()
 
 			s.Frame()
-			require.Greater(t, a.Y, b.Y)
+			require.Greater(t, a.Box().Y, b.Box().Y)
 
-			x := a.X + a.W - panelGripW(a)/2
-			s.Ctx.Press(x, a.Y+panelHeaderH(a)/2, 0)
-			s.Ctx.Motion(x, b.Y+1, 0)
+			x := a.Box().X + a.Box().W - panelGripW(a)/2
+			s.Ctx.Press(x, a.Box().Y+panelHeaderH(a)/2, 0)
+			s.Ctx.Motion(x, b.Box().Y+1, 0)
 			s.Frame()
-			require.Less(t, a.Y, b.Y)
+			require.Less(t, a.Box().Y, b.Box().Y)
 
 			s.Ctx.Cancel(0)
 			s.Frame()
 			require.Empty(t, moves)
-			require.Greater(t, a.Y, b.Y)
+			require.Greater(t, a.Box().Y, b.Box().Y)
 			require.Equal(t, tc.order, root.Item(a).Order)
 
-			s.Ctx.Press(x, a.Y+panelHeaderH(a)/2, 0)
-			s.Ctx.Motion(x, b.Y+2, 0)
-			s.Ctx.Motion(x, b.Y+1, 0)
-			s.Ctx.Release(x, b.Y+1, 0)
+			s.Ctx.Press(x, a.Box().Y+panelHeaderH(a)/2, 0)
+			s.Ctx.Motion(x, b.Box().Y+2, 0)
+			s.Ctx.Motion(x, b.Box().Y+1, 0)
+			s.Ctx.Release(x, b.Box().Y+1, 0)
 			s.Frame()
-			require.Less(t, a.Y, b.Y)
+			require.Less(t, a.Box().Y, b.Box().Y)
 			require.Equal(t, [][2]int{tc.move}, moves)
 		})
 	}
@@ -376,7 +378,7 @@ func TestPanel_Drag(t *testing.T) {
 
 		at := grip(p)
 		s.Press(at.X, at.Y, 0)
-		s.Motion(at.X, header.H/2, 0)
+		s.Motion(at.X, header.Box().H/2, 0)
 		require.Same(t, &header.Base, s.Ctx.Hover)
 	})
 
@@ -390,7 +392,7 @@ func TestPanel_Drag(t *testing.T) {
 		s.Frame()
 
 		at := grip(p)
-		x, y := field.X+field.W/2, field.Y+field.H/2
+		x, y := field.Box().X+field.Box().W/2, field.Box().Y+field.Box().H/2
 		s.Motion(x, y, 0)
 		require.True(t, field.Hovered())
 		s.Press(at.X, at.Y, 0)
@@ -419,7 +421,7 @@ func TestPanel_Drag(t *testing.T) {
 		a.DragMode = 1
 		a.dragOrig = 0
 		// drag A below B's middle
-		a.Drag(&input.Event{X: 10, Y: b.Y + b.H - 1})
+		a.Drag(&input.Event{X: 10, Y: b.Box().Y + b.Box().H - 1})
 		require.Same(t, &b.Base, root.ChildBase(0))
 		require.Same(t, &a.Base, root.ChildBase(1))
 
@@ -451,8 +453,8 @@ func TestPanel_Drag(t *testing.T) {
 		ctx.WinW, ctx.WinH = 240, 400
 		ctx.Layout()
 
-		gripX := a.X + a.W - panelGripW(a)/2
-		gripY := a.Y + panelHeaderH(a)/2
+		gripX := a.Box().X + a.Box().W - panelGripW(a)/2
+		gripY := a.Box().Y + panelHeaderH(a)/2
 		ctx.Press(gripX, gripY, 0)
 		ctx.Motion(gripX, gripY+20, 0)
 		require.Same(t, &a.Base, ctx.Overlay().Node)
@@ -473,7 +475,7 @@ func TestPanel_Drag(t *testing.T) {
 		}
 		r.press(t, r.a)
 
-		y := r.b.Y + r.b.H/2 + 2
+		y := r.b.Box().Y + r.b.Box().H/2 + 2
 		r.ctx.Motion(r.gripX, y, 0)
 		require.Same(t, &r.b.Base, r.root.ChildBase(0))
 		r.ctx.Key("", "Escape", 0)
@@ -498,7 +500,14 @@ func TestPanel_Drag(t *testing.T) {
 		}
 		r.ctx.Touch(1, input.TouchDown, float32(r.gripX), float32(r.gripAY), 1000*time.Millisecond, 0)
 		require.Same(t, &r.a.Base, r.ctx.Grab)
-		r.ctx.Touch(1, input.TouchMove, float32(r.gripX), float32(r.b.Y+r.b.H/2+2), 1010*time.Millisecond, 0)
+		r.ctx.Touch(
+			1,
+			input.TouchMove,
+			float32(r.gripX),
+			float32(r.b.Box().Y+r.b.Box().H/2+2),
+			1010*time.Millisecond,
+			0,
+		)
 		require.Same(t, &r.b.Base, r.root.ChildBase(0))
 
 		r.ctx.Touch(2, input.TouchDown, float32(r.gripX), float32(r.gripAY+40), 1020*time.Millisecond, 0)
@@ -515,7 +524,7 @@ func TestPanel_Drag(t *testing.T) {
 		r.ctx.Press(r.gripX, r.gripAY, 0)
 		r.ctx.Motion(r.gripX, r.gripAY+60, 0)
 		require.Equal(t, input.CursorMove, r.ctx.Cursor)
-		r.ctx.Release(r.a.X+10, r.a.Y+panelHeaderH(r.a)+10, 0)
+		r.ctx.Release(r.a.Box().X+10, r.a.Box().Y+panelHeaderH(r.a)+10, 0)
 		require.Equal(t, input.CursorDefault, r.ctx.Cursor)
 	})
 }
@@ -525,11 +534,13 @@ func TestPanelHeaderH(t *testing.T) {
 		// a panel far down the column must not draw its icons in the panel above
 		p := rasm.Init(&Panel{})
 
-		p.Y = 260
+		rd := rasm.RendererOf(p)
+		rasm.Layout(p, rd, rasm.Tight(float32(p.Box().W), float32(p.Box().H))).
+			At(rd, float32(p.Box().X), 260)
 
 		y := panelIconY(p)
-		require.Greater(t, y, float32(p.Y))
-		require.Less(t, y, float32(p.Y+panelHeaderH(p)))
+		require.Greater(t, y, float32(p.Box().Y))
+		require.Less(t, y, float32(p.Box().Y+panelHeaderH(p)))
 	})
 
 	t.Run("PanelSubGripAndBodyDoNotDrag", func(t *testing.T) {
@@ -548,7 +559,7 @@ func TestPanelHeaderH(t *testing.T) {
 		ctx.Layout()
 
 		// a sub-panel has no grip: a right-edge header press toggles, never floats
-		x, y := sub.X+sub.W-2, sub.Y+panelHeaderH(sub)/2
+		x, y := sub.Box().X+sub.Box().W-2, sub.Box().Y+panelHeaderH(sub)/2
 		ctx.Press(x, y, 0)
 		require.Zero(t, sub.DragMode)
 		require.Nil(t, ctx.Overlay().Node)
@@ -558,13 +569,13 @@ func TestPanelHeaderH(t *testing.T) {
 		ctx.Release(x, y+40, 0)
 
 		// a header press away from the grip toggles, never floats
-		ctx.Press(parent.X+parent.W/2, parent.Y+panelHeaderH(parent)/2, 0)
+		ctx.Press(parent.Box().X+parent.Box().W/2, parent.Box().Y+panelHeaderH(parent)/2, 0)
 		require.Zero(t, parent.DragMode)
 		require.Nil(t, ctx.Overlay().Node)
-		ctx.Release(parent.X+parent.W/2, parent.Y+panelHeaderH(parent)/2, 0)
+		ctx.Release(parent.Box().X+parent.Box().W/2, parent.Box().Y+panelHeaderH(parent)/2, 0)
 
 		// a body press reaches the body, not the panel's drag
-		bx, by := parent.X+5, parent.Y+parent.H-5
+		bx, by := parent.Box().X+5, parent.Box().Y+parent.Box().H-5
 		ctx.Press(bx, by, 0)
 		require.Zero(t, parent.DragMode)
 		require.Nil(t, ctx.Overlay().Node)
@@ -604,8 +615,8 @@ func TestPanelDragState(t *testing.T) {
 				panels := [2]*Panel{r.a, r.b}
 				dragged, sibling := panels[tc.from], panels[tc.to]
 				press := grip(dragged)
-				origin := dragPoint{dragged.X, dragged.Y}
-				siblingOld := dragPoint{sibling.X, sibling.Y}
+				origin := dragPoint{dragged.Box().X, dragged.Box().Y}
+				siblingOld := dragPoint{sibling.Box().X, sibling.Box().Y}
 
 				r.press(t, dragged)
 
@@ -638,13 +649,13 @@ func TestPanelDragState(t *testing.T) {
 				require.Same(t, &r.a.Base, r.root.ChildBase(1))
 				require.NotEqual(
 					t,
-					dragPoint{sibling.X, sibling.Y}, siblingOld,
+					dragPoint{sibling.Box().X, sibling.Box().Y}, siblingOld,
 					"the sibling shifts into the freed slot",
 				)
-				require.NotEqual(t, dragPoint{dragged.X, dragged.Y}, origin, "the dragged slot moved")
+				require.NotEqual(t, dragPoint{dragged.Box().X, dragged.Box().Y}, origin, "the dragged slot moved")
 				require.NotEqual(
 					t,
-					dragPoint{dragged.X, dragged.Y},
+					dragPoint{dragged.Box().X, dragged.Box().Y},
 					st.drawn,
 					"the drawn origin is not the layout slot",
 				)
@@ -665,12 +676,12 @@ func TestPanelDragState(t *testing.T) {
 	t.Run("PanelDragFloatsAboveSiblingBeforeReorder", func(t *testing.T) {
 		r := newDragRig(t)
 		r.press(t, r.a)
-		r.ctx.Motion(r.gripX, r.b.Y+panelHeaderH(r.b)+20, 0) // over B's body, before its midpoint
+		r.ctx.Motion(r.gripX, r.b.Box().Y+panelHeaderH(r.b)+20, 0) // over B's body, before its midpoint
 		require.Same(t, &r.a.Base, r.root.ChildBase(0), "no reorder yet")
 
 		st := panelDragState(r.a)
 		require.NotNil(t, st)
-		require.Less(t, st.drawn.Y, r.b.Y+r.b.H/2)
+		require.Less(t, st.drawn.Y, r.b.Box().Y+r.b.Box().H/2)
 
 		lifted := gpu.NewRaster(240, 400)
 		_, drawErr := r.ctx.Render(lifted, 240, 400, true)
@@ -701,7 +712,7 @@ func TestPanelDragState(t *testing.T) {
 		r := newDragRig(t)
 		r.press(t, r.a)
 
-		y := r.b.Y + r.b.H/2 + 2
+		y := r.b.Box().Y + r.b.Box().H/2 + 2
 		r.ctx.Motion(r.gripX, y, 0)
 
 		img := gpu.NewRaster(240, 400)
@@ -710,13 +721,19 @@ func TestPanelDragState(t *testing.T) {
 
 		st := panelDragState(r.a)
 		require.NotNil(t, st)
-		t.Logf("floating %d..%d over sibling %d..%d", st.drawn.Y, st.drawn.Y+r.a.H, r.b.Y, r.b.Y+r.b.H)
+		t.Logf(
+			"floating %d..%d over sibling %d..%d",
+			st.drawn.Y,
+			st.drawn.Y+r.a.Box().H,
+			r.b.Box().Y,
+			r.b.Box().Y+r.b.Box().H,
+		)
 		// the dragged header sits inside B's old body and is drawn on top
-		require.Greater(t, st.drawn.Y, r.b.Y)
-		require.Less(t, st.drawn.Y, r.b.Y+r.b.H, "the floating panel overlaps the sibling")
-		require.Greater(t, st.drawn.Y+panelHeaderH(r.a), r.b.Y)
+		require.Greater(t, st.drawn.Y, r.b.Box().Y)
+		require.Less(t, st.drawn.Y, r.b.Box().Y+r.b.Box().H, "the floating panel overlaps the sibling")
+		require.Greater(t, st.drawn.Y+panelHeaderH(r.a), r.b.Box().Y)
 
-		bp := pixel(img, r.a.X+20, st.drawn.Y+4)
+		bp := pixel(img, r.a.Box().X+20, st.drawn.Y+4)
 		hc := colors.RGBA(r.ctx.ThemeSnapshot().PanelHeader)
 		require.InDelta(t, hc[0], float64((bp>>16)&0xFF)/255, 0.02)
 
@@ -750,7 +767,7 @@ func TestPanelDragState(t *testing.T) {
 				require.NoError(t, drawErr)
 
 				r.press(t, r.a)
-				r.ctx.Motion(r.gripX, r.a.Y+300, 0)
+				r.ctx.Motion(r.gripX, r.a.Box().Y+300, 0)
 
 				st := panelDragState(r.a)
 				require.NotNil(t, st)
@@ -798,15 +815,15 @@ func TestPanelDragState(t *testing.T) {
 		_, drawErr := ctx.Render(img, 240, 400, true)
 		require.NoError(t, drawErr)
 
-		gripX := a.X + a.W - panelGripW(a)/2
-		gripY := a.Y + panelHeaderH(a)/2
+		gripX := a.Box().X + a.Box().W - panelGripW(a)/2
+		gripY := a.Box().Y + panelHeaderH(a)/2
 		ctx.Press(gripX, gripY, 0)
-		ctx.Motion(gripX, inner.Y+inner.H+120, 0)
+		ctx.Motion(gripX, inner.Box().Y+inner.Box().H+120, 0)
 
 		st := panelDragState(a)
 
 		require.NotNil(t, st)
-		require.Greater(t, st.drawn.Y, inner.Y+inner.H, "the float leaves the hidden ancestor")
+		require.Greater(t, st.drawn.Y, inner.Box().Y+inner.Box().H, "the float leaves the hidden ancestor")
 
 		_, drawErr = ctx.Render(img, 240, 400, true)
 		require.NoError(t, drawErr)
@@ -846,23 +863,23 @@ func TestPanelDragState(t *testing.T) {
 
 		ctx.WinW, ctx.WinH = 240, 400
 		ctx.Layout()
-		require.Positive(t, a.H)
+		require.Positive(t, a.Box().H)
 
-		gripX := a.X + a.W - panelGripW(a)/2
-		gripY := a.Y + panelHeaderH(a)/2
+		gripX := a.Box().X + a.Box().W - panelGripW(a)/2
+		gripY := a.Box().Y + panelHeaderH(a)/2
 		ctx.Press(gripX, gripY, 0)
-		ctx.Motion(gripX, a.Y+60, 0)
+		ctx.Motion(gripX, a.Box().Y+60, 0)
 
 		st := panelDragState(a)
 		require.NotNil(t, st)
-		require.Greater(t, st.drawn.Y, cover.Y)
+		require.Greater(t, st.drawn.Y, cover.Box().Y)
 
 		img := gpu.NewRaster(240, 400)
 		_, drawErr := ctx.Render(img, 240, 400, true)
 		require.NoError(t, drawErr)
 
 		hc := colors.RGBA(ctx.ThemeSnapshot().PanelHeader)
-		p := pixel(img, a.X+20, st.drawn.Y+4)
+		p := pixel(img, a.Box().X+20, st.drawn.Y+4)
 		require.InDelta(t, hc[0], float64((p>>16)&0xFF)/255, 0.02, "the float draws above the later frame child")
 	})
 
@@ -886,7 +903,7 @@ func TestPanelDragState(t *testing.T) {
 				name:   "column ignores X across the sibling midpoint",
 				parent: "column",
 				pointer: func(r *dragRig, start dragPoint) dragPoint {
-					return dragPoint{r.b.X + r.b.W/2 + 2, start.Y}
+					return dragPoint{r.b.Box().X + r.b.Box().W/2 + 2, start.Y}
 				},
 			},
 
@@ -903,7 +920,7 @@ func TestPanelDragState(t *testing.T) {
 				name:   "row ignores Y across the sibling midpoint",
 				parent: "row",
 				pointer: func(r *dragRig, start dragPoint) dragPoint {
-					return dragPoint{start.X, r.b.Y + r.b.H/2 + 2}
+					return dragPoint{start.X, r.b.Box().Y + r.b.Box().H/2 + 2}
 				},
 			},
 
@@ -920,7 +937,7 @@ func TestPanelDragState(t *testing.T) {
 				name:   "split ignores Y across the sibling midpoint",
 				parent: "split",
 				pointer: func(r *dragRig, start dragPoint) dragPoint {
-					return dragPoint{start.X, r.b.Y + r.b.H/2 + 2}
+					return dragPoint{start.X, r.b.Box().Y + r.b.Box().H/2 + 2}
 				},
 			},
 		}
@@ -962,12 +979,16 @@ func TestPanelDragState(t *testing.T) {
 				st := panelDragState(r.a)
 				require.NotNil(t, st)
 				require.Same(t, &r.b.Base, r.root.ChildBase(0), "a horizontal parent reorders on X")
-				require.Greater(t, st.drawn.X, r.a.X, "the float overhangs its layout slot on X")
+				require.Greater(t, st.drawn.X, r.a.Box().X, "the float overhangs its layout slot on X")
 
 				const m = 6
 
-				require.Equal(t, rasm.Pixels(st.drawn.X-m, st.drawn.Y-m, r.a.W+2*m, r.a.H+2*m), r.ctx.Overlay().Bounds,
-					"the lift rect covers the horizontal overhang")
+				require.Equal(
+					t,
+					rasm.Pixels(st.drawn.X-m, st.drawn.Y-m, r.a.Box().W+2*m, r.a.Box().H+2*m),
+					r.ctx.Overlay().Bounds,
+					"the lift rect covers the horizontal overhang",
+				)
 			})
 		}
 	})
@@ -976,7 +997,7 @@ func TestPanelDragState(t *testing.T) {
 func TestPanelDragOffset(t *testing.T) {
 	r := newDragRig(t)
 	r.press(t, r.a)
-	r.ctx.Motion(r.gripX, r.a.Y+30, 0)
+	r.ctx.Motion(r.gripX, r.a.Box().Y+30, 0)
 
 	dx, dy := panelDragOffset(r.a)
 	require.NotZero(t, dx+dy)
@@ -1089,18 +1110,18 @@ func TestPanelDragDamage(t *testing.T) {
 		_, drawErr := ctx.Render(img, 240, 400, true)
 		require.NoError(t, drawErr)
 
-		gripX := a.X + a.W - panelGripW(a)/2
-		gripY := a.Y + panelHeaderH(a)/2
+		gripX := a.Box().X + a.Box().W - panelGripW(a)/2
+		gripY := a.Box().Y + panelHeaderH(a)/2
 		ctx.Press(gripX, gripY, 0)
 
 		var st *dragState
 
-		for i, y := range []int{inner.Y + inner.H + 40, inner.Y + inner.H + 100, 360} {
+		for i, y := range []int{inner.Box().Y + inner.Box().H + 40, inner.Box().Y + inner.Box().H + 100, 360} {
 			ctx.Motion(gripX, y, 0)
 
 			st = panelDragState(a)
 			require.NotNil(t, st)
-			require.Greater(t, st.drawn.Y, inner.Y+inner.H, "the float leaves the parent's layout rect")
+			require.Greater(t, st.drawn.Y, inner.Box().Y+inner.Box().H, "the float leaves the parent's layout rect")
 
 			_, drawErr := ctx.Render(img, 240, 400, false)
 			require.NoError(t, drawErr)
@@ -1114,7 +1135,7 @@ func TestPanelDragDamage(t *testing.T) {
 		}
 
 		hc := colors.RGBA(ctx.ThemeSnapshot().PanelHeader)
-		p := pixel(img, a.X+20, st.drawn.Y+4)
+		p := pixel(img, a.Box().X+20, st.drawn.Y+4)
 		require.InDelta(t, hc[0], float64((p>>16)&0xFF)/255, 0.02, "the float draws outside the parent")
 	})
 }
@@ -1143,7 +1164,7 @@ func TestPanel_Release(t *testing.T) {
 				st := panelDragState(dragged)
 
 				require.NotNil(t, st)
-				require.NotEqual(t, dragPoint{dragged.X, dragged.Y}, st.drawn)
+				require.NotEqual(t, dragPoint{dragged.Box().X, dragged.Box().Y}, st.drawn)
 
 				r.ctx.Release(to.X, to.Y, 0)
 				require.Len(t, moves, 1, "exactly one EvMove")
@@ -1163,9 +1184,9 @@ func TestPanel_Release(t *testing.T) {
 				r.ctx.Layout()
 
 				if r.horizontal {
-					require.GreaterOrEqual(t, r.a.X, r.b.X+r.b.W)
+					require.GreaterOrEqual(t, r.a.Box().X, r.b.Box().X+r.b.Box().W)
 				} else {
-					require.GreaterOrEqual(t, r.a.Y, r.b.Y+r.b.H)
+					require.GreaterOrEqual(t, r.a.Box().Y, r.b.Box().Y+r.b.Box().H)
 				}
 			})
 		}
@@ -1256,7 +1277,7 @@ func TestPanel_Cancel(t *testing.T) {
 		name   string
 		cancel func(r *dragRig) int
 	}{
-		{"right click", func(r *dragRig) int { return r.ctx.ContextMenu(r.gripX, r.b.Y+r.b.H/2+2, 0) }},
+		{"right click", func(r *dragRig) int { return r.ctx.ContextMenu(r.gripX, r.b.Box().Y+r.b.Box().H/2+2, 0) }},
 		{"context cancel", func(r *dragRig) int { return r.ctx.Cancel(0) }},
 	}
 	for _, tc := range cases {
@@ -1272,7 +1293,7 @@ func TestPanel_Cancel(t *testing.T) {
 			}
 			r.press(t, r.a)
 
-			y := r.b.Y + r.b.H/2 + 2
+			y := r.b.Box().Y + r.b.Box().H/2 + 2
 			r.ctx.Motion(r.gripX, y, 0)
 
 			require.Same(t, &r.b.Base, r.root.ChildBase(0))
@@ -1336,7 +1357,7 @@ func TestPanel_Press(t *testing.T) {
 		defer s.Close()
 
 		s.Ctx.SetAnimations(false)
-		s.Click(p.X+5, p.Y+5, 0)
+		s.Click(p.Box().X+5, p.Box().Y+5, 0)
 		require.False(t, opened)
 		require.True(t, p.Collapsed)
 	})
@@ -1373,8 +1394,8 @@ func newDragRigIn(t *testing.T, parent string) *dragRig {
 
 	ctx.WinW, ctx.WinH = 240, 400
 	ctx.Layout()
-	require.Positive(t, a.H)
-	require.Positive(t, b.H)
+	require.Positive(t, a.Box().H)
+	require.Positive(t, b.Box().H)
 
 	horizontal, _ := flex.Axis(root)
 
@@ -1388,16 +1409,16 @@ func newDragRigIn(t *testing.T, parent string) *dragRig {
 
 // grip is the press point on a panel's header grip.
 func grip(n *Panel) dragPoint {
-	return dragPoint{X: n.X + n.W - panelGripW(n)/2, Y: n.Y + panelHeaderH(n)/2}
+	return dragPoint{X: n.Box().X + n.Box().W - panelGripW(n)/2, Y: n.Box().Y + panelHeaderH(n)/2}
 }
 
 // past is a pointer place beyond n's midpoint on the parent's stack axis.
 func (r *dragRig) past(n *Panel) dragPoint {
 	p := grip(n)
 	if r.horizontal {
-		p.X = n.X + n.W/2 + 2
+		p.X = n.Box().X + n.Box().W/2 + 2
 	} else {
-		p.Y = n.Y + n.H/2 + 2
+		p.Y = n.Box().Y + n.Box().H/2 + 2
 	}
 
 	return p
@@ -1407,9 +1428,9 @@ func (r *dragRig) past(n *Panel) dragPoint {
 func (r *dragRig) before(n *Panel) dragPoint {
 	p := grip(n)
 	if r.horizontal {
-		p.X = n.X + n.W/2 - 2
+		p.X = n.Box().X + n.Box().W/2 - 2
 	} else {
-		p.Y = n.Y + n.H/2 - 2
+		p.Y = n.Box().Y + n.Box().H/2 - 2
 	}
 
 	return p

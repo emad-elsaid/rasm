@@ -44,13 +44,13 @@ func TestTextarea_SetRows(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	ta := textareaRig(t, 240, 200)
-	w, h := rasm.Natural(ta, rd)
+	w, h := rasm.Layout(ta, rd, rasm.Loose(0)).Preferred()
 	require.InDelta(t, 12*rd.LayoutUnit(), w, 0)
 	require.InDelta(t, 112.4, h, 0.001, "eight default lines")
 
 	ta.SetRows(4)
 
-	_, h = rasm.Natural(ta, rd)
+	_, h = rasm.Layout(ta, rd, rasm.Loose(0)).Preferred()
 	require.InDelta(t, 59.6, h, 0.001)
 	require.Equal(t, 4, ta.Rows)
 }
@@ -253,12 +253,12 @@ func TestTextarea_SetGrow(t *testing.T) {
 
 		ctx.Configure(240, 600)
 
-		wide := ta.H
+		wide := ta.Box().H
 
 		ctx.Configure(100, 600)
-		require.Greater(t, ta.H, wide)
+		require.Greater(t, ta.Box().H, wide)
 		ctx.Configure(240, 600)
-		require.Equal(t, wide, ta.H)
+		require.Equal(t, wide, ta.Box().H)
 	})
 
 	t.Run("EditAfterLayout", func(t *testing.T) {
@@ -267,15 +267,15 @@ func TestTextarea_SetGrow(t *testing.T) {
 		ta.Ctx().Layout()
 
 		rd := rasm.RendererOf(ta)
-		_, initial := rasm.Natural(ta, rd)
+		_, initial := rasm.Layout(ta, rd, rasm.Loose(0)).Preferred()
 		Insert(ta, 0, "one\ntwo")
 
-		_, taller := rasm.Natural(ta, rd)
+		_, taller := rasm.Layout(ta, rd, rasm.Loose(0)).Preferred()
 		require.Greater(t, taller, initial)
 		require.True(t, ta.Ctx().LayoutDirty)
 		SetText(ta, "one")
 
-		_, restored := rasm.Natural(ta, rd)
+		_, restored := rasm.Layout(ta, rd, rasm.Loose(0)).Preferred()
 		require.InDelta(t, initial, restored, 0.001)
 	})
 
@@ -315,12 +315,12 @@ func TestTextarea_Layout(t *testing.T) {
 		field.SetCSSPadding(2, 0, 3, 0)
 
 		rd := rasm.NewRenderer()
-		rasm.Arrange(field, 0, 0, 300, 100, rd)
+		rasm.Layout(field, rd, rasm.Tight(300, 100)).At(rd, 0, 0)
 
 		rd.TextScale = 2
 		rd.ViewScale = 1.5
 
-		_, h := rasm.NaturalAtWidth(field, rd, 300)
+		_, h := rasm.Layout(field, rd, rasm.Loose(300)).Preferred()
 		require.InDelta(t, 2*int(rd.FontSize()*1.2+0.5)+3+5, h, 0)
 	})
 
@@ -330,10 +330,10 @@ func TestTextarea_Layout(t *testing.T) {
 
 	rd := rasm.RendererOf(ta)
 	for px := 45; px < 120; px++ {
-		rasm.Arrange(ta, 0.375, 0, float32(px)+0.25, 500, rd)
-		require.Equal(t, px+1, ta.W)
+		rasm.Layout(ta, rd, rasm.Tight(float32(px)+0.25, 500)).At(rd, 0.375, 0)
+		require.Equal(t, px+1, ta.Box().W)
 
-		_, h := rasm.Natural(ta, rd)
+		_, h := rasm.Layout(ta, rd, rasm.Loose(float32(ta.Box().W))).Preferred()
 		require.InDelta(t, ta.nlines*taLineH(rd)+taIns(rd, ta, 0)+taIns(rd, ta, 2), h, 0, "width %d", px)
 	}
 }
@@ -344,26 +344,26 @@ func TestTextarea_SetMaxHeight(t *testing.T) {
 	SetText(ta, strings.Repeat("word ", 30))
 
 	rd := rasm.RendererOf(ta)
-	_, wide := rasm.Natural(ta, rd)
+	_, wide := rasm.Layout(ta, rd, rasm.Loose(200)).Preferred()
 
-	rasm.Arrange(ta, 0, 0, 70, 100, rd)
+	rasm.Layout(ta, rd, rasm.Tight(70, 100)).At(rd, 0, 0)
 
-	_, resized := rasm.Natural(ta, rd)
+	_, resized := rasm.Layout(ta, rd, rasm.Loose(70)).Preferred()
 	require.Greater(t, resized, wide)
-	rasm.Arrange(ta, 0, 0, 200, 100, rd)
+	rasm.Layout(ta, rd, rasm.Tight(200, 100)).At(rd, 0, 0)
 	ta.SetMeasureWidth(70)
 
-	_, narrow := rasm.Natural(ta, rd)
+	_, narrow := rasm.Layout(ta, rd, rasm.Loose(0)).Preferred()
 	require.Greater(t, narrow, wide)
 
 	ta.SetMaxHeight(48.5)
 
-	_, limited := rasm.Natural(ta, rd)
+	_, limited := rasm.Layout(ta, rd, rasm.Loose(0)).Preferred()
 	require.InDelta(t, 48.5*rd.Scale(), limited, 0.001)
 
 	ta.SetMaxHeight(0)
 
-	_, restored := rasm.Natural(ta, rd)
+	_, restored := rasm.Layout(ta, rd, rasm.Loose(0)).Preferred()
 	require.InDelta(t, narrow, restored, 0.001)
 }
 
@@ -395,7 +395,7 @@ func TestTextarea_Ime(t *testing.T) {
 		require.NoError(t, drawErr)
 		require.True(t, n.ime.CandValid)
 		require.True(t, n.ime.CaretValid)
-		require.GreaterOrEqual(t, n.ime.CaretX, n.X)
+		require.GreaterOrEqual(t, n.ime.CaretX, n.Box().X)
 		require.Equal(t, taLineH(ctx.RD), n.ime.CaretH)
 
 		require.Equal(t, 1, ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{
@@ -569,8 +569,8 @@ func TestSetSpans(t *testing.T) {
 			ctx.Layout()
 			rasm.DrawTree(ta, rd)
 
-			x := ta.X + taIns(rd, ta, 3) + int(rd.TextLayout("سلام"+extra, false).Width()) - 2
-			y := ta.Y + taIns(rd, ta, 0) + 1
+			x := ta.Box().X + taIns(rd, ta, 3) + int(rd.TextLayout("سلام"+extra, false).Width()) - 2
+			y := ta.Box().Y + taIns(rd, ta, 0) + 1
 			require.Equal(t, uint32(0xff0000), coretest.Pixel(rd.R, x, y)&0xffffff, extra)
 		}
 	})
@@ -603,8 +603,8 @@ func TestSetSpans(t *testing.T) {
 	ctx.Layout()
 	rasm.DrawTree(ta, rd)
 
-	sx := ta.X + rd.Pad() + 2
-	sy := ta.Y + rd.Pad()/2 + taLineH(rd)/2
+	sx := ta.Box().X + rd.Pad() + 2
+	sy := ta.Box().Y + rd.Pad()/2 + taLineH(rd)/2
 	require.Equal(t, uint32(0xFF0000), coretest.Pixel(rd.R, sx, sy)&0xFFFFFF)
 }
 
@@ -835,8 +835,8 @@ func TestTextarea_Draw(t *testing.T) {
 	bg := coretest.Pixel(rd.R, 200, 100)
 	require.Equal(t, uint32(0x181818), bg, "focused text field background (inner_sel)")
 
-	cx := ta.X + rd.Pad()
-	cy := ta.Y + rd.Pad()/2 + 1
+	cx := ta.Box().X + rd.Pad()
+	cy := ta.Box().Y + rd.Pad()/2 + 1
 	caret := coretest.Pixel(rd.R, cx, cy)
 	require.Equal(t, uint32(0x71A8FF), caret, "the caret paints the cursor color")
 
@@ -846,8 +846,8 @@ func TestTextarea_Draw(t *testing.T) {
 	ctx.Layout()
 	rasm.DrawTree(ta, rd)
 
-	sx := ta.X + rd.Pad() + int(rd.TextWidth("  ", false))
-	sy := ta.Y + rd.Pad()/2 + taLineH(rd)/2
+	sx := ta.Box().X + rd.Pad() + int(rd.TextWidth("  ", false))
+	sy := ta.Box().Y + rd.Pad()/2 + taLineH(rd)/2
 	sel := coretest.Pixel(rd.R, sx, sy)
 	want := blendBytes(color.NRGBA{24, 24, 24, 255}, rd.ThemeSnapshot().Selection)
 
@@ -863,8 +863,8 @@ func TestTextarea_Draw(t *testing.T) {
 
 	bright := 0
 
-	for y := ta.Y + rd.Pad()/2; y < ta.Y+rd.Pad()/2+taLineH(rd); y++ {
-		for x := ta.X + rd.Pad(); x < ta.X+rd.Pad()+int(rd.TextWidth("MMMM", false)); x++ {
+	for y := ta.Box().Y + rd.Pad()/2; y < ta.Box().Y+rd.Pad()/2+taLineH(rd); y++ {
+		for x := ta.Box().X + rd.Pad(); x < ta.Box().X+rd.Pad()+int(rd.TextWidth("MMMM", false)); x++ {
 			if coretest.Pixel(rd.R, x, y)&0xFF > 200 {
 				bright++
 			}
@@ -894,10 +894,10 @@ func TestTextarea_IndexAt(t *testing.T) {
 	s.Frame()
 
 	rd := s.Ctx.RD
-	x := w.X + w.W/2
+	x := w.Box().X + w.Box().W/2
 
 	for line, end := range []int{1, 4, 6, 10, 12} {
-		y := w.Y + taIns(rd, w, 0) + line*taLineH(rd) + taLineH(rd)/2
+		y := w.Box().Y + taIns(rd, w, 0) + line*taLineH(rd) + taLineH(rd)/2
 		s.Click(x, y, 0)
 		require.Equal(t, end, Caret(w))
 		require.Equal(t, end, w.IndexAt(x, y))
@@ -937,8 +937,8 @@ func TestTextarea_Press(t *testing.T) {
 
 		s.Frame()
 
-		x := float32(w.X + taIns(s.Ctx.RD, w, 3))
-		y := float32(w.Y + taIns(s.Ctx.RD, w, 0))
+		x := float32(w.Box().X + taIns(s.Ctx.RD, w, 3))
+		y := float32(w.Box().Y + taIns(s.Ctx.RD, w, 0))
 		h := float32(taLineH(s.Ctx.RD))
 		s.Touch(1, input.TouchDown, x+10, y+h/2, 0)
 		s.Advance(600 * time.Millisecond)
@@ -1460,7 +1460,8 @@ func imeRig(t *testing.T, initial string) (*rasm.Context, *Textarea, *gpu.Raster
 	root := rasm.Init(&column.Column{})
 	ctx := rasm.NewContext(root)
 
-	root.X, root.Y, root.W, root.H = 0, 0, 300, 200
+	rd := rasm.RendererOf(root)
+	rasm.Layout(root, rd, rasm.Tight(300, 200)).At(rd, 0, 0)
 
 	n := rasm.Init(&Textarea{})
 	SetText(n, initial)

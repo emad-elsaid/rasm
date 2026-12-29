@@ -584,7 +584,7 @@ func (area *Area) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, hei
 		case info.FixedHeight:
 			sideH += headerHeight(rd)
 		default:
-			_, ch := rasm.NaturalAtWidth(c, rd, limits.MaxWidth)
+			_, ch := rasm.Layout(c, rd, rasm.Loose(limits.MaxWidth)).Preferred()
 
 			sideH += ch
 		}
@@ -592,7 +592,7 @@ func (area *Area) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, hei
 
 	for _, c := range area.ChildBases() {
 		if regionProps(c) == nil {
-			cw, ch := rasm.NaturalAtWidth(c, rd, max(0, limits.MaxWidth-sideW))
+			cw, ch := rasm.Layout(c, rd, rasm.Loose(max(0, limits.MaxWidth-sideW))).Preferred()
 
 			w = max(w, cw)
 			h = max(h, ch)
@@ -610,9 +610,9 @@ func (area *Area) Placed(rd *rasm.Renderer) {
 
 	screen := area.screen()
 
-	if area.W <= 0 || area.H <= 0 {
+	if area.Box().W <= 0 || area.Box().H <= 0 {
 		for _, c := range area.ChildBases() {
-			rasm.Arrange(c, area.LayoutRect.Xmin, area.LayoutRect.Ymin, 0, 0, rd)
+			rasm.Layout(c, rd, rasm.Tight(0, 0)).At(rd, area.Box().LayoutRect.Xmin, area.Box().LayoutRect.Ymin)
 		}
 
 		area.zones = area.zones[:0]
@@ -625,17 +625,18 @@ func (area *Area) Placed(rd *rasm.Renderer) {
 
 // DrawTree paints the main view beneath auxiliary regions and any lifted panel.
 func (area *Area) DrawTree(rd *rasm.Renderer) {
-	if !area.Visible() || area.W <= 0 || area.H <= 0 {
+	if !area.Visible() || rd.Bounds.W <= 0 || rd.Bounds.H <= 0 {
 		return
 	}
 
-	r := rasm.Pixels(area.X-3, area.Y-3, area.W+6, area.H+6)
+	r := rasm.Pixels(rd.Bounds.X-3, rd.Bounds.Y-3, rd.Bounds.W+6, rd.Bounds.H+6)
 	if !rd.ClipVisible(r) {
 		return
 	}
 
-	space := area.space()
-	rd.ClipPush(area.X, area.Y, area.W, area.H)
+	space := area.space().Add(rd.Offset())
+
+	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H)
 	area.drawRegionBackgrounds(rd)
 
 	// the main region first, regions over it (overlapping ones float above)
@@ -1592,7 +1593,7 @@ func (area *Area) drawRegionBackgrounds(rd *rasm.Renderer) {
 
 	for _, c := range area.ChildBases() {
 		region := regionProps(c)
-		if c.W <= 0 || c.H <= 0 || rasm.Is[*areaheader.Areaheader](c) || rasm.Is[*sidebar.Sidebar](c) {
+		if c.Box().W <= 0 || c.Box().H <= 0 || rasm.Is[*areaheader.Areaheader](c) || rasm.Is[*sidebar.Sidebar](c) {
 			continue // hidden, or a region class that draws its own background
 		}
 
@@ -1608,7 +1609,8 @@ func (area *Area) drawRegionBackgrounds(rd *rasm.Renderer) {
 			col = rd.Theme.AreaHeader
 		}
 
-		rd.Fill(float32(c.X), float32(c.Y), float32(c.W), float32(c.H), col)
+		r := c.Box().Pixels().Add(rd.Offset())
+		rd.Fill(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), col)
 	}
 }
 
@@ -1957,7 +1959,7 @@ func regionPreferredSize(rd *rasm.Renderer, node *rasm.Base, region *Region, inf
 	var naturalW, naturalH float32
 
 	if alignment == RgnAlignFloat {
-		naturalW, naturalH = rasm.Natural(node, rd) // the HUD sizes itself to its panel
+		naturalW, naturalH = rasm.Layout(node, rd, rasm.Loose(0)).Preferred() // the HUD sizes itself to its panel
 	}
 
 	var prefSizeX int
@@ -2522,7 +2524,7 @@ func (area *Area) addRegionZones(screen host, node *rasm.Base, region *Region) {
 
 func (area *Area) regionLayout(space, bounds image.Rectangle) rasm.Rect {
 	r := ToWindow(space, &bounds)
-	layout := area.LayoutRect
+	layout := area.Box().LayoutRect
 
 	// Only internal region edges are pinned to the pixel grid.
 	if bounds.Min.X != area.Bounds.Min.X {
@@ -2546,7 +2548,7 @@ func (area *Area) regionLayout(space, bounds image.Rectangle) rasm.Rect {
 
 func (area *Area) updateRegionSizes(rd *rasm.Renderer, screen host) {
 	if screen == nil {
-		area.Bounds = image.Rectangle{Max: image.Pt(area.W-1, area.H-1)}
+		area.Bounds = image.Rectangle{Max: image.Pt(area.Box().W-1, area.Box().H-1)}
 	}
 
 	regions := area.orderedRegions(RgnNum)
@@ -2570,7 +2572,7 @@ func (area *Area) updateRegionSizes(rd *rasm.Renderer, screen host) {
 		region := regionProps(c)
 
 		if !placed {
-			rasm.Arrange(c, area.LayoutRect.Xmin, area.LayoutRect.Ymin, 0, 0, rd)
+			rasm.Layout(c, rd, rasm.Tight(0, 0)).At(rd, area.Box().LayoutRect.Xmin, area.Box().LayoutRect.Ymin)
 
 			continue
 		}
@@ -2578,15 +2580,15 @@ func (area *Area) updateRegionSizes(rd *rasm.Renderer, screen host) {
 		if region != nil {
 			r := area.regionLayout(space, region.WinRct)
 			if region.Visible {
-				rasm.Arrange(c, r.Xmin, r.Ymin, r.W(), r.H(), rd)
+				rasm.Layout(c, rd, rasm.Tight(r.W(), r.H())).At(rd, r.Xmin, r.Ymin)
 			} else {
-				rasm.Arrange(c, r.Xmin, r.Ymin, 0, 0, rd)
+				rasm.Layout(c, rd, rasm.Tight(0, 0)).At(rd, r.Xmin, r.Ymin)
 			}
 
 			area.addRegionZones(screen, c, region)
 		} else {
 			r := area.regionLayout(space, main)
-			rasm.Arrange(c, r.Xmin, r.Ymin, max(0, r.W()), max(0, r.H()), rd)
+			rasm.Layout(c, rd, rasm.Tight(max(0, r.W()), max(0, r.H()))).At(rd, r.Xmin, r.Ymin)
 		}
 	}
 

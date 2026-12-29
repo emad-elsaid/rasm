@@ -12,7 +12,7 @@ import (
 func TestDecorator_Layout(t *testing.T) {
 	rd := rasm.NewRenderer()
 	d := rasm.Init(&Decorator{})
-	w, h := rasm.Natural(d, rd)
+	w, h := rasm.Layout(d, rd, rasm.Loose(0)).Preferred()
 	require.InDelta(t, rd.Unit(), w, 0)
 	require.InDelta(t, rd.Unit(), h, 0)
 }

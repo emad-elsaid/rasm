@@ -26,8 +26,7 @@ func (p *loosePage) Init() {
 func (p *loosePage) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	c.MinWidth = 0
 
-	width, height = rasm.Layout(p.Child(0), rd, c)
-	rd.Position(p.Child(0), 0, 0)
+	width, height = rd.Place(rasm.Layout(p.Child(0), rd, c), 0, 0)
 
 	return width, height
 }
@@ -47,16 +46,16 @@ func TestMarkdown_SetSource(t *testing.T) {
 
 		w.OnLink = func(url string) { calls = append(calls, url) }
 
-		s.Click(link.X+4, link.Y+link.H/2, 0)
-		s.Press(cell.X+4, cell.Y+cell.H/2, 0)
+		s.Click(link.Box().X+4, link.Box().Y+link.Box().H/2, 0)
+		s.Press(cell.Box().X+4, cell.Box().Y+cell.Box().H/2, 0)
 
 		w.OnLink = func(url string) { calls = append(calls, "new:"+url) }
 
-		s.Release(cell.X+4, cell.Y+cell.H/2, 0)
+		s.Release(cell.Box().X+4, cell.Box().Y+cell.Box().H/2, 0)
 
 		w.OnLink = nil
 
-		s.Click(link.X+4, link.Y+link.H/2, 0)
+		s.Click(link.Box().X+4, link.Box().Y+link.Box().H/2, 0)
 		require.Equal(t, []string{"a", "new:b"}, calls)
 	})
 
@@ -69,7 +68,7 @@ func TestMarkdown_SetSource(t *testing.T) {
 		s.Frame()
 
 		old := w.ChildBase(0)
-		s.Press(old.X+4, old.Y+old.H/2, 0)
+		s.Press(old.Box().X+4, old.Box().Y+old.Box().H/2, 0)
 		require.Same(t, old, s.Focus())
 
 		w.Source = "updated"
@@ -78,7 +77,7 @@ func TestMarkdown_SetSource(t *testing.T) {
 		require.Nil(t, old.Parent())
 		require.Nil(t, s.Focus())
 		require.Nil(t, s.Ctx.Grab)
-		s.Release(old.X+4, old.Y+old.H/2, 0)
+		s.Release(old.Box().X+4, old.Box().Y+old.Box().H/2, 0)
 		require.Equal(t, "updated", rasm.As[*richtext.Richtext](w.Child(0)).TextValue())
 
 		w.Source = ""
@@ -146,7 +145,7 @@ func TestMarkdown_SetSource(t *testing.T) {
 		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: link}, w, nil)
 		s.Frame()
 		require.Same(t, s.Ctx.Popups.At(0), link.Parent())
-		s.Click(link.X+4, link.Y+link.H/2, 0)
+		s.Click(link.Box().X+4, link.Box().Y+link.Box().H/2, 0)
 		require.Equal(t, []string{"a"}, calls)
 		s.Ctx.Popups.CloseAll()
 
@@ -160,7 +159,7 @@ func TestMarkdown_SetSource(t *testing.T) {
 
 		w.OnLink = func(url string) { calls = append(calls, "new:"+url) }
 
-		s.Click(link.X+4, link.Y+link.H/2, 0)
+		s.Click(link.Box().X+4, link.Box().Y+link.Box().H/2, 0)
 		require.Same(t, link, s.Focus())
 		require.Equal(t, []string{"a"}, calls)
 	})
@@ -214,14 +213,14 @@ func TestMarkdown_SetSource(t *testing.T) {
 	s.Frame()
 
 	link := w.ChildBase(0)
-	s.Click(link.X+4, link.Y+link.H/2, 0)
+	s.Click(link.Box().X+4, link.Box().Y+link.Box().H/2, 0)
 	require.Equal(t, "https://example.org", target)
 
 	w.SetSource("# Title\n\n3. *one* &amp; `&amp;`\n4. two\n\n```go\nvar a = 1\n```")
 	s.Frame()
 	require.Nil(t, link.Parent())
 	require.Equal(t, 4, w.ChildCount())
-	require.Greater(t, w.ChildBase(0).H, w.ChildBase(1).H)
+	require.Greater(t, w.ChildBase(0).Box().H, w.ChildBase(1).Box().H)
 
 	for i, want := range []string{"Title", "3. one & &amp;", "4. two"} {
 		require.Equal(t, want, rasm.As[*richtext.Richtext](w.Child(i)).TextValue())
@@ -239,9 +238,10 @@ func TestMarkdown_Layout(t *testing.T) {
 	t.Run("loose width keeps the cell inside the document", func(t *testing.T) {
 		w := &Markdown{Source: "short"}
 		page := rasm.Init(&loosePage{Content: []rasm.Widget{w}})
-		rasm.Arrange(page, 0, 0, 200, 100, rasm.NewRenderer())
-		require.Less(t, w.W, page.W)
-		require.Equal(t, w.W, w.ChildBase(0).W)
+		layoutRD := rasm.NewRenderer()
+		rasm.Layout(page, layoutRD, rasm.Tight(200, 100)).At(layoutRD, 0, 0)
+		require.Less(t, w.Box().W, page.Box().W)
+		require.Equal(t, w.Box().W, w.ChildBase(0).Box().W)
 	})
 
 	t.Run("borrowed code follows the document line limit", func(t *testing.T) {
@@ -257,13 +257,13 @@ func TestMarkdown_Layout(t *testing.T) {
 		s.Frame()
 
 		rd := rasm.RendererOf(w)
-		require.Equal(t, rd.Unit()+5*int(rd.LineHeight()), code.H)
+		require.Equal(t, rd.Unit()+5*int(rd.LineHeight()), code.Box().H)
 
 		w.MaxCodeLines = 1
 		w.Redraw()
 		s.Frame()
 		require.Same(t, s.Ctx.Popups.At(0), code.Parent())
-		require.Equal(t, rd.Unit()+int(rd.LineHeight()), code.H)
+		require.Equal(t, rd.Unit()+int(rd.LineHeight()), code.Box().H)
 	})
 
 	t.Run("code options preserve other child edits", func(t *testing.T) {
@@ -287,7 +287,7 @@ func TestMarkdown_Layout(t *testing.T) {
 		require.True(t, code.LineNumbers)
 		require.Equal(t, 2, code.MaxLines)
 
-		before := code.H
+		before := code.Box().H
 
 		code.LineNumbers = false
 		w.MaxCodeLines = 0
@@ -300,7 +300,7 @@ func TestMarkdown_Layout(t *testing.T) {
 		require.Equal(t, "plain", code.Language)
 		require.False(t, code.LineNumbers)
 		require.Equal(t, 5, code.Scroll)
-		require.Greater(t, code.H, before)
+		require.Greater(t, code.Box().H, before)
 	})
 
 	t.Run("Virtual reflow", func(t *testing.T) {
@@ -324,12 +324,12 @@ func TestMarkdown_Layout(t *testing.T) {
 		require.Positive(t, list.ScrollPos())
 
 		row := list.ChildBase(0)
-		wide := row.H
+		wide := row.Box().H
 
 		session.Resize(140, 180)
 		session.Frame()
 		require.Same(t, row, list.ChildBase(0))
-		require.Greater(t, row.H, wide)
+		require.Greater(t, row.Box().H, wide)
 		require.Less(t, built, 50)
 	})
 
@@ -343,12 +343,12 @@ func TestMarkdown_Layout(t *testing.T) {
 	s.Frame()
 	require.Equal(t, 6, w.ChildCount())
 
-	before := w.ChildBase(3).H
+	before := w.ChildBase(3).Box().H
 
 	s.Resize(200, 420)
 	s.Frame()
-	require.Greater(t, w.ChildBase(3).H, before)
-	require.Equal(t, w.ChildBase(2).H, w.ChildBase(3).H)
-	require.Equal(t, w.ChildBase(1).X, w.ChildBase(5).X)
-	require.GreaterOrEqual(t, w.ChildBase(4).Y, w.ChildBase(3).Y+w.ChildBase(3).H)
+	require.Greater(t, w.ChildBase(3).Box().H, before)
+	require.Equal(t, w.ChildBase(2).Box().H, w.ChildBase(3).Box().H)
+	require.Equal(t, w.ChildBase(1).Box().X, w.ChildBase(5).Box().X)
+	require.GreaterOrEqual(t, w.ChildBase(4).Box().Y, w.ChildBase(3).Box().Y+w.ChildBase(3).Box().H)
 }

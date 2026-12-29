@@ -115,7 +115,7 @@ func (n *Scroll) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, heig
 	var cw, ch float32
 
 	if kid := n.content(); kid != nil {
-		cw, ch = rasm.NaturalAtWidth(kid, rd, available)
+		cw, ch = rasm.Layout(kid, rd, rasm.Loose(available)).Preferred()
 	}
 
 	if n.extent > 0 {
@@ -142,7 +142,7 @@ func (n *Scroll) Placed(rd *rasm.Renderer) {
 		return
 	}
 
-	r := n.LayoutRect
+	r := n.Box().LayoutRect
 
 	// Decide overflow at full width, even if a narrower layout needs less height.
 	if !n.Ctx().Reflowing() || n.probed != r || n.lane == 0 {
@@ -161,10 +161,10 @@ func (n *Scroll) Placed(rd *rasm.Renderer) {
 		c = rasm.Tight(width, max(r.H(), n.extent))
 	}
 
-	_, ch := rasm.Layout(kid, rd, c)
+	child := rasm.Layout(kid, rd, c)
 
-	n.Scroll = scalar.Clamp(n.Scroll, 0, n.scrollLimit(ch))
-	rd.Position(kid, 0, -float32(n.Scroll))
+	n.Scroll = scalar.Clamp(n.Scroll, 0, n.scrollLimit(child.H))
+	child.At(rd, r.Xmin, r.Ymin-float32(n.Scroll))
 }
 
 // ViewportDamage returns the changed scrollbar lane once layout has settled.
@@ -179,7 +179,7 @@ func (n *Viewport) ViewportDamage() image.Rectangle {
 	lane := n.lastThumb.Union(thumb)
 
 	n.lastThumb = thumb
-	lane.Min.Y, lane.Max.Y = owner.Y, owner.Y+owner.H
+	lane.Min.Y, lane.Max.Y = owner.Box().Y, owner.Box().Y+owner.Box().H
 
 	return lane
 }
@@ -189,7 +189,7 @@ func (n *Viewport) Hit(x, y int) *rasm.Base {
 	owner := n.OwnerBase()
 	rd := rasm.RendererOf(owner)
 
-	if lane := n.laneWidth(rd); lane > 0 && x >= owner.X+owner.W-lane {
+	if lane := n.laneWidth(rd); lane > 0 && x >= owner.Box().X+owner.Box().W-lane {
 		return owner
 	}
 
@@ -209,7 +209,7 @@ func (n *Viewport) Press(e *input.Event) int {
 	top, size := n.thumb(rd)
 
 	if float32(e.Y) < top || float32(e.Y) >= top+size {
-		frac := (float32(e.Y-owner.Y) - size/2) / max(1, float32(owner.H)-size)
+		frac := (float32(e.Y-owner.Box().Y) - size/2) / max(1, float32(owner.Box().H)-size)
 		n.scrollTo(int(scalar.Clamp(frac, 0, 1) * float32(n.maxScroll())))
 	}
 
@@ -223,7 +223,7 @@ func (n *Viewport) Drag(e *input.Event) int {
 	owner := n.OwnerBase()
 	rd := rasm.RendererOf(owner)
 	_, size := n.thumb(rd)
-	delta := float64(e.Dy) * float64(n.maxScroll()) / float64(max(1, float32(owner.H)-size))
+	delta := float64(e.Dy) * float64(n.maxScroll()) / float64(max(1, float32(owner.Box().H)-size))
 	n.scrollTo(int(float64(n.dragStart) + delta))
 
 	return 1
@@ -259,13 +259,13 @@ func (n *Viewport) Wheel(e *input.Event) int {
 // DrawTree clips the child to the viewport and paints the scrollbar.
 func (n *Viewport) DrawTree(rd *rasm.Renderer) {
 	owner := n.OwnerBase()
-	r := rasm.Pixels(owner.X, owner.Y, owner.W, owner.H)
+	r := rd.Bounds.Pixels()
 
 	if !rd.ClipVisible(r) {
 		return
 	}
 
-	rd.ClipPush(owner.X, owner.Y, owner.W, owner.H)
+	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H)
 	defer rd.ClipPop()
 
 	for _, kid := range owner.ChildBases() {
@@ -273,8 +273,10 @@ func (n *Viewport) DrawTree(rd *rasm.Renderer) {
 	}
 
 	if thumb := n.thumbBounds(rd); !thumb.Empty() {
+		thumb = thumb.Add(r.Min.Sub(owner.Box().Pixels().Min))
+
 		bw := thumb.Dx()
-		track := rasm.Pixels(owner.X+owner.W-bw*3/4, owner.Y, bw/2, owner.H)
+		track := rasm.Pixels(rd.Bounds.X+rd.Bounds.W-bw*3/4, rd.Bounds.Y, bw/2, rd.Bounds.H)
 		slider := rasm.Pixels(track.Min.X, thumb.Min.Y+1, bw/2, thumb.Dy()-2)
 		DrawTrack(rd, owner, track, slider)
 	}
@@ -298,7 +300,7 @@ func (n *Viewport) contentHeight() float32 {
 		return 0
 	}
 
-	return kid.LayoutRect.H()
+	return kid.Box().LayoutRect.H()
 }
 
 func (n *Viewport) maxScroll() int {
@@ -308,14 +310,14 @@ func (n *Viewport) maxScroll() int {
 func (n *Viewport) scrollLimit(height float32) int {
 	owner := n.OwnerBase()
 
-	return max(0, scalar.IRound(owner.LayoutRect.Ymin+height)-(owner.Y+owner.H))
+	return max(0, scalar.IRound(owner.Box().LayoutRect.Ymin+height)-(owner.Box().Y+owner.Box().H))
 }
 
 // laneWidth reserves a lane only while the content scrolls.
 func (n *Viewport) laneWidth(rd *rasm.Renderer) int {
 	owner := n.OwnerBase()
 	if n.maxScroll() > 0 {
-		return owner.X + owner.W - scalar.IRound(owner.LayoutRect.Xmax-BarWidth(rd))
+		return owner.Box().X + owner.Box().W - scalar.IRound(owner.Box().LayoutRect.Xmax-BarWidth(rd))
 	}
 
 	return 0
@@ -325,10 +327,10 @@ func (n *Viewport) thumb(rd *rasm.Renderer) (top, height float32) {
 	owner := n.OwnerBase()
 	ch := max(1, n.contentHeight())
 	ms := n.maxScroll()
-	th := max(rd.LayoutUnit(), float32(owner.H)*min(1, float32(owner.H)/ch))
+	th := max(rd.LayoutUnit(), float32(owner.Box().H)*min(1, float32(owner.Box().H)/ch))
 	frac := float32(n.Scroll) / float32(max(1, ms))
 
-	return float32(owner.Y) + (float32(owner.H)-th)*frac, th
+	return float32(owner.Box().Y) + (float32(owner.Box().H)-th)*frac, th
 }
 
 func (n *Viewport) thumbBounds(rd *rasm.Renderer) image.Rectangle {
@@ -340,7 +342,7 @@ func (n *Viewport) thumbBounds(rd *rasm.Renderer) image.Rectangle {
 	owner := n.OwnerBase()
 	top, height := n.thumb(rd)
 
-	return rasm.Pixels(owner.X+owner.W-bw, int(top), bw, int(height))
+	return rasm.Pixels(owner.Box().X+owner.Box().W-bw, int(top), bw, int(height))
 }
 
 func (n *Viewport) scrollTo(v int) {
@@ -355,7 +357,7 @@ func (n *Scroll) measureContent(rd *rasm.Renderer, kid *rasm.Base, width float32
 		return n.extent
 	}
 
-	_, height := rasm.NaturalAtWidth(kid, rd, width)
+	_, height := rasm.Layout(kid, rd, rasm.Loose(width)).Preferred()
 
 	return height
 }

@@ -108,7 +108,7 @@ func (n *Dropdown) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 
 // DrawTree shows the current choice and highlights an open dropdown.
 func (n *Dropdown) DrawTree(rd *rasm.Renderer) {
-	r := rasm.Pixels(n.X, n.Y, n.W, n.H)
+	r := rd.Bounds.Pixels()
 	st := rasm.StateOf(n)
 
 	if menu.OwnsPopup(&n.Base) {
@@ -116,7 +116,7 @@ func (n *Dropdown) DrawTree(rd *rasm.Renderer) {
 	}
 
 	w := rd.WidgetState(&rd.Theme.Menu, st)
-	menu.DrawButton(rd, &w, &r, st, n.Corners)
+	menu.DrawButton(rd, &w, &r, st, rd.Bounds.Corners)
 
 	i := int(n.Value)
 	if n.IconOnly {
@@ -127,8 +127,8 @@ func (n *Dropdown) DrawTree(rd *rasm.Renderer) {
 
 		rd.Icon(
 			icon,
-			float32(n.X)+0.6*float32(rasm.RendererOf(n).Unit()),
-			float32(n.Y)+float32(n.H)*0.5,
+			float32(rd.Bounds.X)+0.6*float32(rasm.RendererOf(n).Unit()),
+			float32(rd.Bounds.Y)+float32(rd.Bounds.H)*0.5,
 			nil,
 			rasm.AlphaOr(n, 1, 0.5),
 			0,

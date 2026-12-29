@@ -276,7 +276,7 @@ func TestSidetabs_Reorder(t *testing.T) {
 		a, b := n.buttons[0], n.buttons[1]
 		page := n.Pages()[1]
 
-		s.Press(8, b.Y+b.H/2, 0)
+		s.Press(8, b.Box().Y+b.Box().H/2, 0)
 		require.Same(t, b, s.Ctx.Grab)
 		require.True(t, n.AddAt(rasm.Init(&text.Text{String: "X"}), 0))
 		s.Frame()
@@ -312,7 +312,7 @@ func TestSidetabs_Reorder(t *testing.T) {
 		s.Frame()
 
 		b := n.buttons[1]
-		y := b.Y + b.H/2
+		y := b.Box().Y + b.Box().H/2
 		s.Press(8, y, 0)
 		n.Remove(n.Pages()[1])
 		require.True(t, n.AddAt(rasm.Init(&text.Text{String: "X"}), 1))
@@ -480,8 +480,8 @@ func TestSidetabs_Layout(t *testing.T) {
 		page := &text.Text{String: "one two three four five six seven eight", Wrap: true}
 		n := rasm.Init(&Sidetabs{Tabs: []SideTab{{Page: page}}})
 		strip, _ := sideMetrics(rd)
-		_, want := rasm.NaturalAtWidth(page, rd, 60)
-		_, height := rasm.NaturalAtWidth(n, rd, 60+strip)
+		_, want := rasm.Layout(page, rd, rasm.Loose(60)).Preferred()
+		_, height := rasm.Layout(n, rd, rasm.Loose(60+strip)).Preferred()
 		require.InDelta(t, want, height, 0.001)
 	})
 
@@ -505,7 +505,7 @@ func TestSidetabs_Layout(t *testing.T) {
 
 	n.SetGroups([]string{"1", "0", "1", "0"})
 
-	_, height := rasm.Natural(n, rd)
+	_, height := rasm.Layout(n, rd, rasm.Loose(0)).Preferred()
 	require.InDelta(t, 7.1*rd.LayoutUnit(), height, 0.001)
 	require.Empty(t, n.buttons)
 	s.Frame()
@@ -514,7 +514,7 @@ func TestSidetabs_Layout(t *testing.T) {
 
 	n.Remove(n.Pages()[2])
 
-	_, height = rasm.Natural(n, rd)
+	_, height = rasm.Layout(n, rd, rasm.Loose(0)).Preferred()
 	require.InDelta(t, 5.2*rd.LayoutUnit(), height, 0.001)
 	require.Len(t, n.buttons, 4)
 
@@ -522,11 +522,80 @@ func TestSidetabs_Layout(t *testing.T) {
 		n.Remove(n.Pages()[0])
 	}
 
-	_, height = rasm.Natural(n, rd)
+	_, height = rasm.Layout(n, rd, rasm.Loose(0)).Preferred()
 	require.Zero(t, height)
 }
 
 func TestSidetabs_SetScroll(t *testing.T) {
+	t.Run("resizing to fit stops reverse paging", func(t *testing.T) {
+		n := overflowSide(rasm.NewRenderer(), 140)
+		s := coretest.New(n, 200, 140)
+
+		defer s.Close()
+
+		n.SetScroll(40)
+		rasm.Layout(n, s.Ctx.RD, rasm.Tight(200, 140)).At(s.Ctx.RD, 0, 0)
+		s.Click(8, 4, 0)
+		require.Zero(t, n.Scroll)
+		require.Positive(t, n.offset)
+
+		s.Resize(200, sideTotal(n)+20)
+		s.Frame()
+		s.Ctx.Playback.Tick(s.Now())
+		s.Advance(45 * time.Millisecond)
+		s.Ctx.Playback.Tick(s.Now())
+		require.Zero(t, n.offset)
+		require.Zero(t, n.DisplayOffset(n.Scroll))
+	})
+
+	t.Run("redrawing a new offset interrupts paging", func(t *testing.T) {
+		n := overflowSide(rasm.NewRenderer(), 140)
+		s := coretest.New(n, 200, 140)
+
+		defer s.Close()
+
+		limits := rasm.Tight(200, 140)
+		rasm.Layout(n, s.Ctx.RD, limits).At(s.Ctx.RD, 0, 0)
+		s.Click(8, 136, 0)
+		require.Positive(t, n.Scroll)
+
+		goal := n.Scroll
+
+		n.Scroll = 8
+		n.Redraw()
+		rasm.Layout(n, s.Ctx.RD, limits).At(s.Ctx.RD, 0, 0)
+		s.Advance(45 * time.Millisecond)
+		s.Ctx.Playback.Tick(s.Now())
+		require.Equal(t, 8, n.offset)
+
+		n.Scroll = goal
+		n.Redraw()
+		rasm.Layout(n, s.Ctx.RD, limits).At(s.Ctx.RD, 0, 0)
+		require.Equal(t, goal, n.offset)
+	})
+
+	t.Run("detached paging moves buttons immediately", func(t *testing.T) {
+		n := overflowSide(rasm.NewRenderer(), 140)
+		n.Press(&input.Event{X: n.Box().X + 8, Y: n.Box().Y + 136})
+		require.Positive(t, n.Scroll)
+		require.Equal(t, n.Scroll, n.offset)
+	})
+
+	t.Run("setting an offset interrupts paging", func(t *testing.T) {
+		n := overflowSide(rasm.NewRenderer(), 140)
+		s := coretest.New(n, 200, 140)
+
+		defer s.Close()
+
+		rasm.Layout(n, s.Ctx.RD, rasm.Tight(200, 140)).At(s.Ctx.RD, 0, 0)
+		s.Click(8, 136, 0)
+		require.Positive(t, n.Scroll)
+		n.SetScroll(8)
+		s.Advance(45 * time.Millisecond)
+		s.Ctx.Playback.Tick(s.Now())
+		require.Equal(t, 8, n.offset)
+	})
+
 	n := overflowSide(rasm.NewRenderer(), 100)
 	require.Equal(t, -1, n.HoveredIndex())
 
@@ -1072,7 +1141,7 @@ func TestSidetabs_Placed(t *testing.T) {
 			}
 
 			s.Frame()
-			s.Press(grab.X+5, grab.Y+5, 0)
+			s.Press(grab.Box().X+5, grab.Box().Y+5, 0)
 			require.Same(t, &grab.Base, s.Ctx.Grab)
 			strip.Select(1)
 			s.Ctx.Layout()
@@ -1132,9 +1201,9 @@ func TestSidetabs_Placed(t *testing.T) {
 
 			s.Frame()
 
-			height := first.H
+			height := first.Box().H
 
-			s.Press(grab.X+5, grab.Y+5, 0)
+			s.Press(grab.Box().X+5, grab.Box().Y+5, 0)
 			require.Same(t, &grab.Base, s.Ctx.Grab)
 			strip.Select(1)
 			s.Ctx.Layout()
@@ -1145,7 +1214,7 @@ func TestSidetabs_Placed(t *testing.T) {
 				require.Same(t, &next.Base, s.Focus())
 			}
 
-			require.Greater(t, first.H, height)
+			require.Greater(t, first.Box().H, height)
 			require.Same(t, &grab.Base, s.Ctx.Grab)
 			require.False(t, s.Ctx.LayoutDirty)
 		})
@@ -1207,7 +1276,7 @@ func TestSidetabs_Placed(t *testing.T) {
 		n.Select(2)
 		s.Frame()
 		require.Same(t, pages[2], n.CurrentPage())
-		require.Positive(t, pages[2].W)
+		require.Positive(t, pages[2].Box().W)
 
 		for _, b := range n.buttons {
 			require.True(t, b.Visible())
@@ -1259,8 +1328,8 @@ func TestSidetabs_Placed(t *testing.T) {
 		defer s.Close()
 
 		s.Frame()
-		require.Positive(t, page.W)
-		require.Zero(t, button.W)
+		require.Positive(t, page.Box().W)
+		require.Zero(t, button.Box().W)
 		require.True(t, n.buttons[0].Visible())
 		s.Click(8, sideTabY(n, 1)+sideTabH(n)/2, 0)
 		require.Same(t, next, n.Page())
@@ -1296,7 +1365,7 @@ func TestSidetabs_Placed(t *testing.T) {
 	defer s.Close()
 
 	s.Frame()
-	s.Press(field.X+5, field.Y+5, 0)
+	s.Press(field.Box().X+5, field.Box().Y+5, 0)
 	require.Same(t, &field.Base, s.Ctx.Grab)
 	s.Ctx.Popups.Open(rasm.Init(&text.Text{String: "popup"}), field, nil)
 	require.Equal(t, 1, s.Ctx.Popups.Len())
@@ -1306,7 +1375,7 @@ func TestSidetabs_Placed(t *testing.T) {
 	require.Nil(t, s.Ctx.Grab)
 	require.Nil(t, s.Focus())
 	require.Zero(t, s.Ctx.Popups.Len())
-	s.Release(field.X+5, field.Y+5, 0)
+	s.Release(field.Box().X+5, field.Box().Y+5, 0)
 	require.Nil(t, s.Focus())
 }
 
@@ -1326,7 +1395,7 @@ func TestSidetabs_Hit(t *testing.T) {
 	for i, page := range pages {
 		t.Run(page.Title, func(t *testing.T) {
 			y := sideTabYS(n, i)
-			s.Motion(n.X+sideBarW(n)/2, y+sideTabH(n)/2, 0)
+			s.Motion(n.Box().X+sideBarW(n)/2, y+sideTabH(n)/2, 0)
 			s.Advance(time.Second)
 			s.Frame()
 
@@ -1339,9 +1408,9 @@ func TestSidetabs_Hit(t *testing.T) {
 			require.Less(t, tip.Min.Y, y+2*sideTabH(n))
 
 			before := n.Current
-			s.Press(n.X+sideBarW(n)/2, y+sideTabH(n)/2, 0)
+			s.Press(n.Box().X+sideBarW(n)/2, y+sideTabH(n)/2, 0)
 			require.Equal(t, before, n.Current)
-			s.Release(n.X+sideBarW(n)/2, y+sideTabH(n)/2, 0)
+			s.Release(n.Box().X+sideBarW(n)/2, y+sideTabH(n)/2, 0)
 			require.Equal(t, i, n.Current)
 		})
 	}
@@ -1353,16 +1422,16 @@ func TestSidetabs_Hit(t *testing.T) {
 func TestSidetabs_Wheel(t *testing.T) {
 	rd := rasm.NewRenderer()
 	n := overflowSide(rd, 100)
-	require.Greater(t, sideExtent(n), n.H)
+	require.Greater(t, sideExtent(n), n.Box().H)
 
-	bar := &input.Event{X: n.X + 2, Y: n.Y + 30}
+	bar := &input.Event{X: n.Box().X + 2, Y: n.Box().Y + 30}
 
 	bar.Delta = -1
 	require.Equal(t, 1, n.Wheel(bar))
 	require.Positive(t, n.Scroll)
 	require.Zero(t, n.Current)
 
-	ctrl := &input.Event{X: n.X + 2, Y: n.Y + 30, Mods: input.Ctrl, Delta: -1}
+	ctrl := &input.Event{X: n.Box().X + 2, Y: n.Box().Y + 30, Mods: input.Ctrl, Delta: -1}
 	n.Wheel(ctrl)
 
 	require.Equal(t, 1, n.Current)
@@ -1374,23 +1443,64 @@ func TestSidetabs_Wheel(t *testing.T) {
 }
 
 func TestSidetabs_Press(t *testing.T) {
+	t.Run("release over chevron without a motion event", func(t *testing.T) {
+		n := rasm.Init(&Sidetabs{Tabs: make([]SideTab, 12)})
+		s := coretest.New(n, 200, 140)
+
+		defer s.Close()
+
+		rasm.Layout(n, s.Ctx.RD, rasm.Tight(200, 140)).At(s.Ctx.RD, 0, 0)
+
+		y := n.Box().Y + n.Box().H - sideChevronH(n)
+		s.Press(8, y-1, 0)
+		require.IsType(t, &button.Button{}, s.Ctx.Grab.Widget())
+
+		clicked := false
+
+		s.Ctx.Trace = &rasm.Trace{Event: func(_ *rasm.Base, e rasm.Event) {
+			clicked = clicked || e.EventKind() == rasm.BuiltinKind(rasm.EvClick)
+		}}
+		s.Release(8, y+1, 0)
+		require.Zero(t, n.Current)
+		require.False(t, clicked)
+	})
+
+	t.Run("cancel paging keeps icons on the selected strip", func(t *testing.T) {
+		n := overflowSide(rasm.NewRenderer(), 140)
+		s := coretest.New(n, 200, 140)
+
+		defer s.Close()
+
+		rasm.Layout(n, s.Ctx.RD, rasm.Tight(200, 140)).At(s.Ctx.RD, 0, 0)
+		s.Click(8, 136, 0)
+		s.Ctx.Playback.Tick(s.Now())
+		s.Advance(45 * time.Millisecond)
+		s.Ctx.Playback.Tick(s.Now())
+		require.Less(t, n.offset, n.Scroll)
+
+		s.Ctx.Playback.CancelOwner(n)
+		require.Equal(t, sideTabYS(n, 0), n.buttons[0].Box().Y)
+	})
+
 	t.Run("Release over chevron", func(t *testing.T) {
 		n := rasm.Init(&Sidetabs{Tabs: make([]SideTab, 12)})
 		s := coretest.New(n, 200, 140)
 
 		defer s.Close()
 
+		s.Ctx.Playback.Tick(s.Now())
 		s.Frame()
-		rasm.Arrange(n, 0, 0, 200, 140, s.Ctx.RD)
+		rasm.Layout(n, s.Ctx.RD, rasm.Tight(200, 140)).At(s.Ctx.RD, 0, 0)
+		s.Ctx.Playback.Tick(s.Now())
 		s.Frame()
 		require.True(t, sideOverflow(n))
 
-		y := n.Y + n.H - sideChevronH(n)
-		s.Press(n.X+8, y-1, 0)
+		y := n.Box().Y + n.Box().H - sideChevronH(n)
+		s.Press(n.Box().X+8, y-1, 0)
 		require.IsType(t, &button.Button{}, s.Ctx.Grab.Widget())
-		s.Motion(n.X+8, y+1, 0)
+		s.Motion(n.Box().X+8, y+1, 0)
 		n.Placed(s.Ctx.RD)
-		s.Release(n.X+8, y+1, 0)
+		s.Release(n.Box().X+8, y+1, 0)
 		require.Zero(t, n.Current)
 	})
 
@@ -1400,18 +1510,22 @@ func TestSidetabs_Press(t *testing.T) {
 
 	defer s.Close()
 
+	s.Ctx.Playback.Tick(s.Now())
 	s.Frame()
-	rasm.Arrange(n, 0, 0, 200, 140, s.Ctx.RD)
+	rasm.Layout(n, s.Ctx.RD, rasm.Tight(200, 140)).At(s.Ctx.RD, 0, 0)
+	s.Ctx.Playback.Tick(s.Now())
 	s.Frame()
 	require.False(t, s.Ctx.Animating())
 	s.Click(8, 136, 0)
 
 	goal := n.Scroll
 	require.Positive(t, goal)
+	s.Ctx.Playback.Tick(s.Now())
 	s.Frame()
 
 	require.Equal(t, sideTabY(n, 0), sideTabYS(n, 0))
 	s.Advance(45 * time.Millisecond)
+	s.Ctx.Playback.Tick(s.Now())
 	s.Frame()
 
 	shown := sideTabY(n, 0) - sideTabYS(n, 0)
@@ -1433,20 +1547,20 @@ func TestSideReveal(t *testing.T) {
 	defer s.Close()
 
 	s.Frame()
-	rasm.Arrange(n, 0, 0, 320, 100, s.Ctx.RD)
+	rasm.Layout(n, s.Ctx.RD, rasm.Tight(320, 100)).At(s.Ctx.RD, 0, 0)
 	require.True(t, sideOverflow(n))
 
 	last := rasm.Init(&text.Text{String: "last"})
 	require.True(t, n.Add(last))
 	n.SelectTab(12)
-	rasm.Arrange(n, 0, 0, 320, 100, s.Ctx.RD)
+	rasm.Layout(n, s.Ctx.RD, rasm.Tight(320, 100)).At(s.Ctx.RD, 0, 0)
 
 	require.Same(t, last, n.Page())
 	requireSideVisible(t, n, 12)
 
 	b := n.buttons[12]
-	require.Positive(t, b.H)
-	require.Same(t, b, n.Hit(b.X+b.W/2, b.Y+b.H/2))
+	require.Positive(t, b.Box().H)
+	require.Same(t, b, n.Hit(b.Box().X+b.Box().W/2, b.Box().Y+b.Box().H/2))
 }
 
 func TestSideBarW(t *testing.T) {
@@ -1454,25 +1568,26 @@ func TestSideBarW(t *testing.T) {
 	n := overflowSide(rd, 100)
 	total := sideExtent(n)
 	n.SelectTab(11)
-	require.Equal(t, total-n.H, n.Scroll)
+	require.Equal(t, total-n.Box().H, n.Scroll)
 	requireSideVisible(t, n, 11)
 	n.SelectTab(0)
 	require.Zero(t, n.Scroll)
 
 	bw := sideBarW(n)
-	n.Press(&input.Event{X: n.X + bw/2, Y: n.Y + n.H - 2})
+	n.Press(&input.Event{X: n.Box().X + bw/2, Y: n.Box().Y + n.Box().H - 2})
 	require.Positive(t, n.Scroll)
 	require.Zero(t, n.Current)
 
 	mid := n.Scroll
-	n.Press(&input.Event{X: n.X + bw/2, Y: n.Y + 2})
+	n.Press(&input.Event{X: n.Box().X + bw/2, Y: n.Box().Y + 2})
 	require.Less(t, n.Scroll, mid)
 
 	n.Scroll = 100000
 	n.Placed(rd)
-	require.Equal(t, total-n.H, n.Scroll)
+	require.Equal(t, total-n.Box().H, n.Scroll)
 
-	n.H = 2000
+	layoutRD := rasm.RendererOf(n)
+	rasm.Layout(n, layoutRD, rasm.Tight(float32(n.Box().W), 2000)).At(layoutRD, float32(n.Box().X), float32(n.Box().Y))
 	n.Placed(rd)
 	require.Zero(t, n.Scroll)
 }
@@ -1485,11 +1600,14 @@ func TestSidetabs_DrawTree(t *testing.T) {
 	sentinel := pixel(r, 0, 0)
 	n := overflowSide(rd, 100)
 
-	n.X, n.Y = 20, 20
+	layoutRD := rasm.RendererOf(n)
+	rasm.Layout(n, layoutRD, rasm.Tight(float32(n.Box().W), float32(n.Box().H))).At(layoutRD, 20, 20)
+
+	rd.Bounds = n.Box()
 	n.DrawTree(rd)
 
-	for y := n.Y + n.H; y < 300; y++ {
-		for x := n.X; x < n.X+sideBarW(n); x++ {
+	for y := n.Box().Y + n.Box().H; y < 300; y++ {
+		for x := n.Box().X; x < n.Box().X+sideBarW(n); x++ {
 			require.Equal(t, sentinel, pixel(r, x, y), "x=%d y=%d", x, y)
 		}
 	}
@@ -1502,7 +1620,7 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 func overflowSide(rd *rasm.Renderer, h int) *Sidetabs {
 	n := rasm.Init(&Sidetabs{Tabs: make([]SideTab, 12)})
 
-	rasm.Arrange(n, 5, 10, 200, float32(h), rd)
+	rasm.Layout(n, rd, rasm.Tight(200, float32(h))).At(rd, 5, 10)
 
 	return n
 }
@@ -1524,7 +1642,7 @@ func sideExtent(n *Sidetabs) int {
 		return 0
 	}
 
-	return sideTabY(n, len(n.buttons)-1) - n.Y + sideTabH(n) + sideGap(n)
+	return sideTabY(n, len(n.buttons)-1) - n.Box().Y + sideTabH(n) + sideGap(n)
 }
 
 func sideTabYS(n *Sidetabs, i int) int {
@@ -1535,8 +1653,8 @@ func requireSideVisible(t *testing.T, n *Sidetabs, i int) {
 	t.Helper()
 
 	y := sideTabY(n, i) - n.Scroll
-	require.GreaterOrEqual(t, y, n.Y)
-	require.LessOrEqual(t, y+sideTabH(n), n.Y+n.H)
+	require.GreaterOrEqual(t, y, n.Box().Y)
+	require.LessOrEqual(t, y+sideTabH(n), n.Box().Y+n.Box().H)
 }
 
 func (p *cleanupPopup) Destroy() {
@@ -1568,7 +1686,7 @@ func (f *touchField) showOverlay(s *coretest.Session, hover bool) bool {
 		return s.Ctx.ShowTouchOverlay()
 	}
 
-	s.Motion(f.X+5, f.Y+5, 0)
+	s.Motion(f.Box().X+5, f.Box().Y+5, 0)
 	s.Ctx.StartHover(true)
 
 	return s.Ctx.HoverLayer() == &f.layer.Base

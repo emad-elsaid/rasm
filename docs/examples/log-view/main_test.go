@@ -30,7 +30,7 @@ func TestBuildLog(t *testing.T) {
 	require.True(t, ok)
 	require.Equal(t, "Build complete", last)
 
-	x, y := field.X+5, field.Y+field.H/2
+	x, y := field.Box().X+5, field.Box().Y+field.Box().H/2
 	s.Press(x, y, 0)
 	s.Release(x, y, 0)
 	s.Key("pass", "", 0)

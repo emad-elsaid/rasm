@@ -44,12 +44,15 @@ func TestHistogram_Draw(t *testing.T) {
 
 		rd := rasm.NewRenderer()
 		r := coretest.Frame(rd, 200, 100)
-		rasm.Arrange(h, 0, 0, 200, 100, rd)
+		rasm.Layout(h, rd, rasm.Tight(200, 100)).At(rd, 0, 0)
+
+		rd.Bounds = h.Box()
 		h.Draw(rd)
 		require.Greater(t, lum(r, 100, 4), lum(r, 4, 4)+30)
 
 		h.Bins = []float64{1, 0, 0, 0, 0, 1}
 		h.Channels = 3
+		rd.Bounds = h.Box()
 		h.Draw(rd)
 
 		left, right := pixel(r, 4, 8), pixel(r, 195, 8)
@@ -62,8 +65,10 @@ func TestHistogram_Draw(t *testing.T) {
 		r := coretest.Frame(rd, 240, 140)
 		h := rasm.Init(&Histogram{})
 
-		h.X, h.Y, h.W, h.H = 10, 10, 200, 100
+		rasm.Layout(h, rd, rasm.Tight(200, 100)).At(rd, 10, 10)
 		Set(h, []float32{0, 1, 0.5}, 3, 1)
+
+		rd.Bounds = h.Box()
 		h.Draw(rd)
 
 		// The middle bin peaks above the left segment.
@@ -78,12 +83,14 @@ func TestHistogram_Draw(t *testing.T) {
 		r3 := coretest.Frame(rd, 240, 140)
 		h3 := rasm.Init(&Histogram{})
 
-		h3.X, h3.Y, h3.W, h3.H = 10, 10, 200, 100
+		rasm.Layout(h3, rd, rasm.Tight(200, 100)).At(rd, 10, 10)
 		Set(h3, []float32{
 			1, 0, 0,
 			0, 1, 0,
 			0, 0, 1,
 		}, 3, 3)
+
+		rd.Bounds = h3.Box()
 		h3.Draw(rd)
 
 		leftPeak := pixel(r3, 14, 16)
@@ -105,13 +112,13 @@ func TestHistogram_Draw(t *testing.T) {
 		raster := gpu.NewRaster(200, 120)
 		_, drawErr := ctx.Render(raster, 200, 120, true)
 		require.NoError(t, drawErr)
-		require.NotZero(t, h.W)
-		require.NotZero(t, h.H)
+		require.NotZero(t, h.Box().W)
+		require.NotZero(t, h.Box().H)
 
 		idx := func(x, y int) uint32 { return raster.Pixels()[y*raster.Width()+x] }
 
-		peak := pixelLum(idx(h.X+h.W/2, h.Y+2))
-		back := pixelLum(idx(h.X+2, h.Y+2))
+		peak := pixelLum(idx(h.Box().X+h.Box().W/2, h.Box().Y+2))
+		back := pixelLum(idx(h.Box().X+2, h.Box().Y+2))
 		require.Greater(t, peak, back+30, "the middle bin is the histogram peak")
 
 		// three interleaved channels tint the peaks
@@ -134,9 +141,9 @@ func TestHistogram_Draw(t *testing.T) {
 		require.NoError(t, drawErr)
 
 		idx2 := func(x, y int) uint32 { return raster2.Pixels()[y*raster2.Width()+x] }
-		red := idx2(rgb.X+3, rgb.Y+8)
+		red := idx2(rgb.Box().X+3, rgb.Box().Y+8)
 
-		blue := idx2(rgb.X+rgb.W-4, rgb.Y+8)
+		blue := idx2(rgb.Box().X+rgb.Box().W-4, rgb.Box().Y+8)
 
 		require.Greater(t, int((red>>16)&0xff), int(red&0xff)+20)
 		require.Greater(t, int(blue&0xff), int((blue>>16)&0xff)+20)
@@ -155,7 +162,7 @@ func TestHistogram_Layout(t *testing.T) {
 	hist := rasm.Init(&Histogram{})
 	require.Equal(t, a11y.RoleImage, hist.Meta.A11yRole)
 
-	w, h := rasm.Natural(hist, rd)
+	w, h := rasm.Layout(hist, rd, rasm.Loose(0)).Preferred()
 	require.InDelta(t, 6*u, w, 0)
 	require.InDelta(t, 5*u, h, 0)
 

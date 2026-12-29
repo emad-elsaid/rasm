@@ -169,7 +169,8 @@ func (w *tile) Draw(rd *rasm.Renderer) {
 	if rd.R == nil {
 		return
 	}
-	rd.R.FillRect(float32(w.X), float32(w.Y), float32(w.W), float32(w.H),
+	b := rd.Bounds
+	rd.R.FillRect(float32(b.X), float32(b.Y), float32(b.W), float32(b.H),
 		[4]float32{0.2, 0.3, 0.4, 1})
 }
 ```
@@ -192,24 +193,24 @@ func (s *stack) Layout(
 	var y float32
 	for _, child := range s.ChildBases() {
 		if child.Visible() {
-			_, h := rasm.Layout(child, rd, childSize)
-			rd.Position(child, 0, y)
-			y += h
+			row := rasm.Layout(child, rd, childSize)
+			rd.Place(row, 0, y)
+			y += row.H
 		}
 	}
 	return c.MaxWidth, y
 }
 ```
 
-`rd.Position` takes offsets from the parent's top left. Rasm adds the
-parent's window coordinates after layout. Use `Placed(rd *rasm.Renderer)`
-for work that needs the final pixel bounds.
+`rd.Place` adds a child result to the parent at an offset from its top left.
+You can compare results for several widths before choosing one.
+`rasm.Layout(child, rd, rasm.Loose(width)).Preferred()` returns the preferred
+size without moving the child. Pass zero for an unlimited width.
 
-Use `rasm.NaturalAtWidth(child, rd, width)` to check a preferred size
-without moving the child. If the parent allows a range of widths, Rasm
-first asks for a preferred width. It then lays out the widget at the
-chosen width. Keep `Layout` free of changes to the child list. For example,
-a virtual list builds its visible rows in `Placed`.
+The context selects the root result and adds the window origin.
+Read `rd.Bounds` during drawing and `w.Box()` in input handlers.
+Keep `Layout` and `Draw` free of changes to the widget and its children.
+Use `Placed` for work that requires final bounds, such as mounting visible rows in a virtual list.
 
 Text inherits the parent's `FontScale` during layout and drawing.
 Use `SetFontScale(1)` for the default font size or `SetFontScale(0)` to
@@ -345,7 +346,7 @@ w := rasm.WidgetState(&th.Regular, 0)
 rect := rasm.Pixels(20, 20, 120, 28)
 button.DrawBackground(rd, &w, rect, 0, rasm.CnrAll)
 caption := rasm.Init(&text.Text{String: "Button", Align: rasm.AlignCenter})
-rasm.Arrange(caption, 20, 20, 120, 28, rd)
+rasm.Layout(caption, rd, rasm.Tight(120, 28)).At(rd, 20, 20)
 rasm.DrawTree(caption, rd)
 ```
 

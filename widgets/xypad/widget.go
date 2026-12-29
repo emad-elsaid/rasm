@@ -206,7 +206,7 @@ func (w *XYPad) Key(e *input.Event) int {
 
 // Press captures the old point and positions the crosshair.
 func (w *XYPad) Press(e *input.Event) int {
-	if e.Ly >= w.H-min(w.H/3, rasm.RendererOf(w).Unit()) {
+	if e.Ly >= w.Box().H-min(w.Box().H/3, rasm.RendererOf(w).Unit()) {
 		return 0
 	}
 
@@ -269,7 +269,7 @@ func (w *XYPad) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height flo
 // DrawTree paints a quarter grid, guides and the current point.
 func (w *XYPad) DrawTree(rd *rasm.Renderer) {
 	c := rd.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
-	r := w.plot(rd)
+	r := w.plot(rd).Add(rd.Offset())
 	x0, y0 := float32(r.Min.X), float32(r.Min.Y)
 	x1, y1 := float32(r.Max.X), float32(r.Max.Y)
 	width, height := x1-x0, y1-y0
@@ -288,9 +288,9 @@ func (w *XYPad) DrawTree(rd *rasm.Renderer) {
 	rd.R.Circle(x, y, 5*rd.Scale(), 0, colors.RGBA(c.Item))
 	rd.R.Circle(x, y, 3*rd.Scale(), 0, colors.RGBA(c.Text))
 
-	caption := rasm.NodeRect(w)
+	caption := rd.Bounds.Pixels()
 
-	caption.Min.Y = caption.Max.Y - min(w.H/3, rd.Unit())
+	caption.Min.Y = caption.Max.Y - min(rd.Bounds.H/3, rd.Unit())
 
 	value := w.Display()
 	w.valueCaption.Paint(rd, caption, value, c.Text, rasm.AlignRight, rd.Pad())
@@ -307,7 +307,7 @@ func (w *XYPad) LabelValue() string {
 func (w *XYPad) plot(rd *rasm.Renderer) image.Rectangle {
 	r := rasm.NodeRect(w)
 
-	r.Max.Y -= min(w.H/3, rd.Unit())
+	r.Max.Y -= min(w.Box().H/3, rd.Unit())
 
 	pad := min(r.Dx()/4, r.Dy()/4, rd.Unit()/3)
 

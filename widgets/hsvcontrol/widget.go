@@ -72,14 +72,14 @@ func (n *HSVControl) Drag(e *input.Event) int {
 
 	switch n.Mode {
 	case Square:
-		hsv[1] = float32(e.X-n.X) / float32(max(1, n.W))
-		hsv[2] = 1 - float32(e.Y-n.Y)/float32(max(1, n.H))
+		hsv[1] = float32(e.X-n.Box().X) / float32(max(1, n.Box().W))
+		hsv[2] = 1 - float32(e.Y-n.Box().Y)/float32(max(1, n.Box().H))
 	case HueStrip:
-		hsv[0] = scalar.Clamp(float32(e.X-n.X)/float32(max(1, n.W)), 0, 0.9999)
+		hsv[0] = scalar.Clamp(float32(e.X-n.Box().X)/float32(max(1, n.Box().W)), 0, 0.9999)
 	case ValueStrip:
-		hsv[2] = 1 - float32(e.Y-n.Y)/float32(max(1, n.H))
+		hsv[2] = 1 - float32(e.Y-n.Box().Y)/float32(max(1, n.Box().H))
 	default:
-		cx, cy, r := n.circleGeom()
+		cx, cy, r := circleGeom(n.Box())
 		dx, dy := float32(e.X)-cx, cy-float32(e.Y)
 
 		hsv[0] = colorfield.Hue(dx, dy)
@@ -111,7 +111,7 @@ func (n *HSVControl) Draw(rd *rasm.Renderer) {
 	}
 
 	hsv := n.Picker.HSV()
-	x, y, w, h := float32(n.X), float32(n.Y), float32(n.W), float32(n.H)
+	x, y, w, h := float32(rd.Bounds.X), float32(rd.Bounds.Y), float32(rd.Bounds.W), float32(rd.Bounds.H)
 	black := [4]float32{0, 0, 0, 1}
 
 	switch n.Mode {
@@ -142,7 +142,7 @@ func (n *HSVControl) Draw(rd *rasm.Renderer) {
 		x += w * 0.5
 		y += (1 - hsv[2]) * h
 	default:
-		cx, cy, r := n.circleGeom()
+		cx, cy, r := circleGeom(rd.Bounds)
 		rd.R.HSVCircle(cx, cy, r, hsv[2])
 		rd.R.Ellipse(cx, cy, r, r, 1, colors.RGBA(rd.Theme.Regular.Outline))
 
@@ -152,14 +152,14 @@ func (n *HSVControl) Draw(rd *rasm.Renderer) {
 		return
 	}
 
-	rd.OutlineRect(&n.Base)
+	rd.OutlineRect()
 	n.drawCursor(rd, hsv, x, y)
 }
 
-func (n *HSVControl) circleGeom() (cx, cy, r float32) {
-	r = float32(min(n.W, n.H))*0.5 - 1
-	cx = float32(n.X) + float32(n.W)*0.5
-	cy = float32(n.Y) + float32(n.H)*0.5
+func circleGeom(b rasm.Bounds) (cx, cy, r float32) {
+	r = float32(min(b.W, b.H))*0.5 - 1
+	cx = float32(b.X) + float32(b.W)*0.5
+	cy = float32(b.Y) + float32(b.H)*0.5
 
 	return cx, cy, r
 }

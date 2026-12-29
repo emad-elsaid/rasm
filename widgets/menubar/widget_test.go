@@ -117,8 +117,8 @@ func TestMenubar_Layout(t *testing.T) {
 		bar := rasm.Init(
 			&Menubar{Content: []rasm.Widget{a, rasm.Init(&menubutton.Menubutton{String: "File"}), b}},
 		)
-		rasm.Arrange(bar, 0, 0, 400, 40, rd)
-		require.InDelta(t, 0.2*rd.LayoutUnit(), b.LayoutRect.Xmin-a.LayoutRect.Xmax, 0.001)
+		rasm.Layout(bar, rd, rasm.Tight(400, 40)).At(rd, 0, 0)
+		require.InDelta(t, 0.2*rd.LayoutUnit(), b.Box().LayoutRect.Xmin-a.Box().LayoutRect.Xmax, 0.001)
 	})
 
 	rd := rasm.NewRenderer()
@@ -136,23 +136,25 @@ func TestMenubar_Layout(t *testing.T) {
 	bar.Add(right)
 	ctx.Layout()
 
-	w, h := rasm.Natural(bar, rd)
+	w, h := rasm.Layout(bar, rd, rasm.Loose(0)).Preferred()
 	p := 0.2 * rd.LayoutUnit()
-	fw, _ := rasm.Natural(file, rd)
-	ew, _ := rasm.Natural(edit, rd)
-	rw, _ := rasm.Natural(right, rd)
+	fw, _ := rasm.Layout(file, rd, rasm.Loose(0)).Preferred()
+	ew, _ := rasm.Layout(edit, rd, rasm.Loose(0)).Preferred()
+	rw, _ := rasm.Layout(right, rd, rasm.Loose(0)).Preferred()
 	require.InDelta(t, fw+ew+rw+2*p, w, 0.0001)
 	require.InDelta(t, rd.LayoutUnit()+2*p, h, 0.0001)
 
-	rasm.Arrange(bar, 0.25, 0.75, 300, h, rd)
-	require.InDelta(t, 0.25+p, file.LayoutRect.Xmin, 0.0001)
-	require.InDelta(t, 0.25+p+fw, edit.LayoutRect.Xmin, 0.0001)
-	require.InDelta(t, 300.25-p-rw, right.LayoutRect.Xmin, 0.0001)
-	require.InDelta(t, 0.75+p, file.LayoutRect.Ymin, 0.0001)
+	rasm.Layout(bar, rd, rasm.Tight(300, h)).At(rd, 0.25, 0.75)
+	require.InDelta(t, 0.25+p, file.Box().LayoutRect.Xmin, 0.0001)
+	require.InDelta(t, 0.25+p+fw, edit.Box().LayoutRect.Xmin, 0.0001)
+	require.InDelta(t, 300.25-p-rw, right.Box().LayoutRect.Xmin, 0.0001)
+	require.InDelta(t, 0.75+p, file.Box().LayoutRect.Ymin, 0.0001)
 
 	r := coretest.Frame(rd, 300, 30)
+
+	rd.Bounds = bar.Box()
 	bar.Draw(rd)
 
-	px := coretest.Pixel(r, bar.W/2, bar.H/2)
+	px := coretest.Pixel(r, bar.Box().W/2, bar.Box().H/2)
 	require.Equal(t, rasm.DefaultTheme().HeaderBg, colors.ARGB(px|0xff000000))
 }

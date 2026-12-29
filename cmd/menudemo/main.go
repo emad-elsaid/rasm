@@ -142,7 +142,7 @@ func showMenu(ctx *rasm.Context, file *rasm.Base, win rasm.HostWindow) (*menu.Me
 		Current: "Auto Save",
 	}
 
-	ctx.Motion(file.X+file.W/2, file.Y+file.H/2, 0)
+	ctx.Motion(file.Box().X+file.Box().W/2, file.Box().Y+file.Box().H/2, 0)
 	menuWidget.OpenAt(ctx, file, 300, 90)
 	ctx.Key("", "Up", 0)
 
@@ -166,19 +166,22 @@ func checkMenu(win rasm.HostWindow, menuWidget *menu.Menu, tip image.Rectangle, 
 	menuBg := demoutil.ARGB(theme.MenuBack.Inner)
 	regionBg := demoutil.ARGB(theme.RegionBg)
 
-	gotBg := demoutil.Px(r, menuWidget.X+menuWidget.W/2, menuWidget.Y+menuWidget.H-4)
-	demoutil.Check("menu is inside the window",
-		menuWidget.X >= 0 && menuWidget.Y >= 0 && menuWidget.X+menuWidget.W <= W && menuWidget.Y+menuWidget.H <= H)
+	gotBg := demoutil.Px(r, menuWidget.Box().X+menuWidget.Box().W/2, menuWidget.Box().Y+menuWidget.Box().H-4)
+	demoutil.Check(
+		"menu is inside the window",
+		menuWidget.Box().X >= 0 && menuWidget.Box().Y >= 0 && menuWidget.Box().X+menuWidget.Box().W <= W &&
+			menuWidget.Box().Y+menuWidget.Box().H <= H,
+	)
 	demoutil.Check("menu back is the menu color", demoutil.CloseRGB(gotBg, menuBg, 4))
 	demoutil.Check("menu back differs from the region", gotBg != regionBg)
 	demoutil.Check(
 		"menu rows and text draw",
 		demoutil.Ink(
 			r,
-			menuWidget.X+2,
-			menuWidget.Y+2,
-			menuWidget.X+menuWidget.W-2,
-			menuWidget.Y+menuWidget.H-2,
+			menuWidget.Box().X+2,
+			menuWidget.Box().Y+2,
+			menuWidget.Box().X+menuWidget.Box().W-2,
+			menuWidget.Box().Y+menuWidget.Box().H-2,
 			menuBg,
 		) > 200,
 	)
@@ -190,8 +193,16 @@ func checkMenu(win rasm.HostWindow, menuWidget *menu.Menu, tip image.Rectangle, 
 
 	demoutil.Check("current item is highlighted", curPx != gotBg && blueish(curPx))
 	demoutil.Check("Up highlights Open...", menuWidget.HoveredIndex() == 1 && hovPx != gotBg)
-	fmt.Printf("  menu=%d,%d,%d,%d rows=%d current=%08x hover=%08x\n",
-		menuWidget.X, menuWidget.Y, menuWidget.W, menuWidget.H, menu.RowCount(menuWidget), curPx, hovPx)
+	fmt.Printf(
+		"  menu=%d,%d,%d,%d rows=%d current=%08x hover=%08x\n",
+		menuWidget.Box().X,
+		menuWidget.Box().Y,
+		menuWidget.Box().W,
+		menuWidget.Box().H,
+		menu.RowCount(menuWidget),
+		curPx,
+		hovPx,
+	)
 
 	demoutil.Check("tooltip rect is inside the window",
 		tip.Min.X >= 0 && tip.Min.Y >= 0 && tip.Max.X <= W && tip.Max.Y <= H && tip.Dx() > 0)

@@ -123,7 +123,7 @@ func TestToggle_DrawTree(t *testing.T) {
 		_, drawErr := ctx.Render(r, 240, 24, true)
 		require.NoError(t, drawErr)
 
-		return r.Pixels()[(tg.Y+tg.H/2)*r.Width()+tg.X+tg.W-4]
+		return r.Pixels()[(tg.Box().Y+tg.Box().H/2)*r.Width()+tg.Box().X+tg.Box().W-4]
 	}
 	sel := draw()
 

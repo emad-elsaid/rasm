@@ -149,13 +149,13 @@ func TestRichtext_Drag(t *testing.T) {
 		_, drawErr := ctx.Render(r, 100, 120, true)
 		require.NoError(t, drawErr)
 
-		ctx.Press(c.X+60, c.Y+3, 0)
-		ctx.Motion(a.X, a.Y+3, 0)
-		ctx.Release(a.X, a.Y+3, 0)
+		ctx.Press(c.Box().X+60, c.Box().Y+3, 0)
+		ctx.Motion(a.Box().X, a.Box().Y+3, 0)
+		ctx.Release(a.Box().X, a.Box().Y+3, 0)
 		ctx.Key("", "c", input.Ctrl)
 		require.Equal(t, "Title\nBody\nEnd", ctx.Clipboard.Get())
-		ctx.Press(b.X, b.Y+2, 0)
-		ctx.Release(b.X, b.Y+2, 0)
+		ctx.Press(b.Box().X, b.Box().Y+2, 0)
+		ctx.Release(b.Box().X, b.Box().Y+2, 0)
 		require.Empty(t, c.SelectedText())
 	})
 
@@ -206,13 +206,13 @@ func TestRichtext_Press(t *testing.T) {
 	_, drawErr := ctx.Render(gpu.NewRaster(100, 120), 100, 120, true)
 	require.NoError(t, drawErr)
 
-	ctx.Press(b.X, b.Y+3, 0)
-	ctx.Release(b.X, b.Y+3, 0)
-	ctx.Press(c.X+60, c.Y+3, input.Shift)
-	ctx.Release(c.X+60, c.Y+3, input.Shift)
+	ctx.Press(b.Box().X, b.Box().Y+3, 0)
+	ctx.Release(b.Box().X, b.Box().Y+3, 0)
+	ctx.Press(c.Box().X+60, c.Box().Y+3, input.Shift)
+	ctx.Release(c.Box().X+60, c.Box().Y+3, input.Shift)
 	require.Equal(t, "second\nthird", c.SelectedText())
-	ctx.Press(a.X, a.Y+3, input.Shift)
-	ctx.Release(a.X, a.Y+3, input.Shift)
+	ctx.Press(a.Box().X, a.Box().Y+3, input.Shift)
+	ctx.Release(a.Box().X, a.Box().Y+3, input.Shift)
 	require.Equal(t, "first\n", a.SelectedText())
 }
 
@@ -240,9 +240,9 @@ func TestRichtext_SelectedText(t *testing.T) {
 
 			before := slices.Clone(r.Pixels())
 
-			ctx.Press(a.X, a.Y+3, 0)
-			ctx.Motion(c.X+60, c.Y+3, 0)
-			ctx.Release(c.X+60, c.Y+3, 0)
+			ctx.Press(a.Box().X, a.Box().Y+3, 0)
+			ctx.Motion(c.Box().X+60, c.Box().Y+3, 0)
+			ctx.Release(c.Box().X+60, c.Box().Y+3, 0)
 			require.Equal(t, "first\nsecond\nthird", a.SelectedText())
 
 			_, drawErr = ctx.Render(r, 100, 120, false)
@@ -257,8 +257,8 @@ func TestRichtext_SelectedText(t *testing.T) {
 			require.Empty(t, c.SelectedText())
 			require.True(t, slices.Equal(before, r.Pixels()))
 
-			ctx.Press(c.X+60, c.Y+3, input.Shift)
-			ctx.Release(c.X+60, c.Y+3, input.Shift)
+			ctx.Press(c.Box().X+60, c.Box().Y+3, input.Shift)
+			ctx.Release(c.Box().X+60, c.Box().Y+3, input.Shift)
 			require.Equal(t, "third", c.SelectedText())
 		})
 	}
@@ -274,8 +274,8 @@ func TestRichtext_SelectedText(t *testing.T) {
 
 	before := slices.Clone(r.Pixels())
 
-	ctx.Press(a.X, a.Y+3, 0)
-	ctx.Release(a.X, a.Y+3, 0)
+	ctx.Press(a.Box().X, a.Box().Y+3, 0)
+	ctx.Release(a.Box().X, a.Box().Y+3, 0)
 	ctx.Key("", "a", input.Ctrl)
 
 	_, drawErr = ctx.Render(r, 100, 120, false)
@@ -309,7 +309,7 @@ func TestRichtext_Release(t *testing.T) {
 
 		rasm.PopupPlaceOf(s.Ctx.Popups.At(0)).CaptureKeys = true
 		s.Frame()
-		s.Click(link.X+2, link.Y+5, 0)
+		s.Click(link.Box().X+2, link.Box().Y+5, 0)
 		require.Equal(t, "/go", opened)
 		require.Same(t, &field.Base, s.Focus())
 	})

@@ -507,6 +507,8 @@ func (ctx *Context) SetHeader(w Widget) {
 		ctx.forget(old)
 		ctx.damageForget(old, false)
 
+		old.detachLayout()
+
 		old.ctxRoot = nil
 		ctx.stopTreeMotions(old)
 	}
@@ -936,6 +938,8 @@ func (ctx *Context) HideTouchOverlay() {
 	ctx.touch.layer = nil
 	ctx.forget(layer)
 
+	layer.detachLayout()
+
 	layer.parent = nil
 	ctx.stopTreeMotions(layer)
 	layer.Free()
@@ -1133,6 +1137,8 @@ func (ctx *Context) EndModal() {
 
 	if m != nil {
 		ctx.Popups.forget(m)
+
+		m.detachLayout()
 
 		m.parent = nil
 		ctx.stopTreeMotions(m)
@@ -1417,7 +1423,7 @@ func (ctx *Context) KeyRelease(keysym string, mods int) int {
 
 	for ; n != nil; n = n.parent {
 		if handler, ok := n.widget.(KeyUpHandler); ok && n.Enabled() {
-			e.Lx, e.Ly = ctx.PointerX-n.X, ctx.PointerY-n.Y
+			e.Lx, e.Ly = ctx.PointerX-n.Box().X, ctx.PointerY-n.Box().Y
 
 			return handler.KeyUp(&e)
 		}
@@ -2047,7 +2053,7 @@ func (ctx *Context) mountNodes(n *Base, pending []*anim.Player) []*anim.Player {
 		ctx.configurePending = true
 	}
 
-	n.arrange = true
+	n.geometry().arrange = true
 	n.visuals = nil
 
 	if n.detached != nil && ctx.Playback != nil {
@@ -2203,7 +2209,7 @@ func (ctx *Context) previousClip(n *Base, clip image.Rectangle) image.Rectangle 
 	}
 
 	if _, ok := n.widget.(clippedViewport); ok {
-		clip = clip.Intersect(n.shown)
+		clip = clip.Intersect(n.geometry().shown)
 	}
 
 	return clip
@@ -2215,11 +2221,11 @@ func (ctx *Context) forgetShown(n *Base, inPopup bool, clip image.Rectangle) {
 	clip = ctx.previousClip(n, clip)
 	delete(ctx.clips, n)
 
-	if !n.shown.Empty() {
-		ctx.DirtyRect(n.shown.Inset(-damageMargin(n, inPopup)).Intersect(clip))
+	if !n.geometry().shown.Empty() {
+		ctx.DirtyRect(n.geometry().shown.Inset(-damageMargin(n, inPopup)).Intersect(clip))
 	}
 
-	n.shown = image.Rectangle{}
+	n.geometry().shown = image.Rectangle{}
 	for _, k := range n.ChildBases() {
 		ctx.forgetShown(k, inPopup || n.Meta.Flags&ClsPopup != 0, clip)
 	}
@@ -2666,7 +2672,7 @@ func (ctx *Context) updateFrames() {
 		}
 
 		c.wantFrame = false
-		c.lastW, c.lastH = n.W, n.H
+		c.lastW, c.lastH = n.Box().W, n.Box().H
 
 		if f, ok := n.widget.(Framer); ok {
 			f.Frame()
@@ -2720,7 +2726,15 @@ func (ctx *Context) inGesture(target *Base, x, y, kind int, amount float32, mods
 		}
 
 		if n == target && n.EventsEnabled() {
-			ref := strconv.Itoa(mods) + " " + strconv.Itoa(kind) + " " + strconv.Itoa(x-n.X) + " " + strconv.Itoa(y-n.Y)
+			ref := strconv.Itoa(
+				mods,
+			) + " " + strconv.Itoa(
+				kind,
+			) + " " + strconv.Itoa(
+				x-n.Box().X,
+			) + " " + strconv.Itoa(
+				y-n.Box().Y,
+			)
 			Emit(n, EvGesture, ref, float64(amount), 0)
 
 			if ctx.closed {
@@ -2793,8 +2807,8 @@ func (ctx *Context) inputEntry(call func() int) int {
 func (ctx *Context) makeEvent(target *Base, x, y, mods int) input.Event {
 	e := input.Event{X: x, Y: y, Mods: mods}
 	if target != nil {
-		e.Lx = x - target.X
-		e.Ly = y - target.Y
+		e.Lx = x - target.Box().X
+		e.Ly = y - target.Box().Y
 		e.Inside = target.Contains(x, y)
 	}
 
@@ -2820,6 +2834,8 @@ func (ctx *Context) dropHover(popup bool) int {
 	ctx.hoverLayer = nil
 	ctx.forget(layer)
 
+	layer.detachLayout()
+
 	layer.parent = nil
 	ctx.stopTreeMotions(layer)
 
@@ -2829,7 +2845,11 @@ func (ctx *Context) dropHover(popup bool) int {
 		return 0
 	}
 
-	margin := layer.Reach
+	margin := layer.Box().Reach
+	if overlay, ok := layer.widget.(interface{ HoverMargin() int }); ok {
+		margin = overlay.HoverMargin()
+	}
+
 	if popup {
 		margin = 0
 	}
@@ -3732,8 +3752,8 @@ func (ctx *Context) bubbleKey(start *Base, e *input.Event, mods int) int {
 			continue
 		}
 
-		e.Lx = e.X - n.X
-		e.Ly = e.Y - n.Y
+		e.Lx = e.X - n.Box().X
+		e.Ly = e.Y - n.Box().Y
 
 		if n.nodeKey(e) || ctx.closed {
 			return 1
@@ -3908,10 +3928,12 @@ func (ctx *Context) damageLayout(window image.Rectangle) {
 
 // damageMoved marks old and new bounds and computes how far the subtree draws beyond them.
 func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, previous, clip image.Rectangle) int {
+	g := n.geometry()
+
 	shown = shown && n.Visible()
 
-	if ctx.reuseReach(n, shown) {
-		return n.Reach
+	if ctx.reuseReach(g, shown) {
+		return g.Reach
 	}
 
 	if ctx.overlay.Node == n && !shown {
@@ -3922,15 +3944,10 @@ func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, previous, clip ima
 
 	inPopup = inPopup || popup
 
-	now := image.Rectangle{}
-	if shown {
-		now = NodeRect(n)
-	}
-
 	previous = ctx.previousClip(n, previous)
 	clip = ctx.recordClip(n, clip)
 
-	ctx.damageBounds(n, inPopup, now, previous, clip)
+	ctx.damageBounds(n, inPopup, shown, previous, clip)
 
 	view, viewport := n.widget.(clippedViewport)
 	if viewport {
@@ -3940,7 +3957,7 @@ func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, previous, clip ima
 			return 0
 		}
 
-		clip = clip.Intersect(now)
+		clip = clip.Intersect(g.shown)
 		ctx.DirtyRect(damage.Intersect(clip))
 	}
 
@@ -3950,53 +3967,62 @@ func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, previous, clip ima
 	for _, k := range n.ChildBases() {
 		r := ctx.damageMoved(k, shown, inPopup, previous, clip)
 
-		ready = ready && k.damageReady
-
-		if ctx.closed {
+		if ctx.closed || k.current == nil {
 			return 0
 		}
 
+		child := k.current
+
+		ready = ready && child.damageReady
+
 		if shown && k.Visible() && !viewport && !k.unplacedLeaf() {
-			b := k.Geom.clip(NodeRect(k).Inset(-r))
+			b := k.Geom.clip(child.Pixels().Inset(-r))
 			if !b.Empty() {
-				reach = max(reach, n.X-b.Min.X, b.Max.X-(n.X+n.W), n.Y-b.Min.Y, b.Max.Y-(n.Y+n.H))
+				reach = max(reach, g.X-b.Min.X, b.Max.X-(g.X+g.W), g.Y-b.Min.Y, b.Max.Y-(g.Y+g.H))
 			}
 		}
 	}
 
-	n.Reach = reach
-	n.damageReady = ready && shown
+	g.Reach = reach
+	g.damageReady = ready && shown
 
 	return reach
 }
 
-func (ctx *Context) reuseReach(n *Base, shown bool) bool {
-	unchanged := n.reuseDamage && n.damageReady && shown
+func (ctx *Context) reuseReach(g *layoutRecord, shown bool) bool {
+	unchanged := g.reuseDamage && g.damageReady && shown
 
-	n.reuseDamage = false
+	g.reuseDamage = false
 
-	return unchanged && n.shown == NodeRect(n) && ctx.overlay.Node == nil
+	return unchanged && g.shown == g.Pixels() && ctx.overlay.Node == nil
 }
 
-func (ctx *Context) damageBounds(n *Base, inPopup bool, now, previous, clip image.Rectangle) {
-	if now == n.shown {
+func (ctx *Context) damageBounds(n *Base, inPopup, shown bool, previous, clip image.Rectangle) {
+	g := n.current
+	now := image.Rectangle{}
+
+	if shown {
+		now = g.Pixels()
+	}
+
+	if now == g.shown {
 		return
 	}
 
 	m := damageMargin(n, inPopup)
-	if !n.shown.Empty() {
-		ctx.DirtyRect(n.shown.Inset(-m).Intersect(previous))
+	if !g.shown.Empty() {
+		ctx.DirtyRect(g.shown.Inset(-m).Intersect(previous))
 	}
 
 	if !now.Empty() {
 		ctx.DirtyRect(now.Inset(-m).Intersect(clip))
 	}
 
-	n.shown = now
+	g.shown = now
 }
 
 func (ctx *Context) layoutViewport(w, h int, rd *Renderer) bool {
-	thumbMoved := ctx.measureViewport(h, rd)
+	content, header, thumbMoved := ctx.viewport.measure(ctx.Root, h, rd)
 	if ctx.closed {
 		return false
 	}
@@ -4008,10 +4034,14 @@ func (ctx *Context) layoutViewport(w, h int, rd *Renderer) bool {
 	// a measure epoch change arranges everything, rect or no
 	ctx.arrangeAll = ctx.arrangeEpoch != ctx.measureEpoch
 	ctx.arrangeEpoch = ctx.measureEpoch
-	ctx.viewport.arrange(ctx.Root, rd)
+	content.At(rd, 0, header.H-float32(ctx.viewport.scrollY))
+
+	if header.node == ctx.viewport.header {
+		header.At(rd, 0, 0)
+	}
 
 	if layer := ctx.touchLayer(); layer != nil {
-		Arrange(layer, 0, 0, float32(w), float32(h), rd)
+		Layout(layer, rd, Tight(float32(w), float32(h))).At(rd, 0, 0)
 	}
 
 	for p := range ctx.Popups.active {
@@ -4029,14 +4059,6 @@ func (ctx *Context) layoutViewport(w, h int, rd *Renderer) bool {
 	ctx.arrangeAll = false
 
 	return thumbMoved
-}
-
-func (ctx *Context) measureViewport(h int, rd *Renderer) bool {
-	if ctx.Trace != nil {
-		defer ctx.Trace.enter(PhaseMeasure)()
-	}
-
-	return ctx.viewport.measure(ctx.Root, h, rd)
 }
 
 func (ctx *Context) renderFrame(frame *renderFrame, full bool) (int, error) {
@@ -4089,6 +4111,8 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) (int, error) {
 		return 0, nil
 	}
 
+	ctx.positionInput(frame)
+
 	return ctx.paintFrame(frame)
 }
 
@@ -4104,11 +4128,29 @@ func (ctx *Context) takeDamage() (bool, []image.Rectangle) {
 	return full, dirty
 }
 
-func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
-	if ctx.touchLayer() != nil {
-		ctx.FullDirty = true
+func (ctx *Context) positionInput(frame *renderFrame) {
+	rd := frame.renderer
+	if ctx.Focus != nil {
+		if editor, ok := ctx.Focus.widget.(interface{ UpdateIME(rd *Renderer) }); ok {
+			layout := ctx.Focus.current.selected
+			font, scale := rd.TextScale, rd.ViewScale
+
+			rd.TextScale, rd.ViewScale = layout.font, layout.scale
+			editor.UpdateIME(rd)
+
+			rd.TextScale, rd.ViewScale = font, scale
+		}
 	}
 
+	if layer := ctx.touchLayer(); layer != nil {
+		layer.geometry().arrange = true
+		Layout(layer, rd, Tight(float32(frame.width), float32(frame.height))).At(rd, 0, 0)
+
+		ctx.FullDirty = true
+	}
+}
+
+func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
 	if ctx.closed {
 		return 0, nil
 	}
@@ -4368,7 +4410,7 @@ func (ctx *Context) touchPresses(n *Base, x int) bool {
 	if n.Has(CapPointerGrab | CapCanvas) {
 		// a page or an embedded UI scrolls, unless it asked; the strip at
 		// its right edge is its scrollbar
-		return n.Meta.Flags&ClsDrags != 0 || x >= n.X+n.W-n.Ctx().Unit()
+		return n.Meta.Flags&ClsDrags != 0 || x >= n.Box().X+n.Box().W-n.Ctx().Unit()
 	}
 
 	return n.Meta.Flags&ClsDrags != 0
@@ -4856,7 +4898,7 @@ func (ctx *Context) viewsCheck() {
 	ctx.configurePending = false
 
 	changed := appendNotifications(nil, ctx.Root)
-	if layer := ctx.touch.layer; layer != nil && layer.W > 0 && layer.H > 0 {
+	if layer := ctx.touch.layer; layer != nil && layer.Box().W > 0 && layer.Box().H > 0 {
 		changed = appendNotifications(changed, layer)
 	}
 
@@ -4870,7 +4912,7 @@ func (ctx *Context) viewsCheck() {
 		}
 
 		if c.kind == EvConfigure {
-			Emit(c.node, EvConfigure, nil, float64(c.node.W), float64(c.node.H))
+			Emit(c.node, EvConfigure, nil, float64(c.node.Box().W), float64(c.node.Box().H))
 		} else {
 			// the view fractions the host re-reads through ViewFractions
 			Emit(c.node, EvView, nil, 0, 0)
@@ -4936,7 +4978,7 @@ func (ctx *Context) drawingReach(n *Base) image.Rectangle {
 
 	r := NodeRect(n)
 	if _, ok := n.widget.(clippedViewport); !ok {
-		r = r.Inset(-max(damageMargin(n, nodeInPopup(n)), n.Reach))
+		r = r.Inset(-max(damageMargin(n, nodeInPopup(n)), n.Box().Reach))
 	}
 
 	for ; n.parent != nil && !ctx.layerRoot(n); n = n.parent {

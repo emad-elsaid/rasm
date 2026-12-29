@@ -221,13 +221,6 @@ func (w *Split) SetItem(child rasm.Widget, item flex.Item) {
 	w.Flex.SetItem(child, item)
 }
 
-// Layout restores both pane weights before measuring a replacement.
-func (w *Split) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
-	w.restore()
-
-	return w.Flex.Layout(rd, limits)
-}
-
 // Placed positions the handle in the gap left by the two pane weights.
 func (w *Split) Placed(rd *rasm.Renderer) {
 	previous := w.grip
@@ -238,7 +231,7 @@ func (w *Split) Placed(rd *rasm.Renderer) {
 	}
 
 	w.restore()
-	w.Arrange(rd)
+	w.Flex.Placed(rd)
 
 	grip := w.grip
 	if grip == nil || grip.Parent() != &w.Base {
@@ -250,7 +243,7 @@ func (w *Split) Placed(rd *rasm.Renderer) {
 		grip.Cancel()
 
 		if grip.Parent() == &w.Base {
-			rasm.Arrange(grip, 0, 0, 0, 0, rd)
+			rasm.Layout(grip, rd, rasm.Tight(0, 0)).At(rd, 0, 0)
 			grip.SetLayoutHidden(true)
 		}
 
@@ -259,8 +252,9 @@ func (w *Split) Placed(rd *rasm.Renderer) {
 
 	grip.SetLayoutHidden(false)
 
-	x := left.X + left.W
-	rasm.Arrange(grip, float32(x), float32(w.Y), float32(max(0, right.X-x)), float32(w.H), rd)
+	x := left.Box().X + left.Box().W
+	rasm.Layout(grip, rd, rasm.Tight(float32(max(0, right.Box().X-x)), float32(w.Box().H))).
+		At(rd, float32(x), float32(w.Box().Y))
 }
 
 // Factor returns the first pane's share of the combined weights.
@@ -434,7 +428,7 @@ func (w *Split) resize(start float32, dx int) {
 		return
 	}
 
-	width := float32(max(1, left.W+right.W))
+	width := float32(max(1, left.Box().W+right.Box().W))
 	minimum := min(0.5, max(1, w.MinPaneUnits*float32(rasm.RendererOf(w).Unit()))/width)
 	low, high := min(start, minimum), max(start, 1-minimum)
 	w.SetSplit(max(low, min(high, start+float32(dx)/width)))

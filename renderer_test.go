@@ -212,7 +212,7 @@ func TestRendererOf(t *testing.T) {
 
 	defer ctx.Free()
 
-	ctx.Root.layoutScale = 2
+	ctx.Root.current.selected.scale = 2
 	ctx.RD.ClipReset(100, 100)
 	ctx.RD.ClipPush(1, 1, 80, 80)
 	ctx.RD.ClipPop()

@@ -24,7 +24,7 @@ func TestSearch_Init(t *testing.T) {
 
 		ctx, _, s := coretest.LayoutField(t, rasm.Init(&column.Column{}), rasm.Init(&Search{}))
 		// Pressing the magnifier still starts editing.
-		require.Equal(t, 1, ctx.Press(s.X+2, s.Y+s.H/2, 0))
+		require.Equal(t, 1, ctx.Press(s.Box().X+2, s.Box().Y+s.Box().H/2, 0))
 		require.Same(t, s.BaseWidget(), ctx.Focus)
 		require.NotNil(t, s.Edit)
 		require.Equal(t, 1, ctx.Key("q", "q", 0))
@@ -39,7 +39,7 @@ func TestSearch_Init(t *testing.T) {
 
 		coretest.Draw(rd, root)
 
-		icon := coretest.CountAbove(rd.R, s.X, s.Y, s.X+rd.IconSize()+4, s.Y+s.H, 90)
+		icon := coretest.CountAbove(rd.R, s.Box().X, s.Box().Y, s.Box().X+rd.IconSize()+4, s.Box().Y+s.Box().H, 90)
 		require.Positive(t, icon, "the magnifier paints over the field")
 
 		_, root2, tf := coretest.LayoutField(t, rasm.Init(&column.Column{}), rasm.Init(&textfield.TextField{}))
@@ -47,10 +47,10 @@ func TestSearch_Init(t *testing.T) {
 
 		plain := coretest.CountAbove(
 			rd.R,
-			tf.X,
-			tf.Y,
-			tf.X+rd.IconSize()+4,
-			tf.Y+tf.H,
+			tf.Box().X,
+			tf.Box().Y,
+			tf.Box().X+rd.IconSize()+4,
+			tf.Box().Y+tf.Box().H,
 			90,
 		)
 		require.Zero(t, plain)

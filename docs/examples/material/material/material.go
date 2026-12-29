@@ -56,7 +56,7 @@ func (m *Material) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 
 // Draw centers the textured sphere on a rounded background.
 func (m *Material) Draw(rd *rasm.Renderer) {
-	x, y, w, h := float32(m.X), float32(m.Y), float32(m.W), float32(m.H)
+	x, y, w, h := float32(rd.Bounds.X), float32(rd.Bounds.Y), float32(rd.Bounds.W), float32(rd.Bounds.H)
 	rd.RoundBox(x, y, w, h, 7*rd.Scale(), rasm.CnrAll, colors.Color{.105, .11, .12, 1})
 
 	d := min(w, h) * .93

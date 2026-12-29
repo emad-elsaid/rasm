@@ -71,8 +71,7 @@ func (f *Fireball) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height 
 	w, h := c.Clamp(320, 240)
 	pad := rd.LayoutPad()
 
-	rasm.Layout(&f.message, rd, rasm.Tight(max(0, w-2*pad), h))
-	rd.Position(&f.message, pad, 0)
+	rd.Place(rasm.Layout(&f.message, rd, rasm.Tight(max(0, w-2*pad), h)), pad, 0)
 
 	return 320, 240
 }
@@ -83,7 +82,7 @@ func (f *Fireball) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height 
 
 // DrawTree renders the flame or the shader error.
 func (f *Fireball) DrawTree(rd *rasm.Renderer) {
-	rect := rasm.NodeRect(f)
+	rect := rd.Bounds.Pixels()
 	if !rd.ClipVisible(rect) {
 		return
 	}

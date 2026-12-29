@@ -43,7 +43,7 @@ func TestFsmenu_Key(t *testing.T) {
 		second.Frame()
 
 		row := menu.Child(0).BaseWidget()
-		s.Motion(row.X+row.W/2, row.Y+row.H/2, 0)
+		s.Motion(row.Box().X+row.Box().W/2, row.Box().Y+row.Box().H/2, 0)
 		s.Key("", "Delete", 0)
 		s.Frame()
 		second.Frame()
@@ -139,15 +139,15 @@ func TestFbPlacesHot(t *testing.T) {
 	s.Frame()
 
 	u := s.Ctx.RD.Unit()
-	pad := n.ChildBase(0).Y - n.Y
-	s.Motion(n.X+u, n.Y+pad+u/2, 0)
+	pad := n.ChildBase(0).Box().Y - n.Box().Y
+	s.Motion(n.Box().X+u, n.Box().Y+pad+u/2, 0)
 	s.Advance(time.Second)
 	s.Frame()
 	require.True(t, tooltip.Visible(s.Ctx))
-	require.Less(t, tooltip.Rect(s.Ctx).Min.Y, n.Y+pad+2*u)
+	require.Less(t, tooltip.Rect(s.Ctx).Min.Y, n.Box().Y+pad+2*u)
 	require.IsType(t, &button.Button{}, s.Ctx.Hover.Widget())
 
-	s.Motion(n.X+u, n.Y+pad+u+u/2, 0)
+	s.Motion(n.Box().X+u, n.Box().Y+pad+u+u/2, 0)
 	require.Equal(t, 1, fbPlacesHot(n))
 	g.Remove(filelist.FBCatBookmarks, 0)
 	require.Equal(t, -1, fbPlacesHot(n))

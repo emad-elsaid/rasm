@@ -528,7 +528,7 @@ func (editor *NodeEditor) Placed(rd *rasm.Renderer) {
 	d := &editor.data
 	measureBodies(editor, rd)
 
-	if d.panx < -1e29 && editor.LayoutRect.W() > 0 {
+	if d.panx < -1e29 && editor.Box().LayoutRect.W() > 0 {
 		zoom := d.zoom
 
 		viewAll(editor)
@@ -544,10 +544,10 @@ func (editor *NodeEditor) Placed(rd *rasm.Renderer) {
 		}
 
 		x, y, w, h := graphnode.ScreenRect(editor, kid)
-		oldH := kid.LayoutRect.H()
-		rasm.Arrange(kid, x, y, w, h, rd)
+		oldH := kid.Box().LayoutRect.H()
+		rasm.Layout(kid, rd, rasm.Tight(w, h)).At(rd, x, y)
 
-		if kid.LayoutRect.H() != oldH {
+		if kid.Box().LayoutRect.H() != oldH {
 			editor.Invalidate()
 		}
 	}
@@ -800,20 +800,20 @@ func scaleOf(editor *NodeEditor) float32 {
 
 // sx is a graph x to screen x.
 func sx(editor *NodeEditor, gx float32) float32 {
-	return editor.LayoutRect.Xmin + editor.data.panx + gx*scaleOf(editor)
+	return editor.Box().LayoutRect.Xmin + editor.data.panx + gx*scaleOf(editor)
 }
 
 // sy is a graph y to screen y.
 func sy(editor *NodeEditor, gy float32) float32 {
-	return editor.LayoutRect.Ymin + editor.data.pany + gy*scaleOf(editor)
+	return editor.Box().LayoutRect.Ymin + editor.data.pany + gy*scaleOf(editor)
 }
 
 func gxOf(editor *NodeEditor, x float32) float32 {
-	return (x - editor.LayoutRect.Xmin - editor.data.panx) / scaleOf(editor)
+	return (x - editor.Box().LayoutRect.Xmin - editor.data.panx) / scaleOf(editor)
 }
 
 func gyOf(editor *NodeEditor, y float32) float32 {
-	return (y - editor.LayoutRect.Ymin - editor.data.pany) / scaleOf(editor)
+	return (y - editor.Box().LayoutRect.Ymin - editor.data.pany) / scaleOf(editor)
 }
 
 func socketColor(typ string) [4]float32 {
@@ -969,7 +969,7 @@ func drawGrid(rd *rasm.Renderer, editor *NodeEditor) {
 		ox := float32(math.Mod(float64(d.panx), float64(step)))
 
 		oy := float32(math.Mod(float64(d.pany), float64(step)))
-		bounds := editor.LayoutRect
+		bounds := rd.Bounds.LayoutRect
 
 		for y := bounds.Ymin + oy - step; y < bounds.Ymax+step; y += step {
 			for x := bounds.Xmin + ox - step; x < bounds.Xmax+step; x += step {
@@ -1016,7 +1016,8 @@ func bezierPoints(x0, y0, x3, y3 float32) [][2]float32 {
 func drawNoodle(rd *rasm.Renderer, x0, y0, x3, y3 float32, ink [4]float32, hi bool, zoom float32) {
 	const n = nodeLinkResol * 2
 
-	pts := bezierPoints(x0, y0, x3, y3)
+	dx, dy := float32(rd.Offset().X), float32(rd.Offset().Y)
+	pts := bezierPoints(x0+dx, y0+dy, x3+dx, y3+dy)
 	linkW := 2.5 * max(rd.Scale()*zoom, 1)
 	th := 2 * linkW * 0.65
 	outlineW := 2 * linkW
@@ -1082,12 +1083,12 @@ func nodeChevron(node *graphnode.GraphNode, x, y, scale float32) (cx, cy, size f
 func drawNode(rd *rasm.Renderer, editor *NodeEditor, node *graphnode.GraphNode, index int, linked linkedInputs) {
 	g := &node.State
 	s := scaleOf(editor)
-	x, y := sx(editor, g.X), sy(editor, g.Y)
+	x, y := sx(editor, g.X)+float32(rd.Offset().X), sy(editor, g.Y)+float32(rd.Offset().Y)
 	w, h := g.Width*s, node.GraphHeight()*s
 	hh := float32(nodeDY) * s
 
-	if x > float32(editor.X+editor.W) || y > float32(editor.Y+editor.H) ||
-		x+w < float32(editor.X) || y+h < float32(editor.Y) {
+	if x > float32(rd.Bounds.X+rd.Bounds.W) || y > float32(rd.Bounds.Y+rd.Bounds.H) ||
+		x+w < float32(rd.Bounds.X) || y+h < float32(rd.Bounds.Y) {
 		return
 	}
 
@@ -1113,7 +1114,9 @@ func drawNode(rd *rasm.Renderer, editor *NodeEditor, node *graphnode.GraphNode, 
 		scale := rd.ViewScale
 
 		rd.ViewScale = s
-		rd.ClipPush(body.X, body.Y, body.W, body.H)
+
+		r := body.Box().Pixels().Add(rd.Offset())
+		rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
 		rasm.DrawTree(body, rd)
 		rd.ClipPop()
 
@@ -1135,8 +1138,9 @@ func linkEnds(editor *NodeEditor, l *indexedLink) (x0, y0, x1, y1 float32) {
 
 func editorDraw(rd *rasm.Renderer, editor *NodeEditor) {
 	back := colors.RGBA(rd.Theme.NodeBack)
-	rd.FillF(float32(editor.X), float32(editor.Y), float32(editor.W), float32(editor.H), back)
-	rd.ClipPush(editor.X, editor.Y, editor.W, editor.H)
+	b := rd.Bounds
+	rd.FillF(float32(b.X), float32(b.Y), float32(b.W), float32(b.H), back)
+	rd.ClipPush(b.X, b.Y, b.W, b.H)
 	drawGrid(rd, editor)
 
 	d := &editor.data
@@ -1184,8 +1188,8 @@ func drawDragOverlay(rd *rasm.Renderer, editor *NodeEditor) {
 	}
 
 	if d.mode == modeBox {
-		x0 := float32(min(d.pressX, d.curX))
-		y0 := float32(min(d.pressY, d.curY))
+		x0 := float32(min(d.pressX, d.curX) + rd.Offset().X)
+		y0 := float32(min(d.pressY, d.curY) + rd.Offset().Y)
 		bw := float32(scalar.AbsInt(d.curX - d.pressX))
 		bh := float32(scalar.AbsInt(d.curY - d.pressY))
 		fill := [4]float32{1, 1, 1, 0.05}
@@ -1197,8 +1201,10 @@ func drawDragOverlay(rd *rasm.Renderer, editor *NodeEditor) {
 
 	if d.mode == modeCut {
 		c := [4]float32{1, 1, 1, 0.7}
+		dx, dy := float32(rd.Offset().X), float32(rd.Offset().Y)
+
 		for i := 0; i+1 < len(d.cut); i++ {
-			rd.R.Line(d.cut[i][0], d.cut[i][1], d.cut[i+1][0], d.cut[i+1][1], 1, c)
+			rd.R.Line(d.cut[i][0]+dx, d.cut[i][1]+dy, d.cut[i+1][0]+dx, d.cut[i+1][1]+dy, 1, c)
 		}
 	}
 }
@@ -1339,8 +1345,8 @@ func viewAll(editor *NodeEditor) {
 	d := &editor.data
 	if editor.ChildCount() == 0 {
 		d.zoom = 1
-		d.panx = editor.LayoutRect.W() * 0.5
-		d.pany = editor.LayoutRect.H() * 0.5
+		d.panx = editor.Box().LayoutRect.W() * 0.5
+		d.pany = editor.Box().LayoutRect.H() * 0.5
 
 		return
 	}
@@ -1361,12 +1367,12 @@ func viewAll(editor *NodeEditor) {
 	margin := 2 * rd.LayoutUnit()
 	bw := (x1 - x0) * rd.Scale()
 	bh := (y1 - y0) * rd.Scale()
-	z := min((editor.LayoutRect.W()-2*margin)/max(1, bw),
-		(editor.LayoutRect.H()-2*margin)/max(1, bh))
+	z := min((editor.Box().LayoutRect.W()-2*margin)/max(1, bw),
+		(editor.Box().LayoutRect.H()-2*margin)/max(1, bh))
 
 	d.zoom = scalar.Clamp(z, 0.09, 1) // Limit the fitted zoom to 1.
-	d.panx = editor.LayoutRect.W()*0.5 - (x0+x1)*0.5*scaleOf(editor)
-	d.pany = editor.LayoutRect.H()*0.5 - (y0+y1)*0.5*scaleOf(editor)
+	d.panx = editor.Box().LayoutRect.W()*0.5 - (x0+x1)*0.5*scaleOf(editor)
+	d.pany = editor.Box().LayoutRect.H()*0.5 - (y0+y1)*0.5*scaleOf(editor)
 }
 
 func zoomAt(editor *NodeEditor, factor float32, x, y int) {
@@ -1375,8 +1381,8 @@ func zoomAt(editor *NodeEditor, factor float32, x, y int) {
 	gy := gyOf(editor, float32(y))
 
 	d.zoom = scalar.Clamp(d.zoom*factor, 0.09, 2.31)
-	d.panx = float32(x) - editor.LayoutRect.Xmin - gx*scaleOf(editor)
-	d.pany = float32(y) - editor.LayoutRect.Ymin - gy*scaleOf(editor)
+	d.panx = float32(x) - editor.Box().LayoutRect.Xmin - gx*scaleOf(editor)
+	d.pany = float32(y) - editor.Box().LayoutRect.Ymin - gy*scaleOf(editor)
 	editor.Relayout()
 	editor.Invalidate()
 }
@@ -1533,7 +1539,7 @@ func measureBodies(editor *NodeEditor, rd *rasm.Renderer) {
 		body.SetLayoutHidden(kid.Collapsed || s <= .3)
 
 		if body.Visible() && !kid.Collapsed {
-			_, h := rasm.Natural(body, rd)
+			_, h := rasm.Layout(body, rd, rasm.Loose(0)).Preferred()
 
 			g.BodyHeight = h / s
 		}
@@ -1657,7 +1663,7 @@ func drawNodeSockets(
 		count := node.SocketCount(isInput)
 		for k := range count {
 			so, _ := node.Socket(isInput, k)
-			cy := sy(editor, node.SocketY(isInput, k))
+			cy := sy(editor, node.SocketY(isInput, k)) + float32(rd.Offset().Y)
 
 			if !node.Collapsed && s > 0.3 {
 				m := float32(nodeDYS) * s // content margin

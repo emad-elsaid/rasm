@@ -93,16 +93,22 @@ func (w *Fsmenu) Metadata() rasm.Metadata {
 }
 
 // Layout reserves six UI units of width and at least one padded row.
-func (w *Fsmenu) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+func (w *Fsmenu) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	f, cat := w.Places()
 	rows := max(1, f.Len(cat))
 	u := rd.LayoutUnit()
 
-	return 6 * u, float32(rows)*u + 2*w.layout.Inset(rd)
+	width, height = 6*u, float32(rows)*u+2*w.layout.Inset(rd)
+	if c.MinWidth == c.MaxWidth {
+		cw, ch := c.Clamp(width, height)
+		w.layout.Layout(rd, rasm.Tight(cw, ch))
+	}
+
+	return width, height
 }
 
 // Placed replaces changed rows so a pending click cannot navigate to a different path.
-func (w *Fsmenu) Placed(rd *rasm.Renderer) {
+func (w *Fsmenu) Placed(*rasm.Renderer) {
 	f, cat := w.Places()
 	count := f.Len(cat)
 
@@ -115,15 +121,15 @@ func (w *Fsmenu) Placed(rd *rasm.Renderer) {
 		last.Free()
 	}
 
-	if count == 0 {
-		return
-	}
+	changed := false
 
 	for i := range count {
 		pl := f.At(cat, i)
 		b := rasm.As[*button.Button](w.Child(i))
 
 		if b == nil || b.TooltipText() != pl.Path || b.TextValue() != pl.Label || b.Icon != pl.Icon {
+			changed = true
+
 			next := &button.Button{
 				String: pl.Label, Icon: pl.Icon,
 
@@ -140,7 +146,9 @@ func (w *Fsmenu) Placed(rd *rasm.Renderer) {
 		}
 	}
 
-	w.layout.Arrange(rd)
+	if changed {
+		w.Reflow()
+	}
 }
 
 // DrawTree uses the browser's list colors and left alignment for place buttons.
@@ -151,11 +159,11 @@ func (w *Fsmenu) DrawTree(rd *rasm.Renderer) {
 	}
 
 	box := rd.Theme.Box
-	rd.Box(rasm.NodeRect(w), rasm.CnrAll, &box)
+	rd.Box(rd.Bounds.Pixels(), rasm.CnrAll, &box)
 
 	for i, kid := range w.ChildBases() {
 		b := rasm.As[*button.Button](kid)
-		row := rasm.NodeRect(b)
+		row := rasm.NodeRect(b).Add(rd.Offset())
 		state := scalar.Btoi(b.TooltipText() == dir)*rasm.STSelect | scalar.Btoi(b.Hovered())*rasm.STHover
 		col := list.DrawItem(rd, i, row, state)
 		b.DrawRow(rd, col)

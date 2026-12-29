@@ -398,7 +398,6 @@ func (w *Field) Activate() {
 	}
 
 	if edit := textfield.BeginEdit(w.OwnerBase(), value, true); edit != nil {
-		w.ValueCaption.String = ""
 		w.Edit = edit
 	}
 }
@@ -686,7 +685,7 @@ func (w *Number) Release(e *input.Event) int {
 	switch {
 	case e.Lx < aw:
 		w.StepBy(-1)
-	case e.Lx >= w.W-aw:
+	case e.Lx >= w.Box().W-aw:
 		w.StepBy(1)
 	default:
 		w.Activate()
@@ -721,7 +720,7 @@ func (w *Number) PointerMove(e *input.Event) int {
 
 	if e.Lx < aw {
 		zone = 1
-	} else if e.Lx >= w.W-aw {
+	} else if e.Lx >= w.Box().W-aw {
 		zone = 2
 	}
 
@@ -767,10 +766,10 @@ func (w *Number) DrawTree(rd *rasm.Renderer) {
 		return
 	}
 
-	r := rasm.NodeRect(w)
+	r := rd.Bounds.Pixels()
 	st := rasm.StateOf(w)
 
-	ink := drawBackground(rd, r, w.Hot, w.Corners, st)
+	ink := drawBackground(rd, r, w.Hot, rd.Bounds.Corners, st)
 	Inset(&r)
 	text.Pair(rd, r, &w.Label, &w.ValueCaption, w.Display(), ink)
 }
@@ -906,7 +905,7 @@ func (w *Number) multiDrag(e *input.Event) bool {
 
 	threshold := max(3, int(0.25*float32(rasm.RendererOf(w).Unit())))
 	if w.dragMode == 2 { // collecting
-		under := rasm.As[*Number](ctx.GrabHitAt(w.X+w.W/2, e.Y))
+		under := rasm.As[*Number](ctx.GrabHitAt(w.Box().X+w.Box().W/2, e.Y))
 		if under != nil && !under.Selected {
 			under.Selected = true
 			w.multi = append(w.multi, dragField{under, under.Value})
@@ -951,15 +950,21 @@ func (w *Number) multiDrag(e *input.Event) bool {
 }
 
 func (w *Number) arrowWidth() int {
-	return min(w.W/3, int(float32(w.H)*0.7))
+	return min(w.Box().W/3, int(float32(w.Box().H)*0.7))
+}
+
+// UpdateIME scrolls the numeric editor to the active caret.
+func (w *Field) UpdateIME(rd *rasm.Renderer) {
+	if w.Edit != nil {
+		textfield.PositionEdit(w.Edit, rd, w.OwnerBase().Box().Pixels())
+	}
 }
 
 // DrawEditing draws the active numeric editor.
 func (w *Field) DrawEditing(rd *rasm.Renderer) {
-	owner := w.OwnerBase()
-	r := rasm.NodeRect(owner)
+	r := rd.Bounds.Pixels()
 	colors := rd.WidgetState(&rd.Theme.Textfield, rasm.STSelect|rasm.STTextInput)
-	textfield.DrawBackground(rd, &colors, r, rasm.STSelect, owner.Corners)
+	textfield.DrawBackground(rd, &colors, r, rasm.STSelect, rd.Bounds.Corners)
 	textfield.DrawEdit(w.Edit, rd, &r, colors.Text)
 }
 

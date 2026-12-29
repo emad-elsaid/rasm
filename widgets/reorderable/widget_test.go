@@ -25,8 +25,8 @@ func TestReorderable_Layout(t *testing.T) {
 	rd := rasm.NewRenderer()
 	label := &text.Text{String: "one two three four five six seven eight", Wrap: true}
 	n := rasm.Init(&Reorderable{Content: []rasm.Widget{label}})
-	_, height := rasm.NaturalAtWidth(n, rd, 60+rd.LayoutUnit())
-	_, want := rasm.NaturalAtWidth(label, rd, 60)
+	_, height := rasm.Layout(n, rd, rasm.Loose(60+rd.LayoutUnit())).Preferred()
+	_, want := rasm.Layout(label, rd, rasm.Loose(60)).Preferred()
 	require.InDelta(t, want, height, 0.001)
 }
 
@@ -38,7 +38,7 @@ func TestReorderable_Init(t *testing.T) {
 
 		defer s.Close()
 
-		s.Motion(row.X+5, row.Y+5, 0)
+		s.Motion(row.Box().X+5, row.Box().Y+5, 0)
 		s.Advance(time.Second)
 		require.Same(t, &w.Base, s.Ctx.Hover)
 		require.True(t, tooltip.Visible(s.Ctx))
@@ -65,7 +65,7 @@ func TestReorderable_Detach(t *testing.T) {
 		row := rasm.Init(&text.Text{String: "C"})
 		w.Add(row)
 		s.Frame()
-		require.Greater(t, w.H, 16)
+		require.Greater(t, w.Box().H, 16)
 		w.Remove(row)
 
 		return weak.Make(&row.Base)
@@ -91,7 +91,7 @@ func TestReorderable_Move(t *testing.T) {
 
 		s.Ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, _ image.Rectangle) {
 			if n == &a.Base {
-				painted = n.Y
+				painted = rasm.RendererOf(n).Bounds.Y
 			}
 		}}
 		s.Frame()
@@ -101,7 +101,7 @@ func TestReorderable_Move(t *testing.T) {
 		w.Move(0, 1)
 		s.Frame()
 
-		to := a.Y
+		to := a.Box().Y
 		require.Greater(t, to, from)
 
 		require.Equal(t, from, painted)
@@ -109,7 +109,7 @@ func TestReorderable_Move(t *testing.T) {
 		s.Frame()
 		require.Greater(t, painted, from)
 		require.Less(t, painted, to)
-		require.Equal(t, to, a.Y)
+		require.Equal(t, to, a.Box().Y)
 
 		s.Advance(time.Second)
 		s.Frame()
@@ -135,8 +135,8 @@ func TestReorderable_Release(t *testing.T) {
 
 			s.Frame()
 
-			x, y := first.X/2, last.Y+last.H/2
-			s.Press(x, first.Y+first.H/2, 0)
+			x, y := first.Box().X/2, last.Box().Y+last.Box().H/2
+			s.Press(x, first.Box().Y+first.Box().H/2, 0)
 			s.Motion(x, y, 0)
 
 			r := s.Frame()
@@ -168,9 +168,9 @@ func TestReorderable_Release(t *testing.T) {
 				s.Release(x, y, 0)
 				s.Frame()
 				require.Same(t, &first.Base, w.ChildBase(2))
-				require.Greater(t, first.Y, last.Y)
+				require.Greater(t, first.Box().Y, last.Box().Y)
 				require.Equal(t, [][2]int{{0, 2}}, moves)
-				s.Click(first.X+5, first.Y+first.H/2, 0)
+				s.Click(first.Box().X+5, first.Box().Y+first.Box().H/2, 0)
 				require.Zero(t, first.Value)
 				w.Move(2, 0)
 				require.Equal(t, [][2]int{{0, 2}, {2, 0}}, moves)

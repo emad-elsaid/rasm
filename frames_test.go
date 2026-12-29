@@ -52,7 +52,7 @@ func TestContext_UpdateFrames(t *testing.T) {
 	require.NoError(t, drawErr)
 	require.Equal(t, 1, n.frames, "the first render frames")
 	require.GreaterOrEqual(t, n.draws, 1)
-	require.Equal(t, [4]int{n.X, n.Y, n.W, n.H}, n.drawN)
+	require.Equal(t, [4]int{n.Box().X, n.Box().Y, n.Box().W, n.Box().H}, n.drawN)
 
 	// a second frame with nothing pending: no frame callback
 	_, drawErr = ctx.Render(r, 300, 200, false)
@@ -186,12 +186,12 @@ func TestContext_ShowTouchOverlay(t *testing.T) {
 
 		_, err := ctx.Render(r, 300, 200, true)
 		require.NoError(t, err)
-		require.Equal(t, ctx.Unit(), child.H)
+		require.Equal(t, ctx.Unit(), child.Box().H)
 		ctx.SetScale(2)
 
 		_, err = ctx.Render(r, 300, 200, false)
 		require.NoError(t, err)
-		require.Equal(t, ctx.Unit(), child.H)
+		require.Equal(t, ctx.Unit(), child.Box().H)
 	})
 
 	t.Run("configuration and view notifications", func(t *testing.T) {
@@ -267,7 +267,7 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 			}
 
 			n := rasm.BaseOf(target)
-			x, y := float32(n.X+n.W/2), float32(n.Y+n.H/2)
+			x, y := float32(n.Box().X+n.Box().W/2), float32(n.Box().Y+n.Box().H/2)
 			require.Same(t, n, rasm.Hit(n, int(x), int(y)))
 			ctx.Touch(2, input.TouchDown, x, y, 0, 0)
 			ctx.Touch(2, input.TouchUp, x, y, 0, 0)
@@ -289,7 +289,7 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 		_, err := ctx.Render(r, 300, 200, true)
 		require.NoError(t, err)
 
-		y := float32(under.Y + under.H/2)
+		y := float32(under.Box().Y + under.Box().H/2)
 		ctx.Touch(1, input.TouchDown, 10, y, 0, 0)
 		ctx.Touch(1, input.TouchUp, 10, y, 0, 0)
 		ctx.EndEdit(true)
@@ -381,7 +381,7 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 		_, err := ctx.Render(r, 300, 200, true)
 		require.NoError(t, err)
 
-		y := float32(under.Y + under.H/2)
+		y := float32(under.Box().Y + under.Box().H/2)
 		ctx.Touch(1, input.TouchDown, 10, y, 0, 0)
 		ctx.Touch(1, input.TouchUp, 10, y, 0, 0)
 		require.Zero(t, clicks)
@@ -598,7 +598,7 @@ func TestContext_FrameNodes(t *testing.T) {
 
 		var sizes [][2]int
 
-		layer.onFrame = func() { sizes = append(sizes, [2]int{layer.W, layer.H}) }
+		layer.onFrame = func() { sizes = append(sizes, [2]int{layer.Box().W, layer.Box().H}) }
 
 		_, err := ctx.Render(r, 300, 200, true)
 		require.NoError(t, err)
@@ -635,7 +635,8 @@ func TestContext_FrameNodes(t *testing.T) {
 				root := rasm.Init(&column.Column{})
 				ctx := rasm.NewContext(root)
 
-				root.X, root.Y, root.W, root.H = 0, 0, 120, 80
+				rd := rasm.RendererOf(root)
+				rasm.Layout(root, rd, rasm.Tight(120, 80)).At(rd, 0, 0)
 
 				defer ctx.Free()
 
@@ -647,7 +648,8 @@ func TestContext_FrameNodes(t *testing.T) {
 					}
 					root.Add(n)
 
-					n.X, n.Y, n.W, n.H = 0, 0, 20, 20
+					rd := rasm.RendererOf(n)
+					rasm.Layout(n, rd, rasm.Tight(20, 20)).At(rd, 0, 0)
 
 					ctx.Configure(120, 80)
 
@@ -697,10 +699,10 @@ func (n *frameProbe) Frame() {
 	}
 }
 
-func (n *frameProbe) Draw(*rasm.Renderer) {
+func (n *frameProbe) Draw(rd *rasm.Renderer) {
 	n.draws++
 
-	n.drawN = [4]int{n.X, n.Y, n.W, n.H}
+	n.drawN = [4]int{rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H}
 }
 
 func (n *frameProbe) Destroy() {

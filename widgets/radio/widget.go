@@ -59,24 +59,24 @@ func (b *Radio) SetValue(value float64) {
 }
 
 // Layout reserves a square indicator and padding before the label.
-func (b *Radio) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+func (b *Radio) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	if b.Label.Visible() {
-		width, height = rasm.NaturalAtWidth(&b.Label, rd, 0)
+		width, height = rasm.Layout(&b.Label, rd, rasm.Loose(0)).Preferred()
 	}
 
 	height = max(rd.LayoutUnit(), height)
 
-	return height + width + rd.LayoutPad(), height
-}
+	width += height + rd.LayoutPad()
 
-// Placed reserves room for the radio indicator.
-func (b *Radio) Placed(rd *rasm.Renderer) {
-	checkbox.PlaceLabel(rd, &b.Base, &b.Label, rd.Pad())
+	cw, ch := c.Clamp(width, height)
+	checkbox.PlaceLabel(rd, &b.Label, cw, ch, rd.Pad())
+
+	return width, height
 }
 
 // Draw uses a dot instead of a checkmark for the selected option.
 func (b *Radio) Draw(rd *rasm.Renderer) {
-	r := rasm.NodeRect(b)
+	r := rd.Bounds.Pixels()
 	st := 0
 
 	if !b.Enabled() {

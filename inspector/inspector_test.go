@@ -40,7 +40,7 @@ func TestAttach(t *testing.T) {
 		root.SetHeight(5)
 
 		selectRow := func(j int) {
-			x, y := i.tree.X+80, i.tree.RowY(j)+5
+			x, y := i.tree.Box().X+80, i.tree.RowY(j)+5
 			panel.Press(x, y, 0)
 			panel.Release(x, y, 0)
 		}
@@ -52,7 +52,7 @@ func TestAttach(t *testing.T) {
 
 		w := i.grow
 
-		x, y := w.X+w.W-4, w.Y+w.H/2
+		x, y := w.Box().X+w.Box().W-4, w.Box().Y+w.Box().H/2
 		panel.Press(x, y, 0)
 		panel.Release(x, y, 0)
 
@@ -75,11 +75,13 @@ func TestAttach(t *testing.T) {
 		ctx := i.ctx
 
 		pop := rasm.Init(&button.Button{String: "Menu"})
+		pop.Text.SetVisible(false)
 		ctx.Popups.Open(pop, b, nil)
 
 		defer ctx.Popups.CloseAll()
 
-		pop.X, pop.Y, pop.W, pop.H = 10, 60, 100, 25
+		rd := rasm.RendererOf(pop)
+		rasm.Layout(pop, rd, rasm.Tight(100, 25)).At(rd, 10, 60)
 
 		i.pick(true)
 		ctx.Press(20, 70, 0)
@@ -102,7 +104,7 @@ func TestAttach(t *testing.T) {
 		require.Contains(t, i.details(), " › ")
 
 		first := i.trail.ChildBase(0)
-		x, y := first.X+first.W/2, first.Y+first.H/2
+		x, y := first.Box().X+first.Box().W/2, first.Box().Y+first.Box().H/2
 		panel.Press(x, y, 0)
 		panel.Release(x, y, 0)
 
@@ -128,15 +130,15 @@ func TestAttach(t *testing.T) {
 		require.NoError(t, drawErr)
 
 		l := i.events.rows
-		panel.Press(l.X+10, l.RowY(0)+5, 0)
-		panel.Release(l.X+10, l.RowY(1)+5, 0)
+		panel.Press(l.Box().X+10, l.RowY(0)+5, 0)
+		panel.Release(l.Box().X+10, l.RowY(1)+5, 0)
 
 		require.Equal(t, 2, i.tabs.Current)
 		require.Contains(t, l.Items[0], "Release")
-		panel.Press(l.X+10, l.RowY(0)+5, 0)
+		panel.Press(l.Box().X+10, l.RowY(0)+5, 0)
 		i.event(ctx.Root, rasm.PointerEvent{Kind: rasm.EvEnter})
 		i.Refresh()
-		panel.Release(l.X+10, l.RowY(0)+5, 0)
+		panel.Release(l.Box().X+10, l.RowY(0)+5, 0)
 		require.Same(t, &b.Base, i.Selected)
 	})
 
@@ -163,7 +165,7 @@ func TestAttach(t *testing.T) {
 
 		before := root.Item(b).Grow
 		w := i.grow
-		x, y := w.X+w.W/2, w.Y+w.H/2
+		x, y := w.Box().X+w.Box().W/2, w.Box().Y+w.Box().H/2
 		panel.Press(x, y, 0)
 
 		for j := range 65 {
@@ -198,8 +200,8 @@ func TestAttach(t *testing.T) {
 		require.NoError(t, drawErr)
 
 		w := i.height
-		x, y := w.X+w.W/2, w.Y+w.H/2
-		y2 := i.spacing.Y + i.spacing.H/2
+		x, y := w.Box().X+w.Box().W/2, w.Box().Y+w.Box().H/2
+		y2 := i.spacing.Box().Y + i.spacing.Box().H/2
 
 		height, spacing := ctx.Root.HeightUnits, guttersOf(ctx.Root).Spacing
 
@@ -223,8 +225,8 @@ func TestAttach(t *testing.T) {
 
 		panes := i.tabs.ChildBase(0)
 		left, right := panes.ChildBase(0), panes.ChildBase(panes.ChildCount()-1)
-		start := left.W
-		x, y := (left.X+left.W+right.X)/2, left.Y+100
+		start := left.Box().W
+		x, y := (left.Box().X+left.Box().W+right.Box().X)/2, left.Box().Y+100
 
 		require.Empty(t, tooltip.Of(panes))
 		require.Equal(t, "Drag to resize · Double-click to reset", tooltip.Of(panel.HitAt(x, y)))
@@ -236,9 +238,9 @@ func TestAttach(t *testing.T) {
 		_, drawErr := panel.Render(dst, 1040, 720, false)
 
 		require.NoError(t, drawErr)
-		require.InDelta(t, start-120, left.W, 1)
+		require.InDelta(t, start-120, left.Box().W, 1)
 
-		x = (left.X + left.W + right.X) / 2
+		x = (left.Box().X + left.Box().W + right.Box().X) / 2
 		for range 2 {
 			panel.Press(x, y, 0)
 			panel.Release(x, y, 0)
@@ -246,14 +248,14 @@ func TestAttach(t *testing.T) {
 
 		_, drawErr = panel.Render(dst, 1040, 720, false)
 		require.NoError(t, drawErr)
-		require.Equal(t, start, left.W)
+		require.Equal(t, start, left.Box().W)
 	})
 
 	t.Run("picker paints on target and consumes click", func(t *testing.T) {
 		clicks := 0
 		i, b, r := attachTarget(t, func() { clicks++ })
 		ctx := i.ctx
-		buttonX, buttonY := b.X+b.W/2, b.Y+b.H/2
+		buttonX, buttonY := b.Box().X+b.Box().W/2, b.Box().Y+b.Box().H/2
 		before := slices.Clone(r.Pixels())
 
 		i.pick(true)
@@ -285,7 +287,7 @@ func TestAttach(t *testing.T) {
 		i, b, _ := attachTarget(t, func() { clicks++ })
 		ctx := i.ctx
 		panel, dst := bindPanel(t, i)
-		buttonX, buttonY := b.X+b.W/2, b.Y+b.H/2
+		buttonX, buttonY := b.Box().X+b.Box().W/2, b.Box().Y+b.Box().H/2
 
 		b.SetEvents(true)
 
@@ -310,8 +312,8 @@ func TestAttach(t *testing.T) {
 		require.NoError(t, drawErr)
 
 		l := i.events.rows
-		panel.Press(l.X+15, l.RowY(0)+5, 0)
-		panel.Release(l.X+15, l.RowY(0)+5, 0)
+		panel.Press(l.Box().X+15, l.RowY(0)+5, 0)
+		panel.Release(l.Box().X+15, l.RowY(0)+5, 0)
 		require.Same(t, &b.Base, i.Selected)
 	})
 
@@ -386,8 +388,8 @@ func TestAttach(t *testing.T) {
 		a := &i.accessibility
 		last := len(a.entries) - 1
 		require.Positive(t, last)
-		panel.Press(a.rows.X+5, a.rows.RowY(last)+5, 0)
-		panel.Release(a.rows.X+5, a.rows.RowY(last)+5, 0)
+		panel.Press(a.rows.Box().X+5, a.rows.RowY(last)+5, 0)
+		panel.Release(a.rows.Box().X+5, a.rows.RowY(last)+5, 0)
 
 		id := a.entries[last].ID
 
@@ -462,7 +464,7 @@ func TestAttach(t *testing.T) {
 	t.Run("hover callback cancels pending pick", func(t *testing.T) {
 		i, b, r := attachTarget(t, nil)
 		ctx := i.ctx
-		buttonX, buttonY := b.X+b.W/2, b.Y+b.H/2
+		buttonX, buttonY := b.Box().X+b.Box().W/2, b.Box().Y+b.Box().H/2
 
 		ctx.Motion(-1, -1, 0)
 		b.SetEvents(true)

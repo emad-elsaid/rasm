@@ -123,7 +123,8 @@ func TestGet(t *testing.T) {
 func TestRamp_Count(t *testing.T) {
 	ramp := rasm.Init(&Ramp{})
 
-	ramp.X, ramp.Y, ramp.W, ramp.H = 10, 20, 201, 60
+	rd := rasm.RendererOf(ramp)
+	rasm.Layout(ramp, rd, rasm.Tight(201, 60)).At(rd, 10, 20)
 
 	// input.Ctrl+click adds a stop at the pointer and starts dragging it
 	require.Equal(t, 1, ramp.Press(&input.Event{X: 110, Mods: input.Ctrl}))
@@ -173,7 +174,7 @@ func TestRamp_Press(t *testing.T) {
 		defer s.Close()
 
 		s.Frame()
-		s.Click(r.X+r.W/2, r.Y+5, input.Ctrl)
+		s.Click(r.Box().X+r.Box().W/2, r.Box().Y+5, input.Ctrl)
 		s.Frame()
 		require.Equal(t, 32, r.Active())
 
@@ -194,7 +195,7 @@ func TestRamp_Press(t *testing.T) {
 
 		s.Frame()
 
-		x, y := ramp.X+ramp.W-1, ramp.Y+5
+		x, y := ramp.Box().X+ramp.Box().W-1, ramp.Box().Y+5
 		s.Click(x, y, input.Ctrl)
 		s.Press(x, y, 0)
 		s.Motion(x-10, y, 0)
@@ -207,7 +208,7 @@ func TestRamp_Press(t *testing.T) {
 		require.InDelta(t, float32(1), pos, 0)
 
 		moved, _, _ := Get(ramp, 2)
-		require.InDelta(t, 1-1/float64(ramp.W-1), moved, 1e-6)
+		require.InDelta(t, 1-1/float64(ramp.Box().W-1), moved, 1e-6)
 	})
 
 	for _, edge := range []string{"left", "right"} {
@@ -219,16 +220,16 @@ func TestRamp_Press(t *testing.T) {
 
 			s.Frame()
 
-			x, step, stop := ramp.X, 1, 0
+			x, step, stop := ramp.Box().X, 1, 0
 			if edge == "right" {
-				x, step, stop = ramp.X+ramp.W-1, -1, 1
+				x, step, stop = ramp.Box().X+ramp.Box().W-1, -1, 1
 			}
 
-			y := ramp.Y + 5
+			y := ramp.Box().Y + 5
 			s.Click(x+step, y, input.Ctrl)
 
 			pos, _, _ := Get(ramp, 2)
-			require.InDelta(t, float64(x+step-ramp.X)/float64(ramp.W-1), pos, 1e-6)
+			require.InDelta(t, float64(x+step-ramp.Box().X)/float64(ramp.Box().W-1), pos, 1e-6)
 
 			s.Click(x, y, 0)
 			require.Equal(t, stop, ramp.Active())
@@ -246,26 +247,26 @@ func TestRamp_Press(t *testing.T) {
 
 	frame := s.Frame()
 
-	y := ramp.Y + bandH(s.Ctx.RD) + 7
+	y := ramp.Box().Y + bandH(s.Ctx.RD) + 7
 
 	x := frame.Width() - 1
-	for x >= ramp.X+ramp.W/2 && lum(frame, x, y) < 700 {
+	for x >= ramp.Box().X+ramp.Box().W/2 && lum(frame, x, y) < 700 {
 		x--
 	}
 
-	require.Greater(t, x, ramp.X+ramp.W/2, "find the white end marker")
+	require.Greater(t, x, ramp.Box().X+ramp.Box().W/2, "find the white end marker")
 	s.Click(x, y, 0)
 	require.Equal(t, 1, ramp.Active())
 
 	s.Press(x, y, 0)
 
-	to := ramp.X + ramp.W/4
+	to := ramp.Box().X + ramp.Box().W/4
 	s.Motion(to, y, 0)
 	s.Release(to, y, 0)
 
 	pos, _, _ := Get(ramp, 1)
-	require.InDelta(t, float64(to-ramp.X)/float64(ramp.W-1), pos, 1e-6)
-	require.Greater(t, lum(s.Frame(), to, ramp.Y+5), 700, "active stop follows the pointer")
+	require.InDelta(t, float64(to-ramp.Box().X)/float64(ramp.Box().W-1), pos, 1e-6)
+	require.Greater(t, lum(s.Frame(), to, ramp.Box().Y+5), 700, "active stop follows the pointer")
 }
 
 func TestRamp_Draw(t *testing.T) {
@@ -273,7 +274,10 @@ func TestRamp_Draw(t *testing.T) {
 	r := coretest.Frame(rd, 260, 120)
 	ramp := rasm.Init(&Ramp{})
 
-	ramp.X, ramp.Y, ramp.W, ramp.H = 20, 10, 200, 60
+	layoutRD := rasm.RendererOf(ramp)
+	rasm.Layout(ramp, layoutRD, rasm.Tight(200, 60)).At(layoutRD, 20, 10)
+
+	rd.Bounds = ramp.Box()
 	ramp.Draw(rd)
 
 	bh := bandH(rd)
@@ -309,7 +313,7 @@ func TestRamp_Layout(t *testing.T) {
 	ramp := rasm.Init(&Ramp{})
 	require.Equal(t, a11y.RoleGroup, ramp.Meta.A11yRole)
 
-	w, h := rasm.Natural(ramp, rd)
+	w, h := rasm.Layout(ramp, rd, rasm.Loose(0)).Preferred()
 	require.InDelta(t, 6*u, w, 0)
 	require.InDelta(t, 1.6*float32(u), h, 0)
 }

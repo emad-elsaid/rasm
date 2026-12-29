@@ -87,14 +87,14 @@ func TestButton_Init(t *testing.T) {
 		a11y.Install(s.Ctx)
 
 		before := s.Frame()
-		width := rasm.NaturalW(&b, s.Ctx.RD)
+		width := rasm.Layout(&b, s.Ctx.RD, rasm.Loose(0)).PreferredWidth
 
 		b.String = "Save all documents"
 		b.Relayout()
 		b.Invalidate()
 
 		after := s.Frame()
-		require.Greater(t, rasm.NaturalW(&b, s.Ctx.RD), width)
+		require.Greater(t, rasm.Layout(&b, s.Ctx.RD, rasm.Loose(0)).PreferredWidth, width)
 		require.NotEqual(t, before.Pixels(), after.Pixels())
 
 		fresh := coretest.New(rasm.Init(&Button{String: "Save all documents"}), 260, 32)
@@ -345,7 +345,7 @@ func TestButton_SetActiveDefault(t *testing.T) {
 	require.NotZero(t, rasm.StateOf(icon)&rasm.STNoEmboss)
 	require.NotZero(t, icon.Icon)
 
-	w, h := rasm.Natural(icon, rd)
+	w, h := rasm.Layout(icon, rd, rasm.Loose(0)).Preferred()
 	require.InDelta(t, rd.Unit(), w, 0)
 	require.InDelta(t, w, h, 0)
 }
@@ -358,7 +358,7 @@ func TestButton_Layout(t *testing.T) {
 		defer s.Close()
 
 		rd := s.Ctx.RD
-		plain := rasm.NaturalW(b, rd)
+		plain := rasm.Layout(b, rd, rasm.Loose(0)).PreferredWidth
 
 		b.Bold = true
 		b.Redraw()
@@ -366,22 +366,22 @@ func TestButton_Layout(t *testing.T) {
 
 		want := plain + rd.TextWidth(b.TextValue(), true) - rd.TextWidth(b.TextValue(), false)
 		require.Greater(t, want, plain)
-		require.InDelta(t, want, rasm.NaturalW(b, rd), 0.001)
+		require.InDelta(t, want, rasm.Layout(b, rd, rasm.Loose(0)).PreferredWidth, 0.001)
 	})
 
 	rd := rasm.NewRenderer()
 	b := rasm.Init(&Button{String: "Hi"})
-	w, h := rasm.Natural(b, rd)
+	w, h := rasm.Layout(b, rd, rasm.Loose(0)).Preferred()
 	require.InDelta(t, rd.Unit(), h, 0)
 	require.GreaterOrEqual(t, w, float32(3*rd.Unit()))
 
 	empty := rasm.Init(&Button{})
 
-	w, _ = rasm.Natural(empty, rd)
+	w, _ = rasm.Layout(empty, rd, rasm.Loose(0)).Preferred()
 	require.InDelta(t, rd.Unit(), w, 0)
 	empty.SetLabel("Accessible name")
 	empty.SetText("Save changes")
-	require.Greater(t, rasm.NaturalW(empty, rd), w)
+	require.Greater(t, rasm.Layout(empty, rd, rasm.Loose(0)).PreferredWidth, w)
 	require.Equal(t, "Accessible name", empty.LabelValue())
 	require.Equal(t, "Save changes", empty.TextValue())
 }
@@ -413,7 +413,7 @@ func TestButton_Draw(t *testing.T) {
 		rd := rasm.NewRenderer()
 		paint := func() []uint32 {
 			frame := coretest.Frame(rd, 120, 24)
-			rasm.Arrange(b, 0, 0, 120, 24, rd)
+			rasm.Layout(b, rd, rasm.Tight(120, 24)).At(rd, 0, 0)
 			rasm.DrawTree(b, rd)
 
 			return frame.Pixels()
@@ -434,7 +434,7 @@ func TestButton_Draw(t *testing.T) {
 		b := rasm.Init(&Button{String: "Open"})
 		rd := rasm.NewRenderer()
 		coretest.Frame(rd, 140, 28)
-		rasm.Arrange(b, 0, 0, 140, 28, rd)
+		rasm.Layout(b, rd, rasm.Tight(140, 28)).At(rd, 0, 0)
 		b.SetTextAlign(rasm.AlignRight)
 		b.DrawRow(rd, rd.Theme.Text)
 		require.Equal(t, rasm.AlignRight, b.Align)
@@ -444,20 +444,20 @@ func TestButton_Draw(t *testing.T) {
 		b := rasm.Init(&Button{Flat: true, Icon: icons.Checkmark(), String: "Open"})
 		rd := rasm.NewRenderer()
 		frame := coretest.Frame(rd, 120, 24)
-		rasm.Arrange(b, 0, 0, 120, 24, rd)
+		rasm.Layout(b, rd, rasm.Tight(120, 24)).At(rd, 0, 0)
 		rasm.DrawTree(b, rd)
 
 		mark := rasm.As[*picture.Image](b.Child(1))
 		require.NotNil(t, mark)
 		require.Equal(t, a11y.RoleGeneric, mark.Meta.A11yRole)
-		require.Less(t, mark.X, b.Text.X)
+		require.Less(t, mark.Box().X, b.Text.Box().X)
 
 		var left, right bool
 
 		for i, pixel := range frame.Pixels() {
 			if pixel != 0 {
-				left = left || i%120 < b.Text.X
-				right = right || i%120 >= b.Text.X
+				left = left || i%120 < b.Text.Box().X
+				right = right || i%120 >= b.Text.Box().X
 			}
 		}
 
@@ -465,9 +465,9 @@ func TestButton_Draw(t *testing.T) {
 
 		b.Icon = icons.Icon{}
 		b.Redraw()
-		rasm.Arrange(b, 0, 0, 120, 24, rd)
-		require.Equal(t, b.X, b.Text.X)
-		require.Equal(t, b.W, b.Text.W)
+		rasm.Layout(b, rd, rasm.Tight(120, 24)).At(rd, 0, 0)
+		require.Equal(t, b.Box().X, b.Text.Box().X)
+		require.Equal(t, b.Box().W, b.Text.Box().W)
 	})
 
 	rd := rasm.NewRenderer()
@@ -482,7 +482,7 @@ func TestButton_Draw(t *testing.T) {
 
 		r := coretest.Frame(rd, 80, 24)
 
-		rasm.Arrange(n, 0, 0, 80, 24, rd)
+		rasm.Layout(n, rd, rasm.Tight(80, 24)).At(rd, 0, 0)
 		rasm.DrawTree(n, rd)
 		require.Equal(t, label, n.TextValue())
 

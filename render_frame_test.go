@@ -32,7 +32,8 @@ func TestNewRenderFrame(t *testing.T) {
 			img := rasm.Init(&widgetimage.Image{})
 			img.SetImageSourceFS(nil, path, 0)
 
-			img.W, img.H = 32, 32
+			rd := rasm.RendererOf(img)
+			rasm.Layout(img, rd, rasm.Tight(32, 32)).At(rd, 0, 0)
 			root.Add(img)
 
 			ctx := rasm.NewContext(root)

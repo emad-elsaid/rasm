@@ -31,15 +31,16 @@ func TestBuildScene(t *testing.T) {
 	require.GreaterOrEqual(t, win.Frames(), 1)
 
 	hh := int(26*ctx.Scale() + 0.5)
-	require.Equal(t, rasm.Pixels(0, 0, 760, hh), rasm.Pixels(s.header.X, s.header.Y, s.header.W, s.header.H))
-	require.Greater(t, s.sidebar.W, 0)
-	require.Greater(t, s.frame.W, 0)
-	require.Greater(t, s.canvas.H, 0)
+	side, frame := s.sidebar.Box(), s.frame.Box()
+	require.Equal(t, rasm.Pixels(0, 0, 760, hh), s.header.Box().Pixels())
+	require.Positive(t, side.W)
+	require.Positive(t, frame.W)
+	require.Positive(t, s.canvas.Box().H)
 
 	theme := ctx.ThemeSnapshot()
 	require.True(t, demoutil.Near(demoutil.Px(win.Raster(), 5, 5), theme.AreaHeader, 2))
-	require.True(t, demoutil.Near(demoutil.Px(win.Raster(), s.sidebar.X+s.sidebar.W-2, s.sidebar.Y+2),
+	require.True(t, demoutil.Near(demoutil.Px(win.Raster(), side.X+side.W-2, side.Y+2),
 		theme.TabsBg, 2))
-	require.True(t, demoutil.Near(demoutil.Px(win.Raster(), s.frame.X+s.frame.W/2, s.frame.Y+4),
+	require.True(t, demoutil.Near(demoutil.Px(win.Raster(), frame.X+frame.W/2, frame.Y+4),
 		theme.PanelHeader, 2))
 }

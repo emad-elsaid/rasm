@@ -23,39 +23,30 @@ func (v *rootViewport) limit(h int) int {
 	return max(0, scalar.IRound(v.headerH+v.contentH)-h)
 }
 
-func (v *rootViewport) measure(root *Base, h int, rd *Renderer) bool {
+func (v *rootViewport) measure(root *Base, h int, rd *Renderer) (content, header LayoutResult, moved bool) {
+	if tr := rd.Ctx.Trace; tr != nil {
+		defer tr.enter(PhaseMeasure)()
+	}
+
 	oldContent, oldScroll, oldHeader := v.contentH, v.scrollY, v.headerH
-
-	var hh, ch float32
-
 	width := float32(rd.Ctx.WinW)
 	c := Constraints{MinWidth: width, MaxWidth: width, MaxHeight: Unbounded}
 
 	if v.header != nil {
-		_, hh = Layout(v.header, rd, c)
+		header = Layout(v.header, rd, c)
 	}
 
-	v.headerH = hh
+	v.headerH = header.H
 
 	if root != nil {
-		c.MinHeight = max(0, float32(h)-hh)
-		_, ch = Layout(root, rd, c)
+		c.MinHeight = max(0, float32(h)-header.H)
+		content = Layout(root, rd, c)
 	}
 
-	v.contentH = ch
+	v.contentH = content.H
 	v.scrollY = scalar.Clamp(v.scrollY, 0, v.limit(h))
 
-	return oldContent != v.contentH || oldScroll != v.scrollY || oldHeader != v.headerH
-}
-
-func (v *rootViewport) arrange(root *Base, rd *Renderer) {
-	if root != nil {
-		publish(root, 0, v.headerH-float32(v.scrollY), rd)
-	}
-
-	if v.header != nil {
-		publish(v.header, 0, 0, rd)
-	}
+	return content, header, oldContent != v.contentH || oldScroll != v.scrollY || oldHeader != v.headerH
 }
 
 func (v *rootViewport) translate(ctx *Context, rd *Renderer) bool {
@@ -76,25 +67,26 @@ func (v *rootViewport) translate(ctx *Context, rd *Renderer) bool {
 	}
 
 	if n := v.header; n != nil {
-		if n.arrange || n.layoutScale != rd.ViewScale || n.LayoutRect != R(0, 0, float32(ctx.WinW), v.headerH) {
+		if n.current.arrange || n.current.selected.scale != rd.ViewScale ||
+			n.Box().LayoutRect != R(0, 0, float32(ctx.WinW), v.headerH) {
 			return false
 		}
 
-		if n.layoutGen != ctx.measureEpoch || n.measurePending || n.localH != v.headerH {
+		if n.current.layoutGen != ctx.measureEpoch || n.current.selected.H != v.headerH {
 			return false
 		}
 	} else if v.headerH != 0 {
 		return false
 	}
 
-	next := ctx.Root.LayoutRect
+	next := ctx.Root.Box().LayoutRect
 	next.Translate(0, float32(dy))
 
 	if next != R(0, v.headerH-float32(v.scrollY), float32(ctx.WinW), v.contentH) {
 		return false
 	}
 
-	if !canTranslate(ctx.Root, rd.ViewScale) {
+	if !canTranslate(ctx.Root, rd) {
 		return false
 	}
 
@@ -108,24 +100,25 @@ func (v *rootViewport) translate(ctx *Context, rd *Renderer) bool {
 	return true
 }
 
-func canTranslate(n *Base, scale float32) bool {
-	if !n.translatable || n.arrange || n.measurePending || n.layoutScale != scale {
+func canTranslate(n *Base, rd *Renderer) bool {
+	g := n.current
+	if !g.translatable || g.arrange || g.layoutGen != rd.LayoutEpoch() || g.selected.scale != rd.ViewScale {
 		return false
 	}
 
-	if !n.Visible() || n.Geom != nil && n.Geom.HasClip || n.shown != NodeRect(n) {
+	if !n.Visible() || n.Geom != nil && n.Geom.HasClip || g.shown != g.Pixels() {
 		return false
 	}
 
 	// Keep half-pixel edges exact across repeated float32 translations.
-	for _, y := range [...]float32{n.LayoutRect.Ymin, n.LayoutRect.Ymax} {
+	for _, y := range [...]float32{g.LayoutRect.Ymin, g.LayoutRect.Ymax} {
 		if y*2 != float32(int(y*2)) || y < -1<<21 || y > 1<<21 {
 			return false
 		}
 	}
 
 	for _, child := range n.ChildBases() {
-		if !child.unplacedLeaf() && !canTranslate(child, scale) {
+		if !child.unplacedLeaf() && !canTranslate(child, rd) {
 			return false
 		}
 	}
@@ -134,11 +127,12 @@ func canTranslate(n *Base, scale float32) bool {
 }
 
 func translateLayout(ctx *Context, n *Base, dy int) {
-	n.LayoutRect.Translate(0, float32(dy))
+	g := n.geometry()
+	g.LayoutRect.Translate(0, float32(dy))
 
-	n.Y += dy
+	g.Y += dy
 
-	n.shown = n.shown.Add(image.Pt(0, dy))
+	g.shown = g.shown.Add(image.Pt(0, dy))
 
 	if n.EventsEnabled() {
 		n.configured = true

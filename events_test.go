@@ -132,7 +132,7 @@ func TestContext_Magnify(t *testing.T) {
 	ctx := NewContext(root)
 
 	ctx.WinW, ctx.WinH = 200, 150
-	root.X, root.Y, root.W, root.H = 0, 0, 200, 150
+	root.geometry().X, root.geometry().Y, root.geometry().W, root.geometry().H = 0, 0, 200, 150
 
 	got := float32(0)
 	cls := &gestureTestClass{
@@ -142,7 +142,7 @@ func TestContext_Magnify(t *testing.T) {
 
 	n := InitBase(cls)
 
-	n.X, n.Y, n.W, n.H = 10, 10, 100, 100
+	n.geometry().X, n.geometry().Y, n.geometry().W, n.geometry().H = 10, 10, 100, 100
 	root.Add(n)
 
 	require.Equal(t, 1, ctx.Magnify(20, 20, 0.25, input.Shift|input.Ctrl))

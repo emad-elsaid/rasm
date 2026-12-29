@@ -94,7 +94,9 @@ func TestHostState_PointerMotion(t *testing.T) {
 
 	defer ctx.Free()
 
-	ctx.WinW, ctx.WinH, n.W, n.H = 100, 60, 100, 60
+	ctx.WinW, ctx.WinH = 100, 60
+
+	rasm.Layout(n, ctx.RD, rasm.Tight(100, 60)).At(ctx.RD, 0, 0)
 
 	win := &Window{host: h, ctx: ctx, surface: client.NewSurface(display.Context()), rscale: 2}
 
@@ -283,8 +285,10 @@ func newInputWindow(t *testing.T) (*Window, *inputRecorder) {
 	ctx := rasm.NewContext(root)
 
 	ctx.WinW, ctx.WinH = 64, 64
-	root.X, root.Y, root.W, root.H = 0, 0, 64, 64
-	n.X, n.Y, n.W, n.H = 0, 0, 64, 64
+
+	rasm.Layout(root, ctx.RD, rasm.Tight(64, 64)).At(ctx.RD, 0, 0)
+
+	rasm.Layout(n, ctx.RD, rasm.Tight(64, 64)).At(ctx.RD, 0, 0)
 
 	win, err := NewWindow("input test", ctx, 64, 64)
 	require.NoError(t, err)
@@ -293,7 +297,8 @@ func newInputWindow(t *testing.T) (*Window, *inputRecorder) {
 	require.NoError(t, win.RenderNow())
 
 	// the frame's layout is the one the pointer hits
-	n.X, n.Y, n.W, n.H = 0, 0, 64, 64
+	rasm.Layout(n, ctx.RD, rasm.Tight(64, 64)).At(ctx.RD, 0, 0)
+
 	ctx.Focus = n
 
 	return win, rec

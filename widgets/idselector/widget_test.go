@@ -32,7 +32,7 @@ func TestIDSelector_Init(t *testing.T) {
 
 		s.Frame()
 		s.SetClipboard("Z")
-		s.Motion(w.Name.X+2, w.Name.Y+2, 0)
+		s.Motion(w.Name.Box().X+2, w.Name.Box().Y+2, 0)
 		s.Key("", "v", input.Ctrl)
 		require.Equal(t, "A", w.Value())
 		require.False(t, s.Ctx.History.Undo())
@@ -64,7 +64,7 @@ func TestIDSelector_Init(t *testing.T) {
 			s.Frame()
 
 			if tc.selected != "" {
-				s.Click(w.unlink.X+2, w.unlink.Y+2, 0)
+				s.Click(w.unlink.Box().X+2, w.unlink.Box().Y+2, 0)
 			}
 
 			require.Empty(t, w.Value())
@@ -107,7 +107,7 @@ func TestIDSelector_Init(t *testing.T) {
 		pickChoice(s, w, "End")
 		require.Equal(t, "B", w.Value())
 
-		s.Motion(w.Name.X+2, w.Name.Y+2, 0)
+		s.Motion(w.Name.Box().X+2, w.Name.Box().Y+2, 0)
 		s.SetClipboard("Z")
 		s.Key("", "v", input.Ctrl)
 		require.Equal(t, []string{"browse", "args", "B", "rename", "args", "Z"}, calls)
@@ -171,7 +171,7 @@ func TestIDSelector_CoalesceChildText(t *testing.T) {
 			} else {
 				w.Name.Live = true
 
-				s.Click(w.Name.X+2, w.Name.Y+2, 0)
+				s.Click(w.Name.Box().X+2, w.Name.Box().Y+2, 0)
 				s.Key("", "a", input.Ctrl)
 				s.Key(tc.initial, tc.initial, 0)
 			}
@@ -340,7 +340,7 @@ func TestIDSelector_RestoreChildUndo(t *testing.T) {
 
 		defer s.Close()
 
-		s.Click(btn.X+5, btn.Y+5, 0)
+		s.Click(btn.Box().X+5, btn.Box().Y+5, 0)
 		require.Equal(t, []string{"X", "B"}, w.Names())
 		require.Equal(t, "B", w.Value())
 
@@ -364,9 +364,9 @@ func TestIDSelector_RestoreChildUndo(t *testing.T) {
 			w.Name.SetValueString("X")
 		}
 
-		s.Wheel(w.Browse.X+5, w.Browse.Y+5, -1, input.Ctrl)
+		s.Wheel(w.Browse.Box().X+5, w.Browse.Box().Y+5, -1, input.Ctrl)
 		require.Equal(t, "X", w.Value())
-		s.Wheel(w.Browse.X+5, w.Browse.Y+5, -1, input.Ctrl)
+		s.Wheel(w.Browse.Box().X+5, w.Browse.Box().Y+5, -1, input.Ctrl)
 		require.Equal(t, "C", w.Value())
 
 		require.True(t, s.Ctx.History.Undo())
@@ -396,7 +396,7 @@ func TestIDSelector_RestoreChildUndo(t *testing.T) {
 			if tc.live {
 				w.Name.Live = true
 
-				s.Click(w.Name.X+2, w.Name.Y+2, 0)
+				s.Click(w.Name.Box().X+2, w.Name.Box().Y+2, 0)
 				s.Key("", "a", input.Ctrl)
 				s.Key("B", "B", 0)
 				s.Key("x", "x", 0)
@@ -446,7 +446,7 @@ func TestIDSelector_RestoreChildUndo(t *testing.T) {
 			}
 		}
 
-		s.Click(w.Name.X+5, w.Name.Y+5, 0)
+		s.Click(w.Name.Box().X+5, w.Name.Box().Y+5, 0)
 		s.Key("", "End", 0)
 		s.Key("x", "x", 0)
 		require.Equal(t, []string{"Ax", "X"}, changes)
@@ -473,7 +473,7 @@ func TestIDSelector_RestoreChildUndo(t *testing.T) {
 			}
 		}
 
-		s.Wheel(w.Browse.X+5, w.Browse.Y+5, -1, input.Ctrl)
+		s.Wheel(w.Browse.Box().X+5, w.Browse.Box().Y+5, -1, input.Ctrl)
 		require.Equal(t, []string{"A", "X"}, w.Names())
 		require.True(t, s.Ctx.History.Undo())
 		require.Equal(t, "B", w.Value())
@@ -525,10 +525,10 @@ func TestIDSelector_RestoreChildUndo(t *testing.T) {
 
 			switch tc.second {
 			case "BackSpace":
-				s.Motion(w.Browse.X+2, w.Browse.Y+2, 0)
+				s.Motion(w.Browse.Box().X+2, w.Browse.Box().Y+2, 0)
 				s.Key("", "BackSpace", 0)
 			case "Unlink":
-				s.Click(w.unlink.X+2, w.unlink.Y+2, 0)
+				s.Click(w.unlink.Box().X+2, w.unlink.Box().Y+2, 0)
 				require.Empty(t, w.Value())
 				pickChoice(s, w, "End")
 			default:
@@ -886,11 +886,11 @@ func TestIDSelector_ChildUndo(t *testing.T) {
 
 		w.OnChange = func(string) {
 			w.OnChange = nil
-			s.Click(w.FakeUser.X+5, w.FakeUser.Y+5, 0)
+			s.Click(w.FakeUser.Box().X+5, w.FakeUser.Box().Y+5, 0)
 			w.SetValueSilent("C")
 		}
 
-		s.Wheel(w.Browse.X+5, w.Browse.Y+5, -1, input.Ctrl)
+		s.Wheel(w.Browse.Box().X+5, w.Browse.Box().Y+5, -1, input.Ctrl)
 		require.True(t, w.IsFakeUser())
 		require.Equal(t, "C", w.Value())
 
@@ -929,12 +929,12 @@ func TestIDSelector_ChildUndo(t *testing.T) {
 			}
 			w.OnChange = func(name string) {
 				if name == "B" && !clicked {
-					s.Click(btn.X+5, btn.Y+5, 0)
+					s.Click(btn.Box().X+5, btn.Box().Y+5, 0)
 					w.SetValueSilent("C")
 				}
 			}
 
-			s.Wheel(w.Browse.X+5, w.Browse.Y+5, -1, input.Ctrl)
+			s.Wheel(w.Browse.Box().X+5, w.Browse.Box().Y+5, -1, input.Ctrl)
 			require.True(t, clicked)
 			require.Equal(t, "C", w.Value())
 
@@ -972,7 +972,7 @@ func TestIDSelector_ChildUndo(t *testing.T) {
 		b.OnChange = a.OnChange
 
 		for _, w := range []*IDSelector{a, b, a, b} {
-			s.Wheel(w.Browse.X+5, w.Browse.Y+5, -1, input.Ctrl)
+			s.Wheel(w.Browse.Box().X+5, w.Browse.Box().Y+5, -1, input.Ctrl)
 		}
 
 		require.Equal(t, []string{"B", "Y", "C", "Z"}, changes)
@@ -999,13 +999,13 @@ func TestIDSelector_ChildUndo(t *testing.T) {
 
 		defer s.Close()
 
-		s.Motion(n.Name.X+10, n.Name.Y+5, 0)
+		s.Motion(n.Name.Box().X+10, n.Name.Box().Y+5, 0)
 		s.SetClipboard("X")
 		s.Key("", "v", input.Ctrl)
 		require.Equal(t, "X", n.Value())
 
-		s.Wheel(n.Browse.X+5, n.Browse.Y+5, -1, input.Ctrl)
-		s.Wheel(n.Browse.X+5, n.Browse.Y+5, -1, input.Ctrl)
+		s.Wheel(n.Browse.Box().X+5, n.Browse.Box().Y+5, -1, input.Ctrl)
+		s.Wheel(n.Browse.Box().X+5, n.Browse.Box().Y+5, -1, input.Ctrl)
 		require.Equal(t, "C", n.Value())
 
 		depth, _ := s.Ctx.History.Depth()
@@ -1036,7 +1036,7 @@ func TestIDSelector_ChildUndo(t *testing.T) {
 
 		defer s.Close()
 
-		s.Wheel(n.Browse.X+5, n.Browse.Y+5, -1, input.Ctrl)
+		s.Wheel(n.Browse.Box().X+5, n.Browse.Box().Y+5, -1, input.Ctrl)
 		require.Equal(t, "A", n.Value())
 		require.True(t, s.Ctx.History.Redo())
 		require.Equal(t, "B", n.Value())
@@ -1056,7 +1056,7 @@ func TestIDSelector_ChildUndo(t *testing.T) {
 		s.Ctx.History.Limit = 1
 
 		for _, delta := range []int{-1, 1, -1, -1} {
-			s.Wheel(n.Browse.X+5, n.Browse.Y+5, delta, input.Ctrl)
+			s.Wheel(n.Browse.Box().X+5, n.Browse.Box().Y+5, delta, input.Ctrl)
 		}
 
 		require.Equal(t, []string{"B", "A", "B", "C"}, changes)
@@ -1096,7 +1096,7 @@ func TestIDSelector_ChildUndo(t *testing.T) {
 
 		defer s.Close()
 
-		s.Click(n.Browse.X+5, n.Browse.Y+5, 0)
+		s.Click(n.Browse.Box().X+5, n.Browse.Box().Y+5, 0)
 		s.Frame()
 		s.Key("", "Down", 0)
 		s.Key("", "Return", 0)
@@ -1118,7 +1118,7 @@ func TestIDSelector_ChildUndo(t *testing.T) {
 		s.Frame()
 		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: w.Parent(), Body: &w.Base}, w.Parent(), nil)
 		s.Frame()
-		s.Wheel(w.Browse.X+2, w.Browse.Y+2, -1, input.Ctrl)
+		s.Wheel(w.Browse.Box().X+2, w.Browse.Box().Y+2, -1, input.Ctrl)
 		require.Same(t, s.Ctx.Popups.At(0), w.Parent())
 		require.Equal(t, "B", w.Value())
 		s.Ctx.Popups.CloseAll()
@@ -1138,7 +1138,7 @@ func TestIDSelector_ChildUndo(t *testing.T) {
 		s.Frame()
 		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: w.Parent(), Body: &w.Base}, w.Parent(), nil)
 		s.Frame()
-		s.Click(w.Name.X+2, w.Name.Y+2, 0)
+		s.Click(w.Name.Box().X+2, w.Name.Box().Y+2, 0)
 		s.Key("", "a", input.Ctrl)
 		s.Key("Z", "Z", 0)
 		s.Key("", "Return", 0)
@@ -1218,13 +1218,13 @@ func TestIDSelector_SetValue(t *testing.T) {
 
 		defer s.Close()
 
-		s.Click(n.Name.X+n.Name.W/2, n.Name.Y+n.Name.H/2, 0)
+		s.Click(n.Name.Box().X+n.Name.Box().W/2, n.Name.Box().Y+n.Name.Box().H/2, 0)
 		s.Key("", "End", 0)
 		s.Key("2", "2", 0)
 		s.Key("", "Return", 0)
 		require.Equal(t, "missing2", n.Value())
 
-		s.Click(n.Browse.X+n.Browse.W/2, n.Browse.Y+n.Browse.H/2, 0)
+		s.Click(n.Browse.Box().X+n.Browse.Box().W/2, n.Browse.Box().Y+n.Browse.Box().H/2, 0)
 		s.Frame()
 		s.Key("", "Down", 0)
 		s.Key("", "Down", 0)
@@ -1256,14 +1256,14 @@ func TestIDSelector_SetValue(t *testing.T) {
 
 		defer s.Close()
 
-		s.Click(n.Browse.X+n.Browse.W/2, n.Browse.Y+n.Browse.H/2, 0)
+		s.Click(n.Browse.Box().X+n.Browse.Box().W/2, n.Browse.Box().Y+n.Browse.Box().H/2, 0)
 		s.Frame()
 		s.Key("", "Down", 0)
 		s.Key("", "Down", 0)
 		s.Key("", "Return", 0)
 		require.Equal(t, "B", n.Value())
 
-		s.Click(n.Name.X+n.Name.W/2, n.Name.Y+n.Name.H/2, 0)
+		s.Click(n.Name.Box().X+n.Name.Box().W/2, n.Name.Box().Y+n.Name.Box().H/2, 0)
 		s.Key("", "a", input.Ctrl)
 		s.Key("", "BackSpace", 0)
 		s.Key("", "Return", 0)
@@ -1290,7 +1290,7 @@ func TestIDSelector_SetValue(t *testing.T) {
 
 		defer s.Close()
 
-		s.Click(n.Browse.X+n.Browse.W/2, n.Browse.Y+n.Browse.H/2, 0)
+		s.Click(n.Browse.Box().X+n.Browse.Box().W/2, n.Browse.Box().Y+n.Browse.Box().H/2, 0)
 		s.Frame()
 		s.Key("", "Down", 0)
 		s.Key("", "Return", 0)
@@ -1383,7 +1383,7 @@ func TestIDSelector_SetValueSilent(t *testing.T) {
 
 			defer s.Close()
 
-			s.Click(n.Name.X+n.Name.W/2, n.Name.Y+n.Name.H/2, 0)
+			s.Click(n.Name.Box().X+n.Name.Box().W/2, n.Name.Box().Y+n.Name.Box().H/2, 0)
 			s.Key("x", "x", 0)
 			require.Contains(t, n.Name.Edit.Text, "x")
 			require.Equal(t, "A", n.Value())
@@ -1440,7 +1440,7 @@ func TestIDSelector_RenameItem(t *testing.T) {
 				w.Name.SetValueString("Y")
 			}
 
-			x, y := d.X+2, d.Y+2
+			x, y := d.Box().X+2, d.Box().Y+2
 			s.Press(x, y, 0)
 			s.Motion(x+10, y, 0)
 
@@ -1598,7 +1598,7 @@ func TestIdSelectorRenamed(t *testing.T) {
 
 		defer s.Close()
 
-		s.Click(n.Name.X+n.Name.W/2, n.Name.Y+n.Name.H/2, 0)
+		s.Click(n.Name.Box().X+n.Name.Box().W/2, n.Name.Box().Y+n.Name.Box().H/2, 0)
 		s.Key("", "a", input.Ctrl)
 		s.Key("C", "C", 0)
 		s.Key("", "Return", 0)
@@ -1633,7 +1633,7 @@ func TestIdSelectorRenamed(t *testing.T) {
 
 		defer s.Close()
 
-		s.Motion(n.Name.X+10, n.Name.Y+n.Name.H/2, 0)
+		s.Motion(n.Name.Box().X+10, n.Name.Box().Y+n.Name.Box().H/2, 0)
 		s.SetClipboard("B")
 		s.Key("", "v", input.Ctrl)
 		require.Equal(t, "B", n.Value())
@@ -1658,7 +1658,7 @@ func TestIdSelectorRenamed(t *testing.T) {
 
 		defer s.Close()
 
-		s.Motion(n.Name.X+n.Name.W/2, n.Name.Y+n.Name.H/2, 0)
+		s.Motion(n.Name.Box().X+n.Name.Box().W/2, n.Name.Box().Y+n.Name.Box().H/2, 0)
 		s.SetClipboard("missing2")
 		s.Key("", "v", input.Ctrl)
 		require.Equal(t, "missing2", n.Value())
@@ -1692,13 +1692,13 @@ func TestIdSelectorRenamed(t *testing.T) {
 
 		defer s.Close()
 
-		s.Click(n.Name.X+n.Name.W/2, n.Name.Y+n.Name.H/2, 0)
+		s.Click(n.Name.Box().X+n.Name.Box().W/2, n.Name.Box().Y+n.Name.Box().H/2, 0)
 		s.Key("", "End", 0)
 		s.Key("2", "2", 0)
 		s.Key("", "Return", 0)
 		require.Equal(t, "missing2", n.Value())
 
-		s.Click(n.Name.X+n.Name.W/2, n.Name.Y+n.Name.H/2, 0)
+		s.Click(n.Name.Box().X+n.Name.Box().W/2, n.Name.Box().Y+n.Name.Box().H/2, 0)
 		s.Key("", "a", input.Ctrl)
 		s.Key("B", "B", 0)
 		s.Key("", "Return", 0)
@@ -1729,7 +1729,7 @@ func TestIdSelectorRenamed(t *testing.T) {
 
 		defer s.Close()
 
-		s.Click(n.Name.X+n.Name.W/2, n.Name.Y+n.Name.H/2, 0)
+		s.Click(n.Name.Box().X+n.Name.Box().W/2, n.Name.Box().Y+n.Name.Box().H/2, 0)
 		s.Key("", "a", input.Ctrl)
 		s.Key("B", "B", 0)
 		s.Key("", "Return", 0)
@@ -1757,7 +1757,7 @@ func TestIdSelectorRenamed(t *testing.T) {
 		defer s.Close()
 
 		n.SetValueSilent("missing")
-		s.Click(n.Name.X+n.Name.W/2, n.Name.Y+n.Name.H/2, 0)
+		s.Click(n.Name.Box().X+n.Name.Box().W/2, n.Name.Box().Y+n.Name.Box().H/2, 0)
 		s.Key("x", "x", 0)
 		s.Key("", "Return", 0)
 		require.Contains(t, n.Value(), "x")
@@ -1901,7 +1901,7 @@ func TestIdSelectorRenamed(t *testing.T) {
 		pickChoice(s, w, "End")
 		w.SetNames([]string{"X"})
 
-		s.Motion(w.Name.X+2, w.Name.Y+2, 0)
+		s.Motion(w.Name.Box().X+2, w.Name.Box().Y+2, 0)
 		s.SetClipboard("X")
 		s.Key("", "v", input.Ctrl)
 		require.Equal(t, "X", w.Value())
@@ -1936,7 +1936,7 @@ func TestIdSelectorRenamed(t *testing.T) {
 			}
 
 			s.Frame()
-			s.Click(w.Name.X+2, w.Name.Y+2, 0)
+			s.Click(w.Name.Box().X+2, w.Name.Box().Y+2, 0)
 			s.Key("", "a", input.Ctrl)
 			s.Key("Z", "Z", 0)
 			s.Key("", "Return", 0)
@@ -1994,7 +1994,7 @@ func TestIdSelectorRenamed(t *testing.T) {
 			taps++
 		}
 	}
-	s.Click(n.Name.X+n.Name.W/2, n.Name.Y+n.Name.H/2, 0)
+	s.Click(n.Name.Box().X+n.Name.Box().W/2, n.Name.Box().Y+n.Name.Box().H/2, 0)
 	s.Key("x", "x", 0)
 	s.Key("", "Return", 0)
 	require.Equal(t, []string{n.Value()}, changes)
@@ -2040,8 +2040,8 @@ func TestIDSelector_Value(t *testing.T) {
 
 			frame := s.Frame()
 
-			for y := b.Y; y < b.Y+b.H; y++ {
-				for x := b.X; x < b.X+b.W; x++ {
+			for y := b.Box().Y; y < b.Box().Y+b.Box().H; y++ {
+				for x := b.Box().X; x < b.Box().X+b.Box().W; x++ {
 					require.Equal(t, coretest.Pixel(selected, x, y), coretest.Pixel(frame, x, y), name)
 				}
 			}
@@ -2134,20 +2134,20 @@ func TestIDSelector_Layout(t *testing.T) {
 		Name:   textfield.TextField{Text: "Metal"},
 	})
 	rd := rasm.NewRenderer()
-	rasm.Arrange(sel, 0, 0, 300, 20, rd)
+	rasm.Layout(sel, rd, rasm.Tight(300, 20)).At(rd, 0, 0)
 
 	name := &sel.Name
-	width := name.W
+	width := name.Box().W
 
-	rasm.Arrange(sel, 0, 0, 400, 20, rd)
-	require.Equal(t, width+100, name.W)
-	require.Zero(t, name.Corners)
-	require.Equal(t, 400, sel.unlink.X+sel.unlink.W)
+	rasm.Layout(sel, rd, rasm.Tight(400, 20)).At(rd, 0, 0)
+	require.Equal(t, width+100, name.Box().W)
+	require.Zero(t, name.Box().Corners)
+	require.Equal(t, 400, sel.unlink.Box().X+sel.unlink.Box().W)
 
 	for i := 1; i < sel.ChildCount(); i++ {
 		child := sel.Child(i).BaseWidget()
 		prev := sel.Child(i - 1).BaseWidget()
-		require.Equal(t, prev.X+prev.W, child.X)
+		require.Equal(t, prev.Box().X+prev.Box().W, child.Box().X)
 	}
 }
 
@@ -2321,7 +2321,7 @@ func TestIDSelector_SetNames(t *testing.T) {
 			require.Equal(t, tc.pick, w.Value())
 			require.Equal(t, tc.items, w.Names())
 
-			s.Motion(w.Browse.X+2, w.Browse.Y+2, 0)
+			s.Motion(w.Browse.Box().X+2, w.Browse.Box().Y+2, 0)
 			s.Key("", "BackSpace", 0)
 			require.Equal(t, tc.initial, w.Value())
 			require.Equal(t, tc.items, w.Names())
@@ -2336,7 +2336,7 @@ func TestIDSelector_SetNames(t *testing.T) {
 
 	defer s.Close()
 
-	s.Click(sel.Browse.W/2, sel.Browse.H/2, 0)
+	s.Click(sel.Browse.Box().W/2, sel.Browse.Box().H/2, 0)
 	require.Equal(t, 1, s.Ctx.Popups.Len())
 
 	names := []string{"Wood"}
@@ -2359,9 +2359,9 @@ func TestIDSelector_Duplicate(t *testing.T) {
 		defer s.Close()
 
 		s.Frame()
-		s.Click(w.duplicate.X+2, w.duplicate.Y+2, 0)
+		s.Click(w.duplicate.Box().X+2, w.duplicate.Box().Y+2, 0)
 		require.Equal(t, "Data.001", w.Value())
-		s.Motion(w.Browse.X+2, w.Browse.Y+2, 0)
+		s.Motion(w.Browse.Box().X+2, w.Browse.Box().Y+2, 0)
 		s.Key("", "BackSpace", 0)
 		require.Empty(t, w.Value())
 		require.True(t, s.Ctx.History.Undo())
@@ -2383,12 +2383,12 @@ func TestIDSelector_Names(t *testing.T) {
 			defer s.Close()
 
 			if action == "browse" {
-				s.Click(n.Browse.X+n.Browse.W/2, n.Browse.Y+n.Browse.H/2, 0)
+				s.Click(n.Browse.Box().X+n.Browse.Box().W/2, n.Browse.Box().Y+n.Browse.Box().H/2, 0)
 				s.Frame()
 				s.Key("", "Down", 0)
 				s.Key("", "Down", 0)
 			} else {
-				s.Click(n.Name.X+n.Name.W/2, n.Name.Y+n.Name.H/2, 0)
+				s.Click(n.Name.Box().X+n.Name.Box().W/2, n.Name.Box().Y+n.Name.Box().H/2, 0)
 				s.Key("", "a", input.Ctrl)
 				s.Key("B", "B", 0)
 			}
@@ -2488,13 +2488,13 @@ func popupSelectorSession() (*IDSelector, *coretest.Session) {
 }
 
 func pickChoice(s *coretest.Session, w *IDSelector, key string) {
-	s.Click(w.Browse.X+2, w.Browse.Y+2, 0)
+	s.Click(w.Browse.Box().X+2, w.Browse.Box().Y+2, 0)
 	s.Key("", key, 0)
 	s.Key("", "Return", 0)
 }
 
 func pasteName(s *coretest.Session, w *IDSelector, name string) {
-	s.Motion(w.Name.X+2, w.Name.Y+2, 0)
+	s.Motion(w.Name.Box().X+2, w.Name.Box().Y+2, 0)
 	s.SetClipboard(name)
 	s.Key("", "v", input.Ctrl)
 }

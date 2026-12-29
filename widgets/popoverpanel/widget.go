@@ -68,7 +68,7 @@ func (n *PopoverPanel) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, hei
 	}
 
 	if c.MinWidth != c.MaxWidth {
-		bw, bh := rasm.NaturalAtWidth(n.Body, rd, max(0, c.MaxWidth-2*p))
+		bw, bh := rasm.Layout(n.Body, rd, rasm.Loose(max(0, c.MaxWidth-2*p))).Preferred()
 
 		return max(bw, minWidth) + 2*p, bh + 2*p
 	}
@@ -78,8 +78,7 @@ func (n *PopoverPanel) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, hei
 	c.MinHeight = max(0, c.MinHeight-2*p)
 	c.MaxHeight = max(0, c.MaxHeight-2*p)
 
-	bw, bh := rasm.Layout(n.Body, rd, c)
-	rd.Position(n.Body, p, p)
+	bw, bh := rd.Place(rasm.Layout(n.Body, rd, c), p, p)
 
 	return bw + 2*p, bh + 2*p
 }
@@ -97,5 +96,5 @@ func (n *PopoverPanel) Hit(x, y int) *rasm.Base {
 
 // Draw paints a rounded menu background behind the body.
 func (n *PopoverPanel) Draw(rd *rasm.Renderer) {
-	menu.DrawBackground(rd, n, rasm.NodeRect(n))
+	menu.DrawBackground(rd, n, rd.Bounds.Pixels())
 }

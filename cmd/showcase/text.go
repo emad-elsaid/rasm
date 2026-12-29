@@ -160,7 +160,7 @@ func (c *textComparison) Layout(_ *rasm.Renderer, _ rasm.Constraints) (width, he
 }
 
 func (c *textComparison) Placed(*rasm.Renderer) {
-	width := min(420, (c.W-250)/2)
+	width := min(420, (c.Box().W-250)/2)
 	if width >= 170 && (c.samples[0] == nil || c.samples[0].W != width) {
 		c.err = measureParagraphs(c, width)
 	}
@@ -208,12 +208,12 @@ func (c *textComparison) Draw(rd *rasm.Renderer) {
 		return
 	}
 
-	rd.ClipPush(c.X, c.Y, c.W, c.H)
+	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H)
 
 	defer rd.ClipPop()
 
-	x, y := float32(c.X), float32(c.Y)
-	width := min(420, (c.W-250)/2)
+	x, y := float32(rd.Bounds.X), float32(rd.Bounds.Y)
+	width := min(420, (rd.Bounds.W-250)/2)
 
 	if width < 170 {
 		r.DrawText(x+8, y+35, "Widen the window to compare text.", 14, [4]float32{0.8, 0.8, 0.8, 1})
@@ -224,7 +224,7 @@ func (c *textComparison) Draw(rd *rasm.Renderer) {
 	ink := [4]float32{0.95, 0.95, 0.95, 1}
 	muted := [4]float32{0.68, 0.73, 0.79, 1}
 
-	r.FillRect(x, y, float32(c.W), float32(c.H), [4]float32{0.09, 0.1, 0.12, 1})
+	r.FillRect(x, y, float32(rd.Bounds.W), float32(rd.Bounds.H), [4]float32{0.09, 0.1, 0.12, 1})
 	r.DrawText(x+12, y+35, c.title, 14, ink)
 	r.DrawText(x+12, y+57, c.detail, 12, muted)
 

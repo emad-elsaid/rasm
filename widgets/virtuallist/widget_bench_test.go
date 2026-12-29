@@ -35,7 +35,7 @@ func BenchmarkVirtualList_Arrange(b *testing.B) {
 					Estimate: 25,
 				})
 				rd := rasm.NewRenderer()
-				rasm.Arrange(v, 0, 0, 200, 100, rd)
+				rasm.Layout(v, rd, rasm.Tight(200, 100)).At(rd, 0, 0)
 
 				built, measured = 0, 0
 
@@ -50,7 +50,7 @@ func BenchmarkVirtualList_Arrange(b *testing.B) {
 						first = step - first
 					}
 
-					rasm.Arrange(v, 0, 0, 200, 100, rd)
+					rasm.Layout(v, rd, rasm.Tight(200, 100)).At(rd, 0, 0)
 
 					for i := range v.ChildCount() {
 						if v.Child(i) != nil {
@@ -84,7 +84,7 @@ func BenchmarkVirtualList_Prepend(b *testing.B) {
 					Estimate: 16,
 				})
 				v.ScrollToItem(size * stride)
-				rasm.Arrange(v, 0, 0, 200, 160, rd)
+				rasm.Layout(v, rd, rasm.Tight(200, 160)).At(rd, 0, 0)
 
 				for i := range size {
 					v.heights.set(i*stride, 20)
@@ -96,7 +96,7 @@ func BenchmarkVirtualList_Prepend(b *testing.B) {
 
 				for b.Loop() {
 					v.Prepend(10)
-					rasm.Arrange(v, 0, 0, 200, 160, rd)
+					rasm.Layout(v, rd, rasm.Tight(200, 160)).At(rd, 0, 0)
 				}
 
 				b.ReportMetric(float64(built)/float64(b.N), "builds/op")

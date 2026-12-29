@@ -24,7 +24,7 @@ func TestSession_Close(t *testing.T) {
 			s := coretest.New(w, 150, 60)
 
 			if mode == "press" {
-				s.Press(w.X+w.W/2, w.Y+w.H/2, 0)
+				s.Press(w.Box().X+w.Box().W/2, w.Box().Y+w.Box().H/2, 0)
 				require.Same(t, &w.Base, s.Ctx.Grab)
 			} else {
 				w.Activate()
@@ -38,7 +38,7 @@ func TestSession_Close(t *testing.T) {
 			next := coretest.New(w, 150, 60)
 			defer next.Close()
 
-			next.Click(w.X+w.W/2, w.Y+w.H/2, 0)
+			next.Click(w.Box().X+w.Box().W/2, w.Box().Y+w.Box().H/2, 0)
 			require.Same(t, &w.Base, next.Focus())
 			next.Key("b", "b", input.Ctrl)
 			require.Equal(t, "Ctrl B", w.Text)
@@ -48,7 +48,7 @@ func TestSession_Close(t *testing.T) {
 	t.Run("old history cannot edit a remounted checkbox", func(t *testing.T) {
 		b := &checkbox.Checkbox{Label: text.Text{String: "value"}}
 		s := coretest.New(b, 150, 60)
-		s.Click(b.X+b.W/2, b.Y+b.H/2, 0)
+		s.Click(b.Box().X+b.Box().W/2, b.Box().Y+b.Box().H/2, 0)
 
 		h := &s.Ctx.History
 		undo, redo := h.Depth()
@@ -86,7 +86,7 @@ func TestSession_Close(t *testing.T) {
 	t.Run("close during undo discards redo", func(t *testing.T) {
 		b := &checkbox.Checkbox{Label: text.Text{String: "value"}}
 		s := coretest.New(b, 150, 60)
-		s.Click(b.X+b.W/2, b.Y+b.H/2, 0)
+		s.Click(b.Box().X+b.Box().W/2, b.Box().Y+b.Box().H/2, 0)
 
 		b.OnChange = func(bool) { s.Close() }
 
@@ -112,7 +112,7 @@ func TestSession_Close(t *testing.T) {
 			next.Ctx.Tap = func(e rasm.Event) { events = append(events, e) }
 		}
 
-		x, y := float32(b.X+b.W/2), float32(b.Y+b.H/2)
+		x, y := float32(b.Box().X+b.Box().W/2), float32(b.Box().Y+b.Box().H/2)
 		s.Touch(1, input.TouchDown, x, y, 0)
 		s.Touch(1, input.TouchUp, x, y, 0)
 

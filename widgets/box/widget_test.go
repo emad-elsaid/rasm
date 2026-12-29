@@ -20,7 +20,7 @@ func TestBox_Draw(t *testing.T) {
 
 		box := rasm.Init(&Box{})
 
-		box.X, box.Y, box.W, box.H = 5, 5, 80, 40
+		rasm.Layout(box, rd, rasm.Tight(80, 40)).At(rd, 5, 5)
 		rasm.DrawTree(box, rd)
 
 		lit := 0
@@ -48,14 +48,14 @@ func TestBox_Draw(t *testing.T) {
 
 		n := rasm.Init(&Box{})
 
-		n.X, n.Y, n.W, n.H = 0, 0, 40, 30
-		n.Corners = rasm.CnrAll
+		rasm.Layout(n, rd, rasm.Tight(40, 30)).At(rd, 0, 0)
 
 		// BorderExtra 1 widens the outline to two pixels
 		r := gpu.NewRaster(40, 30)
 		rd.BeginFrame(r, 40, 30)
 
 		rd.Theme = &palette
+		rd.Bounds = n.Box()
 		n.Draw(rd)
 		require.Equal(t, uint32(0x00C80000), pixel(r, 1, 15)&0x00FFFFFF)
 
@@ -65,6 +65,7 @@ func TestBox_Draw(t *testing.T) {
 		rd.BeginFrame(r, 40, 30)
 
 		rd.Theme = &palette
+		rd.Bounds = n.Box()
 		n.Draw(rd)
 		require.Equal(t, uint32(0x000A141E), pixel(r, 1, 15)&0x00FFFFFF)
 	})

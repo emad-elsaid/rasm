@@ -172,7 +172,7 @@ func (w *DiffView) Wheel(e *input.Event) int {
 
 // Press toggles the hunk under a header click.
 func (w *DiffView) Press(e *input.Event) int {
-	i := w.first + (e.Y-w.Y)/rasm.RendererOf(w).Unit()
+	i := w.first + (e.Y-w.Box().Y)/rasm.RendererOf(w).Unit()
 	if i < 0 || i >= len(w.lines) || w.lines[i].header == 0 {
 		return 0
 	}
@@ -185,18 +185,23 @@ func (w *DiffView) Press(e *input.Event) int {
 
 // DrawTree clips each side independently and paints only visible rows.
 func (w *DiffView) DrawTree(rd *rasm.Renderer) {
-	rd.ClipPush(w.X, w.Y, w.W, w.H)
+	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H)
 
 	defer rd.ClipPop()
 
-	y := w.Y
-	for i := w.first; i < len(w.lines) && y < w.Y+w.H; i++ {
+	y := rd.Bounds.Y
+	for i := w.first; i < len(w.lines) && y < rd.Bounds.Y+rd.Bounds.H; i++ {
 		r := w.lines[i]
 		if r.split {
-			w.drawCell(rd, rasm.Pixels(w.X, y, w.W/2, rd.Unit()), r.left, false)
-			w.drawCell(rd, rasm.Pixels(w.X+w.W/2, y, w.W-w.W/2, rd.Unit()), r.right, false)
+			w.drawCell(rd, rasm.Pixels(rd.Bounds.X, y, rd.Bounds.W/2, rd.Unit()), r.left, false)
+			w.drawCell(
+				rd,
+				rasm.Pixels(rd.Bounds.X+rd.Bounds.W/2, y, rd.Bounds.W-rd.Bounds.W/2, rd.Unit()),
+				r.right,
+				false,
+			)
 		} else {
-			w.drawCell(rd, rasm.Pixels(w.X, y, w.W, rd.Unit()), r.left, r.header != 0)
+			w.drawCell(rd, rasm.Pixels(rd.Bounds.X, y, rd.Bounds.W, rd.Unit()), r.left, r.header != 0)
 		}
 
 		y += rd.Unit()
@@ -204,7 +209,7 @@ func (w *DiffView) DrawTree(rd *rasm.Renderer) {
 }
 
 func (w *DiffView) maxScroll(rd *rasm.Renderer) int {
-	return max(0, len(w.lines)-max(1, w.H/rd.Unit()))
+	return max(0, len(w.lines)-max(1, w.Box().H/rd.Unit()))
 }
 
 func (w *DiffView) rebuild() {
@@ -304,7 +309,6 @@ func (w *DiffView) drawCell(rd *rasm.Renderer, r image.Rectangle, line string, h
 
 	rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
 
-	w.caption.Bold = header
-	w.caption.Paint(rd, r, line, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
+	w.caption.PaintStyled(rd, r, line, rd.Theme.Text, rasm.AlignLeft, rd.Pad(), header)
 	rd.ClipPop()
 }

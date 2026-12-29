@@ -160,7 +160,7 @@ func TestHostState_DragDrop(t *testing.T) {
 			"file://remote/share", "https://example.org/file", "file:///tmp/%00",
 		}
 
-		dev.Dispatch(1, -1, enterBytes(42, 5, float32(field.X+4)/2, float32(field.Y+4)/2, 9))
+		dev.Dispatch(1, -1, enterBytes(42, 5, float32(field.Box().X+4)/2, float32(field.Box().Y+4)/2, 9))
 		dev.Dispatch(4, -1, nil)
 		require.Equal(t, []string{"/tmp/a b", "/tmp/c"}, paths)
 	})

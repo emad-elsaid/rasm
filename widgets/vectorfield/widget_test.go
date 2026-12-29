@@ -22,9 +22,9 @@ func TestVectorField_Layout(t *testing.T) {
 		Title:  text.Text{String: "one two three four five six", Wrap: true},
 		Fields: []number.Number{{}},
 	})
-	_, height := rasm.NaturalAtWidth(w, rd, 60)
-	rasm.Arrange(w, 0, 0, 60, height, rd)
-	require.InDelta(t, height, w.Fields[0].LayoutRect.Ymax, 0.001)
+	_, height := rasm.Layout(w, rd, rasm.Loose(60)).Preferred()
+	rasm.Layout(w, rd, rasm.Tight(60, height)).At(rd, 0, 0)
+	require.InDelta(t, height, w.Fields[0].Box().LayoutRect.Ymax, 0.001)
 }
 
 func TestVectorField_Init(t *testing.T) {
@@ -142,23 +142,23 @@ func TestVectorField_Init(t *testing.T) {
 		require.Same(t, hint, x.Tooltip)
 		require.Equal(t, "Position", x.TooltipText())
 		require.Equal(t, "Position", y.TooltipText())
-		require.Equal(t, 2, x.Y-title.Y-title.H)
-		require.Equal(t, x.Y+x.H, y.Y)
+		require.Equal(t, 2, x.Box().Y-title.Box().Y-title.Box().H)
+		require.Equal(t, x.Box().Y+x.Box().H, y.Box().Y)
 
 		s.Ctx.SetScale(2)
 		s.Resize(480, 200)
 		s.Frame()
-		require.Equal(t, 4, x.Y-title.Y-title.H)
-		require.Equal(t, x.Y+x.H, y.Y)
+		require.Equal(t, 4, x.Box().Y-title.Box().Y-title.Box().H)
+		require.Equal(t, x.Box().Y+x.Box().H, y.Box().Y)
 
 		title.SetText("")
 		s.Frame()
-		require.Zero(t, x.Y)
-		require.Equal(t, rasm.CnrTL|rasm.CnrTR, x.Corners)
+		require.Zero(t, x.Box().Y)
+		require.Equal(t, rasm.CnrTL|rasm.CnrTR, x.Box().Corners)
 		title.SetText("Position")
 		s.Frame()
-		require.Equal(t, 4, x.Y-title.Y-title.H)
-		require.Equal(t, rasm.CnrTL|rasm.CnrTR, x.Corners)
+		require.Equal(t, 4, x.Box().Y-title.Box().Y-title.Box().H)
+		require.Equal(t, rasm.CnrTL|rasm.CnrTR, x.Box().Corners)
 	})
 }
 
@@ -188,7 +188,7 @@ func TestVectorField_SetTooltip(t *testing.T) {
 
 	for i := range w.Fields {
 		field := &w.Fields[i]
-		s.Motion(field.X+2, field.Y+2, 0)
+		s.Motion(field.Box().X+2, field.Box().Y+2, 0)
 		s.Advance(time.Second)
 		require.True(t, tooltip.Visible(s.Ctx))
 		require.Equal(t, "Updated", tooltip.Of(field))
@@ -377,7 +377,7 @@ func TestVectorField_Key(t *testing.T) {
 	s.Frame()
 
 	y := &root.Fields[1]
-	s.Motion(y.X+y.W/2, y.Y+y.H/2, 0)
+	s.Motion(y.Box().X+y.Box().W/2, y.Box().Y+y.Box().H/2, 0)
 	require.Same(t, &y.Base, s.Ctx.Hover)
 	require.Equal(t, 1, s.Key("", "c", input.Ctrl|input.Alt))
 	require.Equal(t, "[1, 2]", s.Clipboard())

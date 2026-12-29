@@ -46,18 +46,18 @@ func TestChat_View(t *testing.T) {
 			require.Less(t, steps, 100)
 
 			row := v.Child(0).BaseWidget()
-			bottom := row.Y + row.H
-			s.ScrollPx(v.X+10, v.Y+20, 0, 24, 0)
+			bottom := row.Box().Y + row.Box().H
+			s.ScrollPx(v.Box().X+10, v.Box().Y+20, 0, 24, 0)
 			s.Frame()
-			require.Equal(t, bottom+24, row.Y+row.H)
+			require.Equal(t, bottom+24, row.Box().Y+row.Box().H)
 		}
 
 		table := v.Child(0).BaseWidget()
 		cell := table.Child(table.ChildCount() - 1).BaseWidget()
-		x, y := cell.X+5, v.Y+20
-		s.ScrollPx(x, y, 0, float32(y+2-cell.Y), 0)
+		x, y := cell.Box().X+5, v.Box().Y+20
+		s.ScrollPx(x, y, 0, float32(y+2-cell.Box().Y), 0)
 		s.Frame()
-		require.Equal(t, y+2, cell.Y)
+		require.Equal(t, y+2, cell.Box().Y)
 
 		before := v.ScrollPos()
 		require.Positive(t, before)
@@ -81,7 +81,7 @@ func TestChat_View(t *testing.T) {
 		v := c.history
 		before := v.ScrollPos()
 		require.Positive(t, before)
-		s.ScrollPx(v.X+10, v.Y+10, 6, 3, 0)
+		s.ScrollPx(v.Box().X+10, v.Box().Y+10, 6, 3, 0)
 		s.Frame()
 		require.Equal(t, before-3, v.ScrollPos())
 	})
@@ -134,7 +134,7 @@ func TestChat_View(t *testing.T) {
 		s.Frame()
 
 		heading := c.latest.Child(0).BaseWidget()
-		s.Click(heading.X+2, heading.Y+heading.H/2, 0)
+		s.Click(heading.Box().X+2, heading.Box().Y+heading.Box().H/2, 0)
 		s.Key("", "a", input.Ctrl)
 		require.Same(t, heading, s.Focus())
 		<-ready
@@ -159,12 +159,12 @@ func TestChat_View(t *testing.T) {
 
 		v := c.history
 		before := v.ScrollPos()
-		s.ScrollPx(v.X+10, v.Y+20, 0, 48, 0)
+		s.ScrollPx(v.Box().X+10, v.Box().Y+20, 0, 48, 0)
 		s.Frame()
 		require.Less(t, v.ScrollPos(), before)
 
 		anchor := v.Child(0).BaseWidget()
-		y := anchor.Y
+		y := anchor.Box().Y
 
 		close(resume)
 		<-done
@@ -173,7 +173,7 @@ func TestChat_View(t *testing.T) {
 		require.Nil(t, c.cancel)
 		require.Equal(t, "### Assistant\n"+reply("/table"), c.blocks[10002].text)
 		require.Same(t, anchor, v.Child(0).BaseWidget())
-		require.Equal(t, y, anchor.Y)
+		require.Equal(t, y, anchor.Box().Y)
 		require.Less(t, measures, 100)
 
 		c.appendBatch("\n")

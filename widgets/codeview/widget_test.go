@@ -57,7 +57,7 @@ func TestCodeview_SetSource(t *testing.T) {
 
 	defer plain.Close()
 
-	start := 260 * (w.Y + rasm.RendererOf(w).Unit())
+	start := 260 * (w.Box().Y + rasm.RendererOf(w).Unit())
 	require.Equal(t, plain.Frame().Pixels()[start:], frame.Pixels()[start:])
 	w.Copy()
 	require.Equal(t, source, s.Clipboard())
@@ -79,7 +79,7 @@ func TestCodeview_Layout(t *testing.T) {
 	s.Frame()
 
 	rd := rasm.RendererOf(w)
-	_, height := rasm.Natural(w, rd)
+	_, height := rasm.Layout(w, rd, rasm.Loose(0)).Preferred()
 	require.InDelta(t, rd.LayoutUnit()+12*rd.LineHeight(), height, 0.001)
 	require.Same(t, first, &w.lines[0][0])
 }
@@ -106,7 +106,7 @@ func TestCodeview_DrawTree(t *testing.T) {
 			defer ref.Close()
 
 			want := ref.Frame().Pixels()
-			start := 260 * (w.Y + rasm.RendererOf(w).Unit())
+			start := 260 * (w.Box().Y + rasm.RendererOf(w).Unit())
 			require.NotEqual(t, s.Frame().Pixels()[start:], want[start:])
 
 			w.Source, w.Language, w.LineNumbers = tc.view.Source, tc.view.Language, tc.view.LineNumbers
@@ -147,7 +147,7 @@ func TestCodeview_Wheel(t *testing.T) {
 
 	s.Frame()
 
-	x, y := w.X+20, w.Y+40
+	x, y := w.Box().X+20, w.Box().Y+40
 	require.Equal(t, 1, s.Wheel(x, y, -1, 0))
 	require.Positive(t, w.Scroll)
 	require.Zero(t, w.ScrollX)
@@ -161,7 +161,7 @@ func TestCodeview_Wheel(t *testing.T) {
 	require.Zero(t, w.ScrollX)
 
 	copyButton := w.ChildBase(0)
-	s.Click(copyButton.X+copyButton.W/2, copyButton.Y+copyButton.H/2, 0)
+	s.Click(copyButton.Box().X+copyButton.Box().W/2, copyButton.Box().Y+copyButton.Box().H/2, 0)
 	require.Equal(t, "\tnew\r\n", s.Clipboard())
 
 	w.Source = source

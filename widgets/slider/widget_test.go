@@ -61,7 +61,7 @@ func TestSlider_Init(t *testing.T) {
 
 		s.Frame()
 
-		x, y := a.X+a.W/2, a.Y+a.H/2
+		x, y := a.Box().X+a.Box().W/2, a.Box().Y+a.Box().H/2
 		s.Press(x, y, input.Alt)
 		s.Motion(x+40, y, input.Alt)
 		s.Motion(x+60, y, input.Alt|input.Shift)
@@ -81,12 +81,12 @@ func TestSlider_Init(t *testing.T) {
 		defer s.Close()
 
 		r := s.Frame()
-		x, y := b.X+24, b.Y+b.H/2
+		x, y := b.Box().X+24, b.Box().Y+b.Box().H/2
 		before := pixel(r, x, y)
 
-		s.Press(a.X+5, a.Y+a.H/2, input.Alt)
-		s.Motion(a.X+50, a.Y+a.H/2, input.Alt)
-		s.Motion(a.X+190, a.Y+a.H/2, input.Alt)
+		s.Press(a.Box().X+5, a.Box().Y+a.Box().H/2, input.Alt)
+		s.Motion(a.Box().X+50, a.Box().Y+a.Box().H/2, input.Alt)
+		s.Motion(a.Box().X+190, a.Box().Y+a.Box().H/2, input.Alt)
 		require.Greater(t, b.Value, 0.2)
 		require.NotEqual(t, before, pixel(s.Frame(), x, y))
 	})
@@ -129,14 +129,13 @@ func TestSlider_Init(t *testing.T) {
 		slider := rasm.Init(&Slider{})
 		root.Add(slider)
 
-		ctx.WinH, ctx.Root.H = 120, 120
-		ctx.Layout()
+		ctx.Configure(ctx.WinW, 120)
 
 		angle.Vmin, angle.Vmax, angle.Value = 0, 360, 45
 		slider.Vmin, slider.Vmax, slider.Value = -1, 1, 0
 
-		x, y := slider.X+slider.W/2, slider.Y+slider.H/2
-		above := angle.Y + angle.H/2
+		x, y := slider.Box().X+slider.Box().W/2, slider.Box().Y+slider.Box().H/2
+		above := angle.Box().Y + angle.Box().H/2
 
 		ctx.Press(x, y, 0)
 		ctx.Motion(x, y-8, 0)
@@ -160,13 +159,12 @@ func TestSlider_Init(t *testing.T) {
 		slider := rasm.Init(&Slider{})
 		root.Add(slider)
 
-		ctx.WinH, ctx.Root.H = 120, 120
-		ctx.Layout()
+		ctx.Configure(ctx.WinW, 120)
 
 		angle.Vmin, angle.Vmax, angle.Value, angle.Step = 0, 360, 45, 5
 		slider.Vmin, slider.Vmax, slider.Value = -1, 1, 0
 
-		x, y := angle.X+angle.W/2, angle.Y+angle.H/2
+		x, y := angle.Box().X+angle.Box().W/2, angle.Box().Y+angle.Box().H/2
 
 		ctx.Press(x, y, 0)
 		ctx.Motion(x, y+8, 0)
@@ -174,8 +172,8 @@ func TestSlider_Init(t *testing.T) {
 		ctx.Motion(x+12, y+8, 0)
 		require.Greater(t, angle.Value, 45.0)
 		require.False(t, angle.Selected)
-		ctx.Motion(x-6, slider.Y+slider.H/2, 0)
-		ctx.Release(x-6, slider.Y+slider.H/2, 0)
+		ctx.Motion(x-6, slider.Box().Y+slider.Box().H/2, 0)
+		ctx.Release(x-6, slider.Box().Y+slider.Box().H/2, 0)
 
 		require.Less(t, angle.Value, 45.0)
 		require.Zero(t, slider.Value)
@@ -188,19 +186,24 @@ func TestSlider_Init(t *testing.T) {
 		sl := rasm.Init(&Slider{})
 
 		sl.Value = 0.5
-		sl.X, sl.Y, sl.W, sl.H = 10, 10, 100, 20
+
+		rasm.Layout(sl, rd, rasm.Tight(100, 20)).At(rd, 10, 10)
+
+		rd.Bounds = sl.Box()
 		sl.DrawTree(rd)
-		require.Equal(t, uint32(0x004772B3), pixel(r, sl.X+10, sl.Y+3), "the filled half")
-		require.Equal(t, uint32(0x00545454), pixel(r, sl.X+90, sl.Y+3), "the empty half")
+		require.Equal(t, uint32(0x004772B3), pixel(r, sl.Box().X+10, sl.Box().Y+3), "the filled half")
+		require.Equal(t, uint32(0x00545454), pixel(r, sl.Box().X+90, sl.Box().Y+3), "the empty half")
 
 		// the widget clamps the factor: past the range draws a full bar
 		sl.Value = 2
+		rd.Bounds = sl.Box()
 		sl.DrawTree(rd)
-		require.Equal(t, uint32(0x004772B3), pixel(r, sl.X+90, sl.Y+3))
+		require.Equal(t, uint32(0x004772B3), pixel(r, sl.Box().X+90, sl.Box().Y+3))
 
 		sl.Value = -1
+		rd.Bounds = sl.Box()
 		sl.DrawTree(rd)
-		require.Equal(t, uint32(0x00545454), pixel(r, sl.X+10, sl.Y+3))
+		require.Equal(t, uint32(0x00545454), pixel(r, sl.Box().X+10, sl.Box().Y+3))
 	})
 }
 
@@ -215,7 +218,9 @@ func numberRig(t *testing.T) (*rasm.Context, *column.Column, *number.Number) {
 	ctx := rasm.NewContext(root)
 
 	ctx.WinW, ctx.WinH = 160, 40
-	root.X, root.Y, root.W, root.H = 0, 0, 160, 40
+
+	rd := rasm.RendererOf(root)
+	rasm.Layout(root, rd, rasm.Tight(160, 40)).At(rd, 0, 0)
 
 	n := rasm.Init(&number.Number{})
 	root.Add(n)

@@ -23,12 +23,12 @@ func TestGridview_Layout(t *testing.T) {
 	require.InDelta(t, float32(4), g.Tile, 0)
 	require.InDelta(t, float32(2), g.HeightUnits, 0)
 
-	_, h := rasm.Natural(g, rd)
+	_, h := rasm.Layout(g, rd, rasm.Loose(0)).Preferred()
 	require.InDelta(t, 2*(tilePx(g)+rasm.Pad())+rasm.Pad(), h, 0)
 
 	g.SetTile(2)
 
-	_, h = rasm.Natural(g, rd)
+	_, h = rasm.Layout(g, rd, rasm.Loose(0)).Preferred()
 	require.InDelta(t, 2*(40+rasm.Pad())+rasm.Pad(), h, 0)
 
 	ctx := rasm.NewContext(g)

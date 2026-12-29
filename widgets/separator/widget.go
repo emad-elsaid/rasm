@@ -59,12 +59,11 @@ func (w *Separator) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height
 
 // Draw paints a centered line when Line is enabled.
 func (w *Separator) Draw(rd *rasm.Renderer) {
-	n := w.BaseWidget()
 	if !w.Line {
 		return
 	}
 
-	rect := rasm.NodeRect(n)
+	rect := rd.Bounds.Pixels()
 	color := colors.RGBAAlpha(rd.ThemeSnapshot().Text, 0.15)
 
 	if w.Vertical {

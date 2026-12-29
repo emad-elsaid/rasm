@@ -134,7 +134,7 @@ func (w *SelectionHandles) Drag(e *input.Event) int {
 	drag.X += w.offset.X
 	drag.Y += w.offset.Y
 
-	drag.Lx, drag.Ly = drag.X-n.X, drag.Y-n.Y
+	drag.Lx, drag.Ly = drag.X-n.Box().X, drag.Y-n.Box().Y
 	drag.Inside = n.Contains(drag.X, drag.Y)
 	w.editor.Drag(&drag)
 
@@ -155,11 +155,33 @@ func (w *SelectionHandles) Release(*input.Event) int {
 	return 1
 }
 
-// DrawTree reads the endpoints after the editor paints this frame.
+// Placed positions the editing menu at the current selection endpoints.
+func (w *SelectionHandles) Placed(rd *rasm.Renderer) {
+	ctx, c := w.Ctx(), w.composition()
+	w.menu.SetLayoutVisible(false)
+
+	if ctx == nil || c == nil || w.dragging {
+		return
+	}
+
+	if ctx.Grab != nil && !ctx.Grab.IsWithin(&w.menu.Base) {
+		return
+	}
+
+	if c.Anchor.Dy() == 0 && !w.held {
+		return
+	}
+
+	caret, bounds := w.place(c, max(4, scalar.IRound(9*ctx.Scale())), ctx)
+	if !bounds[0].Empty() {
+		w.placeMenu(rd, caret, c.Anchor)
+	}
+}
+
+// DrawTree paints the handles and the visible editing menu.
 func (w *SelectionHandles) DrawTree(rd *rasm.Renderer) {
 	ctx := w.Ctx()
 	c := w.composition()
-	w.menu.SetLayoutVisible(false)
 
 	if ctx == nil || c == nil {
 		return
@@ -187,12 +209,7 @@ func (w *SelectionHandles) DrawTree(rd *rasm.Renderer) {
 		)
 	}
 
-	selected := c.Anchor.Dy() > 0
-	showMenu := (selected || w.held) && !w.dragging && (ctx.Grab == nil || ctx.Grab.IsWithin(&w.menu.Base))
-
-	if showMenu && !bounds[0].Empty() {
-		w.placeMenu(rd, caret, c.Anchor)
-	}
+	rasm.DrawTree(&w.menu, rd)
 }
 
 func (w *SelectionHandles) composition() *text.Composition {
@@ -212,7 +229,7 @@ func (w *SelectionHandles) placeMenu(rd *rasm.Renderer, caret, anchor image.Rect
 		anchor = caret
 	}
 
-	mw, mh := rasm.NaturalAtWidth(&w.menu, rd, 0)
+	mw, mh := rasm.Layout(&w.menu, rd, rasm.Loose(0)).Preferred()
 	width, h := int(mw), int(mh)
 
 	if width > ctx.WinW {
@@ -231,8 +248,7 @@ func (w *SelectionHandles) placeMenu(rd *rasm.Renderer, caret, anchor image.Rect
 	}
 
 	w.menu.SetLayoutVisible(true)
-	rasm.Arrange(&w.menu, float32(x), float32(y), mw, mh, rd)
-	rasm.DrawTree(&w.menu, rd)
+	rasm.Layout(&w.menu, rd, rasm.Tight(mw, mh)).At(rd, float32(x), float32(y))
 }
 
 // place positions the handles below the endpoints and returns the caret in window pixels.

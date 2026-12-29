@@ -18,8 +18,11 @@ import (
 type heightLimitedRoot struct{ Flex }
 
 func (r *heightLimitedRoot) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	width, height = rasm.Layout(r.Child(0), rd, rasm.Constraints{MaxWidth: rasm.Unbounded, MaxHeight: 10})
-	rd.Position(r.Child(0), 0, 0)
+	width, height = rd.Place(
+		rasm.Layout(r.Child(0), rd, rasm.Constraints{MaxWidth: rasm.Unbounded, MaxHeight: 10}),
+		0,
+		0,
+	)
 
 	return width, height
 }
@@ -34,7 +37,7 @@ func TestFlex_Layout(t *testing.T) {
 		defer ctx.Free()
 
 		ctx.Configure(100, 100)
-		require.Equal(t, 40, col.W)
+		require.Equal(t, 40, col.Box().W)
 		require.False(t, ctx.LayoutDirty)
 	})
 
@@ -59,11 +62,11 @@ func TestFlex_Layout(t *testing.T) {
 		defer ctx.Free()
 
 		ctx.Configure(80, 100)
-		require.Equal(t, rasm.R(0, 2, 60, 35), label.LayoutRect)
-		require.Equal(t, rasm.R(60, 15, 20, 10), center.LayoutRect)
+		require.Equal(t, rasm.R(0, 2, 60, 35), label.Box().LayoutRect)
+		require.Equal(t, rasm.R(60, 15, 20, 10), center.Box().LayoutRect)
 		require.Zero(t, probes)
 
-		_, height := rasm.NaturalAtWidth(row, ctx.RD, 80)
+		_, height := rasm.Layout(row, ctx.RD, rasm.Loose(80)).Preferred()
 
 		require.Positive(t, probes)
 		require.InDelta(t, 2*ctx.RD.LineHeight()+5, height, 0.001)
@@ -92,13 +95,18 @@ func TestFlex_Layout(t *testing.T) {
 			ctx.Configure(100, 100)
 			ctx.Layout()
 
-			width, _ := rasm.Natural(col, ctx.RD)
+			limits := rasm.Loose(0)
+			if h > 0 {
+				limits.MaxHeight = h
+			}
+
+			width, _ := rasm.Layout(col, ctx.RD, limits).Preferred()
 			if h == 10 {
 				require.InDelta(t, 40, width, 0.001)
-				require.Greater(t, b.X, a.X)
+				require.Greater(t, b.Box().X, a.Box().X)
 			} else {
 				require.InDelta(t, 20, width, 0.001)
-				require.Equal(t, a.X, b.X)
+				require.Equal(t, a.Box().X, b.Box().X)
 			}
 
 			if h == 30 || h == 20 {
@@ -113,9 +121,9 @@ func TestFlex_Layout(t *testing.T) {
 			return &Flex{Wrap: Wrap, Spacing: NoGap, Content: []rasm.Widget{child(), child()}}
 		}
 		col := rasm.Init(&Flex{Direction: Column, Wrap: Wrap, Spacing: NoGap, Content: []rasm.Widget{row(), row()}})
-		rasm.Arrange(col, 0, 0, 100, 20, rd)
+		rasm.Layout(col, rd, rasm.Tight(100, 20)).At(rd, 0, 0)
 
-		width, _ := rasm.NaturalAtWidth(col, rd, 20)
+		width, _ := rasm.Layout(col, rd, rasm.Constraints{MaxWidth: 20, MaxHeight: 20}).Preferred()
 		require.InDelta(t, 40, width, 0.001)
 	})
 
@@ -129,13 +137,13 @@ func TestFlex_Layout(t *testing.T) {
 		defer ctx.Free()
 
 		ctx.Configure(100, 200)
-		require.Equal(t, 200, root.H)
-		require.Equal(t, root.H, label.H)
+		require.Equal(t, 200, root.Box().H)
+		require.Equal(t, root.Box().H, label.Box().H)
 		ctx.Configure(100, 12)
-		require.Equal(t, 12, root.H)
-		require.Equal(t, root.H, label.H)
+		require.Equal(t, 12, root.Box().H)
+		require.Equal(t, root.Box().H, label.Box().H)
 		ctx.Configure(100, 8)
-		require.Equal(t, 10, root.H)
+		require.Equal(t, 10, root.Box().H)
 	})
 
 	for name, item := range map[string]Item{
@@ -157,20 +165,20 @@ func TestFlex_Layout(t *testing.T) {
 
 			ctx.Configure(480, 200)
 
-			_, height := rasm.NaturalAtWidth(col, rd, 68)
+			_, height := rasm.Layout(col, rd, rasm.Loose(68)).Preferred()
 			width := float32(60)
 
 			if item.MaxWidth > 0 {
 				width = item.MaxWidth
 			}
 
-			_, want := rasm.NaturalAtWidth(label, rd, width)
+			_, want := rasm.Layout(label, rd, rasm.Loose(width)).Preferred()
 
 			ctx.Configure(68, 200)
 			require.InDelta(t, want+10, height, 0.001)
-			require.InDelta(t, want+10, col.LayoutRect.H(), 0.001)
-			require.InDelta(t, want, tail.LayoutRect.Ymin, 0.001)
-			require.Equal(t, rasm.R(3+(60-width)/2, 0, width, want), label.LayoutRect)
+			require.InDelta(t, want+10, col.Box().LayoutRect.H(), 0.001)
+			require.InDelta(t, want, tail.Box().LayoutRect.Ymin, 0.001)
+			require.Equal(t, rasm.R(3+(60-width)/2, 0, width, want), label.Box().LayoutRect)
 			require.False(t, ctx.LayoutDirty)
 		})
 	}
@@ -179,8 +187,8 @@ func TestFlex_Layout(t *testing.T) {
 		rd := rasm.NewRenderer()
 		label := &text.Text{String: "one two three four five", Wrap: true}
 		row := rasm.Init(&Flex{Items: []Item{{Widget: label, Basis: 48}}})
-		width, height := rasm.Natural(row, rd)
-		_, want := rasm.NaturalAtWidth(label, rd, 48)
+		width, height := rasm.Layout(row, rd, rasm.Loose(0)).Preferred()
+		_, want := rasm.Layout(label, rd, rasm.Loose(48)).Preferred()
 
 		require.InDelta(t, 48, width, 0.001)
 		require.InDelta(t, want, height, 0.001)
@@ -194,9 +202,9 @@ func TestFlex_Layout(t *testing.T) {
 		defer ctx.Free()
 
 		ctx.Configure(100, 100)
-		require.Equal(t, 20, w.H)
-		require.Equal(t, a.X, b.X)
-		require.Equal(t, a.Y+a.H, b.Y)
+		require.Equal(t, 20, w.Box().H)
+		require.Equal(t, a.Box().X, b.Box().X)
+		require.Equal(t, a.Box().Y+a.Box().H, b.Box().Y)
 		require.False(t, ctx.LayoutDirty)
 	})
 
@@ -210,16 +218,16 @@ func TestFlex_Layout(t *testing.T) {
 		defer ctx.Free()
 
 		ctx.Configure(100, 100)
-		require.Equal(t, rasm.CnrTL|rasm.CnrTR, a.Corners)
-		require.Equal(t, rasm.CnrBL|rasm.CnrBR, b.Corners)
+		require.Equal(t, rasm.CnrTL|rasm.CnrTR, a.Box().Corners)
+		require.Equal(t, rasm.CnrBL|rasm.CnrBR, b.Box().Corners)
 		root.SetAlign(false)
 		ctx.Layout()
-		require.Equal(t, rasm.CnrAll, a.Corners)
-		require.Equal(t, rasm.CnrAll, b.Corners)
+		require.Equal(t, rasm.CnrAll, a.Box().Corners)
+		require.Equal(t, rasm.CnrAll, b.Box().Corners)
 	})
 }
 
-func TestLayouter_Arrange(t *testing.T) {
+func TestLayouter_Layout(t *testing.T) {
 	const zero = ZeroBasis
 
 	t.Run("retained edits match full layout and repaint", func(t *testing.T) {
@@ -289,14 +297,14 @@ func TestLayouter_Arrange(t *testing.T) {
 			require.NoError(t, err)
 			require.Equal(t, want.Pixels(), got.Pixels(), step)
 
-			w, h := rasm.Natural(row, ctx.RD)
-			refW, refH := rasm.Natural(ref, full.RD)
+			w, h := rasm.Layout(row, ctx.RD, rasm.Loose(0)).Preferred()
+			refW, refH := rasm.Layout(ref, full.RD, rasm.Loose(0)).Preferred()
 			require.InDelta(t, refW, w, 0, step)
 			require.InDelta(t, refH, h, 0, step)
 
 			for i, c := range row.ChildBases() {
-				require.Equal(t, ref.ChildBase(i).LayoutRect, c.LayoutRect, step)
-				require.Equal(t, ref.ChildBase(i).Reach, c.Reach, step)
+				require.Equal(t, ref.ChildBase(i).Box().LayoutRect, c.Box().LayoutRect, step)
+				require.Equal(t, ref.ChildBase(i).Box().Reach, c.Box().Reach, step)
 			}
 		}
 	})
@@ -421,15 +429,15 @@ func TestLayouter_Arrange(t *testing.T) {
 			f := rasm.Init(&Flex{Layouter: tc.opt, Content: []rasm.Widget{a, b}})
 			f.SetItem(a, tc.left)
 			f.SetItem(b, tc.right)
-			rasm.Arrange(f, 0, 0, 100, 40, rasm.NewRenderer())
-			require.Equal(t, tc.wantLeft, a.LayoutRect)
-			require.Equal(t, tc.wantRight, b.LayoutRect)
+
+			layoutRD := rasm.NewRenderer()
+			rasm.Layout(f, layoutRD, rasm.Tight(100, 40)).At(layoutRD, 0, 0)
+			require.Equal(t, tc.wantLeft, a.Box().LayoutRect)
+			require.Equal(t, tc.wantRight, b.Box().LayoutRect)
 			require.Same(t, a, f.Child(0))
 		})
 	}
-}
 
-func TestLayouter_Measure(t *testing.T) {
 	t.Run("non-stretched column clamps before wrapping", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		label := &text.Text{String: "Word wrap", Wrap: true}
@@ -437,17 +445,17 @@ func TestLayouter_Measure(t *testing.T) {
 			Direction: Column, AlignItems: Start,
 			Items: []Item{{Widget: label, MaxWidth: rd.TextWidth("Word ", false)}},
 		})
-		_, h := rasm.NaturalAtWidth(f, rd, 200)
+		_, h := rasm.Layout(f, rd, rasm.Loose(200)).Preferred()
 		require.InDelta(t, 2*rd.LineHeight(), h, 0)
 	})
 
 	t.Run("retry after interrupted child measurement", func(t *testing.T) {
 		c := child()
-		f := rasm.Init(&Flex{Content: []rasm.Widget{c}})
+		f := rasm.Init(&Flex{AlignItems: Start, Content: []rasm.Widget{c}})
 		rd := rasm.NewRenderer()
 		r := rasm.R(0, 0, 20, 10)
 
-		for _, run := range []func(){func() { f.Layout(rd, rasm.Constraints{MaxWidth: 20, MaxHeight: rasm.Unbounded}) }, func() { f.ArrangeIn(rd, r) }} {
+		for _, run := range []func(){func() { rasm.Layout(f, rd, rasm.Loose(20)) }, func() { rasm.Layout(f, rd, rasm.Tight(r.W(), r.H())).At(rd, r.Xmin, r.Ymin) }} {
 			c.ResetMeasurement()
 
 			c.ParagraphStyle = func(*rasm.Renderer, int) (color.NRGBA, float32) { panic("measure") }
@@ -456,8 +464,8 @@ func TestLayouter_Measure(t *testing.T) {
 
 			c.ParagraphStyle = nil
 
-			f.ArrangeIn(rd, r)
-			require.Equal(t, r, c.LayoutRect)
+			rasm.Layout(f, rd, rasm.Tight(r.W(), r.H())).At(rd, r.Xmin, r.Ymin)
+			require.Equal(t, r, c.Box().LayoutRect)
 		}
 	})
 
@@ -478,8 +486,8 @@ func TestLayouter_Measure(t *testing.T) {
 		defer ctx.Free()
 
 		ctx.Configure(80, 100)
-		require.Equal(t, 40, right.W)
-		require.Equal(t, 20, footer.Y)
+		require.Equal(t, 40, right.Box().W)
+		require.Equal(t, 20, footer.Box().Y)
 		require.False(t, ctx.LayoutDirty)
 	})
 
@@ -487,12 +495,12 @@ func TestLayouter_Measure(t *testing.T) {
 		a, b := child(), child()
 		f := rasm.Init(&Flex{Wrap: Wrap, Spacing: NoGap, DefaultItem: Portion(1), Content: []rasm.Widget{a, b}})
 		rd := rasm.NewRenderer()
-		rasm.Arrange(f, 0, 0, 30, 10, rd)
+		rasm.Layout(f, rd, rasm.Tight(30, 10)).At(rd, 0, 0)
 
-		w, h := rasm.Natural(f, rd)
+		w, h := rasm.Layout(f, rd, rasm.Loose(0)).Preferred()
 		require.InDelta(t, 40, w, 0)
 		require.InDelta(t, 10, h, 0)
-		require.Equal(t, 15, b.W)
+		require.Equal(t, 15, b.Box().W)
 	})
 
 	a, b, c := child(), child(), child()
@@ -513,8 +521,8 @@ func TestLayouter_Measure(t *testing.T) {
 			b.SetVisible(!tc.hidden)
 			ctx.Configure(tc.width, 100)
 			ctx.Layout()
-			require.Equal(t, tc.height, f.H)
-			require.Equal(t, tc.height, root.ChildBase(1).Y)
+			require.Equal(t, tc.height, f.Box().H)
+			require.Equal(t, tc.height, root.ChildBase(1).Box().Y)
 		})
 	}
 }
@@ -701,20 +709,20 @@ func TestLayouter_SetItem(t *testing.T) {
 		f := rasm.Init(&Flex{Spacing: NoGap, Items: []Item{{Widget: a, Basis: 14}, {Widget: b, Basis: 22}}})
 		rd := rasm.NewRenderer()
 
-		rasm.Natural(f, rd)
+		rasm.Layout(f, rd, rasm.Loose(0))
 		a.SetVisible(false)
-		rasm.Arrange(f, 0, 0, 100, 24, rd)
-		require.Equal(t, 22, b.W)
+		rasm.Layout(f, rd, rasm.Tight(100, 24)).At(rd, 0, 0)
+		require.Equal(t, 22, b.Box().W)
 
 		f.SetItem(b, Item{Basis: 35})
-		rasm.Arrange(f, 0, 0, 100, 24, rd)
-		require.Equal(t, 35, b.W)
+		rasm.Layout(f, rd, rasm.Tight(100, 24)).At(rd, 0, 0)
+		require.Equal(t, 35, b.Box().W)
 
 		a.SetVisible(true)
 		f.Move(b, 0)
-		rasm.Arrange(f, 0, 0, 100, 24, rd)
-		require.Equal(t, 35, b.W)
-		require.Equal(t, 14, a.W)
+		rasm.Layout(f, rd, rasm.Tight(100, 24)).At(rd, 0, 0)
+		require.Equal(t, 35, b.Box().W)
+		require.Equal(t, 14, a.Box().W)
 	})
 
 	t.Run("bulk updates follow reordered children", func(t *testing.T) {
@@ -727,17 +735,17 @@ func TestLayouter_SetItem(t *testing.T) {
 			f.SetItem(c, Item{Basis: float32(i + 1)})
 		}
 
-		rasm.Arrange(f, 0, 0, 400, 20, rd)
+		rasm.Layout(f, rd, rasm.Tight(400, 20)).At(rd, 0, 0)
 		f.Remove(f.Child(2))
 		f.Move(f.Child(0), 5)
 		f.SetItem(f.Child(5), Item{Basis: 50})
-		rasm.Arrange(f, 0, 0, 400, 20, rd)
-		require.Equal(t, 50, f.ChildBase(5).W)
-		require.Equal(t, 23, f.ChildBase(0).W)
-		require.Equal(t, 21, f.ChildBase(1).W)
+		rasm.Layout(f, rd, rasm.Tight(400, 20)).At(rd, 0, 0)
+		require.Equal(t, 50, f.ChildBase(5).Box().W)
+		require.Equal(t, 23, f.ChildBase(0).Box().W)
+		require.Equal(t, 21, f.ChildBase(1).Box().W)
 
 		for _, c := range f.ChildBases() {
-			require.InDelta(t, c.W, f.Item(c).Basis, 0)
+			require.InDelta(t, c.Box().W, f.Item(c).Basis, 0)
 		}
 	})
 
@@ -749,24 +757,24 @@ func TestLayouter_SetItem(t *testing.T) {
 		})
 		rd := rasm.NewRenderer()
 
-		rasm.Arrange(f, 0, 0, 100, 20, rd)
-		require.Equal(t, 12, a.W)
-		require.Equal(t, 20, b.W)
+		rasm.Layout(f, rd, rasm.Tight(100, 20)).At(rd, 0, 0)
+		require.Equal(t, 12, a.Box().W)
+		require.Equal(t, 20, b.Box().W)
 		require.True(t, f.AddAt(extra, 1))
 		require.True(t, f.Move(b, 0))
 		b.SetVisible(false)
-		rasm.Arrange(f, 0, 0, 100, 20, rd)
-		require.Equal(t, 12, a.W)
-		require.Equal(t, 40, extra.W)
+		rasm.Layout(f, rd, rasm.Tight(100, 20)).At(rd, 0, 0)
+		require.Equal(t, 12, a.Box().W)
+		require.Equal(t, 40, extra.Box().W)
 
 		b.SetVisible(true)
 		f.SetItem(extra, Item{Basis: 18})
 		f.Remove(a)
 		require.True(t, f.Add(a))
-		rasm.Arrange(f, 0, 0, 100, 20, rd)
-		require.Equal(t, 20, b.W)
-		require.Equal(t, 18, extra.W)
-		require.Equal(t, 40, a.W)
+		rasm.Layout(f, rd, rasm.Tight(100, 20)).At(rd, 0, 0)
+		require.Equal(t, 20, b.Box().W)
+		require.Equal(t, 18, extra.Box().W)
+		require.Equal(t, 40, a.Box().W)
 	})
 
 	c := child()
@@ -780,11 +788,11 @@ func TestLayouter_SetItem(t *testing.T) {
 	require.NotEqual(t, copyItem, f.Item(c))
 
 	rd := rasm.NewRenderer()
-	rasm.Arrange(f, 0, 0, 100, 20, rd)
-	require.Equal(t, 12, c.W)
+	rasm.Layout(f, rd, rasm.Tight(100, 20)).At(rd, 0, 0)
+	require.Equal(t, 12, c.Box().W)
 	f.SetItem(c, Item{Grow: 1})
-	rasm.Arrange(f, 0, 0, 100, 20, rd)
-	require.Equal(t, 100, c.W)
+	rasm.Layout(f, rd, rasm.Tight(100, 20)).At(rd, 0, 0)
+	require.Equal(t, 100, c.Box().W)
 
 	other := rasm.Init(&Flex{Content: []rasm.Widget{c}})
 	require.Equal(t, Item{}, f.Item(c))

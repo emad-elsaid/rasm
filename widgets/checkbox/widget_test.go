@@ -63,8 +63,8 @@ func TestCheckbox_Init(t *testing.T) {
 
 			n := 0
 
-			for y := cb.Y; y < cb.Y+cb.H; y++ {
-				for x := cb.X; x < cb.X+cb.H; x++ {
+			for y := cb.Box().Y; y < cb.Box().Y+cb.Box().H; y++ {
+				for x := cb.Box().X; x < cb.Box().X+cb.Box().H; x++ {
 					if r.Pixels()[y*r.Width()+x]&0xFF > 200 {
 						n++
 					}
@@ -118,7 +118,7 @@ func TestBoolean_Press(t *testing.T) {
 
 				switch op {
 				case "click":
-					old.Click(box.X+2, box.Y+2, 0)
+					old.Click(box.Box().X+2, box.Box().Y+2, 0)
 
 					depth, limit = depth+1, depth+1
 				case "undo":
@@ -177,7 +177,7 @@ func TestBoolean_TrackPress(t *testing.T) {
 		defer s.Close()
 
 		ctx = s.Ctx
-		s.Click(10, a.Y+5, 0)
+		s.Click(10, a.Box().Y+5, 0)
 		require.NotZero(t, a.Value)
 		require.NotZero(t, b.Value)
 	})
@@ -191,9 +191,9 @@ func TestBoolean_TrackPress(t *testing.T) {
 
 		a.SetEvents(true)
 		rasm.On(a, rasm.Handlers{Release: func(rasm.Widget, int, int, int, int) {
-			s.Ctx.Motion(10, b.Y+5, 0)
+			s.Ctx.Motion(10, b.Box().Y+5, 0)
 		}})
-		s.Click(10, a.Y+5, 0)
+		s.Click(10, a.Box().Y+5, 0)
 		require.NotZero(t, a.Value)
 		require.Zero(t, b.Value)
 	})
@@ -208,15 +208,15 @@ func TestBoolean_TrackPress(t *testing.T) {
 		a.SetHTML(true)
 		s.Press(10, 10, 0)
 		a.SetHTML(false)
-		s.Motion(10, b.Y+5, 0)
-		s.Release(10, b.Y+5, 0)
+		s.Motion(10, b.Box().Y+5, 0)
+		s.Release(10, b.Box().Y+5, 0)
 		require.NotZero(t, b.Value)
 
 		b.SetValue(0)
 		s.Press(10, 10, 0)
 		a.SetHTML(true)
-		s.Motion(10, b.Y+5, 0)
-		s.Release(10, b.Y+5, 0)
+		s.Motion(10, b.Box().Y+5, 0)
+		s.Release(10, b.Box().Y+5, 0)
 		require.NotZero(t, b.Value)
 	})
 
@@ -233,8 +233,8 @@ func TestBoolean_TrackPress(t *testing.T) {
 			defer s.Close()
 
 			s.Press(10, 10, 0)
-			s.Motion(10, d.Y+5, 0)
-			s.Release(10, d.Y+5, 0)
+			s.Motion(10, d.Box().Y+5, 0)
+			s.Release(10, d.Box().Y+5, 0)
 			require.Equal(t, !html, a.Value != 0)
 			require.Equal(t, !html, b.Value != 0)
 			require.Zero(t, c.Value)

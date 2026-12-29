@@ -115,8 +115,11 @@ func TestMeter_Draw(t *testing.T) {
 	r := coretest.Frame(rd, 120, 20)
 	m := rasm.Init(&Meter{})
 
-	m.X, m.Y, m.W, m.H = 0, 0, 100, 20
+	layoutRD := rasm.RendererOf(m)
+	rasm.Layout(m, layoutRD, rasm.Tight(100, 20)).At(layoutRD, 0, 0)
+
 	m.Value = 0.5
+	rd.Bounds = m.Box()
 	m.Draw(rd)
 
 	fill := colors.RGBA(rd.ThemeSnapshot().Progress.Item)
@@ -128,17 +131,23 @@ func TestMeter_Draw(t *testing.T) {
 	t.Run("thresholds change only the fill", func(t *testing.T) {
 		m.SetValueSilent(0.1)
 		m.SetBounds(0.2, 0.8, 0.1)
+
+		rd.Bounds = m.Box()
 		m.Draw(rd)
 
 		best, background := pixelAtRow10(r, 5), pixelAtRow10(r, 90)
 
 		m.SetOptimum(0.5)
+
+		rd.Bounds = m.Box()
 		m.Draw(rd)
 
 		warning := pixelAtRow10(r, 5)
 		require.NotEqual(t, best, warning)
 
 		m.SetOptimum(0.9)
+
+		rd.Bounds = m.Box()
 		m.Draw(rd)
 
 		worst := pixelAtRow10(r, 5)

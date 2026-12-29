@@ -99,7 +99,7 @@ func (s *frameSample) cell(col int) string {
 }
 
 func (p *performance) pressChart(e *input.Event) int {
-	j := e.Lx * max(40, len(p.samples)) / max(1, p.chart.W)
+	j := e.Lx * max(40, len(p.samples)) / max(1, p.chart.Box().W)
 
 	if j >= 0 && j < len(p.samples) && p.samples[j].visible {
 		p.selected = p.samples[j]
@@ -121,15 +121,15 @@ func (p *performance) drawChart(rd *rasm.Renderer, rect image.Rectangle, _ error
 		peak = max(peak, s.Elapsed)
 	}
 
-	scale := float32(t.H) / float32(peak)
+	scale := float32(t.Box().H) / float32(peak)
 
-	width := float32(t.W) / float32(max(40, len(p.samples)))
+	width := float32(t.Box().W) / float32(max(40, len(p.samples)))
 
 	selected := p.selected
 	for j, s := range p.samples {
-		x, y := float32(t.X)+float32(j)*width, float32(t.Y+t.H)
+		x, y := float32(t.Box().X)+float32(j)*width, float32(t.Box().Y+t.Box().H)
 		if selected == s {
-			rd.FillF(x, float32(t.Y), width, float32(t.H), [4]float32{1, 1, 1, 0.32})
+			rd.FillF(x, float32(t.Box().Y), width, float32(t.Box().H), [4]float32{1, 1, 1, 0.32})
 		}
 
 		bar := func(d time.Duration, c [4]float32) {
@@ -153,5 +153,11 @@ func (p *performance) drawChart(rd *rasm.Renderer, rect image.Rectangle, _ error
 		bar(s.Elapsed-s.Layout-s.Paint-s.Submit, [4]float32{0.58, 0.65, 0.7, 1})
 	}
 
-	rd.FillF(float32(t.X), float32(t.Y+t.H)-float32(time.Second/60)*scale, float32(t.W), 1, [4]float32{1, 0.35, 0.3, 1})
+	rd.FillF(
+		float32(t.Box().X),
+		float32(t.Box().Y+t.Box().H)-float32(time.Second/60)*scale,
+		float32(t.Box().W),
+		1,
+		[4]float32{1, 0.35, 0.3, 1},
+	)
 }

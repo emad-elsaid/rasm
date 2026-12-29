@@ -73,16 +73,16 @@ func (l *Lamp) Press(*input.Event) int {
 
 // Draw paints the bulb and its glow when lit.
 func (l *Lamp) Draw(rd *rasm.Renderer) {
-	size := min(l.W, l.H)
+	size := min(rd.Bounds.W, rd.Bounds.H)
 	if size <= 0 {
 		return
 	}
 
 	r := rd.R
 	u := float32(size) / 7 * l.Size
-	x := float32(l.X) + float32(l.W)/2
+	x := float32(rd.Bounds.X) + float32(rd.Bounds.W)/2
 	neck := .86 * l.Height
-	y := float32(l.Y) + float32(l.H)/2 - (.12+neck/2)*u
+	y := float32(rd.Bounds.Y) + float32(rd.Bounds.H)/2 - (.12+neck/2)*u
 
 	glass := [4]float32{.47, .52, .57, 1}
 	wire := [4]float32{.22, .25, .29, 1}

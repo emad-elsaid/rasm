@@ -51,7 +51,19 @@ func (w *scaleTree) DrawTree(rd *rasm.Renderer) {
 	w.after = rd.TextScale
 }
 
-func TestNaturalAtWidth(t *testing.T) {
+func TestLayout(t *testing.T) {
+	t.Run("a requested width constrains wrapping before selecting a result", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		label := rasm.Init(&text.Text{String: "one two three four five six", Wrap: true})
+		label.SetGeometry(rasm.Geom{Reqw: 60})
+
+		narrow := rasm.Layout(label, rd, rasm.Loose(60))
+		wide := rasm.Layout(label, rd, rasm.Loose(300))
+		require.Greater(t, narrow.H, rd.LineHeight())
+		require.InDelta(t, narrow.H, wide.H, 0)
+		require.Empty(t, label.Box().LayoutRect)
+	})
+
 	t.Run("labeled controls fit the inherited line height", func(t *testing.T) {
 		controls := []rasm.Widget{
 			&button.Button{String: "Open"},
@@ -70,7 +82,7 @@ func TestNaturalAtWidth(t *testing.T) {
 		scaled.TextScale = 2
 
 		for _, control := range controls {
-			_, h := rasm.Natural(control, rd)
+			_, h := rasm.Layout(control, rd, rasm.Loose(0)).Preferred()
 			require.GreaterOrEqual(t, h, scaled.LineHeight(), "%T", control)
 		}
 	})
@@ -79,25 +91,25 @@ func TestNaturalAtWidth(t *testing.T) {
 		label := &text.Text{String: "Open"}
 		parent := rasm.Init(&column.Column{Content: []rasm.Widget{label}})
 		rd := rasm.NewRenderer()
-		w, h := rasm.Natural(label, rd)
-		rasm.Arrange(parent, 0, 0, 240, 100, rd)
+		w, h := rasm.Layout(label, rd, rasm.Loose(0)).Preferred()
+		rasm.Layout(parent, rd, rasm.Tight(240, 100)).At(rd, 0, 0)
 		parent.SetFontScale(2)
 
 		scaled := rasm.NewRenderer()
 
 		scaled.TextScale = 2
-		require.InDelta(t, scaled.TextWidth("Open", false), rasm.NaturalW(label, rd), 0)
+		require.InDelta(t, scaled.TextWidth("Open", false), rasm.Layout(label, rd, rasm.Loose(0)).PreferredWidth, 0)
 
-		_, height := rasm.Natural(parent, rd)
+		_, height := rasm.Layout(parent, rd, rasm.Loose(0)).Preferred()
 		require.InDelta(t, scaled.LineHeight(), height, 0)
-		rasm.Arrange(parent, 0, 0, 240, 100, rd)
-		require.InDelta(t, height, label.LayoutRect.H(), 0)
+		rasm.Layout(parent, rd, rasm.Tight(240, 100)).At(rd, 0, 0)
+		require.InDelta(t, height, label.Box().LayoutRect.H(), 0)
 		require.Zero(t, label.FontScale)
 
 		label.SetFontScale(1)
-		require.InDelta(t, w, rasm.NaturalW(label, rd), 0)
+		require.InDelta(t, w, rasm.Layout(label, rd, rasm.Loose(0)).PreferredWidth, 0)
 
-		_, height = rasm.Natural(parent, rd)
+		_, height = rasm.Layout(parent, rd, rasm.Loose(0)).Preferred()
 		require.InDelta(t, h, height, 0)
 	})
 
@@ -110,13 +122,13 @@ func TestNaturalAtWidth(t *testing.T) {
 		}})
 		rd := rasm.NewRenderer()
 
-		rasm.NaturalAtWidth(list, rd, 200)
+		rasm.Layout(list, rd, rasm.Loose(200))
 		require.Zero(t, built)
 		rasm.Layout(list, rd, rasm.Tight(200, 80))
 		require.Zero(t, built)
 
 		list.SetFontScale(2)
-		rasm.Arrange(list, 0, 0, 200, 80, rd)
+		rasm.Layout(list, rd, rasm.Tight(200, 80)).At(rd, 0, 0)
 
 		before := built
 		require.Positive(t, before)
@@ -124,9 +136,9 @@ func TestNaturalAtWidth(t *testing.T) {
 		scaled := rasm.NewRenderer()
 
 		scaled.TextScale = 2
-		require.InDelta(t, scaled.LineHeight(), list.ChildBase(0).LayoutRect.H(), 0)
+		require.InDelta(t, scaled.LineHeight(), list.ChildBase(0).Box().LayoutRect.H(), 0)
 
-		rasm.NaturalAtWidth(list, rd, 90)
+		rasm.Layout(list, rd, rasm.Loose(90))
 		require.Equal(t, before, built)
 	})
 
@@ -141,12 +153,12 @@ func TestNaturalAtWidth(t *testing.T) {
 				ctx.Configure(480, 240)
 
 				next := ctx.Root.ChildBase(3)
-				top := next.Y
-				_, narrow := rasm.NaturalAtWidth(root, ctx.RD, 120)
-				require.Greater(t, narrow, ctx.Root.LayoutRect.H())
+				top := next.Box().Y
+				_, narrow := rasm.Layout(root, ctx.RD, rasm.Loose(120)).Preferred()
+				require.Greater(t, narrow, ctx.Root.Box().LayoutRect.H())
 
-				rasm.Arrange(root, 0, 10, 480, ctx.Root.LayoutRect.H(), ctx.RD)
-				require.Equal(t, top+10, next.Y)
+				rasm.Layout(root, ctx.RD, rasm.Tight(480, ctx.Root.Box().LayoutRect.H())).At(ctx.RD, 0, 10)
+				require.Equal(t, top+10, next.Box().Y)
 			})
 		}
 	})
@@ -182,7 +194,7 @@ func TestNaturalAtWidth(t *testing.T) {
 			calls = 0
 
 			ctx.Configure(90, 100)
-			require.Equal(t, 90, label.W)
+			require.Equal(t, 90, label.Box().W)
 			require.LessOrEqual(t, calls, 2)
 		})
 	}
@@ -190,16 +202,16 @@ func TestNaturalAtWidth(t *testing.T) {
 	t.Run("wrapping changes height without moving the widget", func(t *testing.T) {
 		w := rasm.Init(&text.Text{String: "Word wrap", Wrap: true})
 		rd := rasm.NewRenderer()
-		width, line := rasm.Natural(w, rd)
-		rasm.Arrange(w, 10, 20, width, line, rd)
+		width, line := rasm.Layout(w, rd, rasm.Loose(0)).Preferred()
+		rasm.Layout(w, rd, rasm.Tight(width, line)).At(rd, 10, 20)
 
-		before := w.LayoutRect
-		preferred, wrapped := rasm.NaturalAtWidth(w, rd, rd.TextWidth("Word ", false))
+		before := w.Box().LayoutRect
+		preferred, wrapped := rasm.Layout(w, rd, rasm.Loose(rd.TextWidth("Word ", false))).Preferred()
 		require.InDelta(t, width, preferred, 0)
 		require.InDelta(t, 2*line, wrapped, 0)
-		require.Equal(t, before, w.LayoutRect)
+		require.Equal(t, before, w.Box().LayoutRect)
 
-		_, expanded := rasm.Natural(w, rd)
+		_, expanded := rasm.Layout(w, rd, rasm.Loose(0)).Preferred()
 		require.InDelta(t, line, expanded, 0)
 	})
 
@@ -229,6 +241,36 @@ func TestNaturalAtWidth(t *testing.T) {
 }
 
 func TestDrawTreeIn(t *testing.T) {
+	t.Run("translation matches placement without moving hit targets", func(t *testing.T) {
+		for _, sample := range widgetSamples(t) {
+			t.Run(widgetName(sample), func(t *testing.T) {
+				ctx := coretest.Bind(sampleRoot(sample))
+				defer ctx.Free()
+				defer ctx.Root.Free()
+
+				ctx.SetAnimations(false)
+
+				rd := ctx.RD
+				layout := rasm.Layout(ctx.Root, rd, rasm.Tight(widgetWidth, widgetHeight))
+				layout.At(rd, 0, 0)
+
+				before := ctx.Root.Box()
+
+				shifted := coretest.Frame(rd, 320, 256)
+				rd.Translate(31, 37)
+				rasm.DrawTree(ctx.Root, rd)
+				rd.Translate(-31, -37)
+				require.Equal(t, before, ctx.Root.Box())
+
+				layout.At(rd, 31, 37)
+
+				placed := coretest.Frame(rd, 320, 256)
+				rasm.DrawTree(ctx.Root, rd)
+				require.True(t, slices.Equal(placed.Pixels(), shifted.Pixels()))
+			})
+		}
+	})
+
 	t.Run("button palette applies only to its contents", func(t *testing.T) {
 		b := &button.Button{String: "Open"}
 		label := &text.Text{String: "Next"}
@@ -317,7 +359,7 @@ func TestContext_Configure(t *testing.T) {
 	require.Equal(t, 100, ctx.WinH)
 	require.True(t, ctx.Configure(240, 120))
 	require.Equal(t, 240, ctx.WinW)
-	require.True(t, root.W >= 240 || ctx.LayoutDirty)
+	require.True(t, root.Box().W >= 240 || ctx.LayoutDirty)
 
 	_ = r
 }
@@ -333,8 +375,8 @@ func TestBase_Redraw(t *testing.T) {
 
 		s.Ctx.SetAnimations(false)
 		s.Frame()
-		s.Press(first.X/2, first.Y+first.H/2, 0)
-		s.Motion(first.X/2, last.Y+last.H/2, 0)
+		s.Press(first.Box().X/2, first.Box().Y+first.Box().H/2, 0)
+		s.Motion(first.Box().X/2, last.Box().Y+last.Box().H/2, 0)
 
 		r := s.Frame()
 		require.Same(t, &stack.Base, s.Ctx.Grab)
@@ -379,7 +421,7 @@ func TestBase_Redraw(t *testing.T) {
 		next := &text.Text{String: "Unrelated"}
 		ctx, draw := redrawFrames(t, &column.Column{Spacing: 30, Content: []rasm.Widget{sidebar, next}})
 		draw()
-		require.Greater(t, title.H, next.Y)
+		require.Greater(t, title.Box().H, next.Box().Y)
 
 		var damage image.Rectangle
 
@@ -423,7 +465,7 @@ func TestBase_Redraw(t *testing.T) {
 				require.NoError(t, err)
 			}
 			geometry := func() [3]rasm.Rect {
-				return [3]rasm.Rect{title.LayoutRect, apply.LayoutRect, next.LayoutRect}
+				return [3]rasm.Rect{title.Box().LayoutRect, apply.Box().LayoutRect, next.Box().LayoutRect}
 			}
 
 			draw()
@@ -453,10 +495,10 @@ func TestBase_Redraw(t *testing.T) {
 			after := geometry()
 
 			if tc.wrap {
-				require.Greater(t, title.H, before[0].Snap().Dy())
-				require.Greater(t, apply.Y, before[1].Snap().Min.Y)
-				require.Greater(t, next.Y, before[2].Snap().Min.Y)
-				require.Greater(t, rasm.NaturalW(title, ctx.RD), title.LayoutRect.W())
+				require.Greater(t, title.Box().H, before[0].Snap().Dy())
+				require.Greater(t, apply.Box().Y, before[1].Snap().Min.Y)
+				require.Greater(t, next.Box().Y, before[2].Snap().Min.Y)
+				require.Greater(t, rasm.Layout(title, ctx.RD, rasm.Loose(0)).PreferredWidth, title.Box().LayoutRect.W())
 			} else {
 				require.Equal(t, before, after)
 				require.Len(t, regions, 1)
@@ -494,7 +536,7 @@ func TestBase_Redraw(t *testing.T) {
 		ctx, draw := redrawFrames(t, &column.Column{Spacing: 30, Content: []rasm.Widget{sidebar, next}})
 		draw()
 
-		require.Equal(t, 90, next.Y)
+		require.Equal(t, 90, next.Box().Y)
 
 		check := func() {
 			t.Helper()
@@ -545,8 +587,8 @@ func TestBase_Redraw(t *testing.T) {
 		r := gpu.NewRaster(200, 80)
 		_, err := ctx.Render(r, 200, 80, true)
 		require.NoError(t, err)
-		require.Zero(t, sidebar.H)
-		require.Positive(t, title.H)
+		require.Zero(t, sidebar.Box().H)
+		require.Positive(t, title.Box().H)
 
 		title.Color = &color.NRGBA{255, 0, 0, 255}
 
@@ -589,8 +631,8 @@ func TestBase_Redraw(t *testing.T) {
 				Spacing: 30, Items: []flex.Item{{Basis: 60}}, Content: []rasm.Widget{list, next},
 			})
 			draw()
-			require.Equal(t, 90, next.Y)
-			require.Greater(t, list.ChildBase(0).H, next.Y)
+			require.Equal(t, 90, next.Box().Y)
+			require.Greater(t, list.ChildBase(0).Box().H, next.Box().Y)
 
 			var damage image.Rectangle
 
@@ -669,8 +711,8 @@ func TestBase_SetGeometry(t *testing.T) {
 
 			ctx, draw := redrawFrames(t, rasm.Init(&column.Column{Content: []rasm.Widget{owner}}))
 			draw()
-			require.Equal(t, 60, owner.H)
-			require.Greater(t, title.Y+title.H, owner.H)
+			require.Equal(t, 60, owner.Box().H)
+			require.Greater(t, title.Box().Y+title.Box().H, owner.Box().H)
 
 			owner.SetGeometry(rasm.Geom{Reqh: 60, HasClip: true, Clip: rasm.NodeRect(owner)})
 
@@ -752,7 +794,7 @@ func TestContext_Redraw(t *testing.T) {
 			}
 			s.Frame()
 
-			s.Click(apply.X+5, apply.Y+5, 0)
+			s.Click(apply.Box().X+5, apply.Box().Y+5, 0)
 			s.Frame()
 			require.InDelta(t, 1, check.Value, 0)
 			require.Zero(t, calls)
@@ -762,7 +804,7 @@ func TestContext_Redraw(t *testing.T) {
 			require.Zero(t, undo)
 			require.Zero(t, redo)
 
-			s.Click(check.X+5, check.Y+5, 0)
+			s.Click(check.Box().X+5, check.Box().Y+5, 0)
 			require.Equal(t, 1, calls)
 			require.Equal(t, 1, events)
 			redraw()

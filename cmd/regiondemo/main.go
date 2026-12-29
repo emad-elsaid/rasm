@@ -264,8 +264,8 @@ func (s *scene) checkPixels(win rasm.HostWindow) bool {
 	r := win.Raster()
 	theme := win.Renderer().ThemeSnapshot()
 	rad := s.radios[0]
-	dotX := rad.X + rad.H/2 - int((float32(rad.H)-2*rasm.Px())/6)
-	dotY := rad.Y + rad.H/2
+	dotX := rad.Box().X + rad.Box().H/2 - int((float32(rad.Box().H)-2*rasm.Px())/6)
+	dotY := rad.Box().Y + rad.Box().H/2
 	checks := []struct {
 		name string
 		x, y int
@@ -273,11 +273,11 @@ func (s *scene) checkPixels(win rasm.HostWindow) bool {
 		tol  int
 	}{
 		{"header bg", 5, 5, theme.AreaHeader, 2},
-		{"sidebar tabs bg", s.sidebar.X + s.sidebar.W - 2, s.sidebar.Y + 2, theme.TabsBg, 2},
-		{"frame header", s.frame.X + s.frame.W/2, s.frame.Y + 4, theme.PanelHeader, 2},
+		{"sidebar tabs bg", s.sidebar.Box().X + s.sidebar.Box().W - 2, s.sidebar.Box().Y + 2, theme.TabsBg, 2},
+		{"frame header", s.frame.Box().X + s.frame.Box().W/2, s.frame.Box().Y + 4, theme.PanelHeader, 2},
 		{"radio dot", dotX, dotY, theme.Option.Item, 16},
 		{
-			"canvas blue rect", s.canvas.X + 30, s.canvas.Y + 30,
+			"canvas blue rect", s.canvas.Box().X + 30, s.canvas.Box().Y + 30,
 			color.NRGBA{71, 115, 179, 255},
 			5,
 		},
@@ -286,9 +286,9 @@ func (s *scene) checkPixels(win rasm.HostWindow) bool {
 
 	fmt.Printf("window=0x%x size=%dx%d frames=%d\n", demoutil.Handle(win), W, H, win.Frames())
 	fmt.Printf("sidebar=%d,%d,%d,%d frame=%d,%d,%d,%d canvas=%d,%d,%d,%d\n",
-		s.sidebar.X, s.sidebar.Y, s.sidebar.W, s.sidebar.H,
-		s.frame.X, s.frame.Y, s.frame.W, s.frame.H,
-		s.canvas.X, s.canvas.Y, s.canvas.W, s.canvas.H)
+		s.sidebar.Box().X, s.sidebar.Box().Y, s.sidebar.Box().W, s.sidebar.Box().H,
+		s.frame.Box().X, s.frame.Box().Y, s.frame.Box().W, s.frame.Box().H,
+		s.canvas.Box().X, s.canvas.Box().Y, s.canvas.Box().W, s.canvas.Box().H)
 
 	for _, c := range checks {
 		px := demoutil.Px(r, c.x, c.y)

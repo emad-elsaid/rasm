@@ -111,7 +111,7 @@ func (w *Viewport) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 func (w *Viewport) Placed(*rasm.Renderer) {
 	w.Scroll = scalar.Clamp(w.Scroll, 0, w.maxScroll())
 
-	count := 2 + max(0, w.base.H)/w.RowHeight()
+	count := 2 + max(0, w.base.Box().H)/w.RowHeight()
 
 	text.Recycle(&w.labels, count)
 }
@@ -173,9 +173,9 @@ func (w *Viewport) Press(e *input.Event) int {
 		return 1
 	}
 
-	if w.HeaderHeight() != 0 && e.Y < w.base.Y+w.Top() { // Handle column headings separately.
+	if w.HeaderHeight() != 0 && e.Y < w.base.Box().Y+w.Top() { // Handle column headings separately.
 		ncols := min(16, len(w.Headers))
-		xs := Columns(ncols, w.base.X+w.RowPad(), w.base.W-2*w.RowPad()-w.BarWidth())
+		xs := Columns(ncols, w.base.Box().X+w.RowPad(), w.base.Box().W-2*w.RowPad()-w.BarWidth())
 
 		for k := range ncols {
 			if e.X >= xs[k] && e.X < xs[k+1] {
@@ -303,26 +303,28 @@ func (w *Viewport) DrawTree(rd *rasm.Renderer) {
 		box.Inner.A /= 2
 	}
 
-	rd.Box(rasm.NodeRect(w.base), w.base.Corners, &box)
+	b := rd.Bounds
+	rd.Box(b.Pixels(), b.Corners, &box)
 
 	p, rh, sb, count := w.RowPad(), w.RowHeight(), w.BarWidth(), w.model.Count()
 
 	sel := w.model.Selected()
 
-	rd.ClipPush(w.base.X+1, w.base.Y+1, w.base.W-2, w.base.H-2)
-	w.drawHeaders(rd, w.base.X+p, w.base.W-2*p-sb)
+	rd.ClipPush(b.X+1, b.Y+1, b.W-2, b.H-2)
+	w.drawHeaders(rd, b.X+p, b.W-2*p-sb)
 
 	if w.Striped {
 		w.drawTreeStripes(rd, rh)
 	}
 
+	top := w.Top()
 	for i := w.Scroll; i < count; i++ {
-		y := w.RowY(i)
-		if y >= w.base.Y+w.base.H {
+		y := b.Y + top + (i-w.Scroll)*rh
+		if y >= b.Y+b.H {
 			break
 		}
 
-		row := rasm.Pixels(w.base.X+p, y, w.base.W-2*p-sb, rh)
+		row := rasm.Pixels(b.X+p, y, b.W-2*p-sb, rh)
 
 		tc := DrawItem(rd, i, row, w.rowState(i, sel))
 		if a := w.editable; a != nil && a.Edit != nil && i == a.RenameRow {
@@ -335,14 +337,13 @@ func (w *Viewport) DrawTree(rd *rasm.Renderer) {
 	rd.ClipPop()
 
 	if sb != 0 { // thin scrollbar
-		top := w.Top()
-		trackH := w.base.H - p - top
+		trackH := b.H - p - top
 		vis := w.VisibleRows()
 		th := max(float32(rd.Unit())*0.6, float32(trackH)*float32(vis)/float32(count))
-		ty := float32(w.base.Y+top) + (float32(trackH)-th)*float32(w.Scroll)/float32(max(1, count-vis))
+		ty := float32(b.Y+top) + (float32(trackH)-th)*float32(w.Scroll)/float32(max(1, count-vis))
 		c := colors.RGBA(rd.Theme.Scroll.Item)
 		rd.RoundBox(
-			float32(w.base.X+w.base.W-sb)-float32(p)*0.5,
+			float32(b.X+b.W-sb)-float32(p)*0.5,
 			ty,
 			float32(sb)*0.6,
 			th,
@@ -418,9 +419,9 @@ func (w *Viewport) A11yItem(i int, r *a11y.Node) bool {
 		r.Flags |= a11y.Selected
 	}
 
-	r.X = float32(w.base.X)
+	r.X = float32(w.base.Box().X)
 	r.Y = float32(w.RowY(row))
-	r.W = float32(w.base.W - w.BarWidth())
+	r.W = float32(w.base.Box().W - w.BarWidth())
 	r.H = float32(w.RowHeight())
 
 	return true
@@ -468,16 +469,16 @@ func (w *Viewport) Top() int {
 
 // VisibleRows returns the number of full rows in the viewport.
 func (w *Viewport) VisibleRows() int {
-	return max(1, (w.base.H-w.RowPad()-w.Top())/w.RowHeight())
+	return max(1, (w.base.Box().H-w.RowPad()-w.Top())/w.RowHeight())
 }
 
 // RowAt returns the index at a screen coordinate or -1.
 func (w *Viewport) RowAt(y int) int {
-	if y < w.base.Y+w.Top() {
+	if y < w.base.Box().Y+w.Top() {
 		return -1
 	}
 
-	i := (y-w.base.Y-w.Top())/w.RowHeight() + w.Scroll
+	i := (y-w.base.Box().Y-w.Top())/w.RowHeight() + w.Scroll
 	if i >= 0 && i < w.model.Count() {
 		return i
 	}
@@ -487,7 +488,7 @@ func (w *Viewport) RowAt(y int) int {
 
 // RowY returns the top of the row in screen coordinates.
 func (w *Viewport) RowY(row int) int {
-	return w.base.Y + w.Top() + (row-w.Scroll)*w.RowHeight()
+	return w.base.Box().Y + w.Top() + (row-w.Scroll)*w.RowHeight()
 }
 
 // BarWidth returns the width reserved for the scrollbar.
@@ -547,7 +548,7 @@ func (w *Viewport) drawHeaders(rd *rasm.Renderer, x0, width int) {
 		DrawHeader(rd *rasm.Renderer, bounds image.Rectangle)
 	})
 	if ok {
-		h.DrawHeader(rd, rasm.Pixels(x0, w.base.Y+w.RowPad(), width, hh))
+		h.DrawHeader(rd, rasm.Pixels(x0, rd.Bounds.Y+w.RowPad(), width, hh))
 
 		return
 	}
@@ -555,7 +556,7 @@ func (w *Viewport) drawHeaders(rd *rasm.Renderer, x0, width int) {
 	ncols := min(16, len(w.Headers))
 	xs := Columns(ncols, x0, width)
 	line := colors.RGBAAlpha(rd.Theme.Text, 0.12)
-	y := w.base.Y + w.RowPad()
+	y := rd.Bounds.Y + w.RowPad()
 	rd.FillF(float32(x0), float32(y+hh-1), float32(width), 1, line)
 
 	tc := rd.Theme.Text
@@ -642,9 +643,9 @@ func (w *Viewport) clickSelect(row int, e *input.Event) {
 func (w *Viewport) drawTreeStripes(rd *rasm.Renderer, rh int) {
 	bg := colors.RGBA(rd.Theme.FileRowAlternate)
 
-	start := w.RowY(w.Scroll | 1)
-	for y := start; y < w.base.Y+w.base.H; y += 2 * rh {
-		rd.FillF(float32(w.base.X), float32(y), float32(w.base.W), float32(rh), bg)
+	start := rd.Bounds.Y + w.Top() + (1-w.Scroll%2)*rh
+	for y := start; y < rd.Bounds.Y+rd.Bounds.H; y += 2 * rh {
+		rd.FillF(float32(rd.Bounds.X), float32(y), float32(rd.Bounds.W), float32(rh), bg)
 	}
 }
 

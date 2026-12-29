@@ -92,7 +92,7 @@ func (w *Disclosure) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, heigh
 	var tw, th float32
 
 	if w.Title.Visible() {
-		tw, th = rasm.NaturalAtWidth(&w.Title, rd, max(0, c.MaxWidth-u))
+		tw, th = rasm.Layout(&w.Title, rd, rasm.Loose(max(0, c.MaxWidth-u))).Preferred()
 	}
 
 	header := max(u, th)
@@ -101,7 +101,7 @@ func (w *Disclosure) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, heigh
 
 	if !w.Collapsed {
 		if c.MinWidth != c.MaxWidth {
-			bw, bh := rasm.NaturalAtWidth(&w.Body, rd, c.MaxWidth)
+			bw, bh := rasm.Layout(&w.Body, rd, rasm.Loose(c.MaxWidth)).Preferred()
 
 			return max(width, bw), header + bh
 		}
@@ -110,23 +110,21 @@ func (w *Disclosure) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, heigh
 
 		body.MinHeight = max(0, c.MinHeight-header)
 		body.MaxHeight = max(0, c.MaxHeight-header)
-		width, height = rasm.Layout(&w.Body, rd, body)
-		rd.Position(&w.Body, 0, header)
+		width, height = rd.Place(rasm.Layout(&w.Body, rd, body), 0, header)
 
 		height += header
 	}
 
 	cw, ch := c.Clamp(width, height)
 
-	rasm.Layout(&w.Title, rd, rasm.Tight(max(0, cw-u), min(header, ch)))
-	rd.Position(&w.Title, u, 0)
+	rd.Place(rasm.Layout(&w.Title, rd, rasm.Tight(max(0, cw-u), min(header, ch))), u, 0)
 
 	return width, height
 }
 
 // Hit routes only heading clicks to the disclosure.
 func (w *Disclosure) Hit(x, y int) *rasm.Base {
-	if y < w.Y+w.headingHeight() {
+	if y < w.Box().Y+w.headingHeight() {
 		return &w.Base
 	}
 
@@ -189,8 +187,8 @@ func (w *Disclosure) DrawTree(rd *rasm.Renderer) {
 		col.A /= 2
 	}
 
-	x, y, u := float32(w.X), float32(w.Y), float32(rd.Unit())
-	rd.ClipPush(w.X, w.Y, w.W, w.H)
+	x, y, u := float32(rd.Bounds.X), float32(rd.Bounds.Y), float32(rd.Unit())
+	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H)
 
 	f := rd.Tween("heading", float32(scalar.Btoi(!w.IsCollapsed())), rd.Theme.Motion.Expansion)
 	arrow := x + u/2
@@ -217,7 +215,7 @@ func (w *Disclosure) DrawTree(rd *rasm.Renderer) {
 
 func (w *Disclosure) headingHeight() int {
 	if w.Title.Visible() {
-		return w.Title.H
+		return w.Title.Box().H
 	}
 
 	return rasm.RendererOf(w).Unit()

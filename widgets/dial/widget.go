@@ -222,7 +222,7 @@ func (w *Dial) Wheel(e *input.Event) int {
 
 // Press picks an absolute angle on the dial, ignoring its center and caption.
 func (w *Dial) Press(e *input.Event) int {
-	x, y, r := w.geometry(rasm.RendererOf(w))
+	x, y, r := geometry(rasm.RendererOf(w), w.Box())
 	if math.Hypot(float64(e.X)-x, float64(e.Y)-y) > r {
 		return 0
 	}
@@ -240,7 +240,7 @@ func (w *Dial) Drag(e *input.Event) int {
 		return 0
 	}
 
-	x, y, r := w.geometry(rasm.RendererOf(w))
+	x, y, r := geometry(rasm.RendererOf(w), w.Box())
 	dx, dy := float64(e.X)-x, y-float64(e.Y)
 
 	if math.Hypot(dx, dy) < max(1, r*.12) {
@@ -290,7 +290,7 @@ func (w *Dial) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height floa
 // DrawTree paints a graduated arc, a radial needle and the numeric readout.
 func (w *Dial) DrawTree(rd *rasm.Renderer) {
 	c := rd.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
-	x, y, r := w.geometry(rd)
+	x, y, r := geometry(rd, rd.Bounds)
 	cx, cy, rad := float32(x), float32(y), float32(r)
 	rd.R.Circle(cx, cy, rad*.78, 0, colors.RGBA(c.Inner))
 
@@ -318,12 +318,12 @@ func (w *Dial) DrawTree(rd *rasm.Renderer) {
 	dx, dy := rad*float32(sin), -rad*float32(cos)
 	rd.R.Line(cx+.49*dx, cy+.49*dy, cx+.74*dx, cy+.74*dy, 3*rd.Scale(), colors.RGBA(c.Text))
 
-	box := rasm.NodeRect(w)
+	box := rd.Bounds.Pixels()
 
-	box.Max.Y -= min(w.H/3, rd.Unit())
+	box.Max.Y -= min(rd.Bounds.H/3, rd.Unit())
 	w.valueCaption.Paint(rd, box, w.Display(), c.Text, rasm.AlignCenter, rd.Pad())
 
-	box.Min.Y, box.Max.Y = box.Max.Y, w.Y+w.H
+	box.Min.Y, box.Max.Y = box.Max.Y, rd.Bounds.Y+rd.Bounds.H
 	w.Label.Paint(rd, box, w.Label.String, c.Text, rasm.AlignCenter, rd.Pad())
 }
 
@@ -332,8 +332,8 @@ func (w *Dial) LabelValue() string {
 	return w.Label.String
 }
 
-func (w *Dial) geometry(rd *rasm.Renderer) (x, y, r float64) {
-	h := w.H - min(w.H/3, rd.Unit())
+func geometry(rd *rasm.Renderer, b rasm.Bounds) (x, y, r float64) {
+	h := b.H - min(b.H/3, rd.Unit())
 
-	return float64(w.X + w.W/2), float64(w.Y + h/2), max(0, float64(min(w.W, h))/2-3*float64(rd.Scale()))
+	return float64(b.X + b.W/2), float64(b.Y + h/2), max(0, float64(min(b.W, h))/2-3*float64(rd.Scale()))
 }

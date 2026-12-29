@@ -20,7 +20,7 @@ type preview struct {
 }
 
 func (p *preview) PointerMove(e *input.Event) int {
-	fraction := float32(e.X-p.panes.X) / float32(p.panes.W)
+	fraction := float32(e.X-p.panes.Box().X) / float32(p.panes.Box().W)
 	p.panes.SetSplit(min(max(fraction, 0.15), 0.85))
 
 	return 1

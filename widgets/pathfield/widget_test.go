@@ -24,7 +24,7 @@ func TestPathField_Init(t *testing.T) {
 		s.Frame()
 		w.SetEnabled(false)
 		s.SetClipboard("/new")
-		s.Motion(w.Editor.X+2, w.Editor.Y+2, 0)
+		s.Motion(w.Editor.Box().X+2, w.Editor.Box().Y+2, 0)
 		s.Key("", "v", input.Ctrl)
 		require.Equal(t, "/old", w.Value())
 		require.False(t, s.Ctx.History.Undo())
@@ -61,7 +61,7 @@ func TestPathField_Browse(t *testing.T) {
 	field.OnBrowse = func() string { return picked }
 	field.Editor.OnChange = func(path string) { changed = append(changed, path) }
 
-	s.Click(browse.X+browse.W/2, browse.Y+browse.H/2, 0)
+	s.Click(browse.Box().X+browse.Box().W/2, browse.Box().Y+browse.Box().H/2, 0)
 	require.Equal(t, []string{"/tmp/chosen"}, changed)
 	require.Equal(t, "/tmp/chosen", field.Value())
 
@@ -116,31 +116,36 @@ func TestPathField_Layout(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	field.Corners = rasm.CnrTL | rasm.CnrTR
-	rasm.Arrange(field, 0, 0, 400, 20, rd)
+	rasm.Layout(field, rd, rasm.Tight(400, 20)).At(rd, 0, 0)
 
-	require.InDelta(t, rasm.NaturalW(browse, rd), browse.LayoutRect.W(), 0.001)
-	require.Equal(t, editor.W, browse.X)
-	require.Equal(t, 400, browse.X+browse.W)
-	require.Equal(t, rasm.CnrTL, editor.Corners)
-	require.Equal(t, rasm.CnrTR, browse.Corners)
+	require.InDelta(t, rasm.Layout(browse, rd, rasm.Loose(0)).PreferredWidth, browse.Box().LayoutRect.W(), 0.001)
+	require.Equal(t, editor.Box().W, browse.Box().X)
+	require.Equal(t, 400, browse.Box().X+browse.Box().W)
+	require.Equal(t, rasm.CnrTL, editor.Box().Corners)
+	require.Equal(t, rasm.CnrTR, browse.Box().Corners)
 
 	browse.SetVisible(false)
-	rasm.Arrange(field, 0, 0, 400, 20, rd)
+	rasm.Layout(field, rd, rasm.Tight(400, 20)).At(rd, 0, 0)
 
-	require.Equal(t, 400, editor.W)
-	require.Equal(t, field.Corners, editor.Corners)
+	require.Equal(t, 400, editor.Box().W)
+	require.Equal(t, field.Box().Corners, editor.Box().Corners)
 }
 
 func TestPathField_Child(t *testing.T) {
 	field := rasm.Init(&PathField{Editor: textfield.TextField{Label: "Path", Text: "/tmp"}})
 	rd := rasm.NewRenderer()
-	width := rasm.NaturalW(field, rd)
+	width := rasm.Layout(field, rd, rasm.Loose(0)).PreferredWidth
 
 	field.Editor.SetVisible(false)
 	field.Init()
 
-	require.Less(t, rasm.NaturalW(field, rd), width)
-	require.InDelta(t, rasm.NaturalW(&field.browse, rd), rasm.NaturalW(field, rd), 0)
+	require.Less(t, rasm.Layout(field, rd, rasm.Loose(0)).PreferredWidth, width)
+	require.InDelta(
+		t,
+		rasm.Layout(&field.browse, rd, rasm.Loose(0)).PreferredWidth,
+		rasm.Layout(field, rd, rasm.Loose(0)).PreferredWidth,
+		0,
+	)
 	require.Equal(t, 2, field.ChildCount())
 	require.Nil(t, field.Child(-1))
 	require.Same(t, &field.Editor, field.Child(0))
@@ -163,7 +168,7 @@ func TestPathField_Value(t *testing.T) {
 			}
 		}
 
-		s.Click(field.Editor.X+5, field.Editor.Y+5, 0)
+		s.Click(field.Editor.Box().X+5, field.Editor.Box().Y+5, 0)
 		s.Key("a", "a", 0)
 		s.Key("b", "b", 0)
 		require.Equal(t, "AB", field.Editor.Edit.Text)
@@ -190,7 +195,7 @@ func TestPathField_Value(t *testing.T) {
 
 		defer s.Close()
 
-		s.Click(field.Editor.X+10, field.Editor.Y+field.Editor.H/2, 0)
+		s.Click(field.Editor.Box().X+10, field.Editor.Box().Y+field.Editor.Box().H/2, 0)
 		s.Key("", "a", input.Ctrl)
 		s.Key("b", "b", 0)
 		s.Key("", "Return", 0)

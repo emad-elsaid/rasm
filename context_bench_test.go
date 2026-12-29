@@ -233,7 +233,7 @@ func benchDashboardTable(b *testing.B, backend string, count int, action string)
 		return 1280, 800
 	})
 
-	require.Equal(b, 40+44*count, table.H)
+	require.Equal(b, 40+44*count, table.Box().H)
 
 	if action == "hover" {
 		require.True(b, table.ChildBase(3+b.N%2).Hovered())
@@ -247,7 +247,7 @@ func benchDashboardTable(b *testing.B, backend string, count int, action string)
 			offset--
 		}
 
-		require.Equal(b, -10*offset, table.Y)
+		require.Equal(b, -10*offset, table.Box().Y)
 	}
 }
 

@@ -23,9 +23,10 @@ func TestNormalGeom(t *testing.T) {
 		require.Equal(t, "normal", n.Type())
 		require.InDelta(t, 4, n.Size(), 0)
 
-		n.X, n.Y, n.W, n.H = 20, 20, 100, 100
+		rd := rasm.RendererOf(n)
+		rasm.Layout(n, rd, rasm.Tight(100, 100)).At(rd, 20, 20)
 
-		cx, cy, r := normalGeom(n)
+		cx, cy, r := normalGeom(n.Box())
 
 		// center points at the viewer
 		require.Equal(t, 1, n.Press(&input.Event{X: int(cx), Y: int(cy)}))
@@ -238,10 +239,13 @@ func TestNormal_Draw(t *testing.T) {
 	r := coretest.Frame(rd, 160, 160)
 	n := rasm.Init(&Normal{Direction: [3]float64{0, 0, 1}})
 
-	n.X, n.Y, n.W, n.H = 20, 20, 100, 100
+	layoutRD := rasm.RendererOf(n)
+	rasm.Layout(n, layoutRD, rasm.Tight(100, 100)).At(layoutRD, 20, 20)
+
+	rd.Bounds = n.Box()
 	n.Draw(rd)
 
-	cx, cy, rad := normalGeom(n)
+	cx, cy, rad := normalGeom(n.Box())
 	center := lum(r, int(cx), int(cy))
 	require.Greater(t, center, 500)
 
@@ -302,7 +306,7 @@ func TestNormal_Value(t *testing.T) {
 
 	// aiming the sphere reports through Rasm's change event
 	ctx.Configure(160, 120)
-	ctx.Press(ball.X+ball.W/2, ball.Y+ball.H/2, 0)
+	ctx.Press(ball.Box().X+ball.Box().W/2, ball.Box().Y+ball.Box().H/2, 0)
 	require.InDelta(t, 0, got[0], 1e-6)
 	require.InDelta(t, 0, got[1], 1e-6)
 	require.InDelta(t, 1, got[2], 1e-6)
@@ -314,7 +318,7 @@ func TestNormal_Layout(t *testing.T) {
 	normal := rasm.Init(&Normal{Direction: [3]float64{0, 0, 1}})
 	require.Equal(t, a11y.RoleGroup, normal.Meta.A11yRole)
 
-	w, h := rasm.Natural(normal, rd)
+	w, h := rasm.Layout(normal, rd, rasm.Loose(0)).Preferred()
 	require.InDelta(t, 4*u, w, 0)
 	require.InDelta(t, 4*u, h, 0)
 

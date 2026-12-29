@@ -88,8 +88,8 @@ func picker(timeout time.Duration, dump string) {
 }
 
 func openPicker(ctx *rasm.Context, sw *swatch.Swatch) *colorpicker.ColorPicker {
-	ctx.Press(sw.X+sw.W/2, sw.Y+sw.H/2, 0)
-	ctx.Release(sw.X+sw.W/2, sw.Y+sw.H/2, 0)
+	ctx.Press(sw.Box().X+sw.Box().W/2, sw.Box().Y+sw.Box().H/2, 0)
+	ctx.Release(sw.Box().X+sw.Box().W/2, sw.Box().Y+sw.Box().H/2, 0)
 	demoutil.Check("swatch click opens one popup", ctx.Popups.Len() == 1)
 
 	picker := rasm.As[*colorpicker.ColorPicker](ctx.Popups.At(0))
@@ -111,22 +111,44 @@ func checkPicker(win rasm.HostWindow, picker *colorpicker.ColorPicker, sw *swatc
 	demoutil.Check("all picker parts exist",
 		area.Mode == hsvcontrol.Circle && strip.Mode == hsvcontrol.ValueStrip &&
 			alpha != nil && picker.Child(7) == hex && picker.Child(8) == &picker.Dropper)
-	demoutil.Check("picker is inside the window",
-		picker.X >= 0 && picker.Y >= 0 && picker.X+picker.W <= W && picker.Y+picker.H <= H)
+	demoutil.Check(
+		"picker is inside the window",
+		picker.Box().X >= 0 && picker.Box().Y >= 0 && picker.Box().X+picker.Box().W <= W &&
+			picker.Box().Y+picker.Box().H <= H,
+	)
 	demoutil.Check("alpha slider is included and visible",
-		alpha.Visible() && alpha.W > 0 && alpha.H > 0)
+		alpha.Visible() && alpha.Box().W > 0 && alpha.Box().H > 0)
 
 	demoutil.Check("picker paints its menu back",
-		demoutil.CloseRGB(demoutil.Px(r, picker.X+picker.W/2, picker.Y+picker.H-4), menuBg, 4))
-	demoutil.Check("picker draws its contents",
-		demoutil.Ink(r, picker.X+2, picker.Y+2, picker.X+picker.W-2, picker.Y+picker.H-2, menuBg) > 2000)
+		demoutil.CloseRGB(demoutil.Px(r, picker.Box().X+picker.Box().W/2, picker.Box().Y+picker.Box().H-4), menuBg, 4))
+	demoutil.Check(
+		"picker draws its contents",
+		demoutil.Ink(
+			r,
+			picker.Box().X+2,
+			picker.Box().Y+2,
+			picker.Box().X+picker.Box().W-2,
+			picker.Box().Y+picker.Box().H-2,
+			menuBg,
+		) > 2000,
+	)
 
 	center, rightPx, top, bot := checkWheel(r, area, strip)
 	al, ar := checkSliders(r, sl0, sl1, alpha)
 
 	checkHex(hex, sw)
-	fmt.Printf("  picker=%d,%d,%d,%d area=%d,%d,%d,%d hex=%q\n",
-		picker.X, picker.Y, picker.W, picker.H, area.X, area.Y, area.W, area.H, hex.Text)
+	fmt.Printf(
+		"  picker=%d,%d,%d,%d area=%d,%d,%d,%d hex=%q\n",
+		picker.Box().X,
+		picker.Box().Y,
+		picker.Box().W,
+		picker.Box().H,
+		area.Box().X,
+		area.Box().Y,
+		area.Box().W,
+		area.Box().H,
+		hex.Text,
+	)
 	fmt.Printf("  wheel center=%08x right=%08x strip top=%08x bottom=%08x alpha=%08x/%08x\n",
 		center, rightPx, top, bot, al, ar)
 }
@@ -137,8 +159,8 @@ func checkWheel(
 	strip *hsvcontrol.HSVControl,
 ) (wheelCenter, wheelRight, stripTop, stripBottom uint32) {
 	// the wheel: the center is unsaturated (v = the swatch's max channel)
-	rad := min(area.W, area.H)/2 - 1
-	cx, cy := area.X+area.W/2, area.Y+area.H/2
+	rad := min(area.Box().W, area.Box().H)/2 - 1
+	cx, cy := area.Box().X+area.Box().W/2, area.Box().Y+area.Box().H/2
 	center := demoutil.Px(r, cx, cy)
 	v := int(0.9*255 + 0.5)
 	cr, cg, cb := demoutil.RGB(center)
@@ -150,8 +172,8 @@ func checkWheel(
 		rightPx>>16&0xff < rightPx&0xff && rightPx>>8&0xff < 80)
 
 	// the value strip: bright hue at the top, black at the bottom
-	top := demoutil.Px(r, strip.X+2, strip.Y+2)
-	bot := demoutil.Px(r, strip.X+2, strip.Y+strip.H-4)
+	top := demoutil.Px(r, strip.Box().X+2, strip.Box().Y+2)
+	bot := demoutil.Px(r, strip.Box().X+2, strip.Box().Y+strip.Box().H-4)
 
 	demoutil.Check("value strip top is the bright hue",
 		top>>16&0xff > 200 && top&0xff < 40)
@@ -161,13 +183,13 @@ func checkWheel(
 }
 
 func checkSliders(r *gpu.Raster, sl0, sl1, alpha *slider.Slider) (alphaLeft, alphaRight uint32) {
-	hpx := demoutil.Px(r, sl0.X+sl0.W/2, sl0.Y+3)
-	spx := demoutil.Px(r, sl1.X+sl1.W/2, sl1.Y+3)
+	hpx := demoutil.Px(r, sl0.Box().X+sl0.Box().W/2, sl0.Box().Y+3)
+	spx := demoutil.Px(r, sl1.Box().X+sl1.Box().W/2, sl1.Box().Y+3)
 	demoutil.Check("saturation slider fills and hue slider does not", hpx != spx)
 
-	ay := alpha.Y + 3
-	al := demoutil.Px(r, alpha.X+alpha.W/2, ay)
-	ar := demoutil.Px(r, alpha.X+alpha.W*3/4, ay)
+	ay := alpha.Box().Y + 3
+	al := demoutil.Px(r, alpha.Box().X+alpha.Box().W/2, ay)
+	ar := demoutil.Px(r, alpha.Box().X+alpha.Box().W*3/4, ay)
 	demoutil.Check("alpha slider is filled up to its value", al != ar)
 
 	return al, ar
@@ -196,8 +218,8 @@ func checkDropper(win rasm.HostWindow, ctx *rasm.Context, sw *swatch.Swatch, dro
 	demoutil.Check("dropper sample point is the region background",
 		demoutil.CloseRGB(sample, regionBg, 6))
 
-	ctx.Press(dropper.X+dropper.W/2, dropper.Y+dropper.H/2, 0)
-	ctx.Release(dropper.X+dropper.W/2, dropper.Y+dropper.H/2, 0)
+	ctx.Press(dropper.Box().X+dropper.Box().W/2, dropper.Box().Y+dropper.Box().H/2, 0)
+	ctx.Release(dropper.Box().X+dropper.Box().W/2, dropper.Box().Y+dropper.Box().H/2, 0)
 	demoutil.Check("dropper starts a modal", ctx.Modal != nil && ctx.Modal.Type() == "eyedropper")
 	ctx.Press(sx, sy, 0)
 	demoutil.Check("dropper modal ends after the pick", ctx.Modal == nil)

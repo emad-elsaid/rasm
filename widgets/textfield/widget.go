@@ -151,7 +151,6 @@ func (w *TextField) Reset() {
 // Activate opens the editor with the whole value selected.
 func (w *TextField) Activate() {
 	if edit := BeginEdit(w, w.Text, true); edit != nil {
-		w.caption.String = ""
 		w.Edit = edit
 	}
 }
@@ -288,7 +287,6 @@ func (w *TextField) Press(e *input.Event) int {
 			return 0
 		}
 
-		w.caption.String = ""
 		w.Edit = edit
 	}
 
@@ -375,8 +373,7 @@ func (w *TextField) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height
 	cw, ch := c.Clamp(width, height)
 	left := float32(w.inset(rd))
 
-	rasm.Layout(&w.caption, rd, rasm.Tight(max(0, cw-left), ch))
-	rd.Position(&w.caption, left, 0)
+	rd.Place(rasm.Layout(&w.caption, rd, rasm.Tight(max(0, cw-left), ch)), left, 0)
 
 	return width, height
 }
@@ -385,46 +382,49 @@ func (w *TextField) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height
 func (w *TextField) Placed(rd *rasm.Renderer) {
 	w.Meta.Overhang = 0
 	if !w.Icon.IsZero() {
-		w.Meta.Overhang = picture.IconOverhang(rd, w.W, w.H)
+		w.Meta.Overhang = picture.IconOverhang(rd, w.Box().W, w.Box().H)
+	}
+}
+
+// UpdateIME makes the caret visible and publishes its window position before painting.
+func (w *TextField) UpdateIME(rd *rasm.Renderer) {
+	if w.Edit == nil {
+		return
+	}
+
+	r := w.Box().Pixels()
+
+	r.Min.X += w.inset(rd)
+	PositionEdit(w.Edit, rd, r)
+}
+
+// PositionEdit scrolls the active line and updates the input method and touch anchors.
+func PositionEdit(te *text.Editor, rd *rasm.Renderer, rect image.Rectangle) {
+	_, mask, _, _, caretPx := editLine(te, rd)
+	inner := max(1, float32(rect.Dx()-2*rd.Pad()))
+
+	te.Scroll = scalar.Clamp(te.Scroll, caretPx-inner, caretPx)
+
+	tx := float32(rect.Min.X+rd.Pad()) - te.Scroll
+	x := int(scalar.FloorF(tx + caretPx))
+	te.Ime.SetCandidate(x+5, rect.Max.Y+1)
+	te.Ime.SetCaret(x, rect.Min.Y, scalar.IRound(.1*float32(rd.Unit())), rect.Dy())
+	te.Ime.SetAnchor(image.Rectangle{})
+
+	if _, _, ok := te.Selection(); ok {
+		ax := te.MaskedWidth(rd, te.Anchor, mask)
+		te.Ime.SetAnchor(rasm.Pixels(scalar.IRound(tx+ax), rect.Min.Y, 1, rect.Dy()))
 	}
 }
 
 // DrawEdit draws the field's visible text, selection, IME composition and caret.
 func DrawEdit(te *text.Editor, rd *rasm.Renderer, rect *image.Rectangle, ink color.NRGBA) {
-	p := rd.Pad()
-	inner := max(1, float32(rect.Dx()-2*p))
-	mask := te.MaskString()
+	content, mask, caret, textPx, caretPx := editLine(te, rd)
 	ime := &te.Ime
-	textPx := te.MaskedWidth(rd, te.Caret, mask)
-	caretPx := textPx
-	content := te.Text
-	caret := scalar.Clamp(te.Caret, 0, len(content))
-
-	if mask != "" {
-		caret = len(text.Mask(content, caret, mask))
-		content = text.Mask(content, len(content), mask)
-	}
-
-	if ime.Text != "" {
-		var cursor int
-
-		content, cursor = ime.Compose(content, caret)
-
-		if line := rd.TextLayout(content, false); line != nil {
-			caretPx = line.Caret(cursor)
-		}
-	}
-
-	if caretPx-te.Scroll > inner {
-		te.Scroll = caretPx - inner
-	} else if caretPx-te.Scroll < 0 {
-		te.Scroll = caretPx
-	}
-
+	p := rd.Pad()
 	tx := float32(rect.Min.X+p) - te.Scroll
 	h := float32(rect.Dy())
 	rd.ClipPush(rect.Min.X+1, rect.Min.Y, rect.Dx()-2, rect.Dy())
-	ime.SetAnchor(image.Rectangle{})
 
 	drawSelection(te, rd, rect, tx, textPx, mask)
 
@@ -438,9 +438,6 @@ func DrawEdit(te *text.Editor, rd *rasm.Renderer, rect *image.Rectangle, ink col
 	rd.Fill(scalar.FloorF(tx+caretPx), float32(rect.Min.Y)+m, max(1, scalar.FloorF(0.1*float32(rd.Unit())+0.5)),
 		h-2*m, rd.Theme.Cursor)
 	rd.ClipPop()
-	ime.SetCandidate(int(scalar.FloorF(tx+caretPx))+5, rect.Max.Y+1)
-	ime.SetCaret(int(scalar.FloorF(tx+caretPx)), rect.Min.Y,
-		int(scalar.FloorF(0.1*float32(rd.Unit())+0.5)), rect.Dy())
 }
 
 // DrawBackground paints the shared editor surface.
@@ -458,6 +455,34 @@ func DrawBackground(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, stat
 }
 
 // nodeMaskString returns an empty string when masking is disabled.
+func editLine(te *text.Editor, rd *rasm.Renderer) (content, mask string, caret int, textPx, caretPx float32) {
+	mask = te.MaskString()
+
+	ime := &te.Ime
+
+	textPx = te.MaskedWidth(rd, te.Caret, mask)
+	caretPx = textPx
+	content = te.Text
+	caret = scalar.Clamp(te.Caret, 0, len(content))
+
+	if mask != "" {
+		caret = len(text.Mask(content, caret, mask))
+		content = text.Mask(content, len(content), mask)
+	}
+
+	if ime.Text != "" {
+		var cursor int
+
+		content, cursor = ime.Compose(content, caret)
+
+		if line := rd.TextLayout(content, false); line != nil {
+			caretPx = line.Caret(cursor)
+		}
+	}
+
+	return content, mask, caret, textPx, caretPx
+}
+
 func nodeMaskString(m rune) string {
 	if m == 0 {
 		return ""
@@ -468,7 +493,7 @@ func nodeMaskString(m rune) string {
 
 // DrawTree paints the field and its optionally masked text.
 func (w *TextField) DrawTree(rd *rasm.Renderer) {
-	r := rasm.NodeRect(w)
+	r := rd.Bounds.Pixels()
 	editing := w.Edit != nil
 	st := rasm.StateOf(w)
 
@@ -477,7 +502,7 @@ func (w *TextField) DrawTree(rd *rasm.Renderer) {
 	}
 
 	colors := rd.WidgetState(&rd.Theme.Textfield, st)
-	DrawBackground(rd, &colors, r, st, w.Corners)
+	DrawBackground(rd, &colors, r, st, rd.Bounds.Corners)
 
 	if !w.Icon.IsZero() {
 		ic := colors.Text
@@ -511,7 +536,8 @@ func (w *TextField) DrawTree(rd *rasm.Renderer) {
 		shown = w.Label + ": " + shown
 	}
 
-	w.caption.Paint(rd, rasm.NodeRect(&w.caption), shown, tc, w.caption.Align, rd.Pad())
+	r.Min.X += w.inset(rd)
+	w.caption.Paint(rd, r, shown, tc, w.caption.Align, rd.Pad())
 }
 
 // TouchOverlay supplies touch controls while selecting unmasked text.
@@ -660,7 +686,6 @@ func drawSelection(te *text.Editor, rd *rasm.Renderer, rect *image.Rectangle, tx
 	}
 
 	ax := te.MaskedWidth(rd, te.Anchor, mask)
-	te.Ime.SetAnchor(rasm.Pixels(scalar.IRound(tx+ax), rect.Min.Y, 1, rect.Dy()))
 
 	h := float32(rect.Dy())
 	m := 0.15 * h

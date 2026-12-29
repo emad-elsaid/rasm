@@ -93,15 +93,21 @@ func (w *WaveformMonitor) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, 
 
 // DrawTree overlays the traces on a full-range graticule from black to white.
 func (w *WaveformMonitor) DrawTree(rd *rasm.Renderer) {
-	if w.W <= 0 || w.H <= 0 {
+	if rd.Bounds.W <= 0 || rd.Bounds.H <= 0 {
 		return
 	}
 
-	rd.ClipPush(w.X, w.Y, w.W, w.H)
+	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H)
 
 	defer rd.ClipPop()
 
-	rd.Fill(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), color.NRGBA{13, 20, 28, 255})
+	rd.Fill(
+		float32(rd.Bounds.X),
+		float32(rd.Bounds.Y),
+		float32(rd.Bounds.W),
+		float32(rd.Bounds.H),
+		color.NRGBA{13, 20, 28, 255},
+	)
 
 	plot := w.graticule(rd)
 
@@ -133,11 +139,11 @@ func (w *WaveformMonitor) graticule(rd *rasm.Renderer) image.Rectangle {
 	u := rd.Unit()
 	margin, pad := 0, 0
 
-	if w.W >= 6*u && w.H >= 5*u {
+	if rd.Bounds.W >= 6*u && rd.Bounds.H >= 5*u {
 		margin, pad = 2*u, u/2
 	}
 
-	area := rasm.Pixels(w.X+margin, w.Y+pad, w.W-margin, w.H-2*pad)
+	area := rasm.Pixels(rd.Bounds.X+margin, rd.Bounds.Y+pad, rd.Bounds.W-margin, rd.Bounds.H-2*pad)
 	for i := range 11 {
 		y := area.Min.Y + (area.Dy()-1)*i/10
 		col := color.NRGBA{53, 69, 81, 255}
@@ -149,7 +155,7 @@ func (w *WaveformMonitor) graticule(rd *rasm.Renderer) image.Rectangle {
 		rd.Fill(float32(area.Min.X), float32(y), float32(area.Dx()), 1, col)
 
 		if margin > 0 && (i%2 == 0 || area.Dy() >= 10*u) {
-			label := rasm.Pixels(w.X, y-u/2, margin, u)
+			label := rasm.Pixels(rd.Bounds.X, y-u/2, margin, u)
 			w.caption.Paint(
 				rd,
 				label,

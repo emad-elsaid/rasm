@@ -33,15 +33,15 @@ func TestToast_Init(t *testing.T) {
 
 		s.Frame()
 
-		height := w.Message.H
-		require.Equal(t, height, w.closeButton.H)
+		height := w.Message.Box().H
+		require.Equal(t, height, w.closeButton.Box().H)
 
 		w.Message.String = "The project has been saved in the selected directory."
 		w.Redraw()
 		s.Frame()
-		require.Greater(t, w.Message.H, height)
-		require.Equal(t, w.Message.H, w.closeButton.H)
-		require.Less(t, w.closeButton.H, w.H)
+		require.Greater(t, w.Message.Box().H, height)
+		require.Equal(t, w.Message.Box().H, w.closeButton.Box().H)
+		require.Less(t, w.closeButton.Box().H, w.Box().H)
 	})
 
 	t.Run("default lifetime starts on display", func(t *testing.T) {
@@ -103,10 +103,10 @@ func TestToast_Init(t *testing.T) {
 
 		closeButton := w.ChildBase(1)
 		w.SetEnabled(false)
-		s.Click(closeButton.X+5, closeButton.Y+5, 0)
+		s.Click(closeButton.Box().X+5, closeButton.Box().Y+5, 0)
 		require.True(t, w.Visible())
 		w.SetEnabled(true)
-		s.Click(closeButton.X+5, closeButton.Y+5, 0)
+		s.Click(closeButton.Box().X+5, closeButton.Box().Y+5, 0)
 		s.Frame()
 		require.False(t, w.Visible())
 		require.Equal(t, 1, count)

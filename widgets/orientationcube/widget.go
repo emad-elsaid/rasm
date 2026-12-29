@@ -159,7 +159,7 @@ func (w *OrientationCube) Drag(e *input.Event) int {
 
 	w.dragging, w.hot = true, 0
 
-	step := math.Pi / float64(max(1, min(w.W, w.H)))
+	step := math.Pi / float64(max(1, min(w.Box().W, w.Box().H)))
 	yaw, pitch := -real(d)*step, imag(d)*step
 
 	if w.Snap > 0 && !e.Shift() {
@@ -208,13 +208,13 @@ func (w *OrientationCube) Cancel() {
 
 // DrawTree fills only front-facing faces and labels them by signed model axis.
 func (w *OrientationCube) DrawTree(rd *rasm.Renderer) {
-	rd.ClipPush(w.X, w.Y, w.W, w.H)
+	rd.ClipPush(rd.Bounds.X, rd.Bounds.Y, rd.Bounds.W, rd.Bounds.H)
 	defer rd.ClipPop()
 
 	colors := [...][4]float32{{.77, .27, .3, 1}, {.19, .56, .3, 1}, {.19, .4, .76, 1}}
 	labels := [...]string{"", "+X", "+Y", "+Z", "-X", "-Y", "-Z"}
 
-	w.faces(func(f int, c, u, v complex128) {
+	w.faces(rd.Bounds, func(f int, c, u, v complex128) {
 		face := colors[(f-1)%3]
 		if f == w.hot {
 			face = [4]float32{.95, .62, .12, 1}
@@ -253,7 +253,7 @@ func (w *OrientationCube) update(v View) {
 func (w *OrientationCube) faceAt(x, y int) int {
 	var face int
 
-	w.faces(func(f int, c, u, v complex128) {
+	w.faces(w.Box(), func(f int, c, u, v complex128) {
 		p := complex(float64(x), float64(y)) - c
 		area := math.Abs(imag(u*cmplx.Conj(v))) + 1e-7
 
@@ -265,9 +265,9 @@ func (w *OrientationCube) faceAt(x, y int) int {
 	return face
 }
 
-func (w *OrientationCube) faces(visit func(int, complex128, complex128, complex128)) {
-	c := complex(float64(w.X+w.W/2), float64(w.Y+w.H/2))
-	r := complex(.275*float64(min(w.W, w.H)), 0)
+func (w *OrientationCube) faces(b rasm.Bounds, visit func(int, complex128, complex128, complex128)) {
+	c := complex(float64(b.X+b.W/2), float64(b.Y+b.H/2))
+	r := complex(.275*float64(min(b.W, b.H)), 0)
 	axes := w.Orientation.Axes()
 
 	for i, a := range axes {

@@ -75,7 +75,7 @@ func TestColorPicker_Init(t *testing.T) {
 		require.Zero(t, area.ChildCount())
 		require.Zero(t, strip.ChildCount())
 
-		s.Press(alpha.X+5, alpha.Y+5, 0)
+		s.Press(alpha.Box().X+5, alpha.Box().Y+5, 0)
 		require.Same(t, &alpha.Base, s.Ctx.Grab)
 		sw.SetSquare(true)
 		sw.SetAlpha(false)
@@ -94,7 +94,7 @@ func TestColorPicker_Init(t *testing.T) {
 		require.Same(t, strip, p.Child(1))
 		require.Equal(t, hsvcontrol.Square, area.Mode)
 		require.Equal(t, hsvcontrol.HueStrip, strip.Mode)
-		require.GreaterOrEqual(t, strip.Y, area.Y+area.H)
+		require.GreaterOrEqual(t, strip.Box().Y, area.Box().Y+area.Box().H)
 
 		alpha.SetValue(0.8)
 		require.InDelta(t, 0.4, sw.Color[3], 1e-6)
@@ -191,7 +191,7 @@ func TestColorPicker_Destroy(t *testing.T) {
 					s.Ctx.Popups.CloseAll()
 				}
 			}})
-			s.Click(p.Hex.X+5, p.Hex.Y+5, 0)
+			s.Click(p.Hex.Box().X+5, p.Hex.Box().Y+5, 0)
 			require.Zero(t, s.Ctx.Popups.Len())
 			require.Nil(t, s.Ctx.Grab)
 
@@ -244,7 +244,7 @@ func TestColorPicker_Destroy(t *testing.T) {
 		p := rasm.As[*colorpicker.ColorPicker](s.Ctx.Popups.At(0))
 		require.NotNil(t, p)
 
-		x, y := p.Strip.X+2, p.Strip.Y+p.Strip.H/2
+		x, y := p.Strip.Box().X+2, p.Strip.Box().Y+p.Strip.Box().H/2
 		s.Press(x, y, 0)
 		require.Same(t, &p.Strip.Base, s.Ctx.Grab)
 		require.Equal(t, []string{"change", "event"}, calls)
@@ -274,7 +274,7 @@ func TestColorPicker_Destroy(t *testing.T) {
 
 		p := rasm.As[*colorpicker.ColorPicker](s.Ctx.Popups.At(0))
 		require.NotNil(t, p)
-		s.Click(p.Hex.X+5, p.Hex.Y+5, 0)
+		s.Click(p.Hex.Box().X+5, p.Hex.Box().Y+5, 0)
 		require.Same(t, &p.Hex.Base, s.Focus())
 
 		state, changed := s.Ctx.IME.State()
@@ -316,14 +316,14 @@ func TestColorPicker_Layout(t *testing.T) {
 
 			p := openPicker(t, s.Ctx, sw)
 			child := p.ChildBase(i)
-			want := child.LayoutRect
+			want := child.Box().LayoutRect
 			panel := &popoverpanel.PopoverPanel{Owner: &p.Base, Body: child}
 			s.Ctx.Popups.Open(panel, p, nil)
 
 			if child == &p.AlphaSlider.Base {
 				require.Same(t, panel, child.ParentWidget())
 
-				want = child.LayoutRect
+				want = child.Box().LayoutRect
 			} else {
 				require.Same(t, p, child.ParentWidget())
 				require.Equal(t, 1, s.Ctx.Popups.Len())
@@ -331,7 +331,7 @@ func TestColorPicker_Layout(t *testing.T) {
 
 			p.Relayout()
 			s.Frame()
-			require.Equal(t, want, child.LayoutRect)
+			require.Equal(t, want, child.Box().LayoutRect)
 		})
 	}
 
@@ -363,8 +363,8 @@ func TestColorPicker_Layout(t *testing.T) {
 
 		p := openPicker(t, s.Ctx, sw)
 		a := p.AlphaSlider
-		s.Press(a.X+20, a.Y+5, 0)
-		s.Motion(a.X+5, a.Y+5, 0)
+		s.Press(a.Box().X+20, a.Box().Y+5, 0)
+		s.Motion(a.Box().X+5, a.Box().Y+5, 0)
 		require.Same(t, &a.Base, s.Ctx.Grab)
 		require.Equal(t, input.CursorNone, s.Ctx.Cursor)
 
@@ -383,13 +383,13 @@ func TestColorPicker_Layout(t *testing.T) {
 	p := rasm.Init(&colorpicker.ColorPicker{Swatch: sw})
 	require.True(t, sw.AlphaEnabled())
 
-	w, h := rasm.Natural(p, rd)
-	rasm.Arrange(p, 0.25, 0.75, w, h, rd)
+	w, h := rasm.Layout(p, rd, rasm.Loose(0)).Preferred()
+	rasm.Layout(p, rd, rasm.Tight(w, h)).At(rd, 0.25, 0.75)
 	require.True(t, p.AlphaSlider.Visible())
-	require.Positive(t, p.AlphaSlider.W)
-	require.InDelta(t, p.Sliders[2].LayoutRect.Ymax, p.AlphaSlider.LayoutRect.Ymin, 0.0001)
-	require.InDelta(t, 0.25+rd.LayoutPad(), p.AlphaSlider.LayoutRect.Xmin, 0.0001)
-	require.InDelta(t, rd.LayoutUnit(), p.AlphaSlider.LayoutRect.H(), 0.0001)
+	require.Positive(t, p.AlphaSlider.Box().W)
+	require.InDelta(t, p.Sliders[2].Box().LayoutRect.Ymax, p.AlphaSlider.Box().LayoutRect.Ymin, 0.0001)
+	require.InDelta(t, 0.25+rd.LayoutPad(), p.AlphaSlider.Box().LayoutRect.Xmin, 0.0001)
+	require.InDelta(t, rd.LayoutUnit(), p.AlphaSlider.Box().LayoutRect.H(), 0.0001)
 
 	alphaH := h
 
@@ -397,8 +397,8 @@ func TestColorPicker_Layout(t *testing.T) {
 	noAlpha.SetAlpha(false)
 
 	plain := rasm.Init(&colorpicker.ColorPicker{Swatch: noAlpha})
-	w2, h2 := rasm.Natural(plain, rd)
-	rasm.Arrange(plain, 0, 0, w2, h2, rd)
+	w2, h2 := rasm.Layout(plain, rd, rasm.Loose(0)).Preferred()
+	rasm.Layout(plain, rd, rasm.Tight(w2, h2)).At(rd, 0, 0)
 	require.Nil(t, plain.AlphaSlider)
 	require.Equal(t, 8, plain.ChildCount())
 	require.Same(t, &plain.Hex, plain.Child(6))
@@ -476,21 +476,21 @@ func TestColorPicker_SetHSV(t *testing.T) {
 		require.NoError(t, drawErr)
 
 		a := &p.Area
-		tl := pixel(r, a.X+2, a.Y+2)
+		tl := pixel(r, a.Box().X+2, a.Box().Y+2)
 		require.True(t, pixNear(tl, color.NRGBA{255, 255, 255, 255}, 12), "SV top-left white, got %08x", tl)
 
-		tr := pixel(r, a.X+a.W-4, a.Y+3)
+		tr := pixel(r, a.Box().X+a.Box().W-4, a.Box().Y+3)
 		require.True(t, pixNear(tr, color.NRGBA{0, 255, 0, 255}, 10), "SV top-right hue, got %08x", tr)
 
-		br := pixel(r, a.X+a.W-4, a.Y+a.H-4)
+		br := pixel(r, a.Box().X+a.Box().W-4, a.Box().Y+a.Box().H-4)
 		require.True(t, pixNear(br, color.NRGBA{0, 0, 0, 255}, 8), "SV bottom-right black, got %08x", br)
 
-		bl := pixel(r, a.X+3, a.Y+a.H-4)
+		bl := pixel(r, a.Box().X+3, a.Box().Y+a.Box().H-4)
 		require.True(t, pixNear(bl, color.NRGBA{0, 0, 0, 255}, 8), "SV bottom-left black, got %08x", bl)
 
 		// hue strip at 5/6 is magenta; the cursor sits at 1/3 (green)
 		hs := &p.Strip
-		magenta := pixel(r, hs.X+hs.W*5/6, hs.Y+hs.H/2)
+		magenta := pixel(r, hs.Box().X+hs.Box().W*5/6, hs.Box().Y+hs.Box().H/2)
 		require.True(t, pixNear(magenta, color.NRGBA{255, 0, 255, 255}, 12), "hue 5/6 magenta, got %08x", magenta)
 	})
 }
@@ -571,10 +571,10 @@ func TestColorPicker_HSV(t *testing.T) {
 
 		// drag G past the right edge: clamped to 1, the swatch turns yellow
 		g := &p.Sliders[1]
-		y := g.Y + g.H/2
-		ctx.Press(g.X+5, y, 0)
-		ctx.Motion(g.X+g.W+30, y, 0)
-		ctx.Release(g.X+g.W+30, y, 0)
+		y := g.Box().Y + g.Box().H/2
+		ctx.Press(g.Box().X+5, y, 0)
+		ctx.Motion(g.Box().X+g.Box().W+30, y, 0)
+		ctx.Release(g.Box().X+g.Box().W+30, y, 0)
 		require.InDelta(t, 1, g.Value, 1e-6)
 		require.InDelta(t, 1, sw.Color[0], 1e-5)
 		require.InDelta(t, 1, sw.Color[1], 1e-5)
@@ -613,7 +613,13 @@ func TestColorPicker_HSV(t *testing.T) {
 		require.NoError(t, drawErr)
 
 		area := &p.Area
-		cx, cy, rad := float32(area.X+area.W/2), float32(area.Y+area.H/2), float32(area.W/2-1)
+		cx, cy, rad := float32(
+			area.Box().X+area.Box().W/2,
+		), float32(
+			area.Box().Y+area.Box().H/2,
+		), float32(
+			area.Box().W/2-1,
+		)
 		center := pixel(r, int(cx), int(cy))
 		require.True(t, pixNear(center, color.NRGBA{128, 128, 128, 255}, 5),
 			"wheel center is unsaturated at value 1/2, got %08x", center)
@@ -625,15 +631,15 @@ func TestColorPicker_HSV(t *testing.T) {
 
 		// value strip: top at full value, bottom black
 		strip := &p.Strip
-		top := pixel(r, strip.X+3, strip.Y+3)
+		top := pixel(r, strip.Box().X+3, strip.Box().Y+3)
 		require.True(t, pixNear(top, color.NRGBA{255, 0, 0, 255}, 8), "strip top is red, got %08x", top)
 
-		bot := pixel(r, strip.X+3, strip.Y+strip.H-4)
+		bot := pixel(r, strip.Box().X+3, strip.Box().Y+strip.Box().H-4)
 		require.True(t, pixNear(bot, color.NRGBA{0, 0, 0, 255}, 8), "strip bottom is black, got %08x", bot)
 
 		// HSV sliders: H=0, S=1, V=1/2, so S's track fills and H's does not
-		hpx := pixel(r, p.Sliders[0].X+p.Sliders[0].W-4, p.Sliders[0].Y+p.Sliders[0].H/2)
-		spx := pixel(r, p.Sliders[1].X+p.Sliders[1].W-4, p.Sliders[1].Y+p.Sliders[1].H/2)
+		hpx := pixel(r, p.Sliders[0].Box().X+p.Sliders[0].Box().W-4, p.Sliders[0].Box().Y+p.Sliders[0].Box().H/2)
+		spx := pixel(r, p.Sliders[1].Box().X+p.Sliders[1].Box().W-4, p.Sliders[1].Box().Y+p.Sliders[1].Box().H/2)
 		require.NotEqual(t, hpx, spx, "S at 1 fills the slider, H at 0 does not")
 		require.NotZero(t, hpx)
 		require.NotZero(t, spx)
@@ -641,7 +647,7 @@ func TestColorPicker_HSV(t *testing.T) {
 		// the alpha slider is visible and draws a track
 		require.True(t, p.AlphaSlider.Visible())
 
-		apx := pixel(r, p.AlphaSlider.X+4, p.AlphaSlider.Y+p.AlphaSlider.H/2)
+		apx := pixel(r, p.AlphaSlider.Box().X+4, p.AlphaSlider.Box().Y+p.AlphaSlider.Box().H/2)
 		require.NotZero(t, apx)
 	})
 }
@@ -655,7 +661,7 @@ func TestColorPicker_Sample(t *testing.T) {
 
 		p := openPicker(t, s.Ctx, sw)
 		s.Frame()
-		s.Click(p.Dropper.X+5, p.Dropper.Y+5, 0)
+		s.Click(p.Dropper.Box().X+5, p.Dropper.Box().Y+5, 0)
 		require.NotNil(t, s.Ctx.Modal)
 		s.Ctx.SetHost(rasm.HostFuncs{CursorFunc: func(int) { s.Ctx.Popups.CloseAll() }})
 
@@ -677,7 +683,7 @@ func TestColorPicker_Sample(t *testing.T) {
 
 		p := rasm.As[*colorpicker.ColorPicker](s.Ctx.Popups.At(0))
 		require.NotNil(t, p)
-		s.Click(p.Dropper.X+5, p.Dropper.Y+5, 0)
+		s.Click(p.Dropper.Box().X+5, p.Dropper.Box().Y+5, 0)
 		require.NotNil(t, s.Ctx.Modal)
 		s.Ctx.Popups.CloseAll()
 		require.Nil(t, s.Ctx.Modal)
@@ -696,7 +702,7 @@ func TestColorPicker_Sample(t *testing.T) {
 		require.NoError(t, drawErr)
 
 		d := &p.Dropper
-		x, y := d.X+d.W/2, d.Y+d.H/2
+		x, y := d.Box().X+d.Box().W/2, d.Box().Y+d.Box().H/2
 		ctx.Press(x, y, 0)
 		ctx.Release(x, y, 0)
 		require.NotNil(t, ctx.Modal)
@@ -704,7 +710,7 @@ func TestColorPicker_Sample(t *testing.T) {
 		p.SetHSV(1.0/3, 1, 1)
 
 		strip := &p.Strip
-		ctx.Press(strip.X+3, strip.Y+strip.H/2, 0)
+		ctx.Press(strip.Box().X+3, strip.Box().Y+strip.Box().H/2, 0)
 		require.Nil(t, ctx.Modal)
 		require.InDelta(t, 0.5, sw.Color[0], 0.03)
 		require.Zero(t, sw.Color[1])

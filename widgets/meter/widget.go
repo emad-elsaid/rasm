@@ -180,7 +180,7 @@ func meterRegion(w *Meter) int {
 
 // Draw fills the clamped fraction of the range, leaving nonpositive spans empty.
 func (w *Meter) Draw(rd *rasm.Renderer) {
-	r := rasm.NodeRect(w)
+	r := rd.Bounds.Pixels()
 	st := 0
 
 	if !w.Enabled() {
@@ -204,7 +204,7 @@ func (w *Meter) Draw(rd *rasm.Renderer) {
 		f = float32(scalar.Clamp((w.Value-w.Vmin)/span, 0, 1))
 	}
 
-	progress.DrawBar(rd, &col, r, w.Corners, f)
+	progress.DrawBar(rd, &col, r, rd.Bounds.Corners, f)
 }
 
 func fmaxFloat(a, b float64) float64 {

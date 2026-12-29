@@ -133,7 +133,7 @@ func (s *scene) addSidebar() {
 func rectOf(w rasm.Widget) image.Rectangle {
 	n := w.BaseWidget()
 
-	return rasm.Pixels(n.X, n.Y, n.W, n.H)
+	return n.Box().Pixels()
 }
 
 func main() {
@@ -222,13 +222,13 @@ func (s *scene) checkPixels(win rasm.HostWindow, divider int) bool {
 		fmt.Printf("check %-16s (%3d,%3d) got=#%06x want=#%02x%02x%02x pass=%v\n",
 			name, x, y, px&0xFFFFFF, want.R, want.G, want.B, pass)
 	}
-	check("left header", s.hdrL.X+s.hdrL.W-8, s.hdrL.Y+2, theme.AreaHeader, 2)
-	check("right header", s.hdrR.X+s.hdrR.W-8, s.hdrR.Y+2, theme.AreaHeader, 2)
-	check("main region", s.mainL.X+20, s.mainL.Y+s.mainL.H-20, theme.RegionBg, 2)
+	check("left header", s.hdrL.Box().X+s.hdrL.Box().W-8, s.hdrL.Box().Y+2, theme.AreaHeader, 2)
+	check("right header", s.hdrR.Box().X+s.hdrR.Box().W-8, s.hdrR.Box().Y+2, theme.AreaHeader, 2)
+	check("main region", s.mainL.Box().X+20, s.mainL.Box().Y+s.mainL.Box().H-20, theme.RegionBg, 2)
 	check("divider", divider, H/2, theme.EditorBorder, 2)
-	check("sidebar tabs", s.sidebar.X+s.sidebar.W-2, s.sidebar.Y+4, theme.TabsBg, 2)
+	check("sidebar tabs", s.sidebar.Box().X+s.sidebar.Box().W-2, s.sidebar.Box().Y+4, theme.TabsBg, 2)
 
-	if s.sidebar.ChildBase(0).W > 0 {
+	if s.sidebar.ChildBase(0).Box().W > 0 {
 		p := rectOf(s.sidebar.ChildBase(0))
 		check("panel header", p.Min.X+p.Dx()/2, p.Min.Y+4, theme.PanelHeader, 3)
 	}

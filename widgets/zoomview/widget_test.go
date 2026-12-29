@@ -22,9 +22,9 @@ func TestZoomView_Wheel(t *testing.T) {
 	child := rasm.Init(&button.Button{String: "Inspect", OnClick: func() { clicks++ }})
 	v := rasm.Init(&ZoomView{Content: child, Rulers: true})
 	ctx, r := mount(t, v)
-	x, y := child.X+10, child.Y+10
+	x, y := child.Box().X+10, child.Box().Y+10
 	before := v.World(x, y)
-	width := child.W
+	width := child.Box().W
 
 	ctx.Wheel(x, y, 1, 0)
 
@@ -33,7 +33,7 @@ func TestZoomView_Wheel(t *testing.T) {
 	require.NoError(t, drawErr)
 	require.InDelta(t, 1.2, v.Zoom(), 0.001)
 	require.Equal(t, before, v.World(x, y))
-	require.Greater(t, child.W, width)
+	require.Greater(t, child.Box().W, width)
 	require.InDelta(t, 1.2, rasm.RendererOf(child).Scale(), 0.001)
 	require.Zero(t, ctx.RD.ViewScale)
 
@@ -104,9 +104,9 @@ func TestZoomView_Layout(t *testing.T) {
 		v.SetView(0.25, -0.125, 1.125)
 
 		rd := rasm.NewRenderer()
-		width, height := rasm.Natural(child, rd)
-		rasm.Arrange(v, 0.125, 0.5, 200, 100, rd)
-		require.Equal(t, rasm.R(40.375, 20.375, width*1.125, height*1.125), child.LayoutRect)
+		width, height := rasm.Layout(child, rd, rasm.Loose(0)).Preferred()
+		rasm.Layout(v, rd, rasm.Tight(200, 100)).At(rd, 0.125, 0.5)
+		require.Equal(t, rasm.R(40.375, 20.375, width*1.125, height*1.125), child.Box().LayoutRect)
 	})
 
 	t.Run("SVG raster stays bounded while layout grows", func(t *testing.T) {
@@ -132,8 +132,8 @@ func TestZoomView_Layout(t *testing.T) {
 		_, drawErr = ctx.Render(r, 400, 300, true)
 
 		require.NoError(t, drawErr)
-		require.Equal(t, 2560, scene.W)
-		require.Equal(t, 1280, scene.H)
+		require.Equal(t, 2560, scene.Box().W)
+		require.Equal(t, 1280, scene.Box().H)
 		require.Equal(t, uint32(0xff0000), r.Pixels()[150*400+180])
 		require.Equal(t, uint32(0x0000ff), r.Pixels()[150*400+220])
 		require.Equal(t, 1, cache.Stats().Decoded)
@@ -191,7 +191,7 @@ func TestZoomView_DrawTree(t *testing.T) {
 	_, drawErr := ctx.Render(r, 400, 300, true)
 	require.NoError(t, drawErr)
 
-	rasm.Arrange(v, 30, 20, 200, 120, ctx.RD)
+	rasm.Layout(v, ctx.RD, rasm.Tight(200, 120)).At(ctx.RD, 30, 20)
 	clear(r.Pixels())
 	ctx.RD.BeginFrame(r, 400, 300)
 	rasm.DrawTree(v, ctx.RD)
