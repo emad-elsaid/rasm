@@ -61,7 +61,7 @@ func (s *LayerStack) Position(w Widget) (LayerPosition, int) {
 	return 0, -1
 }
 
-// All visits initial roots and positions back to front, skipping departures.
+// All visits surviving roots in initial paint order with their current positions.
 func (s *LayerStack) All(yield func(*Base, LayerPosition) bool) {
 	s.walk(func(item *Layer) bool { return yield(item.root(), item.Position) })
 }
