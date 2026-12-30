@@ -11,9 +11,9 @@ a11y      → input, text
 
 ## Frame order and state ownership
 
-An app owns its windows. Each `rasm.Context` owns one widget tree, input
+An app owns its windows. Each `rasm.Context` owns the window's widget trees, input
 state, animation player, frame callbacks, and damage list. Keep a context,
-its tree, and its raster on one goroutine. `Context.Free` detaches subscriptions
+its trees, and its raster on one goroutine. `Context.Free` detaches subscriptions
 and runs cleanup hooks.
 `App.Close` releases all windows and their shared GPU resources.
 
