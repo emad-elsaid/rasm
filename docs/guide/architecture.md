@@ -167,86 +167,110 @@ mounted widgets and clears capture, focus, and popups from the previous header
 when replacing it.
 
 Ordinary containers can move children between them. `Add` and `AddAt` initialize
-unbound children and return false for live roots, headers, and app layers.
+unbound children and return false for live layer roots.
 Use `Move` to reorder children and `Remove` to detach one.
 
-### Add an app layer
+### Window layers
 
-Use `ctx.Layers.Add` to place a detached widget in front of the root and header.
-Use `AddPassive` for a status message that lets pointer input reach the
-widgets underneath. To keep the message in front of menus, use `AddPassiveAt`
-with `rasm.AfterPopups`. This example uses `text` from `github.com/emad-elsaid/rasm/widgets/text`:
+All window layers share `ctx.Layers`. `AddAt` registers an interactive widget.
+`AddPassiveAt` registers one that lets pointer input pass through. Both accept
+a position and a role independently. The position sets paint order, and the role
+sets behavior. `Add` and `AddPassive` use `AfterHeader` and `FillRole`.
+
+For example, place a pointer-transparent notice in front of the header.
+This uses `text` from `github.com/emad-elsaid/rasm/widgets/text`:
 
 ```go
 notice := &text.Text{String: "Saved"}
-ctx.Layers.AddPassiveAt(notice, rasm.AfterPopups)
-ctx.Layers.SetBounds(notice, rasm.R(12, 12, 160, 32))
-```
-
-By default, each layer fills the window as it resizes. `SetBounds` takes
-window coordinates in pixels. Pass `rasm.Rect{}` to fill the window again.
-
-Use `AddAt` for a widget that accepts input. Both `AddAt` and `AddPassiveAt`
-accept these app positions, from back to front:
-
-| Position | Where the widget paints |
-| --- | --- |
-| `rasm.BeforeRoot` | Between the window background and the root |
-| `rasm.AfterRoot` | Between the root and the header |
-| `rasm.AfterHeader` | Between the header and selection handles. This is the default. |
-| `rasm.AfterTouch` | Between selection handles and popups |
-| `rasm.AfterPopups` | Between popups and tooltips |
-| `rasm.AfterHover` | In front of tooltips |
-
-Positions stay in place when a menu closes or a header changes.
-An opaque root can hide a widget at `BeforeRoot`. To move the message
-in front of tooltips, call `ctx.Layers.SetPosition(notice, rasm.AfterHover)`.
-Within one position, `Raise` brings a widget to the front and `Lower`
-sends it to the back.
-
-Call `ctx.Layers.Remove(notice)` to detach the widget for reuse. To detach
-it automatically when another widget leaves the window, pass that widget
-as the third argument to `AddAt` or `AddPassiveAt`.
-
-### Find a layer
-
-The window uses the same stack for built-in roles and app widgets.
-`ctx.Layers.At(pos, i)` returns the widget at index `i` or `nil`.
-Index `0` is the back of a position. `Len(pos)` counts its widgets.
-`Position(widget)` returns the position and index, or `-1` for the index
-if the widget isn't a layer root.
-
-```go
-root := ctx.Layers.At(rasm.LayerRoot, 0) // Same as ctx.Root()
-header := ctx.Layers.At(rasm.LayerHeader, 0) // Same as ctx.Header()
-```
-
-Use `ctx.Layers.All` to visit every layer in paint order. For example:
-
-```go
-for node, pos := range ctx.Layers.All {
-    fmt.Println(pos, node.Type())
+if ctx.Layers.AddPassiveAt(notice, rasm.AfterHeader, rasm.FillRole) {
+    ctx.Layers.SetBounds(notice, rasm.R(20, 20, 120, 30))
 }
 ```
 
-### Register a built-in role
-
-Use `AddAt` or `AddPassiveAt` with the role as the position. The role
-determines placement and cleanup for any widget you register there.
-
-| Position | Registration |
+| Position, back to front | Placement |
 | --- | --- |
-| `rasm.LayerRoot` | `AddAt(body, rasm.LayerRoot)` fills the empty scrolling root. |
-| `rasm.LayerHeader` | `AddAt(bar, rasm.LayerHeader)` fills the empty fixed header. |
-| `rasm.LayerTouch` | `AddAt(controls, rasm.LayerTouch, ctx.Focus)` attaches controls to the focused widget. |
-| `rasm.LayerPopup` | `AddAt(menu, rasm.LayerPopup, anchor)` stacks a popup. Use `ctx.Popups.Open` to borrow content or close other menus first. |
-| `rasm.LayerHover` | `AddPassiveAt(hint, rasm.LayerHover, anchor)` attaches a `rasm.HoverLayer` to its provider. |
+| `rasm.BeforeRoot` | In front of the window background |
+| `rasm.LayerRoot` | Default root position |
+| `rasm.AfterRoot` | In front of the root |
+| `rasm.LayerHeader` | Default header position |
+| `rasm.AfterHeader` | Default position in front of the header |
+| `rasm.LayerTouch` | Default selection control position |
+| `rasm.AfterTouch` | In front of selection controls |
+| `rasm.LayerPopup` | Default popup position |
+| `rasm.AfterPopups` | In front of popups |
+| `rasm.LayerHover` | Default hover overlay position |
+| `rasm.AfterHover` | In front of the hover overlay |
 
-Each role holds one widget except `LayerPopup`, which holds a stack.
-Registration returns `false` for an occupied single slot or a widget
-that already belongs to a tree. Removing a root, header, or app widget
-detaches it for reuse. Dismissing a popup, selection control, or tooltip
-frees it.
+Named positions keep this order when you remove or replace intervening roles.
+An opaque root can obscure a layer at `BeforeRoot`.
+
+Every role can start at any named position, but a nested popup can't register
+below its ancestor popup. Register a fill layer as a peer at an occupied position,
+or register a header at a position of your choice:
+
+```go
+ctx.Layers.AddAt(button, rasm.LayerHeader, rasm.FillRole)
+ctx.Layers.AddAt(header, rasm.AfterRoot, rasm.HeaderRole)
+```
+
+The typed roles are `FillRole`, `RootRole`, `HeaderRole`, `TouchRole`,
+`PopupRole`, and `HoverRole`. `FillRole` provides a reusable full-window layer.
+
+A role determines registration, automatic layout, and cleanup. Root, header,
+selection control, and hover roles each allow one widget. The popup role allows a stack.
+Root and header take no anchor. Selection controls must be interactive, anchored
+to the focused widget, and registered with no modal tool or open popup. A hover
+overlay must implement `rasm.HoverLayer`, be passive, and have an anchor.
+
+Popups must be interactive and have a valid anchor. Registration returns false
+for an occupied singleton role or an already mounted widget.
+
+Direct popup registration and `ctx.Popups.Open` can borrow content.
+`Open` closes menus higher in the stack than its parent, or all menus when it
+has no parent. It chooses the default popup position or higher to keep a submenu
+in front of its moved parent.
+Dismissal restores borrowed content to its owner before freeing the popup.
+
+For a fill layer, pass an optional anchor as the fourth argument to
+`AddAt` or `AddPassiveAt`. The anchor must belong to a live tree.
+`Remove` detaches the layer for reuse, as does removal of its anchor.
+
+Removing a root or header detaches it for reuse. Dismissing a popup, selection
+control, or hover overlay frees it.
+
+`SetPosition` changes a layer's current paint position without changing its role,
+bounds, lifetime, or passive policy. Moving to an occupied role's paint position
+makes the layer a peer without replacing that role.
+`Raise` and `Lower` reorder layers within a position without crossing their
+anchors or descendants. Moves that violate peer anchor or nested popup order fail. For example,
+move an existing header in front of popups:
+
+```go
+if header := ctx.Header(); header != nil {
+    ctx.Layers.SetPosition(header, rasm.AfterPopups)
+}
+```
+
+`At(pos, i)` finds a layer at its current position, counting from the back.
+`RoleAt(role, i)` finds a layer by its registered role in current paint order,
+so `ctx.Layers.RoleAt(rasm.HeaderRole, 0)` still finds the moved header.
+`Len(pos)` counts layers at a position, `Position(widget)` returns its current
+position and index, and `All` visits layers in paint order.
+
+`SetBounds` overrides placement in window pixels. `Bounds` returns the override.
+Pass `rasm.Rect{}` to restore automatic placement. Fill layers then fill
+the window. Root and header use viewport layout, while popups and hover overlays
+use their role's placement. An explicit root or header rectangle bypasses its
+viewport layout. Remove a layer with `ctx.Layers.Remove`.
+
+Painting follows the shared stack from back to front. Layout establishes anchor
+geometry before automatic popup placement, regardless of paint order.
+Hit testing reverses paint order and skips passive layers. Redraw, frame
+collection, and view and configure notifications reorder only hover and popup
+entries through their own slots. This keeps hover callbacks before popup callbacks
+without changing the order of unrelated peers. Moving a hover overlay damages its
+old and new drawing reach.
+A press outside a popup dismisses the stack unless a higher layer takes the press.
 
 ### Work with fixed children
 

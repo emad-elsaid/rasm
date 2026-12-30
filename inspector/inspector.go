@@ -940,15 +940,16 @@ func (i *Inspector) expand(open bool) {
 }
 
 func (i *Inspector) syncTree() {
-	roots := make([]*rasm.Base, 2, 2+i.ctx.Popups.Len())
+	liveRoots := func() []*rasm.Base {
+		var roots []*rasm.Base
 
-	roots[0], roots[1] = i.ctx.Header(), i.ctx.Root()
+		for root := range i.ctx.Layers.All {
+			roots = append(roots, root)
+		}
 
-	roots = slices.AppendSeq(roots, i.ctx.Layers.AppRoots)
-
-	for j := range i.ctx.Popups.Len() {
-		roots = append(roots, i.ctx.Popups.At(j))
+		return roots
 	}
+	roots := liveRoots()
 
 	count := 0
 
@@ -977,8 +978,18 @@ func (i *Inspector) syncTree() {
 		scan(n)
 	}
 
+	currentRoots := liveRoots()
+	if !slices.Equal(roots, currentRoots) {
+		i.rebuild = true
+	}
+
 	if i.items == nil || count != len(i.nodes) || i.rebuild {
+		roots = currentRoots
 		i.buildTree(roots)
+
+		if currentRoots = liveRoots(); !slices.Equal(roots, currentRoots) {
+			i.buildTree(currentRoots)
+		}
 	}
 }
 
@@ -1039,7 +1050,7 @@ func (i *Inspector) buildTreeRows(
 	var build func(*rasm.Base) *tree.Node
 
 	build = func(n *rasm.Base) *tree.Node {
-		if n == nil {
+		if n == nil || i.items[n] != nil {
 			return nil
 		}
 
@@ -1289,8 +1300,12 @@ func (i *Inspector) setPath(n *rasm.Base) {
 
 	for a := range n.Lineage() {
 		part := name(a)
-		if c := a.Ctx(); c != nil && c.Popups.Index(a) >= 0 {
-			parts = append(parts, fmt.Sprintf("Popup[%d] %s", c.Popups.Index(a), part))
+		if _, index := i.ctx.Layers.Position(a); index >= 0 {
+			if popup := i.ctx.Popups.Index(a); popup >= 0 {
+				part = fmt.Sprintf("Popup[%d] %s", popup, part)
+			}
+
+			parts = append(parts, part)
 
 			break
 		}
@@ -1775,11 +1790,11 @@ func (i *Inspector) visibleBounds(n *rasm.Base) image.Rectangle {
 			b = b.Intersect(g.Clip)
 		}
 
-		if a == i.ctx.Root() {
+		if a == i.ctx.Root() && i.ctx.Layers.Bounds(a) == (rasm.Rect{}) {
 			b.Min.Y = max(b.Min.Y, i.ctx.HeaderHeight())
 		}
 
-		if i.ctx.Popups.Index(a) >= 0 {
+		if _, index := i.ctx.Layers.Position(a); index >= 0 {
 			break
 		}
 	}

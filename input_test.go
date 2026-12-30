@@ -1410,7 +1410,7 @@ func remountOnHoverDismissal(t *testing.T) (*Context, *pointerProbe) {
 		ctx.Free()
 		t.Cleanup(NewContext(root).Free)
 	}
-	require.True(t, ctx.Layers.AddPassiveAt(layer, LayerHover, n))
+	require.True(t, ctx.Layers.AddPassiveAt(layer, LayerHover, HoverRole, n))
 
 	return ctx, n
 }

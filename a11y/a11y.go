@@ -25,6 +25,7 @@ type a11yCtx struct {
 	nodes   []Node // the last tree, its root first
 	src     []a11ySrc
 	mapn    []int // while subtrees are added: their node index -> tree index
+	seen    map[*Links]bool
 	title   string
 	focus   Source // a Rasm node a reader focused
 	focusID ID     // the tree's focus
@@ -65,8 +66,11 @@ func SetWanted(ctx Context, wanted bool) {
 		a.read = false
 		a.focus = nil
 		a.focusID = ID{}
-		a.nodes = slices.Delete(a.nodes, 0, len(a.nodes))
-		a.src = slices.Delete(a.src, 0, len(a.src))
+
+		if len(a.seen) == 0 {
+			a.nodes = slices.Delete(a.nodes, 0, len(a.nodes))
+			a.src = slices.Delete(a.src, 0, len(a.src))
+		}
 	}
 }
 
@@ -121,7 +125,7 @@ func Tree(ctx Context, title string) (nodes []Node, focus ID) {
 		return nil, ID{}
 	}
 
-	a11yBuild(a, ctx, title)
+	a = a11yBuild(a, ctx, title)
 
 	return a.nodes, a.focusID
 }
@@ -185,18 +189,18 @@ func Action(ctx Context, req *Request) bool {
 		return false // the reader is turned off: Tree offers nothing to act on
 	}
 
-	a11yBuild(a, ctx, "") // this frame's nodes: the last tree's may be gone
+	built := a11yBuild(a, ctx, "") // this frame's nodes: the last tree's may be gone
 
-	i := a11yFind(a, req.ID)
+	i := a11yFind(built, req.ID)
 	if i < 0 {
 		return false
 	}
 
-	if a.nodes[i].Flags&Disabled != 0 && req.Action != Focus {
+	if built.nodes[i].Flags&Disabled != 0 && req.Action != Focus {
 		return false
 	}
 
-	src := a.src[i]
+	src := built.src[i]
 	done := false
 
 	if req.ID.Key != 0 {
@@ -263,7 +267,7 @@ func a11yRead(a *a11yCtx, ctx Context) {
 	if !a.read {
 		a.read = true
 
-		if _, _, _, root := ctx.A11yWindow(); root != nil {
+		if _, _, root := ctx.A11yWindow(); root != nil {
 			root.A11yRequest(nil)
 		}
 	}
@@ -564,6 +568,13 @@ func a11yAddSubtree(a *a11yCtx, ctx Context, holder Source, parent int) {
 
 		switch {
 		case h.Widget != nil:
+			if a.seen[h.Widget.A11yLinks()] {
+				at = up
+
+				break
+			}
+
+			a.seen[h.Widget.A11yLinks()] = true
 			// the toolkit widget, named as the host names it (an HTML <label>)
 			at = a11yAddKit(a, ctx, h.Widget, up, h.Name, h.Name != "")
 			if h.Flags&Focused != 0 {
@@ -591,6 +602,12 @@ func a11yWalk(a *a11yCtx, ctx Context, n Source, parent int) {
 	if !n.Visible() || links.Holder != nil {
 		return // hidden, or shown in its holder's subtree
 	}
+
+	if a.seen[links] {
+		return
+	}
+
+	a.seen[links] = true
 
 	if links.Nodes != nil {
 		a11yAddSubtree(a, ctx, n, parent)
@@ -625,27 +642,33 @@ func a11yFind(a *a11yCtx, id ID) int {
 	return -1
 }
 
-// Focus priority: menu row, active edit, host focus, reader focus, then window.
-func a11yFocusOf(a *a11yCtx, top, focus Source) ID {
-	if top != nil {
-		h, ok := top.A11yControl().(hoverProvider)
+func a11yPopupFocus(a *a11yCtx, top Source) int {
+	if top == nil {
+		return -1
+	}
 
-		if !ok {
-			return top.A11yLinks().ID(-1)
-		}
-
+	if h, ok := top.A11yControl().(hoverProvider); ok {
 		hot := h.HoveredIndex()
 		for i, src := range a.src {
 			if hot >= 0 && src.node != nil && src.node.A11yLinks() == top.A11yLinks() && src.item == hot {
-				return a.nodes[i].ID
+				return i
 			}
 		}
+	}
 
-		return top.A11yLinks().ID(-1)
+	return a11yFind(a, top.A11yLinks().ID(-1))
+}
+
+// Focus priority: menu row, active edit, host focus, reader focus, then window.
+func a11yFocusOf(a *a11yCtx, top, focus Source) ID {
+	if i := a11yPopupFocus(a, top); i >= 0 {
+		return a.nodes[i].ID
 	}
 
 	if focus != nil {
-		return focus.A11yLinks().ID(-1)
+		if id := focus.A11yLinks().ID(-1); a11yFind(a, id) >= 0 {
+			return id
+		}
 	}
 
 	for i := range a.nodes {
@@ -661,13 +684,65 @@ func a11yFocusOf(a *a11yCtx, top, focus Source) ID {
 	return a.rootID
 }
 
-func a11yBuild(a *a11yCtx, ctx Context, title string) {
+func a11yBuild(a *a11yCtx, ctx Context, title string) *a11yCtx {
+	reader := a
+
+	if len(a.seen) != 0 {
+		nested := *a
+
+		nested.nodes, nested.src, nested.mapn, nested.seen = nil, nil, nil, nil
+		a = &nested
+	}
+
+	if a.seen == nil {
+		a.seen = make(map[*Links]bool)
+	}
+
+	defer clear(a.seen)
+
 	nodes, src := a.nodes, a.src
 
 	a.nodes = a.nodes[:0]
 	a.src = a.src[:0]
 
-	width, height, header, body := ctx.A11yWindow()
+	root := a11yRoot(a, ctx, title)
+	a11yPush(a, &root, a11ySrc{item: -1})
+
+	a.mapn = a.mapn[:0]
+	for layer := range ctx.A11yLayers {
+		a11yWalk(a, ctx, layer, 0)
+	}
+
+	var top Source
+
+	for popup := range sources(ctx.A11yPopup) {
+		top = popup
+	}
+
+	if n := len(a.nodes); n < len(nodes) {
+		clear(nodes[n:])
+	}
+
+	if n := len(a.src); n < len(src) {
+		clear(src[n:])
+	}
+
+	a.focusID = a11yFocusOf(a, top, ctx.A11yFocus())
+
+	if reader.off || peek(ctx) != reader {
+		clear(a.nodes)
+		clear(a.src)
+
+		a.nodes = nil
+		a.src = nil
+		a.focusID = ID{}
+	}
+
+	return a
+}
+
+func a11yRoot(a *a11yCtx, ctx Context, title string) Node {
+	width, height, _ := ctx.A11yWindow()
 	root := Node{
 		ID: a.rootID, Parent: -1, Role: RoleWindow,
 		W: float32(width), H: float32(height),
@@ -681,38 +756,7 @@ func a11yBuild(a *a11yCtx, ctx Context, title string) {
 		root.Name = a.title
 	}
 
-	a11yPush(a, &root, a11ySrc{item: -1})
-
-	a.mapn = a.mapn[:0]
-	if header != nil {
-		a11yWalk(a, ctx, header, 0)
-	}
-
-	if body != nil {
-		a11yWalk(a, ctx, body, 0)
-	}
-
-	for layer := range ctx.A11yLayers {
-		a11yWalk(a, ctx, layer, 0)
-	}
-
-	var top Source
-
-	for popup := range sources(ctx.A11yPopup) {
-		a11yWalk(a, ctx, popup, 0)
-
-		top = popup
-	}
-
-	if n := len(a.nodes); n < len(nodes) {
-		clear(nodes[n:])
-	}
-
-	if n := len(a.src); n < len(src) {
-		clear(src[n:])
-	}
-
-	a.focusID = a11yFocusOf(a, top, ctx.A11yFocus())
+	return root
 }
 
 // -- requests ---------------------------------------------------------
@@ -932,10 +976,6 @@ func a11yCtxFree(ctx Context) {
 			walk(k)
 		}
 	}
-
-	_, _, header, body := ctx.A11yWindow()
-	walk(body)
-	walk(header)
 
 	for layer := range ctx.A11yLayers {
 		walk(layer)

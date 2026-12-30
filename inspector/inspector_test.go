@@ -20,6 +20,38 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type dismissLabel struct {
+	rasm.Base
+
+	dismiss func()
+}
+
+type borrowingPopup struct {
+	rasm.Base
+
+	body *rasm.Base
+}
+
+func (w *dismissLabel) Init() {
+	rasm.InitBase(w)
+}
+
+func (w *dismissLabel) LabelValue() string {
+	if w.dismiss != nil {
+		w.dismiss()
+	}
+
+	return "Dismiss"
+}
+
+func (w *borrowingPopup) Init() {
+	rasm.InitBase(w)
+}
+
+func (w *borrowingPopup) BorrowedBody(*rasm.Base) *rasm.Base {
+	return w.body
+}
+
 func TestAttach(t *testing.T) {
 	t.Run("initial frame metrics", func(t *testing.T) {
 		i, _, _ := attachTarget(t, nil)
@@ -88,6 +120,119 @@ func TestAttach(t *testing.T) {
 		require.Same(t, &pop.Base, i.Selected)
 		require.Equal(t, rasm.NodeRect(&pop.Base), i.visibleBounds(&pop.Base))
 		require.NotContains(t, i.pathText(), "[-1]")
+	})
+
+	t.Run("anchored layer is a visual root", func(t *testing.T) {
+		i, b, _ := attachTarget(t, nil)
+		layer := rasm.Init(&button.Button{String: "Layer"})
+		require.True(t, i.ctx.Layers.AddAt(layer, rasm.AfterPopups, rasm.FillRole, b))
+
+		b.X, b.Y, b.W, b.H = 0, 0, 10, 10
+		layer.X, layer.Y, layer.W, layer.H = 20, 30, 40, 20
+
+		i.setPath(&layer.Base)
+		require.NotContains(t, i.pathText(), "[-1]")
+		require.Len(t, i.path, 1)
+		require.Equal(t, rasm.NodeRect(&layer.Base), i.visibleBounds(&layer.Base))
+	})
+
+	t.Run("hidden anchor does not hide layer highlight", func(t *testing.T) {
+		i, b, dst := attachTarget(t, nil)
+		layer := rasm.Init(&button.Button{String: "Layer"})
+		require.True(t, i.ctx.Layers.AddAt(layer, rasm.AfterPopups, rasm.FillRole, b))
+		require.True(t, i.ctx.Layers.SetBounds(layer, rasm.R(20, 30, 40, 20)))
+		b.SetLayoutVisible(false)
+
+		_, err := i.ctx.Render(dst, 200, 100, true)
+		require.NoError(t, err)
+		require.Contains(t, i.clips, &layer.Base)
+		i.selectNode(&layer.Base)
+		require.Equal(t, rasm.NodeRect(&layer.Base), i.visibleBounds(&layer.Base))
+		require.Equal(t, rasm.NodeRect(&layer.Base), i.lastBox)
+	})
+
+	t.Run("borrowed popup dismissed during traversal", func(t *testing.T) {
+		for _, rebuild := range []bool{false, true} {
+			t.Run(map[bool]string{false: "scan", true: "rebuild"}[rebuild], func(t *testing.T) {
+				body := rasm.Init(&button.Button{String: "Body"})
+				owner := rasm.Init(&column.Column{Content: []rasm.Widget{body}})
+				sibling := rasm.Init(&dismissLabel{})
+				ctx := coretest.Bind(rasm.Init(&column.Column{Content: []rasm.Widget{sibling, owner}}))
+
+				defer ctx.Free()
+
+				i := Attach(ctx)
+
+				defer i.Close()
+
+				popup := rasm.Init(&borrowingPopup{body: &body.Base})
+				ctx.Popups.Open(popup, owner, nil)
+				require.Equal(t, 1, ctx.Popups.Len())
+				require.True(t, ctx.Layers.SetPosition(popup, rasm.BeforeRoot))
+				i.syncTree()
+
+				i.rebuild = rebuild
+
+				sibling.dismiss = func() {
+					sibling.dismiss = nil
+
+					ctx.Popups.CloseAll()
+				}
+
+				i.syncTree()
+				require.Zero(t, ctx.Popups.Len())
+
+				count := 0
+
+				for _, n := range i.nodes {
+					if n == &body.Base {
+						count++
+					}
+				}
+
+				require.Equal(t, 1, count)
+				require.Same(t, &owner.Base, body.Parent())
+				require.NotContains(t, i.nodes, &popup.Base)
+				require.Len(t, i.tree.Roots, 1)
+				require.Same(t, ctx.Root(), i.tree.Roots[0].Data)
+				require.Contains(t, i.items[&owner.Base].Children, i.items[&body.Base])
+			})
+		}
+	})
+
+	t.Run("bounded root is not clipped behind header", func(t *testing.T) {
+		i, _, dst := attachTarget(t, nil)
+		header := rasm.Init(&button.Button{String: "Header"})
+		i.ctx.SetHeader(header)
+		require.True(t, i.ctx.Layers.SetBounds(i.ctx.Root(), rasm.R(0, 0, 100, 40)))
+
+		_, err := i.ctx.Render(dst, 200, 100, true)
+		require.NoError(t, err)
+		require.Positive(t, i.ctx.HeaderHeight())
+		require.Equal(t, rasm.NodeRect(i.ctx.Root()), i.visibleBounds(i.ctx.Root()))
+	})
+
+	t.Run("layers follow paint order", func(t *testing.T) {
+		i, b, _ := attachTarget(t, nil)
+		ctx := i.ctx
+		before := rasm.Init(&button.Button{String: "Before"})
+		after := rasm.Init(&button.Button{String: "After"})
+		popup := rasm.Init(&button.Button{String: "Popup"})
+
+		require.True(t, ctx.Layers.AddAt(before, rasm.BeforeRoot, rasm.FillRole))
+		require.True(t, ctx.Layers.AddAt(after, rasm.AfterPopups, rasm.FillRole))
+		ctx.Popups.Open(popup, b, nil)
+		i.syncTree()
+
+		var layers []*rasm.Base
+
+		for _, node := range i.nodes {
+			if _, index := ctx.Layers.Position(node); index >= 0 {
+				layers = append(layers, node)
+			}
+		}
+
+		require.True(t, slices.Equal([]*rasm.Base{&before.Base, ctx.Root(), &popup.Base, &after.Base}, layers))
 	})
 
 	t.Run("breadcrumb reveals parent and keeps the full copy path", func(t *testing.T) {

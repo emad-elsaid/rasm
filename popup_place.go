@@ -31,9 +31,23 @@ func PopupPlaceOf(widget Widget) *PopupPlacement {
 
 // PopupPlace measures and positions a popup on screen.
 func PopupPlace(widget Widget, width, height int) {
-	winW, winH := float32(width), float32(height)
 	p := BaseOf(widget)
-	rd := CtxRenderer(p.Ctx())
+	ctx := p.Ctx()
+	rd := CtxRenderer(ctx)
+
+	if ctx != nil {
+		if b := ctx.Layers.Bounds(p); b != (Rect{}) {
+			Arrange(p, b.Xmin, b.Ymin, b.W(), b.H(), rd)
+
+			return
+		}
+	}
+
+	popupPlaceAuto(p, width, height, rd)
+}
+
+func popupPlaceAuto(p *Base, width, height int, rd *Renderer) {
+	winW, winH := float32(width), float32(height)
 
 	if IsFullWindowPopup(p) {
 		Arrange(p, 0, 0, winW, winH, rd)

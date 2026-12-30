@@ -566,8 +566,22 @@ func (n *Base) IsWithin(subtree *Base) bool {
 
 // AnimationVisible excludes hidden widgets and folded subtrees.
 func (n *Base) AnimationVisible() bool {
+	var root *Base
+
+	if ctx := n.Ctx(); ctx != nil {
+		root = ctx.Layers.containing(n)
+	}
+
 	for p := range n.Lineage() {
-		if !p.Visible() || folded(p) {
+		if !p.Visible() {
+			return false
+		}
+
+		if p == root {
+			break
+		}
+
+		if folded(p) {
 			return false
 		}
 	}

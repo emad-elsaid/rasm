@@ -9,7 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 )
 
-// PopupStack owns the open popups of one context in stacking order.
+// PopupStack manages popup behavior in the window's layer order.
 type PopupStack struct {
 	unplaced      []*Base
 	ctx           *Context
@@ -37,22 +37,17 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 		return
 	}
 
-	if body != nil {
-		// A borrowed slot is read-only and preserves the owner's layout rules.
-		popup.list = &ChildList{nodes: []*Base{body}}
-		if body.unplacedLeaf() {
-			s.unplaced = append(s.unplaced, body)
-		}
-
-		body.parent = popup
-		body.relative = false
-
-		owner.Relayout()
-		popup.ResetMeasurement()
+	pos := LayerPopup
+	for _, existing := range ctx.Layers.byRole(PopupRole) {
+		pos = max(pos, existing)
 	}
 
-	if ctx.Layers.AddAt(popup, LayerPopup, cmp.Or(owner, ctx.Root())) && owner != nil {
+	s.borrow(popup, owner, body)
+
+	if ctx.Layers.AddAt(popup, pos, PopupRole, cmp.Or(owner, ctx.Root())) && owner != nil {
 		owner.Invalidate()
+	} else if popup.parent == nil && body != nil {
+		s.restoreBody(popup, owner)
 	}
 }
 
@@ -68,10 +63,19 @@ func (s *PopupStack) CloseAll() {
 
 // Index returns the widget's stack index or -1 if absent.
 func (s *PopupStack) Index(widget Widget) int {
-	if s.ctx != nil {
-		if pos, i := s.ctx.Layers.Position(widget); pos == LayerPopup {
+	if s.ctx == nil {
+		return -1
+	}
+
+	root := BaseOf(widget)
+	i := 0
+
+	for item := range s.ctx.Layers.byRole(PopupRole) {
+		if item.root == root {
 			return i
 		}
+
+		i++
 	}
 
 	return -1
@@ -83,13 +87,18 @@ func (s *PopupStack) Len() int {
 		return 0
 	}
 
-	return s.ctx.Layers.Len(LayerPopup)
+	n := 0
+	for range s.ctx.Layers.byRole(PopupRole) {
+		n++
+	}
+
+	return n
 }
 
 // At returns the popup at index i or nil if out of range.
 func (s *PopupStack) At(i int) *Base {
 	if s.ctx != nil {
-		return s.ctx.Layers.At(LayerPopup, i)
+		return s.ctx.Layers.RoleAt(PopupRole, i)
 	}
 
 	return nil
@@ -102,6 +111,56 @@ func (s *PopupStack) Owner(i int) *Base {
 	}
 
 	return nil
+}
+
+func (s *PopupStack) borrow(popup, owner, body *Base) {
+	if body == nil {
+		return
+	}
+
+	popup.list = &ChildList{nodes: []*Base{body}}
+	if body.unplacedLeaf() {
+		s.unplaced = append(s.unplaced, body)
+	}
+
+	body.parent = popup
+	body.relative = false
+
+	owner.Relayout()
+	popup.ResetMeasurement()
+}
+
+func (s *PopupStack) prepare(popup, owner *Base, pos LayerPosition) bool {
+	var body *Base
+
+	borrowed := popup.borrowedBody()
+	if borrowed != nil && (owner == nil || borrowed.parent != popup || owner.ChildIndex(borrowed) < 0) {
+		return false
+	}
+
+	if borrowed != nil && (borrowed.freed || borrowed.Detaching() || !s.canOpen(popup, owner, nil)) {
+		return false
+	}
+
+	if borrowed == nil {
+		var ok bool
+
+		body, ok = s.validateOpen(popup, owner)
+
+		if !ok {
+			return false
+		}
+	}
+
+	for item, existing := range s.ctx.Layers.byRole(PopupRole) {
+		if existing > pos && owner.IsWithin(item.root) {
+			return false
+		}
+	}
+
+	s.borrow(popup, owner, body)
+
+	return true
 }
 
 func (s *PopupStack) opened(popup *Base) {
@@ -326,7 +385,7 @@ func (s *PopupStack) forgetOwned(subtree, suppressed *Base) {
 }
 
 func (s *PopupStack) touchOwned() bool {
-	return s.Len() > 0 && s.At(0).IsWithin(s.ctx.Layers.At(LayerTouch, 0))
+	return s.Len() > 0 && s.At(0).IsWithin(s.ctx.Layers.RoleAt(TouchRole, 0))
 }
 
 func (s *PopupStack) containing(target *Base) *Base {

@@ -322,7 +322,7 @@ func TestNewContext(t *testing.T) {
 	var ctx Context
 
 	ctx.PointerX, ctx.PointerY = 12, 34
-	ctx.Layers.groups[LayerPopup] = append(ctx.Layers.groups[LayerPopup], layer{root: &Base{}})
+	ctx.Layers.groups[LayerPopup] = append(ctx.Layers.groups[LayerPopup], layer{root: &Base{}, role: PopupRole})
 	ctx.transitions = append(ctx.transitions, &Base{})
 	ctx.Dirty = append(ctx.Dirty, image.Rect(1, 2, 3, 4))
 	ctx.History.applying = true
@@ -510,6 +510,32 @@ func TestContext_Forget(t *testing.T) {
 
 		require.Zero(t, ctx.Popups.Len())
 		require.Nil(t, ctx.lastClickNode)
+	})
+
+	t.Run("forget removes dependents moved during popup destruction", func(t *testing.T) {
+		owner := newTestStack().BaseWidget()
+		root := newTestStack(owner)
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		first, later := newTestStack().BaseWidget(), newTestStack().BaseWidget()
+		require.True(t, ctx.Layers.AddAt(first, AfterHeader, FillRole, owner))
+		require.True(t, ctx.Layers.AddAt(later, AfterHeader, FillRole, owner))
+
+		popup := InitBase(&freeFixture{free: func() {
+			require.True(t, ctx.Layers.SetPosition(later, AfterRoot))
+		}})
+		ctx.Popups.Open(popup, first, nil)
+		require.Equal(t, 1, ctx.Popups.Len())
+
+		root.Remove(owner)
+
+		_, index := ctx.Layers.Position(later)
+		require.Equal(t, -1, index)
+		require.Nil(t, later.Parent())
+		require.Nil(t, later.Ctx())
+		require.True(t, ctx.Layers.Add(later))
 	})
 }
 

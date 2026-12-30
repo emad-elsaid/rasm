@@ -62,170 +62,149 @@ func (p *layerProbe) Wheel(*input.Event) int {
 	return 1
 }
 
+func TestLayerStack_AddAt(t *testing.T) {
+	positions := []rasm.LayerPosition{
+		rasm.BeforeRoot, rasm.LayerRoot, rasm.AfterRoot, rasm.LayerHeader,
+		rasm.AfterHeader, rasm.LayerTouch, rasm.AfterTouch, rasm.LayerPopup,
+		rasm.AfterPopups, rasm.LayerHover, rasm.AfterHover,
+	}
+
+	for _, pos := range positions {
+		for _, passive := range []bool{false, true} {
+			root, header, peer := newFrameProbe(), newFrameProbe(), newFrameProbe()
+			ctx := rasm.NewContext(root)
+			require.True(t, ctx.Layers.AddAt(header, rasm.AfterRoot, rasm.HeaderRole))
+
+			if passive {
+				require.True(t, ctx.Layers.AddPassiveAt(peer, pos, rasm.FillRole))
+			} else {
+				require.True(t, ctx.Layers.AddAt(peer, pos, rasm.FillRole))
+			}
+
+			got, index := ctx.Layers.Position(peer)
+			require.Equal(t, pos, got)
+			require.Same(t, &peer.Base, ctx.Layers.At(pos, index))
+			require.Same(t, &root.Base, ctx.Layers.RoleAt(rasm.RootRole, 0))
+			require.Same(t, &header.Base, ctx.Layers.RoleAt(rasm.HeaderRole, 0))
+			require.Same(t, &peer.Base, ctx.Layers.RoleAt(rasm.FillRole, 0))
+
+			require.True(t, ctx.Layers.Remove(peer))
+			require.Nil(t, peer.Ctx())
+			require.True(t, ctx.Layers.Add(peer))
+			require.True(t, ctx.Layers.Remove(peer))
+			require.False(t, ctx.Layers.AddAt(peer, pos, rasm.LayerRole(-1)))
+			require.False(t, ctx.Layers.AddPassiveAt(peer, pos, rasm.LayerRole(-1)))
+			ctx.Free()
+		}
+	}
+}
+
+func TestLayerStack_SetBounds(t *testing.T) {
+	t.Run("moving a layer repaints both bounds", func(t *testing.T) {
+		ctx := rasm.NewContext(nil)
+		defer ctx.Free()
+
+		layer := &button.Button{String: "Move"}
+		require.True(t, ctx.Layers.Add(layer))
+		require.True(t, ctx.Layers.SetBounds(layer, rasm.R(4, 4, 70, 32)))
+
+		r := gpu.NewRaster(320, 160)
+		_, err := ctx.Render(r, 320, 160, false)
+		require.NoError(t, err)
+		require.True(t, ctx.Layers.SetBounds(layer, rasm.R(180, 90, 70, 32)))
+
+		_, err = ctx.Render(r, 320, 160, false)
+		require.NoError(t, err)
+		require.Nil(t, ctx.HitAt(15, 15))
+		require.Same(t, &layer.Base, ctx.HitAt(190, 100))
+
+		partial := slices.Clone(r.Pixels())
+
+		_, err = ctx.Render(r, 320, 160, true)
+		require.NoError(t, err)
+		require.True(t, slices.Equal(partial, r.Pixels()))
+	})
+
+	t.Run("keys follow the exposed root when the hovered layer moves", func(t *testing.T) {
+		for _, childHover := range []bool{false, true} {
+			t.Run(map[bool]string{false: "layer", true: "child"}[childHover], func(t *testing.T) {
+				root := &layerProbe{}
+
+				root.Meta.Flags = rasm.FlagInteractive
+
+				ctx := rasm.NewContext(rasm.InitBase(root))
+
+				defer ctx.Free()
+
+				panel := rasm.Init(&column.Column{})
+				child := &layerProbe{}
+
+				child.Meta.Flags = rasm.FlagInteractive
+
+				if childHover {
+					require.True(t, panel.Add(rasm.InitBase(child)))
+				} else {
+					panel.SetEvents(true)
+				}
+
+				require.True(t, ctx.Layers.Add(panel))
+				require.True(t, ctx.Layers.SetBounds(panel, rasm.R(0, 0, 70, 50)))
+				ctx.Configure(160, 70)
+				ctx.Motion(10, 10, 0)
+
+				if childHover {
+					require.Same(t, &child.Base, ctx.Hover)
+				} else {
+					require.Same(t, &panel.Base, ctx.Hover)
+				}
+
+				require.True(t, ctx.Layers.SetBounds(panel, rasm.R(80, 0, 70, 50)))
+				ctx.Layout()
+				require.Same(t, &root.Base, ctx.HitAt(10, 10))
+				ctx.Key("a", "a", 0)
+				ctx.KeyRelease("a", 0)
+				require.Equal(t, 1, root.keys)
+				require.Equal(t, 1, root.ups)
+				require.Zero(t, child.keys)
+				require.Zero(t, child.ups)
+			})
+		}
+	})
+}
+
 func TestLayerStack_Add(t *testing.T) {
+	t.Run("capture respects the boundary between header and body", func(t *testing.T) {
+		header, body := &button.Button{String: "Header"}, &button.Button{String: "Body"}
+		ctx := rasm.NewContext(body)
+
+		defer ctx.Free()
+
+		ctx.SetHeader(header)
+		ctx.Configure(160, 100)
+		ctx.Press(10, 5, 0)
+		require.Same(t, &header.Base, ctx.Grab)
+		ctx.Motion(10, body.Y+5, 0)
+		require.Same(t, &body.Base, ctx.HitAt(10, body.Y+5))
+		require.Nil(t, ctx.GrabHitAt(10, body.Y+5))
+		ctx.Release(10, body.Y+5, 0)
+	})
+
 	t.Run("a popup cannot dismiss its own anchor during registration", func(t *testing.T) {
 		root, hover, popup := newFrameProbe(), newFrameProbe(), newFrameProbe()
 
 		ctx := rasm.NewContext(root)
 		defer ctx.Free()
 
-		require.True(t, ctx.Layers.AddPassiveAt(hover, rasm.LayerHover, root))
-		require.False(t, ctx.Layers.AddAt(popup, rasm.LayerPopup, hover))
+		require.True(t, ctx.Layers.AddPassiveAt(hover, rasm.LayerHover, rasm.HoverRole, root))
+		require.False(t, ctx.Layers.AddAt(popup, rasm.LayerPopup, rasm.PopupRole, hover))
 		require.Zero(t, popup.frees)
 		require.Same(t, &hover.Base, ctx.HoverLayer())
 
 		ctx.Popups.Open(popup, hover, nil)
 		require.Zero(t, ctx.Popups.Len())
 		require.Zero(t, popup.frees)
-		require.True(t, ctx.Layers.AddAt(popup, rasm.LayerPopup, root))
+		require.True(t, ctx.Layers.AddAt(popup, rasm.LayerPopup, rasm.PopupRole, root))
 		require.Nil(t, ctx.HoverLayer())
-	})
-
-	t.Run("anchored app layers detach for reuse when the anchor leaves", func(t *testing.T) {
-		root := newFrameProbe()
-
-		ctx := rasm.NewContext(root)
-		defer ctx.Free()
-
-		panel, notice := newFrameProbe(), newFrameProbe()
-		require.True(t, ctx.Layers.AddAt(panel, rasm.AfterRoot, root))
-		require.True(t, ctx.Layers.AddPassiveAt(notice, rasm.AfterHover, panel))
-		require.Same(t, &panel.Base, notice.Parent())
-		require.False(t, ctx.Layers.SetPosition(panel, rasm.AfterHover))
-
-		require.True(t, ctx.Layers.Remove(root))
-		require.Nil(t, panel.Parent())
-		require.Nil(t, notice.Parent())
-		require.Zero(t, ctx.Layers.Len(rasm.AfterHover))
-		require.True(t, ctx.Layers.Add(notice))
-	})
-
-	t.Run("popup peers use shared ordering without crossing their anchor", func(t *testing.T) {
-		root := newFrameProbe()
-
-		ctx := rasm.NewContext(root)
-		defer ctx.Free()
-
-		a, b, child := newFrameProbe(), newFrameProbe(), newFrameProbe()
-		require.True(t, ctx.Layers.AddAt(a, rasm.LayerPopup, root))
-		require.True(t, ctx.Layers.AddAt(b, rasm.LayerPopup, root))
-
-		var seen []*rasm.Base
-
-		for node, pos := range ctx.Layers.All {
-			if pos == rasm.LayerPopup {
-				seen = append(seen, node)
-				if node == &a.Base {
-					require.True(t, ctx.Layers.Raise(a))
-				}
-			}
-		}
-
-		require.Len(t, seen, 2)
-		require.Same(t, &b.Base, seen[1])
-		require.Same(t, &a.Base, ctx.Popups.At(1))
-		require.True(t, ctx.Layers.Lower(a))
-		require.Same(t, &a.Base, ctx.Popups.At(0))
-
-		require.True(t, ctx.Layers.AddAt(child, rasm.LayerPopup, b))
-		require.False(t, ctx.Layers.Raise(b))
-		require.False(t, ctx.Layers.Lower(child))
-	})
-
-	t.Run("a departing anchor cannot acquire new layers", func(t *testing.T) {
-		root := newFrameProbe()
-
-		ctx := rasm.NewContext(root)
-		defer ctx.Free()
-
-		hint := newFrameProbe()
-		popup := &layerProbe{destroy: func() {
-			require.False(t, ctx.Layers.AddPassiveAt(hint, rasm.LayerHover, root))
-		}}
-		ctx.Popups.Open(rasm.InitBase(popup), root, nil)
-		require.True(t, ctx.Layers.Remove(root))
-		require.Nil(t, ctx.HoverLayer())
-		require.Nil(t, hint.Parent())
-	})
-
-	t.Run("traversal retains peers when a callback moves the current layer", func(t *testing.T) {
-		ctx := rasm.NewContext(nil)
-		defer ctx.Free()
-
-		a, b, c := newFrameProbe(), newFrameProbe(), newFrameProbe()
-		require.True(t, ctx.Layers.Add(a))
-		require.True(t, ctx.Layers.Add(b))
-		require.True(t, ctx.Layers.Add(c))
-
-		var seen []*rasm.Base
-
-		for node := range ctx.Layers.All {
-			seen = append(seen, node)
-			if node == &a.Base {
-				require.True(t, ctx.Layers.Raise(a))
-			}
-		}
-
-		require.Len(t, seen, 3)
-		require.Same(t, &a.Base, seen[0])
-		require.Same(t, &b.Base, seen[1])
-		require.Same(t, &c.Base, seen[2])
-	})
-
-	t.Run("one registry for window roles and app widgets", func(t *testing.T) {
-		ctx := rasm.NewContext(nil)
-		defer ctx.Free()
-
-		root, header, app := newFrameProbe(), newFrameProbe(), newFrameProbe()
-		touch, popup, hover := newFrameProbe(), newFrameProbe(), newFrameProbe()
-
-		require.True(t, ctx.Layers.AddAt(root, rasm.LayerRoot))
-		require.True(t, ctx.Layers.AddAt(header, rasm.LayerHeader))
-		require.True(t, ctx.Layers.AddAt(app, rasm.AfterHeader))
-		require.False(t, ctx.Layers.AddAt(newFrameProbe(), rasm.LayerHeader))
-		require.Same(t, &root.Base, ctx.Root())
-		require.Same(t, &header.Base, ctx.Header())
-		ctx.Configure(160, 90)
-
-		ctx.Focus = &root.Base
-		require.True(t, ctx.Layers.AddAt(touch, rasm.LayerTouch, root))
-		ctx.Layout()
-		require.Equal(t, 160, touch.W)
-
-		require.True(t, ctx.Layers.AddAt(popup, rasm.LayerPopup, touch))
-		require.Same(t, &popup.Base, ctx.Popups.At(0))
-		require.True(t, ctx.Layers.AddPassiveAt(hover, rasm.LayerHover, popup))
-		require.Same(t, &hover.Base, ctx.HoverLayer())
-		require.Equal(t, 40, hover.W)
-
-		want := []*frameProbe{root, header, app, touch, popup, hover}
-
-		var seen []*rasm.Base
-
-		for node, pos := range ctx.Layers.All {
-			got, index := ctx.Layers.Position(node)
-			require.Equal(t, pos, got)
-			require.Equal(t, 1, ctx.Layers.Len(pos))
-			require.Same(t, node, ctx.Layers.At(pos, index))
-
-			seen = append(seen, node)
-		}
-
-		require.Len(t, seen, len(want))
-
-		for i, w := range want {
-			require.Same(t, &w.Base, seen[i])
-		}
-
-		require.True(t, ctx.Layers.Remove(root))
-		require.Nil(t, ctx.Root())
-		require.Nil(t, ctx.HoverLayer())
-		require.Zero(t, ctx.Popups.Len())
-		require.Zero(t, ctx.Layers.Len(rasm.LayerTouch))
-		require.True(t, ctx.Layers.Remove(header))
-		require.Nil(t, ctx.Header())
-		require.True(t, ctx.Layers.AddAt(header, rasm.LayerRoot))
-		require.Same(t, &header.Base, ctx.Root())
 	})
 
 	t.Run("header changes during placement", func(t *testing.T) {
@@ -246,26 +225,26 @@ func TestLayerStack_Add(t *testing.T) {
 		require.Zero(t, ctx.HeaderHeight())
 	})
 
-	t.Run("keys follow raised layer without pointer movement", func(t *testing.T) {
+	t.Run("keys retain hovered child when geometry changes within its layer", func(t *testing.T) {
 		ctx := rasm.NewContext(nil)
 		defer ctx.Free()
 
-		a, b := &layerProbe{}, &layerProbe{}
+		panel := rasm.Init(&column.Column{})
+		child := &layerProbe{}
 
-		a.Meta.Flags, b.Meta.Flags = rasm.FlagInteractive, rasm.FlagInteractive
-		require.True(t, ctx.Layers.Add(rasm.InitBase(a)))
-		require.True(t, ctx.Layers.Add(rasm.InitBase(b)))
+		child.Meta.Flags = rasm.FlagInteractive
+		require.True(t, panel.Add(rasm.InitBase(child)))
+		require.True(t, ctx.Layers.Add(panel))
 		ctx.Configure(160, 70)
 		ctx.Motion(10, 10, 0)
-		require.Same(t, &b.Base, ctx.Hover)
+		require.Same(t, &child.Base, ctx.Hover)
 
-		require.True(t, ctx.Layers.Raise(a))
+		rasm.Arrange(child, 80, 0, 40, 30, ctx.RD)
+		require.NotSame(t, &child.Base, ctx.HitAt(10, 10))
 		ctx.Key("a", "a", 0)
 		ctx.KeyRelease("a", 0)
-		require.Equal(t, 1, a.keys)
-		require.Zero(t, b.keys)
-		require.Equal(t, 1, a.ups)
-		require.Zero(t, b.ups)
+		require.Equal(t, 1, child.keys)
+		require.Equal(t, 1, child.ups)
 	})
 
 	t.Run("capture cannot sweep into a second layer", func(t *testing.T) {
@@ -292,7 +271,7 @@ func TestLayerStack_Add(t *testing.T) {
 		defer ctx.Free()
 
 		panel := &button.Button{String: "Drag"}
-		require.True(t, ctx.Layers.AddAt(panel, rasm.AfterPopups))
+		require.True(t, ctx.Layers.AddAt(panel, rasm.AfterPopups, rasm.FillRole))
 		require.True(t, ctx.Layers.SetBounds(panel, rasm.R(0, 0, 70, 50)))
 		ctx.Configure(160, 70)
 
@@ -318,7 +297,7 @@ func TestLayerStack_Add(t *testing.T) {
 		panel := rasm.Init(&column.Column{})
 		require.True(t, panel.Add(a))
 		require.True(t, panel.Add(b))
-		require.True(t, ctx.Layers.AddAt(panel, rasm.AfterPopups))
+		require.True(t, ctx.Layers.AddAt(panel, rasm.AfterPopups, rasm.FillRole))
 		require.True(t, ctx.Layers.SetBounds(panel, rasm.R(0, 0, 70, 60)))
 		ctx.Configure(160, 70)
 
@@ -333,36 +312,6 @@ func TestLayerStack_Add(t *testing.T) {
 			ctx.Release(90, 10, 0)
 			require.Equal(t, i, menu.releases)
 		}
-	})
-
-	t.Run("input follows position across popup and root", func(t *testing.T) {
-		root := &button.Button{String: "Root"}
-
-		ctx := rasm.NewContext(root)
-		defer ctx.Free()
-
-		var clicks int
-
-		panel := &button.Button{String: "Panel", OnClick: func() { clicks++ }}
-		require.True(t, ctx.Layers.AddAt(panel, rasm.BeforeRoot))
-		ctx.Configure(240, 100)
-		require.Same(t, &root.Base, ctx.HitAt(20, 10))
-		require.True(t, ctx.Layers.SetPosition(panel, rasm.AfterPopups))
-
-		popup := &button.Button{String: "Menu"}
-		ctx.Popups.Open(popup, root, nil)
-		rasm.Arrange(popup, 0, 0, 80, 40, ctx.RD)
-		require.Same(t, &panel.Base, ctx.HitAt(20, 10))
-
-		ctx.Press(160, 10, 0)
-		ctx.Release(160, 10, 0)
-		require.Equal(t, 1, clicks)
-
-		require.True(t, ctx.Layers.SetPosition(panel, rasm.AfterTouch))
-		require.Same(t, &popup.Base, ctx.HitAt(20, 10))
-		require.True(t, ctx.Layers.Remove(popup))
-		require.Zero(t, ctx.Popups.Len())
-		require.Same(t, &panel.Base, ctx.HitAt(20, 10))
 	})
 
 	t.Run("placement registers another layer", func(t *testing.T) {
@@ -423,29 +372,6 @@ func TestLayerStack_Add(t *testing.T) {
 		require.Same(t, &panel.Base, ctx.HitAt(90, 10))
 	})
 
-	t.Run("free repaints the exposed area", func(t *testing.T) {
-		ctx := rasm.NewContext(nil)
-		defer ctx.Free()
-
-		panel := &button.Button{String: "Gone"}
-		require.True(t, ctx.Layers.Add(panel))
-
-		r := gpu.NewRaster(160, 70)
-		_, err := ctx.Render(r, 160, 70, true)
-		require.NoError(t, err)
-
-		panel.Free()
-
-		_, err = ctx.Render(r, 160, 70, false)
-		require.NoError(t, err)
-
-		partial := slices.Clone(r.Pixels())
-
-		_, err = ctx.Render(r, 160, 70, true)
-		require.NoError(t, err)
-		require.True(t, slices.Equal(partial, r.Pixels()))
-	})
-
 	t.Run("independent roots resize and detach", func(t *testing.T) {
 		ctx := rasm.NewContext(nil)
 		defer ctx.Free()
@@ -498,6 +424,30 @@ func TestLayerStack_Add(t *testing.T) {
 		other.Free()
 		require.Nil(t, layer.Ctx())
 		require.Zero(t, layer.frees)
+	})
+}
+
+func TestLayerStack_Raise(t *testing.T) {
+	t.Run("keys follow raised layer without pointer movement", func(t *testing.T) {
+		ctx := rasm.NewContext(nil)
+		defer ctx.Free()
+
+		a, b := &layerProbe{}, &layerProbe{}
+
+		a.Meta.Flags, b.Meta.Flags = rasm.FlagInteractive, rasm.FlagInteractive
+		require.True(t, ctx.Layers.Add(rasm.InitBase(a)))
+		require.True(t, ctx.Layers.Add(rasm.InitBase(b)))
+		ctx.Configure(160, 70)
+		ctx.Motion(10, 10, 0)
+		require.Same(t, &b.Base, ctx.Hover)
+
+		require.True(t, ctx.Layers.Raise(a))
+		ctx.Key("a", "a", 0)
+		ctx.KeyRelease("a", 0)
+		require.Equal(t, 1, a.keys)
+		require.Zero(t, b.keys)
+		require.Equal(t, 1, a.ups)
+		require.Zero(t, b.ups)
 	})
 
 	t.Run("stack order and passive input", func(t *testing.T) {
@@ -553,27 +503,350 @@ func TestLayerStack_Add(t *testing.T) {
 		require.Same(t, &a.Base, ctx.HitAt(30, 20))
 	})
 
-	t.Run("moving a layer repaints both bounds", func(t *testing.T) {
+	t.Run("popup peers use shared ordering without crossing their anchor", func(t *testing.T) {
+		root := newFrameProbe()
+
+		ctx := rasm.NewContext(root)
+		defer ctx.Free()
+
+		a, b, child := newFrameProbe(), newFrameProbe(), newFrameProbe()
+		require.True(t, ctx.Layers.AddAt(a, rasm.LayerPopup, rasm.PopupRole, root))
+		require.True(t, ctx.Layers.AddAt(b, rasm.LayerPopup, rasm.PopupRole, root))
+
+		var seen []*rasm.Base
+
+		for node, pos := range ctx.Layers.All {
+			if pos != rasm.LayerPopup {
+				continue
+			}
+
+			seen = append(seen, node)
+			if node == &a.Base {
+				require.True(t, ctx.Layers.Raise(a))
+			}
+		}
+
+		require.Len(t, seen, 2)
+		require.Same(t, &b.Base, seen[1])
+		require.Same(t, &a.Base, ctx.Popups.At(1))
+		require.True(t, ctx.Layers.Lower(a))
+		require.Same(t, &a.Base, ctx.Popups.At(0))
+
+		require.True(t, ctx.Layers.AddAt(child, rasm.LayerPopup, rasm.PopupRole, b))
+		require.False(t, ctx.Layers.Raise(b))
+		require.False(t, ctx.Layers.Lower(child))
+	})
+}
+
+func TestLayerStack_SetPosition(t *testing.T) {
+	t.Run("position-only layer history does not affect movement", func(t *testing.T) {
+		for _, initial := range []rasm.LayerPosition{rasm.AfterRoot, rasm.AfterHeader} {
+			func() {
+				root := newFrameProbe()
+				ctx := rasm.NewContext(root)
+
+				defer ctx.Free()
+
+				owner, child := newFrameProbe(), newFrameProbe()
+				require.True(t, ctx.Layers.AddAt(owner, rasm.AfterRoot, rasm.FillRole, root))
+				require.True(t, ctx.Layers.AddAt(child, initial, rasm.FillRole, owner))
+
+				if initial != rasm.AfterHeader {
+					require.True(t, ctx.Layers.SetPosition(child, rasm.AfterHeader))
+				}
+
+				require.True(t, ctx.Layers.SetPosition(child, rasm.BeforeRoot))
+			}()
+		}
+	})
+
+	t.Run("a submenu follows its moved parent", func(t *testing.T) {
+		root := newFrameProbe()
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		parent, child := &layerProbe{}, &layerProbe{}
+		ctx.Popups.Open(rasm.InitBase(parent), root, nil)
+		require.True(t, ctx.Layers.SetPosition(parent, rasm.AfterHover))
+		ctx.Popups.Open(rasm.InitBase(child), parent, nil)
+		require.Same(t, &child.Base, ctx.Popups.At(1))
+		require.False(t, ctx.Layers.SetPosition(child, rasm.BeforeRoot))
+		ctx.Key("", "Down", 0)
+		require.Equal(t, 1, child.keys)
+		require.Zero(t, parent.keys)
+
+		require.True(t, ctx.Layers.Remove(child))
+		require.Same(t, &parent.Base, ctx.Popups.At(0))
+	})
+
+	t.Run("moving a layer preserves its registration and bounds", func(t *testing.T) {
+		root, header, panel := newFrameProbe(), newFrameProbe(), newFrameProbe()
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		ctx.SetHeader(header)
+		require.True(t, ctx.Layers.Add(panel))
+		require.True(t, ctx.Layers.SetPosition(root, rasm.AfterHover))
+		require.True(t, ctx.Layers.SetPosition(panel, rasm.LayerHeader))
+		require.True(t, ctx.Layers.Lower(panel))
+		require.Same(t, &panel.Base, ctx.Layers.At(rasm.LayerHeader, 0))
+		require.Same(t, &root.Base, ctx.Root())
+		require.Same(t, &header.Base, ctx.Header())
+		require.False(t, ctx.Layers.AddAt(newFrameProbe(), rasm.LayerRoot, rasm.RootRole))
+
+		require.True(t, ctx.Layers.SetBounds(root, rasm.R(4, 0, 60, 16)))
+		require.True(t, ctx.Layers.SetBounds(header, rasm.R(4, 20, 60, 16)))
+		require.True(t, ctx.Layers.SetBounds(panel, rasm.R(4, 40, 60, 16)))
+
+		ctx.Configure(160, 90)
+
+		for i, w := range []*frameProbe{root, header, panel} {
+			require.Equal(t, [4]int{4, i * 20, 60, 16}, [4]int{w.X, w.Y, w.W, w.H})
+			require.True(t, ctx.Layers.SetBounds(w, rasm.Rect{}))
+		}
+
+		ctx.Layout()
+		require.Equal(t, 24, ctx.HeaderHeight())
+		require.Equal(t, 24, root.Y)
+		require.Equal(t, 90, panel.H)
+		ctx.SetHeader(nil)
+		require.Nil(t, header.Ctx())
+		require.Same(t, ctx, panel.Ctx())
+	})
+
+	t.Run("overlay lifecycle follows registration when peers share a position", func(t *testing.T) {
+		root, touch, menu := newFrameProbe(), newFrameProbe(), newFrameProbe()
+		hint, panel := newFrameProbe(), newFrameProbe()
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		ctx.Focus = &root.Base
+		require.True(t, ctx.Layers.AddAt(touch, rasm.LayerTouch, rasm.TouchRole, root))
+		ctx.Popups.Open(menu, touch, nil)
+		require.True(t, ctx.Layers.AddPassiveAt(hint, rasm.LayerHover, rasm.HoverRole, menu))
+		require.True(t, ctx.Layers.AddAt(panel, rasm.AfterRoot, rasm.FillRole, root))
+		require.True(t, ctx.Layers.SetPosition(menu, rasm.AfterTouch))
+
+		for i, w := range []*frameProbe{touch, menu, hint, panel} {
+			require.True(t, ctx.Layers.SetPosition(w, rasm.LayerPopup))
+			require.True(t, ctx.Layers.SetBounds(w, rasm.R(float32(i*30), 4, 20, 16)))
+		}
+
+		ctx.Configure(160, 90)
+		require.Equal(t, 4, ctx.Layers.Len(rasm.LayerPopup))
+		require.Equal(t, 1, ctx.Popups.Len())
+		require.Same(t, &menu.Base, ctx.Popups.At(0))
+		require.Same(t, &hint.Base, ctx.HoverLayer())
+		require.Equal(t, 60, hint.X)
+		require.Equal(t, 30, menu.X)
+		require.Equal(t, 20, touch.W)
+
+		ctx.HideTouchOverlay()
+		require.Equal(t, 1, touch.frees)
+		require.Equal(t, 1, menu.frees)
+		require.Equal(t, 1, hint.frees)
+		require.True(t, ctx.Layers.Remove(panel))
+		require.Zero(t, panel.frees)
+	})
+
+	t.Run("input follows position across popup and root", func(t *testing.T) {
+		root := &button.Button{String: "Root"}
+
+		ctx := rasm.NewContext(root)
+		defer ctx.Free()
+
+		var clicks int
+
+		panel := &button.Button{String: "Panel", OnClick: func() { clicks++ }}
+		require.True(t, ctx.Layers.AddAt(panel, rasm.BeforeRoot, rasm.FillRole))
+		ctx.Configure(240, 100)
+		require.Same(t, &root.Base, ctx.HitAt(20, 10))
+		require.True(t, ctx.Layers.SetPosition(panel, rasm.AfterPopups))
+
+		popup := &button.Button{String: "Menu"}
+		ctx.Popups.Open(popup, root, nil)
+		rasm.Arrange(popup, 0, 0, 80, 40, ctx.RD)
+		require.Same(t, &panel.Base, ctx.HitAt(20, 10))
+
+		ctx.Press(160, 10, 0)
+		ctx.Release(160, 10, 0)
+		require.Equal(t, 1, clicks)
+
+		require.True(t, ctx.Layers.SetPosition(panel, rasm.AfterTouch))
+		require.Same(t, &popup.Base, ctx.HitAt(20, 10))
+		require.True(t, ctx.Layers.Remove(popup))
+		require.Zero(t, ctx.Popups.Len())
+		require.Same(t, &panel.Base, ctx.HitAt(20, 10))
+	})
+}
+
+func TestLayerStack_All(t *testing.T) {
+	t.Run("traversal retains peers when a callback moves the current layer", func(t *testing.T) {
+		ctx := rasm.NewContext(nil)
+
+		defer ctx.Free()
+
+		a, b, c := newFrameProbe(), newFrameProbe(), newFrameProbe()
+		require.True(t, ctx.Layers.Add(a))
+		require.True(t, ctx.Layers.Add(b))
+		require.True(t, ctx.Layers.Add(c))
+
+		var seen []*rasm.Base
+
+		for node := range ctx.Layers.All {
+			seen = append(seen, node)
+			if node == &a.Base {
+				require.True(t, ctx.Layers.Raise(a))
+			}
+		}
+
+		require.Len(t, seen, 3)
+		require.Same(t, &a.Base, seen[0])
+		require.Same(t, &b.Base, seen[1])
+		require.Same(t, &c.Base, seen[2])
+	})
+
+	t.Run("traversal retains moved peers and skips removed peers", func(t *testing.T) {
 		ctx := rasm.NewContext(nil)
 		defer ctx.Free()
 
-		layer := &button.Button{String: "Move"}
-		require.True(t, ctx.Layers.Add(layer))
-		require.True(t, ctx.Layers.SetBounds(layer, rasm.R(4, 4, 70, 32)))
+		a, b, c, d := newFrameProbe(), newFrameProbe(), newFrameProbe(), newFrameProbe()
+		require.True(t, ctx.Layers.Add(a))
+		require.True(t, ctx.Layers.Add(b))
+		require.True(t, ctx.Layers.Add(c))
+		require.True(t, ctx.Layers.Add(d))
 
-		r := gpu.NewRaster(320, 160)
-		_, err := ctx.Render(r, 320, 160, false)
-		require.NoError(t, err)
-		require.True(t, ctx.Layers.SetBounds(layer, rasm.R(180, 90, 70, 32)))
+		var seen []*rasm.Base
 
-		_, err = ctx.Render(r, 320, 160, false)
+		for node := range ctx.Layers.All {
+			seen = append(seen, node)
+			if node == &a.Base {
+				require.True(t, ctx.Layers.SetPosition(d, rasm.AfterHover))
+				require.True(t, ctx.Layers.Remove(c))
+			}
+		}
+
+		require.Len(t, seen, 3)
+		require.Same(t, &a.Base, seen[0])
+		require.Same(t, &b.Base, seen[1])
+		require.Same(t, &d.Base, seen[2])
+	})
+
+	t.Run("one registry for all layers", func(t *testing.T) {
+		ctx := rasm.NewContext(nil)
+		defer ctx.Free()
+
+		root, header, app := newFrameProbe(), newFrameProbe(), newFrameProbe()
+		touch, popup, hover := newFrameProbe(), newFrameProbe(), newFrameProbe()
+
+		require.True(t, ctx.Layers.AddAt(root, rasm.LayerRoot, rasm.RootRole))
+		require.True(t, ctx.Layers.AddAt(header, rasm.LayerHeader, rasm.HeaderRole))
+		require.True(t, ctx.Layers.AddAt(app, rasm.AfterHeader, rasm.FillRole))
+		require.False(t, ctx.Layers.AddAt(newFrameProbe(), rasm.LayerHeader, rasm.HeaderRole))
+		require.Same(t, &root.Base, ctx.Root())
+		require.Same(t, &header.Base, ctx.Header())
+		ctx.Configure(160, 90)
+
+		ctx.Focus = &root.Base
+		require.True(t, ctx.Layers.AddAt(touch, rasm.LayerTouch, rasm.TouchRole, root))
+		ctx.Layout()
+		require.Equal(t, 160, touch.W)
+
+		require.True(t, ctx.Layers.AddAt(popup, rasm.LayerPopup, rasm.PopupRole, touch))
+		require.Same(t, &popup.Base, ctx.Popups.At(0))
+		require.True(t, ctx.Layers.AddPassiveAt(hover, rasm.LayerHover, rasm.HoverRole, popup))
+		require.Same(t, &hover.Base, ctx.HoverLayer())
+		require.Equal(t, 40, hover.W)
+
+		want := []*frameProbe{root, header, app, touch, popup, hover}
+
+		var seen []*rasm.Base
+
+		for node, pos := range ctx.Layers.All {
+			got, index := ctx.Layers.Position(node)
+			require.Equal(t, pos, got)
+			require.Equal(t, 1, ctx.Layers.Len(pos))
+			require.Same(t, node, ctx.Layers.At(pos, index))
+
+			seen = append(seen, node)
+		}
+
+		require.Len(t, seen, len(want))
+
+		for i, w := range want {
+			require.Same(t, &w.Base, seen[i])
+		}
+
+		require.True(t, ctx.Layers.Remove(root))
+		require.Nil(t, ctx.Root())
+		require.Nil(t, ctx.HoverLayer())
+		require.Zero(t, ctx.Popups.Len())
+		require.Zero(t, ctx.Layers.Len(rasm.LayerTouch))
+		require.True(t, ctx.Layers.Remove(header))
+		require.Nil(t, ctx.Header())
+		require.True(t, ctx.Layers.AddAt(header, rasm.LayerRoot, rasm.RootRole))
+		require.Same(t, &header.Base, ctx.Root())
+	})
+}
+
+func TestLayerStack_Remove(t *testing.T) {
+	t.Run("anchored layers detach for reuse when the anchor leaves", func(t *testing.T) {
+		root := newFrameProbe()
+
+		ctx := rasm.NewContext(root)
+		defer ctx.Free()
+
+		panel, notice := newFrameProbe(), newFrameProbe()
+		require.True(t, ctx.Layers.AddAt(panel, rasm.AfterRoot, rasm.FillRole, root))
+		require.True(t, ctx.Layers.AddPassiveAt(notice, rasm.AfterHover, rasm.FillRole, panel))
+		require.Same(t, &panel.Base, notice.Parent())
+		require.False(t, ctx.Layers.SetPosition(panel, rasm.AfterHover))
+
+		require.True(t, ctx.Layers.Remove(root))
+		require.Nil(t, panel.Parent())
+		require.Nil(t, notice.Parent())
+		require.Zero(t, ctx.Layers.Len(rasm.AfterHover))
+		require.True(t, ctx.Layers.Add(notice))
+	})
+
+	t.Run("a departing anchor cannot acquire new layers", func(t *testing.T) {
+		root := newFrameProbe()
+
+		ctx := rasm.NewContext(root)
+		defer ctx.Free()
+
+		hint := newFrameProbe()
+		popup := &layerProbe{destroy: func() {
+			require.False(t, ctx.Layers.AddPassiveAt(hint, rasm.LayerHover, rasm.HoverRole, root))
+		}}
+		ctx.Popups.Open(rasm.InitBase(popup), root, nil)
+		require.True(t, ctx.Layers.Remove(root))
+		require.Nil(t, ctx.HoverLayer())
+		require.Nil(t, hint.Parent())
+	})
+
+	t.Run("free repaints the exposed area", func(t *testing.T) {
+		ctx := rasm.NewContext(nil)
+		defer ctx.Free()
+
+		panel := &button.Button{String: "Gone"}
+		require.True(t, ctx.Layers.Add(panel))
+
+		r := gpu.NewRaster(160, 70)
+		_, err := ctx.Render(r, 160, 70, true)
 		require.NoError(t, err)
-		require.Nil(t, ctx.HitAt(15, 15))
-		require.Same(t, &layer.Base, ctx.HitAt(190, 100))
+
+		panel.Free()
+
+		_, err = ctx.Render(r, 160, 70, false)
+		require.NoError(t, err)
 
 		partial := slices.Clone(r.Pixels())
 
-		_, err = ctx.Render(r, 320, 160, true)
+		_, err = ctx.Render(r, 160, 70, true)
 		require.NoError(t, err)
 		require.True(t, slices.Equal(partial, r.Pixels()))
 	})

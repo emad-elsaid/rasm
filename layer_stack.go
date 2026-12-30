@@ -2,7 +2,10 @@
 
 package rasm
 
-import "slices"
+import (
+	"iter"
+	"slices"
+)
 
 // LayerStack orders the widget trees of a window. Use it through Context.Layers.
 type LayerStack struct {
@@ -12,12 +15,16 @@ type LayerStack struct {
 
 type layer struct {
 	root    *Base
+	role    LayerRole
 	bounds  Rect
 	passive bool
 }
 
-// LayerPosition identifies a stable position even when its neighbors are absent.
+// LayerPosition names a paint position.
 type LayerPosition int
+
+// LayerRole selects a layer's lifecycle and automatic placement behavior.
+type LayerRole int
 
 // Positions paint from back to front. Add and AddPassive default to AfterHeader.
 const (
@@ -33,6 +40,17 @@ const (
 	LayerHover
 	AfterHover
 	positionCount
+)
+
+// Roles select lifecycle and automatic placement behavior independently of position.
+const (
+	FillRole LayerRole = iota
+	RootRole
+	HeaderRole
+	TouchRole
+	PopupRole
+	HoverRole
+	roleCount
 )
 
 // Len returns the number of registered widgets at pos.
@@ -53,6 +71,25 @@ func (s *LayerStack) At(pos LayerPosition, i int) *Base {
 	return s.groups[pos][i].root
 }
 
+// RoleAt returns the i-th widget registered for role in current paint order.
+func (s *LayerStack) RoleAt(role LayerRole, i int) *Base {
+	item := s.findRole(role, i)
+	if item != nil {
+		return item.root
+	}
+
+	return nil
+}
+
+// Bounds returns the window-relative placement override, or zero for automatic placement.
+func (s *LayerStack) Bounds(w Widget) Rect {
+	if pos, i := s.Position(w); i >= 0 {
+		return s.groups[pos][i].bounds
+	}
+
+	return Rect{}
+}
+
 // Position returns the widget's position and index, or an index of -1 if absent.
 func (s *LayerStack) Position(w Widget) (LayerPosition, int) {
 	n := BaseOf(w)
@@ -68,55 +105,39 @@ func (s *LayerStack) Position(w Widget) (LayerPosition, int) {
 	return 0, -1
 }
 
-// All visits registered roots from back to front, including passive layers.
+// All visits initial roots and positions back to front, including passive layers, skipping departures.
 func (s *LayerStack) All(yield func(*Base, LayerPosition) bool) {
-	s.walk(nil, func(item layer, pos LayerPosition) bool { return yield(item.root, pos) })
-}
-
-// AppRoots visits app widgets from back to front, including passive layers.
-func (s *LayerStack) AppRoots(yield func(*Base) bool) {
-	for root, pos := range s.All {
-		if pos.custom() && !yield(root) {
-			return
-		}
-	}
+	s.walk(func(item layer, pos LayerPosition) bool { return yield(item.root, pos) })
 }
 
 // Add mounts a detached widget after the header.
 func (s *LayerStack) Add(w Widget) bool {
-	return s.AddAt(w, AfterHeader)
+	return s.AddAt(w, AfterHeader, FillRole)
 }
 
 // AddPassive mounts a widget after the header without intercepting pointer input.
 func (s *LayerStack) AddPassive(w Widget) bool {
-	return s.AddPassiveAt(w, AfterHeader)
+	return s.AddPassiveAt(w, AfterHeader, FillRole)
 }
 
-// AddAt mounts a widget in front of its peers, optionally tying its lifetime to an anchor.
-func (s *LayerStack) AddAt(w Widget, pos LayerPosition, anchor ...Widget) bool {
-	return s.mount(w, pos, false, anchor)
+// AddAt mounts a widget for a role, optionally tying its lifetime to an anchor.
+func (s *LayerStack) AddAt(w Widget, pos LayerPosition, role LayerRole, anchor ...Widget) bool {
+	return s.mount(w, pos, role, false, anchor)
 }
 
 // AddPassiveAt mounts a pointer-transparent widget. A hover layer takes its provider as anchor.
-func (s *LayerStack) AddPassiveAt(w Widget, pos LayerPosition, anchor ...Widget) bool {
-	return s.mount(w, pos, true, anchor)
+func (s *LayerStack) AddPassiveAt(w Widget, pos LayerPosition, role LayerRole, anchor ...Widget) bool {
+	return s.mount(w, pos, role, true, anchor)
 }
 
-// Remove detaches app widgets for reuse and dismisses built-in overlays.
+// Remove detaches the widget or runs the dismissal behavior of its registered role.
 func (s *LayerStack) Remove(w Widget) bool {
 	pos, i := s.Position(w)
 	if !s.bound() || i < 0 {
 		return false
 	}
 
-	n := s.At(pos, i)
-	if n.parent != nil && !pos.custom() {
-		s.ctx.releaseLayer(n)
-	} else {
-		s.unlink(n)
-		s.ctx.detachRoot(n)
-		s.changed()
-	}
+	s.ctx.removeLayer(s.groups[pos][i])
 
 	return true
 }
@@ -131,10 +152,10 @@ func (s *LayerStack) Lower(w Widget) bool {
 	return s.move(w, false)
 }
 
-// SetPosition moves an app widget in front of its new peers.
+// SetPosition changes paint order without changing the registered role or anchor.
 func (s *LayerStack) SetPosition(w Widget, to LayerPosition) bool {
 	from, i := s.Position(w)
-	if !s.bound() || i < 0 || !from.custom() || !to.custom() {
+	if !s.bound() || i < 0 || to < 0 || to >= positionCount {
 		return false
 	}
 
@@ -143,11 +164,11 @@ func (s *LayerStack) SetPosition(w Widget, to LayerPosition) bool {
 	}
 
 	item := s.groups[from][i]
-	if !s.canMove(item.root, to, true) {
+	if !s.canMove(item, to, true) {
 		return false
 	}
 
-	s.unlink(item.root)
+	s.groups[from] = slices.Concat(s.groups[from][:i], s.groups[from][i+1:])
 
 	s.groups[to] = append(s.groups[to], item)
 	s.changed()
@@ -155,10 +176,10 @@ func (s *LayerStack) SetPosition(w Widget, to LayerPosition) bool {
 	return true
 }
 
-// SetBounds sets window-relative pixel bounds. The zero rectangle restores full-window layout.
+// SetBounds overrides placement in window pixels. A zero rectangle restores automatic placement.
 func (s *LayerStack) SetBounds(w Widget, bounds Rect) bool {
 	pos, i := s.Position(w)
-	if !s.bound() || i < 0 || !pos.custom() || !bounds.IsValid() {
+	if !s.bound() || i < 0 || !bounds.IsValid() {
 		return false
 	}
 
@@ -173,37 +194,52 @@ func (s *LayerStack) SetBounds(w Widget, bounds Rect) bool {
 	return true
 }
 
-func (p LayerPosition) custom() bool {
-	switch p {
-	case BeforeRoot, AfterRoot, AfterHeader, AfterTouch, AfterPopups, AfterHover:
-		return true
-	default:
-		return false
-	}
-}
-
 func (s *LayerStack) bound() bool {
 	return s.ctx != nil && !s.ctx.closed && &s.ctx.Layers == s
 }
 
-func (s *LayerStack) hasApps() bool {
+func (s *LayerStack) findRole(role LayerRole, i int) *layer {
+	if i < 0 {
+		return nil
+	}
+
 	for pos := range positionCount {
-		if pos.custom() && s.Len(pos) != 0 {
-			return true
+		for j := range s.groups[pos] {
+			item := &s.groups[pos][j]
+			if item.role == role {
+				if i == 0 {
+					return item
+				}
+
+				i--
+			}
 		}
 	}
 
-	return false
+	return nil
 }
 
-func (s *LayerStack) appRoot(n *Base) *Base {
-	for ; n != nil; n = n.parent {
-		if pos, i := s.Position(n); i >= 0 {
-			if pos.custom() {
-				return n
-			}
+func (s *LayerStack) byRole(role LayerRole) iter.Seq2[layer, LayerPosition] {
+	return func(yield func(layer, LayerPosition) bool) {
+		s.walk(func(item layer, pos LayerPosition) bool {
+			return item.role != role || yield(item, pos)
+		})
+	}
+}
 
-			return nil
+func (s *LayerStack) automatic(role LayerRole) *Base {
+	item := s.findRole(role, 0)
+	if item != nil && item.bounds == (Rect{}) {
+		return item.root
+	}
+
+	return nil
+}
+
+func (s *LayerStack) containing(n *Base) *Base {
+	for ; n != nil; n = n.parent {
+		if _, i := s.Position(n); i >= 0 {
+			return n
 		}
 	}
 
@@ -238,8 +274,12 @@ func (s *LayerStack) changed() {
 	}
 }
 
-func (s *LayerStack) mount(w Widget, pos LayerPosition, passive bool, anchor []Widget) bool {
-	if !s.bound() || pos < 0 || pos >= positionCount || len(anchor) > 1 {
+func (s *LayerStack) mount(w Widget, pos LayerPosition, role LayerRole, passive bool, anchor []Widget) bool {
+	if !s.bound() || len(anchor) > 1 {
+		return false
+	}
+
+	if pos < 0 || pos >= positionCount || role < 0 || role >= roleCount {
 		return false
 	}
 
@@ -259,11 +299,12 @@ func (s *LayerStack) mount(w Widget, pos LayerPosition, passive bool, anchor []W
 		}
 	}
 
-	if !ctx.acceptsLayer(pos, n, owner, passive) {
+	if !ctx.acceptsLayer(pos, role, n, owner, passive) {
 		return false
 	}
 
-	s.groups[pos] = append(s.groups[pos], layer{root: n, passive: passive})
+	s.groups[pos] = append(s.groups[pos], layer{root: n, role: role, passive: passive})
+
 	if owner == nil {
 		n.ctxRoot = ctx
 	} else {
@@ -272,15 +313,15 @@ func (s *LayerStack) mount(w Widget, pos LayerPosition, passive bool, anchor []W
 
 	ctx.mountTree(n)
 
-	if current, i := s.Position(n); current != pos || i < 0 {
+	if _, i := s.Position(n); i < 0 {
 		return false
 	}
 
-	ctx.layerMounted(pos, n)
+	ctx.layerMounted(role, n)
 
-	current, i := s.Position(n)
+	_, i := s.Position(n)
 
-	return current == pos && i >= 0
+	return i >= 0
 }
 
 func (s *LayerStack) unlink(n *Base) {
@@ -290,68 +331,63 @@ func (s *LayerStack) unlink(n *Base) {
 	}
 
 	items := s.groups[pos]
-	if pos.custom() {
-		s.groups[pos] = slices.Concat(items[:i], items[i+1:])
-	} else {
-		s.groups[pos] = slices.Delete(items, i, i+1)
+	if i == len(items)-1 {
+		items[i] = layer{}
+		s.groups[pos] = items[:i:i]
+
+		return
 	}
+
+	s.groups[pos] = slices.Concat(items[:i], items[i+1:])
 }
 
-// Snapshot app order across callbacks; built-in slots can be replaced during a walk.
-func (s *LayerStack) walk(order func(LayerPosition) LayerPosition, yield func(layer, LayerPosition) bool) {
+// Preserve the starting order across callbacks and skip departed entries.
+func (s *LayerStack) walk(yield func(layer, LayerPosition) bool) {
 	groups := s.groups
 
 	for pos := range positionCount {
-		if order != nil {
-			pos = order(pos)
-		}
-
-		items := groups[pos]
-		if !pos.custom() {
-			items = s.groups[pos]
-		}
-
-		for i, item := range items {
-			if item.root != s.At(pos, i) {
-				if current, index := s.Position(item.root); current != pos || index < 0 {
-					continue
-				}
-			}
-
-			if item.root != nil && !yield(item, pos) {
+		for i, item := range groups[pos] {
+			if s.present(item.root, pos, i) && !yield(item, pos) {
 				return
 			}
 		}
 	}
 }
 
-func (s *LayerStack) interactive(yield func(*Base, LayerPosition) bool) {
-	ctx := s.ctx
-	for pos := AfterHover; pos >= BeforeRoot && s.ctx != nil; pos-- {
-		for _, item := range slices.Backward(s.groups[pos]) {
-			if item.passive || item.root == nil || item.root.Ctx() != ctx {
-				continue
-			}
+func (s *LayerStack) present(n *Base, pos LayerPosition, i int) bool {
+	if n == nil || n == s.At(pos, i) {
+		return n != nil
+	}
 
-			if !yield(item.root, pos) {
+	_, index := s.Position(n)
+
+	return index >= 0
+}
+
+func (s *LayerStack) interactive(yield func(layer) bool) {
+	groups := s.groups
+
+	for pos := positionCount - 1; pos >= 0; pos-- {
+		for i, item := range slices.Backward(groups[pos]) {
+			if !item.passive && s.present(item.root, pos, i) && !yield(item) {
 				return
 			}
 		}
 	}
 }
 
-func (s *LayerStack) canMove(root *Base, pos LayerPosition, front bool) bool {
-	for _, item := range s.groups[pos] {
-		if item.root == root {
+func (s *LayerStack) canMove(item layer, to LayerPosition, front bool) bool {
+	for _, peer := range s.groups[to] {
+		if peer.root == item.root {
 			continue
 		}
 
-		if front && item.root.IsWithin(root) || !front && root.IsWithin(item.root) {
+		if front && peer.root.IsWithin(item.root) || !front && item.root.IsWithin(peer.root) {
 			return false
 		}
 	}
 
-	return true
+	return s.ctx.canMoveLayer(item, to)
 }
 
 func (s *LayerStack) move(w Widget, front bool) bool {
@@ -366,7 +402,7 @@ func (s *LayerStack) move(w Widget, front bool) bool {
 	}
 
 	if from != to {
-		if !s.canMove(s.At(pos, from), pos, front) {
+		if !s.canMove(s.groups[pos][from], pos, front) {
 			return false
 		}
 

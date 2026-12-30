@@ -835,6 +835,36 @@ func TestAnimationOwner(t *testing.T) {
 	})
 }
 
+func TestBase_AnimationVisible(t *testing.T) {
+	anchor := newPropFixture()
+
+	anchor.Collapsed = true
+
+	ctx := NewContext(anchor)
+
+	defer ctx.Free()
+
+	layer := newPropFixture()
+	child := newTestStack()
+	require.True(t, layer.Add(child))
+	require.True(t, ctx.Layers.AddAt(layer, AfterHeader, FillRole, anchor))
+	require.True(t, layer.AnimationVisible())
+	require.True(t, child.AnimationVisible())
+
+	layer.Collapsed = true
+	require.True(t, layer.AnimationVisible())
+	require.False(t, child.AnimationVisible())
+
+	layer.Collapsed = false
+
+	child.SetLayoutVisible(false)
+	require.False(t, child.AnimationVisible())
+	child.SetLayoutVisible(true)
+	layer.SetLayoutVisible(false)
+	require.False(t, layer.AnimationVisible())
+	require.False(t, child.AnimationVisible())
+}
+
 func TestBase_AnimationPlayer(t *testing.T) {
 	t.Run("RemoveSiblingDuringAdoption", func(t *testing.T) {
 		first, second := newTestStack(), newTestStack()

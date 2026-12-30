@@ -94,6 +94,22 @@ func TestArrange(t *testing.T) {
 }
 
 func TestContext_Layout(t *testing.T) {
+	t.Run("touch mounted during placement receives layout", func(t *testing.T) {
+		root, touch := newLayoutRendererProbe(), newLayoutRendererProbe()
+		ctx := NewContext(root)
+		t.Cleanup(ctx.Free)
+
+		ctx.Focus = &root.Base
+		root.onArrange = func(*Renderer) {
+			root.onArrange = nil
+			require.True(t, ctx.Layers.AddAt(touch, LayerTouch, TouchRole, root))
+		}
+
+		ctx.Configure(100, 50)
+		require.Equal(t, Pixels(0, 0, 100, 50), NodeRect(touch))
+		require.False(t, ctx.LayoutDirty)
+	})
+
 	for name, scale := range map[string]float32{"layout": 1, "scaled probe": 2} {
 		t.Run("header measurement remounts both trees during "+name, func(t *testing.T) {
 			root, header := newLayoutRendererProbe(), newLayoutRendererProbe()

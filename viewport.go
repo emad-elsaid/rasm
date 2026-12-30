@@ -22,7 +22,7 @@ func (v *rootViewport) limit(h int) int {
 	return max(0, scalar.IRound(v.headerH+v.contentH)-h)
 }
 
-func (v *rootViewport) measure(root *Base, h int, rd *Renderer) bool {
+func (v *rootViewport) measure(h int, rd *Renderer) bool {
 	oldContent, oldScroll, oldHeader := v.contentH, v.scrollY, v.headerH
 
 	var hh, ch float32
@@ -30,13 +30,13 @@ func (v *rootViewport) measure(root *Base, h int, rd *Renderer) bool {
 	width := float32(rd.Ctx.WinW)
 	c := Constraints{MinWidth: width, MaxWidth: width, MaxHeight: Unbounded}
 
-	if header := rd.Ctx.Header(); header != nil {
+	if header := rd.Ctx.Layers.automatic(HeaderRole); header != nil {
 		_, hh = Layout(header, rd, c)
 	}
 
 	v.headerH = hh
 
-	if root != nil {
+	if root := rd.Ctx.Layers.automatic(RootRole); root != nil {
 		c.MinHeight = max(0, float32(h)-hh)
 		_, ch = Layout(root, rd, c)
 	}
@@ -47,8 +47,8 @@ func (v *rootViewport) measure(root *Base, h int, rd *Renderer) bool {
 	return oldContent != v.contentH || oldScroll != v.scrollY || oldHeader != v.headerH
 }
 
-func (v *rootViewport) arrange(root *Base, rd *Renderer) {
-	if root == rd.Ctx.Header() {
+func (v *rootViewport) arrange(root *Base, role LayerRole, rd *Renderer) {
+	if role == HeaderRole {
 		publish(root, 0, 0, rd)
 	} else {
 		publish(root, 0, v.headerH-float32(v.scrollY), rd)
@@ -60,7 +60,12 @@ func (v *rootViewport) translate(ctx *Context, rd *Renderer) bool {
 
 	v.pendingY = 0
 
-	if dy == 0 || ctx.Root() == nil || ctx.reflow || ctx.arrangeEpoch != ctx.measureEpoch {
+	if dy == 0 {
+		return false
+	}
+
+	root := ctx.Layers.automatic(RootRole)
+	if root == nil || ctx.reflow || ctx.arrangeEpoch != ctx.measureEpoch {
 		return false
 	}
 
@@ -68,40 +73,40 @@ func (v *rootViewport) translate(ctx *Context, rd *Renderer) bool {
 		return false
 	}
 
-	if ctx.hasOverlays() || ctx.overlay.Node != nil {
+	if ctx.overlay.Node != nil {
 		return false
 	}
 
-	for n := range ctx.Layers.AppRoots {
-		if n.arrange || n.measurePending || n.layoutScale != rd.ViewScale {
+	for n := range ctx.Layers.All {
+		if n.parent != nil || n.arrange || n.measurePending || n.layoutScale != rd.ViewScale {
 			return false
 		}
 	}
 
-	if n := ctx.Header(); n != nil {
-		if n.arrange || n.layoutScale != rd.ViewScale || n.LayoutRect != R(0, 0, float32(ctx.WinW), v.headerH) {
+	if n := ctx.Layers.automatic(HeaderRole); n != nil {
+		if n.LayoutRect != R(0, 0, float32(ctx.WinW), v.headerH) {
 			return false
 		}
 
-		if n.layoutGen != ctx.measureEpoch || n.measurePending || n.localH != v.headerH {
+		if n.layoutGen != ctx.measureEpoch || n.localH != v.headerH {
 			return false
 		}
 	} else if v.headerH != 0 {
 		return false
 	}
 
-	next := ctx.Root().LayoutRect
+	next := root.LayoutRect
 	next.Translate(0, float32(dy))
 
 	if next != R(0, v.headerH-float32(v.scrollY), float32(ctx.WinW), v.contentH) {
 		return false
 	}
 
-	if !canTranslate(ctx.Root(), rd.ViewScale) {
+	if !canTranslate(root, rd.ViewScale) {
 		return false
 	}
 
-	translateLayout(ctx, ctx.Root(), dy)
+	translateLayout(ctx, root, dy)
 
 	ctx.LayoutDirty = false
 
@@ -182,12 +187,6 @@ func (v *rootViewport) wheel(h, delta, unit int, px float32) (moved, consumed bo
 }
 
 func (v *rootViewport) draw(root *Base, w, h int, rd *Renderer) {
-	if root == rd.Ctx.Header() {
-		DrawTree(root, rd)
-
-		return
-	}
-
 	top := scalar.IRound(v.headerH)
 	rd.ClipPush(0, top, w, h-top)
 

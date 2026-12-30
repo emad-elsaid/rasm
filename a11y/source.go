@@ -25,8 +25,8 @@ type Source interface {
 // Context supplies the window tree and routes reader input on the UI goroutine.
 type Context interface {
 	A11yState() *State // stable for the lifetime of the window
-	A11yWindow() (width, height int, header, root Source)
-	A11yLayers(yield func(Source) bool)
+	A11yWindow() (width, height int, root Source)
+	A11yLayers(yield func(Source) bool) // registered roots in paint order
 	A11yFocus() Source
 	A11yPopup(index int) Source // bottom to top, then nil
 	A11yClosePopups()
