@@ -194,7 +194,9 @@ func TestLayerStack_Mount(t *testing.T) {
 		snapshot, ok := ctx.Layers.Lookup(a)
 		require.True(t, ok)
 		require.Nil(t, snapshot.Group)
+
 		clone := newFrameProbe()
+
 		snapshot.Widget = clone
 		require.True(t, ctx.Layers.Mount(snapshot))
 		require.Nil(t, ctx.Layers.GroupAt(&group, 2))
@@ -234,6 +236,7 @@ func TestLayerStack_Mount(t *testing.T) {
 
 		require.Equal(t, 1, before)
 		require.Equal(t, 1, after)
+
 		_, ok := ctx.Layers.Lookup(w)
 		require.True(t, ok)
 		require.True(t, ctx.Layers.Remove(w))

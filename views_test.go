@@ -125,6 +125,7 @@ func TestPopupStack_Open(t *testing.T) {
 
 		popup := newBorrowedPanel()
 		ctx.Popups.Open(popup, owner, nil)
+
 		closed := 0
 		upper := InitBase(&freeFixture{free: func() {
 			closed++
@@ -260,6 +261,24 @@ func TestPopupStack_Open(t *testing.T) {
 		require.Same(t, popup, body.Parent())
 		ctx.Popups.CloseAll()
 		require.Same(t, &owner.Base, body.Parent())
+	})
+
+	t.Run("host closes context during borrowed popup registration", func(t *testing.T) {
+		body := newTestRow()
+		owner := newTestStack(body)
+		ctx := NewContext(newTestStack(owner))
+
+		defer ctx.Free()
+
+		popup := newBorrowedPanel()
+
+		ctx.Host = HostFuncs{RequestFunc: func() { ctx.Free() }}
+
+		require.False(t, ctx.Popups.AddAt(popup, LayerPopup, owner))
+		require.True(t, ctx.closed)
+		require.Same(t, &owner.Base, body.Parent())
+		require.Nil(t, popup.Parent())
+		require.Zero(t, popup.ChildCount())
 	})
 
 	t.Run("direct registration rejects invalid borrowed body", func(t *testing.T) {
