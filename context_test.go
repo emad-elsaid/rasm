@@ -1404,6 +1404,7 @@ func TestContext_ViewsCheck(t *testing.T) {
 		defer ctx.Free()
 
 		require.True(t, ctx.MountHeader(header, LayerHeader))
+
 		external := newTestStack()
 		require.True(t, ctx.Layers.Mount(Layer{Widget: external, Anchor: header, Position: AfterHeader}))
 

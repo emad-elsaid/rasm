@@ -154,8 +154,6 @@ func (l *windowLayers) damageLayers(window image.Rectangle) {
 }
 
 func (l *windowLayers) arrangeLayers(w, h int, rd *Renderer) {
-	rd.Ctx.touchLayer()
-
 	var deferred []*Layer
 
 	for item := range l.Layers.walk {
@@ -163,7 +161,7 @@ func (l *windowLayers) arrangeLayers(w, h int, rd *Renderer) {
 			return
 		}
 
-		if item.Anchor != nil && item.Place != nil && item.Bounds == (Rect{}) {
+		if item.Anchor != nil {
 			deferred = append(deferred, item)
 
 			continue
@@ -194,6 +192,10 @@ func (l *windowLayers) arrangeLayers(w, h int, rd *Renderer) {
 
 func (l *windowLayers) arrangeLayer(item *Layer, w, h int, rd *Renderer) {
 	root := item.root()
+	if item.Group == &l.touchGroup && rd.Ctx.touchLayer() != root {
+		return
+	}
+
 	old := root.LayoutRect
 
 	switch {
