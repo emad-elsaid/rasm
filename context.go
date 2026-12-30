@@ -3714,7 +3714,11 @@ func (ctx *Context) modalKey(keysym string) int {
 func (ctx *Context) keyTarget(n *Base, skipPopup bool, focus, focusPopup *Base) *Base {
 	for p := range n.Lineage() {
 		if p != n && collapsed(p) {
-			return nil
+			if ctx.Focus != nil {
+				return nil
+			}
+
+			n = p
 		}
 	}
 
