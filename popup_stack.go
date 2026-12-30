@@ -136,7 +136,7 @@ func (s *PopupStack) borrow(popup, owner, body *Base) {
 	body.parent = popup
 	body.relative = false
 
-	owner.Relayout()
+	owner.Stale()
 	popup.ResetMeasurement()
 }
 
@@ -145,8 +145,9 @@ func (s *PopupStack) mountPopup(popup *Base, pos LayerPosition, owner, body *Bas
 		return false
 	}
 
-	anchor := cmp.Or(owner, s.ctx.Root())
-	for item, existing := range s.ctx.Layers.byGroup(&s.group) {
+	ctx := s.ctx
+	anchor := cmp.Or(owner, ctx.Root())
+	for item, existing := range ctx.Layers.byGroup(&s.group) {
 		if existing > pos && anchor.IsWithin(item.root()) {
 			return false
 		}
@@ -154,7 +155,7 @@ func (s *PopupStack) mountPopup(popup *Base, pos LayerPosition, owner, body *Bas
 
 	s.borrow(popup, owner, body)
 
-	if !s.ctx.Layers.Mount(Layer{
+	if !ctx.Layers.Mount(Layer{
 		Widget: popup, Position: pos, Anchor: anchor, Group: &s.group,
 		BlockInput: true, FramePriority: 2, KeepAboveAnchor: true,
 		Place: func(n *Base, rd *Renderer) {
