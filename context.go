@@ -1037,7 +1037,7 @@ func (ctx *Context) InspectAt(x, y int) *Base {
 
 // HoverLayer returns the current non-interactive overlay, including a pending one.
 func (ctx *Context) HoverLayer() *Base {
-	return ctx.Layers.GroupAt(&ctx.hoverGroup, 0)
+	return ctx.hoverLayer()
 }
 
 // DismissHover cancels the current hover overlay and reports a visible change.
@@ -1878,10 +1878,6 @@ func (ctx *Context) CancelPress(mods int) {
 
 		ctx.endPress(ctx.PointerX, ctx.PointerY, mods, true)
 	}
-}
-
-func (ctx *Context) touchRoot() *Base {
-	return ctx.Layers.GroupAt(&ctx.touchGroup, 0)
 }
 
 func (ctx *Context) closeInput() {

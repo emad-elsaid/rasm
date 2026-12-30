@@ -130,7 +130,7 @@ func (l *windowLayers) hideTouchOverlay() {
 		return
 	}
 
-	layer := l.owner.touchRoot()
+	layer := l.touchRoot()
 	if layer == nil {
 		return
 	}
@@ -150,7 +150,7 @@ func (l *windowLayers) dismissTouchForInput() {
 }
 
 func (l *windowLayers) touchLayer() *Base {
-	layer := l.owner.touchRoot()
+	layer := l.touchRoot()
 	if layer == nil {
 		return nil
 	}
@@ -201,7 +201,15 @@ func (l *windowLayers) startHover(immediate bool) {
 }
 
 func (l *windowLayers) canStartHover() bool {
-	return l.owner != nil && !l.owner.closed && l.owner.HoverLayer() == nil && l.owner.Grab == nil
+	return l.owner != nil && !l.owner.closed && l.hoverLayer() == nil && l.owner.Grab == nil
+}
+
+func (l *windowLayers) touchRoot() *Base {
+	return l.Layers.GroupAt(&l.touchGroup, 0)
+}
+
+func (l *windowLayers) hoverLayer() *Base {
+	return l.Layers.GroupAt(&l.hoverGroup, 0)
 }
 
 func (l *windowLayers) dropHover(popup bool) int {
@@ -209,7 +217,7 @@ func (l *windowLayers) dropHover(popup bool) int {
 		return 0
 	}
 
-	layer := l.owner.HoverLayer()
+	layer := l.hoverLayer()
 	if layer == nil {
 		return 0
 	}
@@ -238,13 +246,13 @@ func (l *windowLayers) releaseLayer(n *Base) {
 }
 
 func (l *windowLayers) dismissOriginalHover(hover *Base) {
-	if hover != nil && l.owner.HoverLayer() == hover {
+	if hover != nil && l.hoverLayer() == hover {
 		l.dropHover(false)
 	}
 }
 
 func (l *windowLayers) forgetHover(subtree *Base) {
-	if layer := l.owner.HoverLayer(); layer != nil && layer.parent.IsWithin(subtree) {
+	if layer := l.hoverLayer(); layer != nil && layer.parent.IsWithin(subtree) {
 		l.dropHover(false)
 	}
 }
@@ -256,7 +264,7 @@ func (l *windowLayers) forgetOverlays(subtree *Base, suppression bool) {
 		return
 	}
 
-	if layer := l.owner.touchRoot(); layer != nil && layer.parent.IsWithin(subtree) {
+	if layer := l.touchRoot(); layer != nil && layer.parent.IsWithin(subtree) {
 		l.hideTouchOverlay()
 	}
 
