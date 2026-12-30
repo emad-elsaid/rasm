@@ -27,6 +27,19 @@ func TestProgress_SetFactor(t *testing.T) {
 	require.InDelta(t, 0.25, p.Factor, 0)
 }
 
+func TestProgress_Layout(t *testing.T) {
+	w := rasm.Init(&Progress{String: "60%"})
+	w.Text.SetFontScale(4)
+
+	rd := rasm.NewRenderer()
+	width, height := rasm.Natural(w, rd)
+	rasm.Arrange(w, 0, 0, width, height, rd)
+
+	rd.TextScale = 4
+	require.InDelta(t, 6*rd.LayoutUnit(), width, 0)
+	require.InDelta(t, rd.LineHeight(), w.Text.LayoutRect.H(), 0)
+}
+
 func TestProgress_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()
 	r := coretest.Frame(rd, 120, 20)

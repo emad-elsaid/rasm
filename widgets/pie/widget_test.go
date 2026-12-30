@@ -174,15 +174,31 @@ func TestPie_InvalidateContent(t *testing.T) {
 	n := rasm.As[*Pie](s.Ctx.Popups.At(0))
 
 	n.Items = append(n.Items, rasm.MenuItem{Text: "Ninth", Enabled: 1})
+
+	entries := n.Items
+
 	n.Redraw()
 	s.Frame()
 	require.Len(t, n.Items, pieMaxItems)
+	require.Equal(t, "Eighth", entries[pieMaxItems-1].Text)
+	require.Equal(t, "Ninth", entries[pieMaxItems].Text)
 
 	more := n.Items[pieMaxItems-1]
 	require.Equal(t, "More", more.Text)
 	require.Len(t, more.Sub, 2)
 	require.Equal(t, "Eighth", more.Sub[0].Text)
 	require.Equal(t, "Ninth", more.Sub[1].Text)
+
+	n.Items = append(n.Items, rasm.MenuItem{Text: "Tenth", Enabled: 1})
+	n.Redraw()
+	s.Frame()
+	require.Len(t, n.Items, pieMaxItems)
+
+	sub := n.Items[pieMaxItems-1].Sub
+	require.Len(t, sub, 3)
+	require.Equal(t, "Eighth", sub[0].Text)
+	require.Equal(t, "Ninth", sub[1].Text)
+	require.Equal(t, "Tenth", sub[2].Text)
 }
 
 func TestPieAccelRange(t *testing.T) {

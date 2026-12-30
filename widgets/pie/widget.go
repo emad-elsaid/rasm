@@ -6,6 +6,7 @@ package pie
 import (
 	"image"
 	"math"
+	"slices"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -116,14 +117,21 @@ func (n *Pie) Init() {
 
 // InvalidateContent groups overflow items and refreshes keyboard shortcuts.
 func (n *Pie) InvalidateContent() {
-	if len(n.Items) > pieMaxItems {
-		level := make([]rasm.MenuItem, pieMaxItems)
-		copy(level, n.Items[:pieMaxItems-1])
+	type overflow struct{}
 
-		level[pieMaxItems-1] = rasm.MenuItem{
-			Text: "More", Icon: icons.Plus(), Checked: -1, Enabled: 1,
-			Sub: n.Items[pieMaxItems-1:],
+	if len(n.Items) > pieMaxItems {
+		level := slices.Clone(n.Items[:pieMaxItems])
+		more := &level[pieMaxItems-1]
+
+		if _, grouped := more.Data.(overflow); grouped {
+			more.Sub = append(more.Sub, n.Items[pieMaxItems:]...)
+		} else {
+			*more = rasm.MenuItem{
+				Text: "More", Icon: icons.Plus(), Checked: -1, Enabled: 1, Data: overflow{},
+				Sub: slices.Clip(n.Items[pieMaxItems-1:]),
+			}
 		}
+
 		n.Items = level
 	}
 
