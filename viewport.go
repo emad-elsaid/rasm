@@ -61,10 +61,14 @@ func (v *rootViewport) placeRoot(root *Base, rd *Renderer) {
 
 func (v *rootViewport) clip(ctx *Context) image.Rectangle {
 	top := scalar.IRound(v.headerH)
+	if ctx.Layers.automatic(&ctx.rootGroup) == nil {
+		top = 0
+	}
 
 	if ctx.WinW <= 0 || ctx.WinH <= 0 {
 		if root := ctx.Root(); root != nil {
 			bounds := NodeRect(root)
+
 			bounds.Min.Y = max(bounds.Min.Y, top)
 
 			return bounds

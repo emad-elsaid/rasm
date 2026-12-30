@@ -561,6 +561,7 @@ func TestContext_HitAt(t *testing.T) {
 		root := InitBase(&pressFixture{Meta: Metadata{Flags: FlagInteractive}})
 		ctx := NewContext(root)
 		t.Cleanup(ctx.Free)
+
 		layer := &remountHit{}
 		InitBase(layer)
 		require.True(t, ctx.Layers.Mount(Layer{Widget: layer, Position: AfterRoot}))
@@ -577,6 +578,7 @@ func TestContext_HitAt(t *testing.T) {
 		root := InitBase(&pressFixture{Meta: Metadata{Flags: FlagInteractive}})
 		ctx := NewContext(root)
 		t.Cleanup(ctx.Free)
+
 		layer := InitBase(&Base{})
 		require.True(t, ctx.Layers.Mount(Layer{Widget: layer, Position: AfterRoot, BlockInput: true}))
 		ctx.Configure(100, 100)
@@ -589,6 +591,7 @@ func TestContext_HitAt(t *testing.T) {
 		root := InitBase(&pressFixture{Meta: Metadata{Flags: FlagInteractive}})
 		ctx := NewContext(root)
 		t.Cleanup(ctx.Free)
+
 		layer := InitBase(&pressFixture{Meta: Metadata{Flags: FlagInteractive}})
 		require.True(t, ctx.Layers.Mount(Layer{
 			Widget: layer, Position: AfterRoot,
@@ -597,6 +600,7 @@ func TestContext_HitAt(t *testing.T) {
 		ctx.Configure(100, 100)
 		require.True(t, ctx.Layers.SetBounds(layer, R(0, 0, 80, 80)))
 		ctx.Layout()
+
 		require.Same(t, layer, ctx.HitAt(10, 10))
 		require.Same(t, root, ctx.HitAt(30, 30))
 	})
@@ -1529,6 +1533,7 @@ func TestContext_RenderFrame(t *testing.T) {
 			AfterDraw: func(*Base, *Renderer) { calls++ },
 		}))
 		require.True(t, ctx.Layers.SetBounds(layer, R(0, 0, 40, 40)))
+
 		_, err := ctx.Render(gpu.NewRaster(100, 100), 100, 100, true)
 		require.NoError(t, err)
 		require.Equal(t, 1, calls)
