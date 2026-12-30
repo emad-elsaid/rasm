@@ -19,6 +19,9 @@ type rootViewport struct {
 }
 
 func (v *rootViewport) limit(h int) int {
+	if v.contentH == 0 {
+		return 0
+	}
 	return max(0, scalar.IRound(v.headerH+v.contentH)-h)
 }
 
@@ -30,13 +33,13 @@ func (v *rootViewport) measure(h int, rd *Renderer) bool {
 	width := float32(rd.Ctx.WinW)
 	c := Constraints{MinWidth: width, MaxWidth: width, MaxHeight: Unbounded}
 
-	if header := rd.Ctx.Layers.automatic(HeaderRole); header != nil {
+	if header := rd.Ctx.Layers.automatic(headerGroup("header")); header != nil {
 		_, hh = Layout(header, rd, c)
 	}
 
 	v.headerH = hh
 
-	if root := rd.Ctx.Layers.automatic(RootRole); root != nil {
+	if root := rd.Ctx.Layers.automatic(rootGroup("root")); root != nil {
 		c.MinHeight = max(0, float32(h)-hh)
 		_, ch = Layout(root, rd, c)
 	}
@@ -47,12 +50,13 @@ func (v *rootViewport) measure(h int, rd *Renderer) bool {
 	return oldContent != v.contentH || oldScroll != v.scrollY || oldHeader != v.headerH
 }
 
-func (v *rootViewport) arrange(root *Base, role LayerRole, rd *Renderer) {
-	if role == HeaderRole {
-		publish(root, 0, 0, rd)
-	} else {
-		publish(root, 0, v.headerH-float32(v.scrollY), rd)
-	}
+func (v *rootViewport) placeHeader(root *Base, rd *Renderer) { publish(root, 0, 0, rd) }
+func (v *rootViewport) placeRoot(root *Base, rd *Renderer) {
+	publish(root, 0, v.headerH-float32(v.scrollY), rd)
+}
+func (v *rootViewport) clip(ctx *Context) image.Rectangle {
+	top := scalar.IRound(v.headerH)
+	return Pixels(0, top, ctx.WinW, ctx.WinH-top)
 }
 
 func (v *rootViewport) translate(ctx *Context, rd *Renderer) bool {
@@ -64,7 +68,7 @@ func (v *rootViewport) translate(ctx *Context, rd *Renderer) bool {
 		return false
 	}
 
-	root := ctx.Layers.automatic(RootRole)
+	root := ctx.Layers.automatic(rootGroup("root"))
 	if root == nil || ctx.reflow || ctx.arrangeEpoch != ctx.measureEpoch {
 		return false
 	}
@@ -83,7 +87,7 @@ func (v *rootViewport) translate(ctx *Context, rd *Renderer) bool {
 		}
 	}
 
-	if n := ctx.Layers.automatic(HeaderRole); n != nil {
+	if n := ctx.Layers.automatic(headerGroup("header")); n != nil {
 		if n.LayoutRect != R(0, 0, float32(ctx.WinW), v.headerH) {
 			return false
 		}
@@ -186,13 +190,7 @@ func (v *rootViewport) wheel(h, delta, unit int, px float32) (moved, consumed bo
 	return moved, moved || (px != 0 && !atEnd)
 }
 
-func (v *rootViewport) draw(root *Base, w, h int, rd *Renderer) {
-	top := scalar.IRound(v.headerH)
-	rd.ClipPush(0, top, w, h-top)
-
-	DrawTree(root, rd)
-	rd.ClipPop()
-
+func (v *rootViewport) drawScrollbar(w, h int, rd *Renderer) {
 	if v.limit(h) > 0 {
 		track, thumb := v.scrollRects(rd.Ctx, w, h)
 		rd.ScrollerDraw(track, thumb, v.alpha, false)

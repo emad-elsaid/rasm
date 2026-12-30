@@ -1012,13 +1012,9 @@ func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 	}
 
 	if ctx != nil {
-		dirty := ctx.removeRoot(n)
+		ctx.removeRoot(n)
 
 		ctx.dropLift(n) // a root freed without a detach still drops its float
-
-		if dirty {
-			ctx.Layers.changed()
-		}
 
 		n.ctxRoot = nil
 		ctx.stopTreeMotions(n)
