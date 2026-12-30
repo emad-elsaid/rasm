@@ -420,12 +420,10 @@ func (ctx *Context) MountRoot(w Widget, pos LayerPosition) bool {
 
 	return ctx.Layers.Mount(
 		Layer{
-			Widget:    w,
-			Position:  pos,
-			Group:     &ctx.rootGroup,
-			Place:     ctx.viewport.placeRoot,
-			Clip:      ctx.viewport.clip,
-			AfterDraw: func(_ *Base, rd *Renderer) { ctx.viewport.drawScrollbar(ctx.WinW, ctx.WinH, rd) },
+			Widget:   w,
+			Position: pos,
+			Group:    &ctx.rootGroup,
+			Place:    ctx.viewport.placeRoot,
 		},
 	)
 }
@@ -456,14 +454,12 @@ func (ctx *Context) MountTouch(w Widget, pos LayerPosition, anchor Widget) bool 
 
 	return ctx.Layers.Mount(
 		Layer{
-			Widget:      w,
-			Position:    pos,
-			Anchor:      anchor,
-			Group:       &ctx.touchGroup,
-			GrabOnly:    true,
-			Active:      func(n *Base) bool { return ctx.touchLayer() == n },
-			NotifyReady: func(n *Base) bool { return n.W > 0 && n.H > 0 },
-			OnDetach:    func(n *Base) { n.Free() },
+			Widget:   w,
+			Position: pos,
+			Anchor:   anchor,
+			Group:    &ctx.touchGroup,
+			Input:    LayerGrab,
+			OnDetach: func(n *Base) { n.Free() },
 		},
 	)
 }
@@ -481,18 +477,16 @@ func (ctx *Context) MountHover(w Widget, pos LayerPosition, anchor Widget) bool 
 
 	if !ctx.Layers.Mount(
 		Layer{
-			Widget:        w,
-			Position:      pos,
-			Anchor:        anchor,
-			Group:         &ctx.hoverGroup,
-			Passive:       true,
-			OwnDamage:     true,
-			FramePriority: 1,
-			Place:         placeHover,
+			Widget:   w,
+			Position: pos,
+			Anchor:   anchor,
+			Group:    &ctx.hoverGroup,
+			Input:    LayerPassive,
+			Place:    placeHover,
 			OnDetach: func(n *Base) {
 				if n.Visible() {
 					margin := n.Reach
-					if ctx.hoverPopup || ctx.Popups.Len() > 0 {
+					if ctx.Popups.Len() > 0 {
 						margin = 0
 					}
 
@@ -1042,7 +1036,7 @@ func (ctx *Context) HoverLayer() *Base {
 
 // DismissHover cancels the current hover overlay and reports a visible change.
 func (ctx *Context) DismissHover() int {
-	return ctx.dropHover(false)
+	return ctx.dropHover()
 }
 
 // StartHover asks the innermost eligible widget for a passive overlay.

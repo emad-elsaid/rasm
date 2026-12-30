@@ -3,7 +3,6 @@
 package rasm
 
 import (
-	"cmp"
 	"image"
 	"slices"
 )
@@ -17,7 +16,6 @@ type windowLayers struct {
 	Popups   PopupStack
 
 	rootGroup, headerGroup, touchGroup, hoverGroup LayerGroup
-	hoverPopup                                     bool
 
 	viewsPending bool // live view subscriptions or undelivered configure events
 }
@@ -90,7 +88,7 @@ func (l *windowLayers) detachWindow() {
 
 func (l *windowLayers) closeOverlays() {
 	l.hideTouchOverlay()
-	l.dropHover(false)
+	l.dropHover()
 	l.Popups.CloseAll()
 }
 
@@ -208,7 +206,7 @@ func (l *windowLayers) hoverLayer() *Base {
 	return l.Layers.GroupAt(&l.hoverGroup, 0)
 }
 
-func (l *windowLayers) dropHover(popup bool) int {
+func (l *windowLayers) dropHover() int {
 	if l.owner == nil {
 		return 0
 	}
@@ -219,12 +217,7 @@ func (l *windowLayers) dropHover(popup bool) int {
 	}
 
 	visible := layer.Visible()
-	previous := l.hoverPopup
-
-	l.hoverPopup = popup
 	l.Layers.Remove(layer)
-
-	l.hoverPopup = previous
 
 	if visible {
 		return 1
@@ -243,13 +236,13 @@ func (l *windowLayers) releaseLayer(n *Base) {
 
 func (l *windowLayers) dismissOriginalHover(hover *Base) {
 	if hover != nil && l.hoverLayer() == hover {
-		l.dropHover(false)
+		l.dropHover()
 	}
 }
 
 func (l *windowLayers) forgetHover(subtree *Base) {
 	if layer := l.hoverLayer(); layer != nil && layer.parent.IsWithin(subtree) {
-		l.dropHover(false)
+		l.dropHover()
 	}
 }
 
@@ -282,52 +275,32 @@ func (l *windowLayers) layerRoot(n *Base) bool {
 	return i >= 0
 }
 
-// mounted preserves frame order among priority-bearing layers.
+// mounted preserves hover-before-popup frame callbacks independently of paint order.
 func (l *windowLayers) mounted(yield func(*Base, *Layer) bool) {
-	last, inverted := 0, false
-
-	l.Layers.walk(func(item *Layer, _ LayerPosition) bool {
-		if item.FramePriority != 0 {
-			if last != 0 && item.FramePriority < last {
-				inverted = true
-			}
-
-			last = item.FramePriority
+	hover := l.hoverLayer()
+	_, hoverIndex := l.Layers.Position(hover)
+	var carry *Layer
+	for i, item := range l.Layers.items {
+		if item == nil {
+			continue
 		}
-
-		return true
-	})
-
-	if !inverted {
-		l.Layers.walk(func(item *Layer, _ LayerPosition) bool { return yield(item.root(), item) })
-
-		return
-	}
-
-	var items, ordered []*Layer
-
-	l.Layers.walk(func(item *Layer, _ LayerPosition) bool {
-		items = append(items, item)
-		if item.FramePriority != 0 {
-			ordered = append(ordered, item)
-		}
-
-		return true
-	})
-	slices.SortStableFunc(ordered, func(a, b *Layer) int { return cmp.Compare(a.FramePriority, b.FramePriority) })
-
-	i := 0
-
-	for _, item := range items {
-		if item.FramePriority != 0 {
-			item = ordered[i]
-			i++
-		}
-
 		root := item.root()
-		if l.Layers.entry(root) == item && !yield(root, item) {
+		if i < hoverIndex && l.Popups.Index(root) >= 0 {
+			if carry == nil {
+				carry = item
+				item = l.Layers.entry(hover)
+			} else {
+				item, carry = carry, item
+			}
+		} else if root == hover && carry != nil {
+			item, carry = carry, nil
+		}
+		if item != nil && l.Layers.entry(item.root()) == item && !yield(item.root(), item) {
 			return
 		}
+	}
+	if carry != nil && l.Layers.entry(carry.root()) == carry {
+		yield(carry.root(), carry)
 	}
 }
 
@@ -340,11 +313,8 @@ func (l *windowLayers) notifications() []notify {
 
 	var changed []notify
 
-	for root, item := range l.mounted {
-		ready := item.NotifyReady == nil || item.NotifyReady(root)
-		if item.NotifyReady != nil && l.Layers.entry(root) != item {
-			continue
-		}
+	for root := range l.mounted {
+		ready := root != l.touchRoot() || root.W > 0 && root.H > 0
 
 		changed = appendNotifications(changed, root, &l.viewsPending, ready)
 	}
@@ -354,75 +324,44 @@ func (l *windowLayers) notifications() []notify {
 
 func (l *windowLayers) damageLayers(window image.Rectangle) {
 	ctx := l.owner
-	for root, item := range l.mounted {
+	for root := range l.mounted {
 		if ctx.closed {
 			return
 		}
 
-		if !item.OwnDamage {
+		if root != l.hoverLayer() {
 			ctx.damageMoved(root, true, l.Popups.Index(root) >= 0, window, window)
 		}
 	}
 }
 
-func (l *windowLayers) paintOrder(yield func(*Layer) bool) {
-	l.Layers.walk(func(item *Layer, _ LayerPosition) bool {
-		if !l.layerActive(item) {
-			return true
-		}
-
-		return yield(item)
-	})
-}
-
 func (l *windowLayers) arrangeLayers(w, h int, rd *Renderer) {
+	l.touchLayer()
 	var deferred []*Layer
-
-	l.Layers.walk(func(item *Layer, _ LayerPosition) bool {
+	for item := range l.Layers.walk {
 		if rd.Ctx.closed {
-			return false
-		}
-
-		if item.Anchor != nil && item.Place != nil && item.Bounds == (Rect{}) {
-			deferred = append(deferred, item)
-
-			return true
-		}
-
-		if l.layerActive(item) {
-			l.arrangeLayer(item, w, h, rd)
-		}
-
-		return true
-	})
-
-	if len(deferred) == 0 {
-		return
-	}
-
-	done := make(map[*Layer]bool)
-
-	var place func(*Layer)
-
-	place = func(item *Layer) {
-		if done[item] || l.Layers.entry(item.root()) != item || rd.Ctx.closed {
 			return
 		}
-
-		done[item] = true
-		for _, parent := range deferred {
-			if parent != item && BaseOf(item.Anchor).IsWithin(parent.root()) {
-				place(parent)
-			}
+		if item.Anchor != nil && item.Place != nil && item.Bounds == (Rect{}) {
+			deferred = append(deferred, item)
+			continue
 		}
-
-		if l.Layers.entry(item.root()) == item && l.layerActive(item) {
+		l.arrangeLayer(item, w, h, rd)
+	}
+	slices.SortStableFunc(deferred, func(a, b *Layer) int {
+		depth := func(item *Layer) int {
+			n := 0
+			for p := BaseOf(item.Anchor); p != nil; p = p.parent {
+				n++
+			}
+			return n
+		}
+		return depth(a) - depth(b)
+	})
+	for _, item := range deferred {
+		if !rd.Ctx.closed && l.Layers.entry(item.root()) == item {
 			l.arrangeLayer(item, w, h, rd)
 		}
-	}
-
-	for _, item := range deferred {
-		place(item)
 	}
 }
 
@@ -440,34 +379,26 @@ func (l *windowLayers) arrangeLayer(item *Layer, w, h int, rd *Renderer) {
 		Arrange(root, 0, 0, float32(w), float32(h), rd)
 	}
 
-	if old != root.LayoutRect && root.Ctx() == rd.Ctx {
-		if item.OwnDamage {
-			rd.Ctx.damageGrown(old.Snap(), root.Reach)
-			rd.Ctx.damageGrown(root.LayoutRect.Snap(), root.Reach)
-		} else if item.AfterDraw != nil {
-			rd.Ctx.FullDirty = true
-		}
+	if root == l.hoverLayer() && old != root.LayoutRect && root.Ctx() == rd.Ctx {
+		rd.Ctx.damageGrown(old.Snap(), root.Reach)
+		rd.Ctx.damageGrown(root.LayoutRect.Snap(), root.Reach)
 	}
 }
 
 func (l *windowLayers) drawLayers(frame *renderFrame) {
-	for item := range l.paintOrder {
+	l.touchLayer()
+	for item := range l.Layers.walk {
 		root := item.root()
-		if item.Clip != nil {
-			clip := item.Clip(l.owner)
-			if l.Layers.entry(root) != item {
-				continue
-			}
-
+		if root == l.owner.Root() {
+			clip := l.viewport.clip(l.owner)
 			frame.renderer.ClipPush(clip.Min.X, clip.Min.Y, clip.Dx(), clip.Dy())
 			DrawTree(root, frame.renderer)
 			frame.renderer.ClipPop()
+			if l.Layers.entry(root) == item {
+				l.viewport.drawScrollbar(l.owner.WinW, l.owner.WinH, frame.renderer)
+			}
 		} else {
 			DrawTree(root, frame.renderer)
-		}
-
-		if item.AfterDraw != nil && l.Layers.entry(root) == item {
-			item.AfterDraw(root, frame.renderer)
 		}
 	}
 }
@@ -491,21 +422,21 @@ func (l *windowLayers) inspectAt(x, y int) *Base {
 }
 
 func (l *windowLayers) targetAt(x, y int, grab *Base, lift DragOverlay, mode hitMode, stop *Base) *Base {
-	for item := range l.Layers.interactive {
+	l.touchLayer()
+	for _, item := range slices.Backward(l.Layers.items) {
+		if item == nil || item.Input == LayerPassive {
+			continue
+		}
 		root := item.root()
 		if root == stop {
 			break
 		}
 
-		if item.GrabOnly && !grab.IsWithin(root) {
+		if item.Input == LayerGrab && !grab.IsWithin(root) {
 			continue
 		}
 
-		if !l.layerActive(item) {
-			continue
-		}
-
-		if !l.layerContains(item, x, y) {
+		if root == l.owner.Root() && !image.Pt(x, y).In(l.viewport.clip(l.owner)) {
 			continue
 		}
 
@@ -514,34 +445,14 @@ func (l *windowLayers) targetAt(x, y int, grab *Base, lift DragOverlay, mode hit
 			continue
 		}
 
-		blocked := mode != inspectHit && item.BlockInput && root.Visible() &&
+		blocked := mode != inspectHit && item.Input == LayerBlock && root.Visible() &&
 			!root.clipExcludes(x, y) && root.Contains(x, y)
-		if target != nil || item.GrabOnly || blocked {
+		if target != nil || item.Input == LayerGrab || blocked {
 			return target
 		}
 	}
 
 	return nil
-}
-
-func (l *windowLayers) layerContains(item *Layer, x, y int) bool {
-	if item.Clip == nil {
-		return true
-	}
-
-	clip := item.Clip(l.owner)
-
-	return l.Layers.entry(item.root()) == item && image.Pt(x, y).In(clip)
-}
-
-func (l *windowLayers) layerActive(item *Layer) bool {
-	if item.Active == nil {
-		return true
-	}
-
-	root := item.root()
-
-	return item.Active(root) && l.Layers.entry(root) == item
 }
 
 func placeHover(n *Base, rd *Renderer) {
