@@ -52,16 +52,8 @@ func (s *LayerStack) At(pos LayerPosition, i int) *Base {
 
 // GroupAt returns the i-th widget in group in paint order.
 func (s *LayerStack) GroupAt(group *LayerGroup, i int) *Base {
-	if i < 0 {
-		return nil
-	}
-
-	for item := range s.byGroup(group) {
-		if i == 0 {
-			return item.root()
-		}
-
-		i--
+	if item := s.findGroup(group, i); item != nil {
+		return item.root()
 	}
 
 	return nil
@@ -304,13 +296,29 @@ func (s *LayerStack) byGroup(group *LayerGroup) iter.Seq2[*Layer, LayerPosition]
 	}
 }
 
-func (s *LayerStack) automatic(group *LayerGroup) *Base {
-	for item := range s.byGroup(group) {
-		if item.Bounds == (Rect{}) {
-			return item.root()
-		}
-
+func (s *LayerStack) findGroup(group *LayerGroup, i int) *Layer {
+	if i < 0 {
 		return nil
+	}
+
+	for pos := range positionCount {
+		for _, item := range s.groups[pos] {
+			if item.Group == group {
+				if i == 0 {
+					return item
+				}
+
+				i--
+			}
+		}
+	}
+
+	return nil
+}
+
+func (s *LayerStack) automatic(group *LayerGroup) *Base {
+	if item := s.findGroup(group, 0); item != nil && item.Bounds == (Rect{}) {
+		return item.root()
 	}
 
 	return nil
