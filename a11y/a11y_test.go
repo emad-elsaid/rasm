@@ -234,6 +234,11 @@ func TestTree(t *testing.T) {
 		}
 
 		require.Equal(t, popup.Accessibility.ID(-1), focus)
+		ctx.Popups.CloseAll()
+		require.True(t, ctx.TakeFocus(after))
+
+		_, focus = a11y.Tree(ctx, "")
+		require.Equal(t, after.Accessibility.ID(-1), focus)
 	})
 
 	t.Run("popup opened during traversal", func(t *testing.T) {

@@ -251,6 +251,7 @@ func TestLayerStack_Mount(t *testing.T) {
 		ctx.Configure(100, 100)
 		require.Nil(t, ctx.HitAt(10, 10))
 		require.Same(t, &root.Base, ctx.HitAt(70, 10))
+		require.Equal(t, 1, ctx.Wheel(10, 10, 1, 0))
 		require.True(t, ctx.Layers.Remove(blocker))
 
 		grabber := &button.Button{String: "Grab"}
@@ -425,11 +426,19 @@ func TestLayerStack_SetBounds(t *testing.T) {
 		require.Nil(t, ctx.HitAt(15, 15))
 		require.Same(t, &layer.Base, ctx.HitAt(190, 100))
 
-		partial := slices.Clone(r.Pixels())
+		check := func() {
+			partial := slices.Clone(r.Pixels())
 
-		_, err = ctx.Render(r, 320, 160, true)
+			_, err = ctx.Render(r, 320, 160, true)
+			require.NoError(t, err)
+			require.True(t, slices.Equal(partial, r.Pixels()))
+		}
+		check()
+		layer.Free()
+
+		_, err = ctx.Render(r, 320, 160, false)
 		require.NoError(t, err)
-		require.True(t, slices.Equal(partial, r.Pixels()))
+		check()
 	})
 
 	t.Run("keys follow the exposed root when the hovered layer moves", func(t *testing.T) {

@@ -1404,6 +1404,8 @@ func TestContext_ViewsCheck(t *testing.T) {
 		defer ctx.Free()
 
 		require.True(t, ctx.MountHeader(header, LayerHeader))
+		external := newTestStack()
+		require.True(t, ctx.Layers.Mount(Layer{Widget: external, Anchor: header, Position: AfterHeader}))
 
 		ctx.Focus = &editor.Base
 		require.True(t, ctx.MountTouch(controls, LayerTouch, editor))
@@ -1412,7 +1414,7 @@ func TestContext_ViewsCheck(t *testing.T) {
 		ctx.Hover = &provider.Base
 		require.True(t, ctx.MountHover(hover, LayerHover, provider))
 
-		layers := []*Base{&root.Base, &header.Base, &controls.Base, &hover.Base, &popup.Base}
+		layers := []*Base{&root.Base, &header.Base, &external.Base, &controls.Base, &hover.Base, &popup.Base}
 
 		ctx.Configure(320, 200)
 		require.Equal(t, 320, controls.W)
