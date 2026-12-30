@@ -61,7 +61,7 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 	}
 
 	if anchor := popup.parent; s.contextMenu == nil && anchor == s.contextTarget &&
-		anchor.Has(CapTextInput|CapMultilineInput) && ctx.Focus == anchor {
+		anchor.Has(FlagTextInput|FlagMultilineInput) && ctx.Focus == anchor {
 		s.contextMenu = popup
 	}
 
@@ -164,12 +164,12 @@ func (s *PopupStack) validateOpen(popup, owner *Base) (*Base, bool) {
 		return nil, false
 	}
 
-	if !popup.Has(CapBorrowedBody) {
+	provider, ok := popup.widget.(interface{ BorrowedBody(anchor *Base) *Base })
+	if !ok {
 		return nil, true
 	}
 
-	provider, ok := popup.widget.(interface{ BorrowedBody(anchor *Base) *Base })
-	if !ok || owner == nil || owner.borrowedBody() != nil {
+	if owner == nil || owner.borrowedBody() != nil {
 		return nil, false
 	}
 

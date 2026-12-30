@@ -86,12 +86,7 @@ func (w *Table[T]) Init() {
 
 // Metadata identifies an interactive table to accessibility clients.
 func (*Table[T]) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "table", Flags: rasm.ClsInteractive, A11yRole: a11y.RoleTable}
-}
-
-// ToText leaves the clipboard unchanged for rows with multiple cells.
-func (*Table[T]) ToText() (string, bool) {
-	return "", false
+	return rasm.Metadata{Name: "table", Flags: rasm.FlagInteractive, A11yRole: a11y.RoleTable}
 }
 
 // SetData replaces the borrowed rows and clears selection, keeping the filter and sort.

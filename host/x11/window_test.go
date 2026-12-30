@@ -767,7 +767,7 @@ func (closeDevice testBackend) Close() {
 }
 
 func (*touchbot) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "touchbot", Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "touchbot", Flags: rasm.FlagInteractive}
 }
 
 func (c *touchbot) Press(*input.Event) int {

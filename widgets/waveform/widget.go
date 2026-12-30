@@ -47,7 +47,7 @@ func (w *Waveform) Init() {
 
 // Metadata enables captured scrubbing across the full clip.
 func (*Waveform) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "waveform", A11yRole: a11y.RoleSlider, Flags: rasm.ClsInteractive | rasm.ClsDrags}
+	return rasm.Metadata{Name: "waveform", A11yRole: a11y.RoleSlider, Flags: rasm.FlagInteractive | rasm.FlagTouchPress}
 }
 
 // Layout reserves sixteen by four layout units.

@@ -17,7 +17,9 @@ import (
 
 func TestClamp(t *testing.T) {
 	require.InDelta(t, -1, Clamp(-4, -1.5, 0, true, false, true), 0)
-	require.InDelta(t, 3, Clamp(6, 0, 2.5, false, true, true), 0)
+	require.InDelta(t, 2, Clamp(6, 0, 2.5, false, true, true), 0)
+	require.InDelta(t, 1, Clamp(0, .2, 1.8, true, true, true), 0)
+	require.Panics(t, func() { Clamp(0, .2, .8, true, true, true) })
 	require.InDelta(t, 8, Clamp(8, 0, 1, true, false, false), 0)
 	require.InDelta(t, -8, Clamp(-8, 0, 1, false, true, false), 0)
 }

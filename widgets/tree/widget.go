@@ -978,9 +978,6 @@ func (w *Tree) ToText() (string, bool) {
 	return "", true
 }
 
-// Reset leaves the tree and its selection intact.
-func (*Tree) Reset() {}
-
 // Selected returns the selected item or nil if none is selected.
 func (w *Tree) Selected() *Node {
 	if w == nil {
@@ -1097,7 +1094,7 @@ func (w *Tree) SetRowIcon(draw RowIconFn) {
 
 // Metadata exposes hierarchical rows as a selectable tree.
 func (w *Tree) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "tree", Flags: rasm.ClsInteractive | rasm.ClsValue, A11yRole: a11y.RoleTree}
+	return rasm.Metadata{Name: "tree", Flags: rasm.FlagInteractive, A11yRole: a11y.RoleTree}
 }
 
 func (m model) Count() int {

@@ -23,6 +23,7 @@ import (
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/hotkey"
+	"github.com/emad-elsaid/rasm/widgets/list"
 	"github.com/emad-elsaid/rasm/widgets/search"
 	"github.com/emad-elsaid/rasm/widgets/selectionmenu"
 	"github.com/emad-elsaid/rasm/widgets/slider"
@@ -1740,6 +1741,21 @@ func TestItemColors(t *testing.T) {
 }
 
 func TestValueContextItems(t *testing.T) {
+	t.Run("copy-only list lets unsupported keys bubble", func(t *testing.T) {
+		w := &list.List{Items: []string{"one", "two"}}
+		s := menuSession(t, w)
+		s.Motion(10, 10, 0)
+		require.Zero(t, s.Key("", "v", input.Ctrl))
+		require.Zero(t, s.Key("", "BackSpace", 0))
+
+		s.Ctx.Deliver(w, rasm.PointerEvent{N: &w.Base, Kind: rasm.EvContextClick, X: 10, Y: 10})
+
+		m := rasm.As[*Menu](s.Ctx.Popups.At(0))
+		require.NotNil(t, m)
+		require.Equal(t, 1, m.RowCount())
+		require.Equal(t, "Copy Value", m.RowText(0))
+	})
+
 	n := rasm.Init(&slider.Slider{Label: text.Text{String: "Value"}, Value: 0.5, Defval: 0.25, DefaultSet: true})
 	items := ValueContextItems(n)
 	require.Len(t, items, 4)

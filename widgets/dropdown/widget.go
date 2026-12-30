@@ -56,8 +56,7 @@ func (*Dropdown) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "dropdown",
 		A11yRole: a11y.RoleComboBox,
-		Flags:    rasm.ClsInteractive | rasm.ClsValue,
-		Caps:     rasm.CapPopupOwner,
+		Flags:    rasm.FlagInteractive | rasm.FlagPopupOwner,
 	}
 }
 

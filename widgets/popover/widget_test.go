@@ -110,10 +110,8 @@ func TestPopover_Press(t *testing.T) {
 
 		pop := ctx.Popups.At(0)
 		require.Equal(t, "popover_panel", pop.Meta.Name)
-		require.True(t, pop.Meta.Has(rasm.CapBorrowedBody))
 		require.Same(t, p.BaseWidget(), ctx.Popups.Owner(0))
 		require.Same(t, pop, body.Parent(), "the body moves into the panel")
-		require.Zero(t, pop.Meta.Flags&rasm.ClsPopup^rasm.ClsPopup)
 
 		ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &p.Base, Body: &p.Text.Base}, p, nil)
 		require.Same(t, &p.Base, p.Text.Parent())

@@ -63,6 +63,6 @@ func (*Decorator) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "decorator",
 		A11yRole: a11y.RoleButton,
-		Flags:    rasm.ClsInteractive | rasm.ClsValue,
+		Flags:    rasm.FlagInteractive,
 	}
 }

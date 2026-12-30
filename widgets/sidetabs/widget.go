@@ -166,7 +166,7 @@ func (*Sidetabs) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "sidetabs",
 		A11yRole: a11y.RoleTabList,
-		Flags:    rasm.ClsInteractive,
+		Flags:    rasm.FlagInteractive,
 	}
 }
 

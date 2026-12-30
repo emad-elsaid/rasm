@@ -12,6 +12,19 @@ import (
 )
 
 func TestDial_Drag(t *testing.T) {
+	t.Run("step set after initialization", func(t *testing.T) {
+		w := &Dial{Vmax: 10}
+		s := coretest.New(w, 200, 200)
+
+		defer s.Close()
+
+		w.SetStep(3)
+		s.Click(100, 10, 0)
+		require.InDelta(t, 6, w.Value, 0)
+		w.SetStep(0)
+		s.Click(100, 10, 0)
+		require.InDelta(t, 5, w.Value, 0)
+	})
 	t.Run("release completes the drag", func(t *testing.T) {
 		var changes []float64
 
@@ -77,4 +90,15 @@ func TestDial_Drag(t *testing.T) {
 
 		require.Zero(t, w.Value)
 	})
+}
+
+func TestDial_Key(t *testing.T) {
+	w := &Dial{Value: 5, Vmax: 10, Integer: true}
+	s := coretest.New(w, 200, 200)
+
+	defer s.Close()
+
+	s.Motion(100, 10, 0)
+	s.Key("", "Right", 0)
+	require.InDelta(t, 6, w.Value, 0)
 }

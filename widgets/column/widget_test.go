@@ -55,7 +55,7 @@ func (s *sidebar) Child(i int) rasm.Widget {
 }
 
 func (*sidebar) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "sidebar", Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "sidebar", Flags: rasm.FlagInteractive}
 }
 
 func (s *sidebar) Press(*input.Event) int {

@@ -191,11 +191,11 @@ func actionSize(rd *rasm.Renderer, _, child, _ *rasm.Base, item flex.Item) flex.
 }
 
 func eligible(n *rasm.Base) bool {
-	if !n.Enabled() || !n.Has(rasm.CapTextInput|rasm.CapMultilineInput) {
+	if !n.Enabled() || !n.Has(rasm.FlagTextInput|rasm.FlagMultilineInput) {
 		return false
 	}
 
-	if !n.Has(rasm.CapNoIme) {
+	if _, ok := n.Widget().(interface{ TextValue() string }); ok {
 		return true
 	}
 

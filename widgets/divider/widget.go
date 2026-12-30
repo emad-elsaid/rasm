@@ -29,7 +29,7 @@ func (d *Divider) Init() {
 func (*Divider) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:       "divider",
-		Flags:      rasm.ClsInteractive | rasm.ClsDrags,
+		Flags:      rasm.FlagInteractive | rasm.FlagTouchPress,
 		Cursor:     input.CursorEW,
 		DragCursor: input.CursorEW,
 	}

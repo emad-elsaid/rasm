@@ -99,7 +99,7 @@ func (w *Hotkey) ToText() (string, bool) {
 
 // FromText updates the shortcut from a pasted or captured key.
 func (w *Hotkey) FromText(value string) bool {
-	w.SetValueString(value)
+	w.SetValueString(strings.TrimSpace(value))
 
 	return true
 }
@@ -274,7 +274,6 @@ func (*Hotkey) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "hotkey",
 		A11yRole: a11y.RoleTextInput,
-		Flags:    rasm.ClsInteractive | rasm.ClsValue | rasm.ClsBoundedTree,
-		Caps:     rasm.CapNoIme,
+		Flags:    rasm.FlagInteractive | rasm.FlagBoundedTree,
 	}
 }

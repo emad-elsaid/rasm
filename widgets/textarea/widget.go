@@ -175,8 +175,7 @@ func (*Textarea) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "textarea",
 		A11yRole: a11y.RoleMultilineTextInput,
-		Flags:    rasm.ClsInteractive | rasm.ClsDrags,
-		Caps:     rasm.CapMultilineInput,
+		Flags:    rasm.FlagInteractive | rasm.FlagTouchPress | rasm.FlagMultilineInput,
 		Cursor:   input.CursorText,
 	}
 }

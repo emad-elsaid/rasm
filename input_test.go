@@ -251,7 +251,7 @@ func TestContext_Press(t *testing.T) {
 		ctx, root, _ := inputRig(t)
 		presses := 0
 		cls := &pressCountTestClass{
-			Meta:  Metadata{Name: "editor-buttons", Flags: ClsInteractive | ClsButtons},
+			Meta:  Metadata{Name: "editor-buttons", Flags: FlagInteractive | FlagExtraButtons},
 			count: &presses,
 		}
 		editor := InitBase(cls)
@@ -360,7 +360,7 @@ func TestContext_Motion(t *testing.T) {
 		provider := &hoverProviderFixture{layer: layer}
 		root := InitBase(provider)
 
-		root.Meta.Flags = ClsInteractive
+		root.Meta.Flags = FlagInteractive
 		root.W, root.H = 40, 40
 
 		ctx := NewContext(root)
@@ -413,7 +413,7 @@ func TestContext_Motion(t *testing.T) {
 		cls := &cursorTestClass{
 			Meta: Metadata{
 				Name:       "cursor-test",
-				Flags:      ClsInteractive,
+				Flags:      FlagInteractive,
 				Cursor:     input.CursorText,
 				DragCursor: input.CursorEW,
 			},
@@ -438,7 +438,7 @@ func TestContext_Key(t *testing.T) {
 		ctx, parent := pointerRig(t)
 		child := InitBase(&closingKey{})
 
-		child.Meta.Flags = ClsInteractive
+		child.Meta.Flags = FlagInteractive
 		child.W, child.H = 40, 40
 		parent.Add(child)
 
@@ -573,7 +573,7 @@ func TestContext_DropFiles(t *testing.T) {
 	parent.Add(child)
 	ctx.Configure(100, 100)
 
-	child.Meta.Flags = ClsInteractive
+	child.Meta.Flags = FlagInteractive
 	child.W, child.H = 40, 40
 
 	require.False(t, ctx.DropFiles(20, 20, []string{"file"}))
@@ -600,7 +600,7 @@ func TestContext_InGesture(t *testing.T) {
 			probe := &gestureProbe{handle: remount}
 			child := InitBase(probe)
 
-			child.Meta.Flags = ClsInteractive
+			child.Meta.Flags = FlagInteractive
 			child.W, child.H = 90, 90
 			parent.Add(child)
 
@@ -658,7 +658,7 @@ func TestContext_Wheel(t *testing.T) {
 				return 0
 			}})
 
-			child.Meta.Flags = ClsInteractive
+			child.Meta.Flags = FlagInteractive
 			child.W, child.H = 40, 40
 			parent.Add(child)
 
@@ -671,7 +671,7 @@ func TestContext_Wheel(t *testing.T) {
 				child.SetEvents(true)
 				On(child, Handlers{Wheel: func(Widget, float64, int) { ctx.Free() }})
 			case "precise":
-				child.Meta.Caps = CapPreciseWheel
+				child.Meta.Flags |= FlagPreciseWheel
 			}
 
 			ctx.Scroll(20, 20, 1, 1, 0)
@@ -691,11 +691,11 @@ func TestContext_Wheel(t *testing.T) {
 		}}
 		InitBase(parent, parent.Component())
 
-		parent.Meta.Caps = CapPreciseWheel
+		parent.Meta.Flags |= FlagPreciseWheel
 
 		child := InitBase(&wheelTestClass{handle: func(*input.Event) int { return 0 }})
 
-		child.Meta = Metadata{Flags: ClsInteractive, Caps: CapPreciseWheel}
+		child.Meta = Metadata{Flags: FlagInteractive | FlagPreciseWheel}
 		parent.Add(child)
 
 		ctx := NewContext(parent)
@@ -707,7 +707,7 @@ func TestContext_Wheel(t *testing.T) {
 
 		ctx.Scroll(10, 10, 0.5, -0.25, 0)
 
-		child.Meta.Caps = 0
+		child.Meta.Flags &^= FlagPreciseWheel
 
 		ctx.ScrollPx(10, 10, float32(Unit()), 0, 0)
 
@@ -736,7 +736,7 @@ func TestContext_Wheel(t *testing.T) {
 		childWheel := 0
 		childHandled := false
 		cls := &wheelTestClass{
-			Meta: Metadata{Name: "wheel-child", Flags: ClsInteractive},
+			Meta: Metadata{Name: "wheel-child", Flags: FlagInteractive},
 			handle: func(*input.Event) int {
 				childWheel++
 
@@ -775,7 +775,7 @@ func TestContext_Wheel(t *testing.T) {
 
 		n := InitBase(
 			&wheelTestClass{
-				Meta: Metadata{Flags: ClsInteractive, Caps: CapPreciseWheel},
+				Meta: Metadata{Flags: FlagInteractive | FlagPreciseWheel},
 				handle: func(*input.Event) int {
 					viewer.Scroll += 5
 
@@ -885,7 +885,7 @@ func TestContext_ContextMenu(t *testing.T) {
 			}
 		}
 
-		cls := &menuItemsTestClass{Meta: Metadata{Name: "menu-items", Flags: ClsInteractive}}
+		cls := &menuItemsTestClass{Meta: Metadata{Name: "menu-items", Flags: FlagInteractive}}
 		w := InitBase(cls)
 
 		w.X, w.Y, w.W, w.H = 10, 10, 50, 30
@@ -911,7 +911,7 @@ func TestContext_ContextMenu(t *testing.T) {
 			ctx.WinW, ctx.WinH = 100, 100
 			ctx.Root.X, ctx.Root.Y, ctx.Root.W, ctx.Root.H = 0, 0, 100, 100
 
-			node := InitBase(&menuItemTestClass{Meta: Metadata{Name: "menu-items", Flags: ClsInteractive}})
+			node := InitBase(&menuItemTestClass{Meta: Metadata{Name: "menu-items", Flags: FlagInteractive}})
 
 			node.X, node.Y, node.W, node.H = 0, 0, 100, 100
 			As[*stackFixture](ctx.Root).Add(node)
@@ -928,7 +928,7 @@ func TestContext_Scroll(t *testing.T) {
 	var gotMods, gotDelta int
 
 	cls := &wheelTestClass{
-		Meta: Metadata{Name: "scroll-owner", Flags: ClsInteractive},
+		Meta: Metadata{Name: "scroll-owner", Flags: FlagInteractive},
 		handle: func(e *input.Event) int {
 			gotMods, gotDelta = e.Mods, e.Delta
 
@@ -1198,7 +1198,7 @@ func TestContext_TouchRaw(t *testing.T) {
 	n := &contactProbe{}
 	InitBase(n)
 
-	n.Meta.Flags = ClsInteractive
+	n.Meta.Flags = FlagInteractive
 
 	ctx := NewContext(newTestStack(n))
 	ctx.Configure(300, 200)
@@ -1230,7 +1230,7 @@ func TestContext_TouchRaw(t *testing.T) {
 func TestContext_TouchPresses(t *testing.T) {
 	ctx, n := pointerRig(t)
 
-	n.Meta.Flags |= ClsDrags
+	n.Meta.Flags |= FlagTouchPress
 
 	require.Equal(t, 1, ctx.Touch(1, input.TouchDown, 25, 25, time.Second, 0))
 	require.Len(t, n.presses, 1)
@@ -1243,7 +1243,7 @@ func TestContext_TouchPresses(t *testing.T) {
 func newHotChild(name string, x, y, w, h int) *hotWidget {
 	log := &eventLog{}
 	n := InitBase(&eventClass{
-		Meta: Metadata{Name: name, Flags: ClsInteractive, Cursor: input.CursorDefault},
+		Meta: Metadata{Name: name, Flags: FlagInteractive, Cursor: input.CursorDefault},
 		log:  log,
 	})
 
@@ -1431,7 +1431,7 @@ func pointerRig(t *testing.T) (*Context, *pointerProbe) {
 	n := &pointerProbe{}
 	InitBase(n, n.Component())
 
-	n.Meta = Metadata{Flags: ClsInteractive | ClsButtons, Caps: CapPointerGrab | CapPreciseWheel}
+	n.Meta = Metadata{Flags: FlagInteractive | FlagExtraButtons | FlagPointerGrab | FlagPreciseWheel}
 
 	ctx := NewContext(newTestStack(n))
 	ctx.Configure(300, 200)

@@ -81,7 +81,7 @@ func (w *DiffView) Child(i int) rasm.Widget {
 
 // Metadata exposes the patch as a read-only document.
 func (*DiffView) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "diffview", A11yRole: a11y.RoleDocument, Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "diffview", A11yRole: a11y.RoleDocument, Flags: rasm.FlagInteractive}
 }
 
 // SetPatch replaces the patch, resets scrolling and opens every hunk.

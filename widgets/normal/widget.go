@@ -64,7 +64,7 @@ func (*Normal) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "normal",
 		A11yRole: a11y.RoleGroup,
-		Flags:    rasm.ClsInteractive | rasm.ClsDrags,
+		Flags:    rasm.FlagInteractive | rasm.FlagTouchPress,
 		Cursor:   input.CursorCrosshair,
 	}
 }

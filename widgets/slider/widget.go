@@ -62,8 +62,7 @@ func (*Slider) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:       "slider",
 		A11yRole:   a11y.RoleSlider,
-		Flags:      rasm.ClsInteractive | rasm.ClsValue | rasm.ClsDrags,
-		Caps:       rasm.CapTabStop | rasm.CapNoIme,
+		Flags:      rasm.FlagInteractive | rasm.FlagTouchPress | rasm.FlagTabStop,
 		Cursor:     input.CursorEW,
 		DragCursor: input.CursorNone,
 	}

@@ -392,15 +392,16 @@ get the concrete instance that handles the widget's behavior.
 
 ### Capabilities
 
-`Metadata.Caps` is a `rasm.Capability` bit set that identifies a widget's role
-without naming its type. Bits name kernel mechanisms only: `CapTextInput`, `CapTabStop`,
-`CapMultilineInput`, `CapNoIme`, `CapPopupOwner`, `CapBorrowedBody`,
-`CapCanvas`, `CapPreciseWheel`, and `CapPointerGrab`. Other behavior
-uses optional methods such as `PopupPick`, `RowText`, and `ForwardEvent`
-or widget flags such as `ClsCollapsible`.
+Use `Metadata.Flags` to select widget policies. Combine `rasm.WidgetFlags`
+with `|`. `Base.Has` matches any flag in the argument.
 
-For example, `CapTextInput` opens an edit on focus and `CapPopupOwner` opens a
-popup. Methods define how each instance responds.
+For example, `FlagTabStop` includes a widget in Tab navigation.
+`FlagTextInput` starts a single-line edit when the widget receives focus.
+Use `FlagPopupOwner` to identify popup controls for screen readers.
+
+Implement `ToText`, `FromText`, or `Reset` to support the corresponding value
+shortcuts and menu actions. `FromText` receives the original clipboard text.
+Each parser decides how to handle whitespace.
 
 ### Owner binding
 

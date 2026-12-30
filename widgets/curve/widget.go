@@ -60,7 +60,7 @@ func (n *Curve) Init() {
 
 // Metadata marks the curve as an interactive group with drag support.
 func (*Curve) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "curve", A11yRole: a11y.RoleGroup, Flags: rasm.ClsInteractive | rasm.ClsDrags}
+	return rasm.Metadata{Name: "curve", A11yRole: a11y.RoleGroup, Flags: rasm.FlagInteractive | rasm.FlagTouchPress}
 }
 
 // Count returns the number of control points in channel ch.

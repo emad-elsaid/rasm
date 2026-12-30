@@ -1597,7 +1597,7 @@ func (f *touchField) showOverlay(s *coretest.Session, hover bool) bool {
 }
 
 func (*externalGrab) Metadata() rasm.Metadata {
-	return rasm.Metadata{Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Flags: rasm.FlagInteractive}
 }
 
 func (g *externalGrab) ForgetDrag(page *rasm.Base) {

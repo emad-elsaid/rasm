@@ -78,7 +78,7 @@ func drawLift(rd *Renderer) *Base {
 
 func drawTreeIn(n *Base, rd *Renderer, paint func()) {
 	c, tree := n.widget.(TreeDrawer)
-	bounded := !tree || n.damageReady && n.Meta.Flags&ClsBoundedTree != 0
+	bounded := !tree || n.damageReady && n.Meta.Flags&FlagBoundedTree != 0
 
 	if paint == nil && bounded && !drawLift(rd).IsWithin(n) {
 		margin := max(classMargin(n), n.Reach)

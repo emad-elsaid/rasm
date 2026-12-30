@@ -136,7 +136,7 @@ func TestContext_Magnify(t *testing.T) {
 
 	got := float32(0)
 	cls := &gestureTestClass{
-		Meta:   Metadata{Name: "gesture-node", Flags: ClsInteractive},
+		Meta:   Metadata{Name: "gesture-node", Flags: FlagInteractive},
 		amount: &got,
 	}
 

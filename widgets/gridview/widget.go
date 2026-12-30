@@ -480,7 +480,7 @@ func (w *Gridview) Activate() {
 
 // Metadata exposes the selectable tiles as a list box.
 func (w *Gridview) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "gridview", Flags: rasm.ClsInteractive | rasm.ClsValue, A11yRole: a11y.RoleListBox}
+	return rasm.Metadata{Name: "gridview", Flags: rasm.FlagInteractive, A11yRole: a11y.RoleListBox}
 }
 
 // A11yItem describes one visible tile relative to the first visible row.

@@ -438,12 +438,19 @@ func a11yStates(ctx Context, n Source, info Info) uint32 {
 		flags |= Focusable | Clickable
 	}
 
-	if info.Value {
+	control := n.A11yControl()
+	_, copyable := control.(textProvider)
+	_, pasteable := control.(textParser)
+	_, resettable := control.(interface{ Reset() })
+
+	if copyable || pasteable || resettable {
 		flags |= ContextMenu
 	}
 
 	// checkboxes, radios, and buttons that hold a value (toggles, decorators)
-	toggle := role == RoleButton && info.Value
+	_, scalar := control.(scalarProvider)
+	toggle := role == RoleButton && scalar
+
 	if role == RoleCheckbox || role == RoleRadio || role == RoleSwitch || toggle {
 		flags |= Checkable
 		if s, ok := n.A11yControl().(scalarProvider); ok && s.ScalarValue() != 0 {
@@ -458,9 +465,9 @@ func a11yStates(ctx Context, n Source, info Info) uint32 {
 		}
 	}
 
-	if info.Collapsible {
+	if d, ok := control.(collapsible); ok {
 		flags |= Expandable
-		if d, ok := n.A11yControl().(collapsible); !ok || !d.IsCollapsed() {
+		if !d.IsCollapsed() {
 			flags |= Expanded
 		}
 	}
@@ -804,7 +811,7 @@ func a11ySetValue(ctx Context, n Source, q *Request) bool {
 	}
 
 	value, ok := n.A11yControl().(valueSetter)
-	if ok && n.A11yInfo().Value && !math.IsNaN(q.Num) && !math.IsInf(q.Num, 0) {
+	if ok && !math.IsNaN(q.Num) && !math.IsInf(q.Num, 0) {
 		value.SetValue(q.Num)
 
 		return true

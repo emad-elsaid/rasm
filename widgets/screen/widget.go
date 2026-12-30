@@ -735,7 +735,7 @@ func (screen *Screen) SaveLayout() string {
 
 // Metadata identifies an interactive screen with a 0.1-second animation.
 func (*Screen) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "screen", Flags: rasm.ClsInteractive, AnimTime: 100 * time.Millisecond}
+	return rasm.Metadata{Name: "screen", Flags: rasm.FlagInteractive, AnimTime: 100 * time.Millisecond}
 }
 
 // ToggleArea changes the screen mode and notifies the host.

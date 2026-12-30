@@ -153,7 +153,7 @@ func (*Panel) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "panel",
 		A11yRole: a11y.RoleGroup,
-		Flags:    rasm.ClsInteractive | rasm.ClsDrags | rasm.ClsCollapsible,
+		Flags:    rasm.FlagInteractive | rasm.FlagTouchPress,
 
 		DragCursor: input.CursorMove,
 	}

@@ -81,7 +81,7 @@ func (*Gizmo) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "gizmo",
 		A11yRole: a11y.RoleGroup,
-		Flags:    rasm.ClsInteractive | rasm.ClsDrags,
+		Flags:    rasm.FlagInteractive | rasm.FlagTouchPress,
 		Cursor:   input.CursorCrosshair,
 	}
 }

@@ -74,7 +74,7 @@ func (w *LogView) Child(i int) rasm.Widget {
 
 // Metadata exposes a scrollable log to accessibility clients.
 func (*LogView) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "logview", A11yRole: a11y.RoleLog, Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "logview", A11yRole: a11y.RoleLog, Flags: rasm.FlagInteractive}
 }
 
 // Append adds complete records on the UI goroutine, splitting embedded LF or CRLF.

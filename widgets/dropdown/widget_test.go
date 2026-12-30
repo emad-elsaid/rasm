@@ -202,6 +202,21 @@ func TestDropdown_Press(t *testing.T) {
 }
 
 func TestDropdown_Key(t *testing.T) {
+	t.Run("paste prefers exact labels before trimming", func(t *testing.T) {
+		w := &Dropdown{Items: []string{"One", "Two", " Two "}}
+		s := coretest.New(w, 200, 40)
+
+		defer s.Close()
+
+		s.Motion(10, 10, 0)
+		s.SetClipboard(" Two ")
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, 2, int(w.Value))
+		s.SetClipboard("Two\n")
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, 1, int(w.Value))
+	})
+
 	ctx, root := coretest.MenuRig(t, rasm.Init(&column.Column{}))
 	t.Cleanup(ctx.Free)
 

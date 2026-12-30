@@ -73,8 +73,7 @@ func (*Popover) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "popover",
 		A11yRole: a11y.RoleButton,
-		Flags:    rasm.ClsInteractive,
-		Caps:     rasm.CapPopupOwner,
+		Flags:    rasm.FlagInteractive | rasm.FlagPopupOwner,
 	}
 }
 

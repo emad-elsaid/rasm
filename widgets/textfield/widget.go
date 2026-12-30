@@ -528,8 +528,7 @@ func (*TextField) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "textfield",
 		A11yRole: a11y.RoleTextInput,
-		Flags:    rasm.ClsInteractive | rasm.ClsValue | rasm.ClsDrags | rasm.ClsBoundedTree,
-		Caps:     rasm.CapTextInput,
+		Flags:    rasm.FlagInteractive | rasm.FlagTouchPress | rasm.FlagBoundedTree | rasm.FlagTextInput | rasm.FlagTabStop,
 		Cursor:   input.CursorText,
 	}
 }

@@ -56,7 +56,7 @@ func TestUndoApply(t *testing.T) {
 	field := &captureFixture{}
 	InitBase(field, field.Component())
 
-	field.Meta.Caps = CapMultilineInput
+	field.Meta.Flags = FlagMultilineInput
 
 	ctx := NewContext(field)
 	defer ctx.Free()

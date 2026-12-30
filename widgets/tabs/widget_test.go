@@ -1577,7 +1577,7 @@ func pixel(r *gpu.Raster, x, y int) uint32 {
 }
 
 func (*grabPage) Metadata() rasm.Metadata {
-	return rasm.Metadata{Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Flags: rasm.FlagInteractive}
 }
 
 func (p *grabPage) ForgetDrag(subtree *rasm.Base) {

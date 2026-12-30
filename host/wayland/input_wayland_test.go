@@ -35,7 +35,7 @@ type inputRecorderWidget struct {
 }
 
 func (*inputRecorderWidget) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "wl-input-recorder", Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "wl-input-recorder", Flags: rasm.FlagInteractive}
 }
 
 func (c *inputRecorderWidget) Press(*input.Event) int {

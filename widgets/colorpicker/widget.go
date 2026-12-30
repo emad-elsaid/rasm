@@ -103,7 +103,7 @@ func (*ColorPicker) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "colorpicker",
 		A11yRole: a11y.RoleDialog,
-		Flags:    rasm.ClsInteractive | rasm.ClsPopup | rasm.ClsDrags,
+		Flags:    rasm.FlagInteractive | rasm.FlagTouchPress,
 	}
 }
 

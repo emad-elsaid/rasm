@@ -7,9 +7,6 @@ import (
 	"github.com/emad-elsaid/rasm/text"
 )
 
-// Capability assigns a kernel role without naming a concrete widget.
-type Capability uint32
-
 // Widget owns its tree state and initializes in place at its final address.
 type Widget interface {
 	Init()
@@ -235,17 +232,3 @@ type HoverLayer interface {
 type TouchOverlayProvider interface {
 	TouchOverlay() Widget
 }
-
-// Capability flags describe the roles a widget can play in layout and input dispatch.
-const (
-	CapTextInput      Capability = 1 << iota // focus opens its edit; the Tab walk visits it
-	CapTabStop                               // the Tab walk visits it
-	CapMultilineInput                        // multi-line text entry
-	CapNoIme                                 // edits without IME composition
-	CapPopupOwner                            // opens a popup on click
-	CapBorrowedBody                          // closing its popup returns the body
-	CapCanvas                                // custom-drawn content
-
-	CapPreciseWheel // receives fractional wheel notches on both axes
-	CapPointerGrab  // receives every pointer motion and additional buttons while grabbed
-)

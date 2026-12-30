@@ -143,7 +143,7 @@ func (n *Tabs) SetScrollX(px int) {
 
 // Metadata exposes a tab list with a current page index.
 func (*Tabs) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "tabs", A11yRole: a11y.RoleTabList, Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "tabs", A11yRole: a11y.RoleTabList, Flags: rasm.FlagInteractive}
 }
 
 // Chevron returns the visible scroll arrow at a strip-relative coordinate, or zero.

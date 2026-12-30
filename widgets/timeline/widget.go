@@ -102,7 +102,7 @@ func (w *Timeline) Child(i int) rasm.Widget {
 
 // Metadata enables pointer selection and scrubbing.
 func (*Timeline) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "timeline", A11yRole: a11y.RoleGroup, Flags: rasm.ClsInteractive | rasm.ClsDrags}
+	return rasm.Metadata{Name: "timeline", A11yRole: a11y.RoleGroup, Flags: rasm.FlagInteractive | rasm.FlagTouchPress}
 }
 
 // SetEvents copies events in paint order, detaches removed children and clears selection.

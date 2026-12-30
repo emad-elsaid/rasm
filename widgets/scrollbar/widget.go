@@ -63,7 +63,11 @@ func (w *Scrollbar) SetFactor(value float64) {
 
 // Metadata returns the scrollbar widget's class metadata.
 func (*Scrollbar) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "scrollbar", A11yRole: a11y.RoleScrollBar, Flags: rasm.ClsInteractive | rasm.ClsDrags}
+	return rasm.Metadata{
+		Name:     "scrollbar",
+		A11yRole: a11y.RoleScrollBar,
+		Flags:    rasm.FlagInteractive | rasm.FlagTouchPress,
+	}
 }
 
 // Layout requests a two-unit track along the scrolling axis.

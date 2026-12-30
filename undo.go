@@ -125,7 +125,7 @@ func recordEdit(u undoEntry) {
 	}
 
 	for p := n; p != nil; p = p.logicalParent() {
-		if p.Meta.Flags&ClsPopup != 0 {
+		if ctx.Popups.Index(p) >= 0 {
 			return // popup internals: the owner records
 		}
 	}
@@ -352,7 +352,7 @@ func undoApply(u *undoEntry, slot int) {
 			break
 		}
 
-		if n.Has(CapMultilineInput) {
+		if n.Has(FlagMultilineInput) {
 			ctx := n.Ctx()
 
 			field.SetTextValue(u.t[slot])

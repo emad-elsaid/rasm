@@ -128,7 +128,7 @@ func (n *Canvas) SetScrollX(px int) {
 
 // Metadata returns the canvas widget's class metadata.
 func (*Canvas) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "canvas", Caps: rasm.CapCanvas}
+	return rasm.Metadata{Name: "canvas", Flags: rasm.FlagTouchRightEdge}
 }
 
 // Detached clears geometry for a removed child.

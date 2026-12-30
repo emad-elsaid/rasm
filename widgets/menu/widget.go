@@ -348,22 +348,36 @@ func DrawButton(rd *rasm.Renderer, w *theme.WCol, rect *image.Rectangle, state, 
 // ValueContextItems builds the context menu for a value widget.
 func ValueContextItems(widget rasm.Widget) []rasm.MenuItem {
 	n := rasm.BaseOf(widget)
+	control := n.Widget()
 
-	return []rasm.MenuItem{
-		{
+	var items []rasm.MenuItem
+
+	if _, ok := control.(rasm.TextProvider); ok {
+		items = append(items, rasm.MenuItem{
 			Text: "Copy Value", Icon: icons.Copydown(), Shortcut: "Ctrl C", Checked: -1, Enabled: 1,
 			Fn: func(any) { rasm.CopyValue(n) },
-		},
-		{
+		})
+	}
+
+	if _, ok := control.(rasm.TextParser); ok {
+		items = append(items, rasm.MenuItem{
 			Text: "Paste Value", Icon: icons.Pastedown(), Shortcut: "Ctrl V", Checked: -1, Enabled: 1,
 			Fn: func(any) { rasm.PasteValue(n) },
-		},
-		{Text: "-"},
-		{
+		})
+	}
+
+	if _, ok := control.(rasm.Resetter); ok {
+		if len(items) != 0 {
+			items = append(items, rasm.MenuItem{Text: "-"})
+		}
+
+		items = append(items, rasm.MenuItem{
 			Text: "Reset to Default Value", Icon: icons.LoopBack(), Shortcut: "Backspace",
 			Checked: -1, Enabled: 1, Fn: func(any) { rasm.ResetValue(n) },
-		},
+		})
 	}
+
+	return items
 }
 
 func menuSpecIsSep(s *Item) bool {
@@ -420,7 +434,7 @@ func (n *Menu) HoveredIndex() int {
 
 // Metadata marks the menu as an interactive popup.
 func (*Menu) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "menu", A11yRole: a11y.RoleMenu, Flags: rasm.ClsInteractive | rasm.ClsPopup}
+	return rasm.Metadata{Name: "menu", A11yRole: a11y.RoleMenu, Flags: rasm.FlagInteractive}
 }
 
 // Placement returns the mutable popup anchor settings.
@@ -1313,11 +1327,7 @@ func contextItems(n *rasm.Base, x, y int) []rasm.MenuItem {
 		return items
 	}
 
-	if n.Meta.Flags&rasm.ClsValue != 0 {
-		return ValueContextItems(n)
-	}
-
-	return nil
+	return ValueContextItems(n)
 }
 
 // SetItems replaces the choices, silently clamps the selected index and dismisses the old choice menu.
@@ -1423,17 +1433,20 @@ func (n *Choice) ToText() (string, bool) {
 	return n.ItemText(int(n.Value)), true
 }
 
-// FromText selects the first exact label match.
+// FromText prefers an exact label before trimming surrounding whitespace.
 func (n *Choice) FromText(s string) bool {
-	for i, label := range n.Items {
-		if label == s {
-			n.SetValue(float64(i))
-
-			return true
-		}
+	i := slices.Index(n.Items, s)
+	if i < 0 {
+		i = slices.Index(n.Items, strings.TrimSpace(s))
 	}
 
-	return false
+	if i < 0 {
+		return false
+	}
+
+	n.SetValue(float64(i))
+
+	return true
 }
 
 // StepBy moves toward earlier choices for positive steps and clamps at either end.

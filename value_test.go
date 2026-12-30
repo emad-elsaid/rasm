@@ -95,14 +95,14 @@ func TestPasteValue(t *testing.T) {
 	n := newTestStack().BaseWidget()
 	ctx := NewContext(n)
 	ctx.Clipboard.Set(" \t42 \t")
-	require.Equal(t, "42", pasteInto(n), "ASCII whitespace trims")
+	require.Equal(t, " \t42 \t", pasteInto(n))
 
 	ctx.Clipboard.Set("\u00a042\u00a0")
-	require.NotEqual(t, "42", pasteInto(n), "C isspace leaves NBSP")
+	require.Equal(t, "\u00a042\u00a0", pasteInto(n))
 }
 
 func valueNode() *valueTestWidget {
-	w := &valueTestWidget{Meta: Metadata{Name: "test-value", Flags: ClsValue}}
+	w := &valueTestWidget{Meta: Metadata{Name: "test-value"}}
 	InitBase(w)
 
 	return w

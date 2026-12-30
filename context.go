@@ -1323,11 +1323,11 @@ func (ctx *Context) FocusNode(w Widget) {
 	}
 
 	switch {
-	case n.Has(CapMultilineInput):
+	case n.Has(FlagMultilineInput):
 		if ctx.TakeFocus(n) {
 			n.Invalidate()
 		}
-	case n.Has(CapTextInput):
+	case n.Has(FlagTextInput):
 		if activator, ok := n.widget.(Activator); ok {
 			activator.Activate()
 		}
@@ -2221,7 +2221,7 @@ func (ctx *Context) forgetShown(n *Base, inPopup bool, clip image.Rectangle) {
 
 	n.shown = image.Rectangle{}
 	for _, k := range n.ChildBases() {
-		ctx.forgetShown(k, inPopup || n.Meta.Flags&ClsPopup != 0, clip)
+		ctx.forgetShown(k, inPopup, clip)
 	}
 }
 
@@ -2328,7 +2328,7 @@ func Hit(widget Widget, x, y int) *Base {
 		}
 	}
 
-	if n.Meta.Flags&ClsInteractive != 0 || n.EventsEnabled() {
+	if n.Meta.Flags&FlagInteractive != 0 || n.EventsEnabled() {
 		return n
 	}
 
@@ -2849,7 +2849,7 @@ func (ctx *Context) hoverTargetAt(target *Base) (*Base, HoverProvider) {
 	}
 
 	for ; n != nil && n != target; n = n.parent {
-		if n.Meta.Flags&ClsInteractive != 0 {
+		if n.Meta.Flags&FlagInteractive != 0 {
 			break
 		}
 
@@ -3060,7 +3060,7 @@ func (ctx *Context) inMotion(x, y, mods int) int {
 		return changed
 	}
 
-	if ctx.Grab.Has(CapPointerGrab) {
+	if ctx.Grab.Has(FlagPointerGrab) {
 		return ctx.pointerMotion(x, y, mods)
 	}
 
@@ -3135,7 +3135,7 @@ func (ctx *Context) pointerMotion(x, y, mods int) int {
 
 func (ctx *Context) trackPointer(x, y, mods int) {
 	ctx.PointerX, ctx.PointerY = x, y
-	if ctx.Grab == nil || ctx.Modal != nil || ctx.Grab.Has(CapPointerGrab) {
+	if ctx.Grab == nil || ctx.Modal != nil || ctx.Grab.Has(FlagPointerGrab) {
 		return
 	}
 
@@ -3214,7 +3214,7 @@ func (ctx *Context) grabMotion(x, y, mods int) int {
 // A widget with pointer capture receives other button presses and releases directly.
 func (ctx *Context) extraButton(x, y, button int, release bool, mods int) bool {
 	g := ctx.Grab
-	if !g.Has(CapPointerGrab) || button == ctx.pressButton {
+	if !g.Has(FlagPointerGrab) || button == ctx.pressButton {
 		return false
 	}
 
@@ -3528,7 +3528,7 @@ func (ctx *Context) buttonsTarget(x, y int, bubble bool) *Base {
 	}
 
 	for n := range ctx.HitAt(x, y).Lineage() {
-		if n.Meta.Flags&ClsButtons != 0 && n.Enabled() {
+		if n.Meta.Flags&FlagExtraButtons != 0 && n.Enabled() {
 			return n
 		}
 
@@ -3570,7 +3570,7 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 		return 1
 	}
 
-	if ctx.Focus != nil && (under != ctx.Focus || !under.Has(CapTextInput|CapMultilineInput)) {
+	if ctx.Focus != nil && (under != ctx.Focus || !under.Has(FlagTextInput|FlagMultilineInput)) {
 		ctx.EndEdit(true)
 
 		if ctx.closed || ctx.Modal != nil || ctx.Focus != nil {
@@ -3664,11 +3664,7 @@ func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
 	}
 
 	if f := ctx.keyTarget(ctx.Focus, skipPopup, focus, focusPopup); f != nil {
-		if handler, ok := f.widget.(KeyHandler); ok && (handler.Key(&e) != 0 || ctx.closed) {
-			return 1
-		}
-
-		return ctx.undoKey(e.Keysym, mods)
+		return ctx.focusedKey(f, &e)
 	}
 
 	if !skipPopup && ctx.Popups.Len() > 0 {
@@ -3676,6 +3672,19 @@ func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
 	}
 
 	return ctx.bubbleKey(ctx.keyTarget(start, skipPopup, nil, nil), &e, mods)
+}
+
+func (ctx *Context) focusedKey(f *Base, e *input.Event) int {
+	mods := e.Mods
+	if handler, ok := f.widget.(KeyHandler); ok && (handler.Key(e) != 0 || ctx.closed) {
+		return 1
+	}
+
+	if ctx.Focus == f && tabKey(f, e) {
+		return 1
+	}
+
+	return ctx.undoKey(e.Keysym, mods)
 }
 
 func (ctx *Context) keyStart() *Base {
@@ -3763,7 +3772,7 @@ func (ctx *Context) wheelTarget(x, y int) *Base {
 
 // pointerTarget honors pointer grabs even when a modal tool blocks hit testing.
 func (ctx *Context) pointerTarget(x, y int) *Base {
-	if ctx.Grab.Has(CapPointerGrab) {
+	if ctx.Grab.Has(FlagPointerGrab) {
 		return ctx.Grab
 	}
 
@@ -3775,7 +3784,7 @@ func (ctx *Context) pointerTarget(x, y int) *Base {
 }
 
 func (ctx *Context) wheelRoute(x, y int) (start, target *Base) {
-	if ctx.Grab.Has(CapPointerGrab) {
+	if ctx.Grab.Has(FlagPointerGrab) {
 		return ctx.Grab, ctx.Grab
 	}
 
@@ -3812,7 +3821,7 @@ func (ctx *Context) inWheel(x, y, mods, delta int, dx, dy float32, pixels bool) 
 
 		e.Delta = delta
 
-		if n.Has(CapPreciseWheel) {
+		if n.Has(FlagPreciseWheel) {
 			if offerPrecise(n, target, e, dx, dy, pixels) || ctx.closed {
 				return 1
 			}
@@ -3902,7 +3911,7 @@ func (ctx *Context) damageLayout(window image.Rectangle) {
 			return
 		}
 
-		ctx.damageMoved(p, true, false, window, window)
+		ctx.damageMoved(p, true, true, window, window)
 	}
 }
 
@@ -3917,10 +3926,6 @@ func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, previous, clip ima
 	if ctx.overlay.Node == n && !shown {
 		ctx.dropLift(n)
 	}
-
-	popup := n.Meta.Flags&ClsPopup != 0
-
-	inPopup = inPopup || popup
 
 	now := image.Rectangle{}
 	if shown {
@@ -3944,7 +3949,7 @@ func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, previous, clip ima
 		ctx.DirtyRect(damage.Intersect(clip))
 	}
 
-	reach := damageMargin(n, popup)
+	reach := damageMargin(n, inPopup && ctx.Popups.Index(n) >= 0)
 	ready := !viewport
 
 	for _, k := range n.ChildBases() {
@@ -4365,13 +4370,7 @@ func (ctx *Context) touchPresses(n *Base, x int) bool {
 		return false
 	}
 
-	if n.Has(CapPointerGrab | CapCanvas) {
-		// a page or an embedded UI scrolls, unless it asked; the strip at
-		// its right edge is its scrollbar
-		return n.Meta.Flags&ClsDrags != 0 || x >= n.X+n.W-n.Ctx().Unit()
-	}
-
-	return n.Meta.Flags&ClsDrags != 0
+	return n.Has(FlagTouchPress) || n.Has(FlagTouchRightEdge) && x >= n.X+n.W-ctx.Unit()
 }
 
 func (ctx *Context) touchBeginLead(i int, at time.Duration, mods int) int {
@@ -4889,7 +4888,7 @@ func classMargin(n *Base) int {
 
 // damageMargin includes the scaled shadow and six extra pixels for popups.
 func damageMargin(n *Base, inPopup bool) int {
-	if inPopup {
+	if _, placed := n.widget.(Placed); placed || inPopup {
 		shadow := int(float32(RendererOf(n).Theme.MenuShadowWidth)*n.Ctx().Scale()) + 6
 
 		return max(shadow, classMargin(n))
@@ -4900,13 +4899,9 @@ func damageMargin(n *Base, inPopup bool) int {
 
 // nodeInPopup reports whether the widget or any ancestor is a popup.
 func nodeInPopup(n *Base) bool {
-	for ; n != nil; n = n.parent {
-		if n.Meta.Flags&ClsPopup != 0 {
-			return true
-		}
-	}
+	ctx := n.Ctx()
 
-	return false
+	return ctx != nil && ctx.Popups.containing(n) != nil
 }
 
 // invalidateReach includes the widget's full drawing reach in the redraw.
@@ -5020,7 +5015,7 @@ func (ctx *Context) dispatchTouchOverlay(c *touchContact, phase, mods int) int {
 		case input.TouchMove:
 			ctx.PointerX, ctx.PointerY = x, y
 
-			if target.Has(CapPointerGrab) {
+			if target.Has(FlagPointerGrab) {
 				return ctx.pointerMotion(x, y, mods|input.Button1)
 			}
 
@@ -5043,7 +5038,7 @@ func (ctx *Context) dispatchTouchOverlay(c *touchContact, phase, mods int) int {
 
 func (ctx *Context) touchHold() DoublePresser {
 	n := ctx.Grab
-	if n == nil || n != ctx.Focus || n.Has(CapNoIme) {
+	if n == nil || n != ctx.Focus {
 		return nil
 	}
 
@@ -5053,7 +5048,7 @@ func (ctx *Context) touchHold() DoublePresser {
 		}
 	}
 
-	if !n.Has(CapTextInput | CapMultilineInput) {
+	if !n.Has(FlagTextInput | FlagMultilineInput) {
 		return nil
 	}
 

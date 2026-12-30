@@ -21,7 +21,7 @@ import (
 type popupFixture struct{ rasm.Base }
 
 func (*popupFixture) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "test-popup", Flags: rasm.ClsPopup}
+	return rasm.Metadata{Name: "test-popup"}
 }
 
 func TestMenubar_Init(t *testing.T) {

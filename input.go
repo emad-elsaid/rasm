@@ -107,7 +107,7 @@ func signf(v float32) int {
 
 func wheelStart(target *Base, x, y int) *Base {
 	// An ancestor listening for raw events can mask padding inside a scrollable child.
-	if target != nil && target.EventsEnabled() && target.Meta.Flags&ClsInteractive == 0 {
+	if target != nil && target.EventsEnabled() && target.Meta.Flags&FlagInteractive == 0 {
 		for n := range deepest(target, x, y).Lineage() {
 			if n == target {
 				break
@@ -159,5 +159,5 @@ func offerWheel(n, target *Base, e input.Event) bool {
 		return handler.Wheel(&e) != 0
 	}
 
-	return n.Meta.Flags&ClsValue != 0 && ValueWheel(n, &e) != 0
+	return ValueWheel(n, &e) != 0
 }

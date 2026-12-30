@@ -71,7 +71,7 @@ func (w *Disclosure) TextValue() string {
 
 // Metadata exposes the heading as a collapsible group.
 func (*Disclosure) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "disclosure", A11yRole: a11y.RoleGroup, Flags: rasm.ClsInteractive | rasm.ClsCollapsible}
+	return rasm.Metadata{Name: "disclosure", A11yRole: a11y.RoleGroup, Flags: rasm.FlagInteractive}
 }
 
 // IsCollapsed reports whether the body is hidden.

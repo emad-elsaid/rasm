@@ -182,7 +182,7 @@ func (*Pie) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "pie",
 		A11yRole: a11y.RoleMenu,
-		Flags:    rasm.ClsInteractive | rasm.ClsPopup,
+		Flags:    rasm.FlagInteractive,
 		AnimTime: pieAnimationTime,
 	}
 }

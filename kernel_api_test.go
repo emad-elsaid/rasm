@@ -15,7 +15,7 @@ func TestNextEditable(t *testing.T) {
 	for range 513 {
 		n := newTestStack().BaseWidget()
 
-		n.Meta.Caps = CapTabStop
+		n.Meta.Flags = FlagTabStop
 		root.Add(n)
 	}
 
@@ -30,17 +30,17 @@ func TestMetadata_Has(t *testing.T) {
 			c *Metadata
 		)
 
-		require.False(t, n.Has(CapTextInput))
-		require.False(t, c.Has(CapTextInput))
-		require.False(t, n.Has(CapPopupOwner))
-		require.False(t, newTestCaption("").Has(CapPopupOwner))
+		require.False(t, n.Has(FlagTextInput))
+		require.False(t, c.Has(FlagTextInput))
+		require.False(t, n.Has(FlagPopupOwner))
+		require.False(t, newTestCaption("").Has(FlagPopupOwner))
 	})
 
 	t.Run("MetadataCarriesCapabilities", func(t *testing.T) {
-		c := &Metadata{Name: "caps-funcs", Caps: CapPopupOwner | CapCanvas}
-		require.True(t, c.Has(CapPopupOwner))
-		require.True(t, c.Has(CapCanvas))
-		require.False(t, c.Has(CapTextInput))
+		c := &Metadata{Name: "caps-funcs", Flags: FlagPopupOwner | FlagTouchRightEdge}
+		require.True(t, c.Has(FlagPopupOwner))
+		require.True(t, c.Has(FlagTouchRightEdge))
+		require.False(t, c.Has(FlagTextInput))
 	})
 }
 
