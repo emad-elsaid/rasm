@@ -570,17 +570,18 @@ func TestContext_FrameNodes(t *testing.T) {
 		ctx := rasm.NewContext(root)
 		defer ctx.Free()
 
-		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: back, Position: rasm.BeforeRoot}))
-		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: body, Position: rasm.AfterRoot}))
-		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: app, Position: rasm.AfterHeader}))
-		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: handles, Position: rasm.AfterTouch}))
-		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: popupPeer, Position: rasm.LayerPopup}))
-		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: menu, Position: rasm.AfterPopups}))
-		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: hoverPeer, Position: rasm.LayerHover}))
-		require.True(
-			t,
-			ctx.Layers.Mount(rasm.Layer{Widget: front, Position: rasm.AfterHover, Input: rasm.LayerPassive}),
-		)
+		for _, layer := range []rasm.Layer{
+			{Widget: back, Position: rasm.BeforeRoot},
+			{Widget: body, Position: rasm.AfterRoot},
+			{Widget: app, Position: rasm.AfterHeader},
+			{Widget: handles, Position: rasm.AfterTouch},
+			{Widget: popupPeer, Position: rasm.LayerPopup},
+			{Widget: menu, Position: rasm.AfterPopups},
+			{Widget: hoverPeer, Position: rasm.LayerHover},
+			{Widget: front, Position: rasm.AfterHover, Input: rasm.LayerPassive},
+		} {
+			require.True(t, ctx.Layers.Mount(layer))
+		}
 
 		ctx.SetHeader(newFrameProbe())
 		ctx.SetHeader(header)
@@ -596,11 +597,31 @@ func TestContext_FrameNodes(t *testing.T) {
 		ctx.StartHover(true)
 		require.Same(t, &hover.Base, ctx.HoverLayer())
 
-		var frames, draws []*rasm.Base
-
-		for _, node := range []*frameProbe{back, root, body, header, app, touch, handles, popupPeer, popup, second, menu, hoverPeer, hover, front} {
-			node.onFrame = func() { frames = append(frames, &node.Base) }
+		want := []*frameProbe{
+			back, root, body, header, app, touch, handles,
+			popupPeer, popup, second, menu, hoverPeer, hover, front,
 		}
+
+		var (
+			order, draws []*rasm.Base
+			frames       []*frameProbe
+		)
+
+		for node, pos := range ctx.Layers.All {
+			got, index := ctx.Layers.Position(node)
+			require.Equal(t, pos, got)
+			require.Equal(t, len(order), index)
+			require.Less(t, index, len(want))
+
+			probe := want[index]
+			require.Same(t, &probe.Base, node)
+
+			probe.onFrame = func() { frames = append(frames, probe) }
+
+			order = append(order, node)
+		}
+
+		require.Len(t, order, len(want))
 
 		ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, _ image.Rectangle) {
 			draws = append(draws, n)
@@ -609,46 +630,18 @@ func TestContext_FrameNodes(t *testing.T) {
 
 		_, err := ctx.Render(gpu.NewRaster(320, 200), 320, 200, false)
 		require.NoError(t, err)
-		require.Equal(
-			t,
-			[]*rasm.Base{
-				&back.Base,
-				&root.Base,
-				&body.Base,
-				&header.Base,
-				&app.Base,
-				&touch.Base,
-				&handles.Base,
-				&popupPeer.Base,
-				&hover.Base,
-				&popup.Base,
-				&menu.Base,
-				&hoverPeer.Base,
-				&second.Base,
-				&front.Base,
-			},
-			frames,
-		)
-		require.Equal(
-			t,
-			[]*rasm.Base{
-				&back.Base,
-				&root.Base,
-				&body.Base,
-				&header.Base,
-				&app.Base,
-				&touch.Base,
-				&handles.Base,
-				&popupPeer.Base,
-				&popup.Base,
-				&second.Base,
-				&menu.Base,
-				&hoverPeer.Base,
-				&hover.Base,
-				&front.Base,
-			},
-			draws,
-		)
+		require.Equal(t, []*frameProbe{
+			back, root, body, header, app, touch, handles,
+			popupPeer, hover, popup, menu, hoverPeer, second, front,
+		}, frames)
+		require.Equal(t, order, draws)
+
+		require.True(t, ctx.Layers.Remove(root))
+		require.Nil(t, ctx.Root())
+		require.Nil(t, ctx.HoverLayer())
+		require.Zero(t, ctx.Popups.Len())
+		require.True(t, ctx.Layers.Remove(header))
+		require.True(t, ctx.MountRoot(header, rasm.LayerRoot))
 	})
 
 	t.Run("earlier callback moves listener into input-only modal", func(t *testing.T) {

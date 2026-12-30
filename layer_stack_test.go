@@ -731,49 +731,6 @@ func TestLayerStack_All(t *testing.T) {
 		require.Same(t, &b.Base, seen[1])
 		require.Same(t, &d.Base, seen[2])
 	})
-
-	t.Run("one registry for all layers", func(t *testing.T) {
-		root, header, app := newFrameProbe(), newFrameProbe(), newFrameProbe()
-		touch, popup, hover := newFrameProbe(), newFrameProbe(), newFrameProbe()
-		ctx := rasm.NewContext(root)
-
-		defer ctx.Free()
-
-		ctx.SetHeader(header)
-		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: app, Position: rasm.AfterHeader}))
-		ctx.Configure(160, 90)
-
-		ctx.Focus = &root.Base
-		root.overlay = touch
-
-		require.True(t, ctx.ShowTouchOverlay())
-		require.True(t, ctx.Popups.AddAt(popup, rasm.LayerPopup, touch))
-
-		popup.hint = hover
-		ctx.Hover = &popup.Base
-		ctx.StartHover(true)
-		require.Same(t, &hover.Base, ctx.HoverLayer())
-
-		want := []*rasm.Base{&root.Base, &header.Base, &app.Base, &touch.Base, &popup.Base, &hover.Base}
-
-		var seen []*rasm.Base
-
-		for node, pos := range ctx.Layers.All {
-			got, index := ctx.Layers.Position(node)
-			require.Equal(t, pos, got)
-			require.Equal(t, len(seen), index)
-
-			seen = append(seen, node)
-		}
-
-		require.Equal(t, want, seen)
-		require.True(t, ctx.Layers.Remove(root))
-		require.Nil(t, ctx.Root())
-		require.Nil(t, ctx.HoverLayer())
-		require.Zero(t, ctx.Popups.Len())
-		require.True(t, ctx.Layers.Remove(header))
-		require.True(t, ctx.MountRoot(header, rasm.LayerRoot))
-	})
 }
 
 func TestLayerStack_Remove(t *testing.T) {
