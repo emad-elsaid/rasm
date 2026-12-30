@@ -63,9 +63,6 @@ func (l *windowLayers) setHeader(w Widget) {
 		l.Layers.Remove(old)
 	}
 
-	if header == nil {
-		l.Layers.changed()
-	}
 }
 
 func (l *windowLayers) detachRoot(n *Base) {

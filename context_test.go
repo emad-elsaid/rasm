@@ -1550,6 +1550,43 @@ func TestContext_ViewsCheck(t *testing.T) {
 }
 
 func TestContext_RenderFrame(t *testing.T) {
+	t.Run("after draw outside layer bounds", func(t *testing.T) {
+		ctx := NewContext(nil)
+		t.Cleanup(ctx.Free)
+
+		r := gpu.NewRaster(100, 100)
+
+		_, err := ctx.Render(r, 100, 100, true)
+		require.NoError(t, err)
+
+		layer := InitBase(&Base{})
+		require.True(t, ctx.Layers.Mount(Layer{
+			Widget: layer, Position: AfterRoot, Bounds: R(10, 10, 10, 10),
+			AfterDraw: func(n *Base, rd *Renderer) {
+				rd.FillF(float32(n.X+30), float32(n.Y), 5, 5, [4]float32{1, 0, 0, 1})
+			},
+		}))
+
+		_, err = ctx.Render(r, 100, 100, false)
+		require.NoError(t, err)
+
+		pixel, ok := r.Sample(42, 12)
+		require.True(t, ok)
+		require.Equal(t, uint32(0xff0000), pixel)
+
+		require.True(t, ctx.Layers.SetBounds(layer, R(20, 10, 10, 10)))
+
+		_, err = ctx.Render(r, 100, 100, false)
+		require.NoError(t, err)
+
+		pixel, ok = r.Sample(42, 12)
+		require.True(t, ok)
+		require.NotEqual(t, uint32(0xff0000), pixel)
+		pixel, ok = r.Sample(52, 12)
+		require.True(t, ok)
+		require.Equal(t, uint32(0xff0000), pixel)
+	})
+
 	t.Run("after draw survives bounds override", func(t *testing.T) {
 		ctx := NewContext(nil)
 		t.Cleanup(ctx.Free)

@@ -164,7 +164,7 @@ func (s *LayerStack) Mount(l Layer) bool {
 	if l.OwnDamage {
 		s.ctx.Request()
 	} else {
-		s.layout()
+		s.changed(l.AfterDraw != nil)
 	}
 
 	return s.bound() && s.entry(n) == &l && s.live(n)
@@ -198,7 +198,7 @@ func (s *LayerStack) Remove(w Widget) bool {
 	if item.OwnDamage && s.bound() {
 		s.ctx.Request()
 	} else if !item.OwnDamage {
-		s.changed()
+		s.changed(true)
 	}
 
 	return true
@@ -235,7 +235,7 @@ func (s *LayerStack) SetPosition(w Widget, to LayerPosition) bool {
 	s.groups[from] = slices.Concat(items[:i], items[i+1:])
 	item.Position = to
 	s.groups[to] = append(s.groups[to], item)
-	s.changed()
+	s.changed(true)
 
 	return true
 }
@@ -249,7 +249,8 @@ func (s *LayerStack) SetBounds(w Widget, bounds Rect) bool {
 
 	if item.Bounds != bounds {
 		item.Bounds = bounds
-		s.layout()
+
+		s.changed(item.AfterDraw != nil && !item.OwnDamage)
 	}
 
 	return true
@@ -351,19 +352,16 @@ func (s *LayerStack) live(n *Base) bool {
 	return false
 }
 
-func (s *LayerStack) changed() {
+func (s *LayerStack) changed(full bool) {
 	if s.bound() {
+		if full {
+			s.ctx.FullDirty = true
+		}
+
 		s.ctx.LayoutDirty = true
-		s.ctx.FullDirty = true
 		s.ctx.reflow = true
 		s.ctx.Request()
 	}
-}
-
-func (s *LayerStack) layout() {
-	s.ctx.LayoutDirty = true
-	s.ctx.reflow = true
-	s.ctx.Request()
 }
 
 func (s *LayerStack) unlink(n *Base) {
@@ -462,7 +460,7 @@ func (s *LayerStack) move(w Widget, front bool) bool {
 		item := items[from]
 
 		s.groups[pos] = slices.Insert(slices.Delete(items, from, from+1), to, item)
-		s.changed()
+		s.changed(true)
 	}
 
 	return true
