@@ -76,7 +76,7 @@ func (l *windowLayers) layerRoot(n *Base) bool {
 	return i >= 0
 }
 
-func (l *windowLayers) ordered(yield func(*Base) bool) {
+func (l *windowLayers) ordered(yield func(*Layer) bool) {
 	hover := l.Layers.groupEntry(&l.hoverGroup, 0)
 	carry := hover
 
@@ -87,18 +87,18 @@ func (l *windowLayers) ordered(yield func(*Base) bool) {
 				carry = nil
 			}
 
-			if l.Layers.entry(item.root()) != item {
+			if !slices.Contains(l.Layers.items, item) {
 				continue
 			}
 		}
 
-		if !yield(item.root()) {
+		if !yield(item) {
 			return
 		}
 	}
 
-	if carry != nil && l.Layers.entry(carry.root()) == carry {
-		yield(carry.root())
+	if carry != nil && slices.Contains(l.Layers.items, carry) {
+		yield(carry)
 	}
 }
 
@@ -111,8 +111,9 @@ func (l *windowLayers) notifications() []notify {
 
 	var changed []notify
 
-	for root := range l.ordered {
-		ready := root != l.Layers.GroupAt(&l.touchGroup, 0) || root.W > 0 && root.H > 0
+	for item := range l.ordered {
+		root := item.root()
+		ready := item.Group != &l.touchGroup || root.W > 0 && root.H > 0
 
 		changed = appendNotifications(changed, root, &l.viewsPending, ready)
 	}
@@ -164,7 +165,7 @@ func (l *windowLayers) arrangeLayers(w, h int, rd *Renderer) {
 	})
 
 	for _, item := range deferred {
-		if !rd.Ctx.closed && l.Layers.entry(item.root()) == item {
+		if !rd.Ctx.closed && slices.Contains(l.Layers.items, item) {
 			l.arrangeLayer(item, w, h, rd)
 		}
 	}
@@ -210,7 +211,7 @@ func (l *windowLayers) drawLayers(frame *renderFrame) {
 			DrawTree(root, frame.renderer)
 			frame.renderer.ClipPop()
 
-			if l.Layers.entry(root) == item {
+			if slices.Contains(l.Layers.items, item) {
 				l.viewport.drawScrollbar(ctx.WinW, ctx.WinH, frame.renderer)
 			}
 		} else {

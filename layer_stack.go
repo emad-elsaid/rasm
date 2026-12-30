@@ -40,8 +40,8 @@ func (s *LayerStack) GroupAt(group *LayerGroup, i int) *Base {
 
 // Bounds returns the window-relative placement override, or zero for automatic placement.
 func (s *LayerStack) Bounds(w Widget) Rect {
-	if item := s.entry(w); item != nil {
-		return item.Bounds
+	if _, i := s.Position(w); i >= 0 {
+		return s.items[i].Bounds
 	}
 
 	return Rect{}
@@ -101,13 +101,13 @@ func (s *LayerStack) Mount(l Layer) bool {
 
 	s.ctx.mountTree(n)
 
-	if !s.bound() || s.entry(n) != &l || !s.live(n) {
+	if !s.bound() || !s.contains(i, &l) || !s.live(n) {
 		return false
 	}
 
 	s.changed(false)
 
-	return s.bound() && s.entry(n) == &l && s.live(n)
+	return s.bound() && s.contains(i, &l) && s.live(n)
 }
 
 // Remove unlinks and detaches the widget.
@@ -170,11 +170,12 @@ func (s *LayerStack) SetPosition(w Widget, to LayerPosition) bool {
 
 // SetBounds overrides placement in window pixels. A zero rectangle restores automatic placement.
 func (s *LayerStack) SetBounds(w Widget, bounds Rect) bool {
-	item := s.entry(w)
-	if !s.bound() || item == nil || !bounds.IsValid() {
+	_, i := s.Position(w)
+	if !s.bound() || i < 0 || !bounds.IsValid() {
 		return false
 	}
 
+	item := s.items[i]
 	if item.Bounds != bounds {
 		item.Bounds = bounds
 
@@ -182,15 +183,6 @@ func (s *LayerStack) SetBounds(w Widget, bounds Rect) bool {
 	}
 
 	return true
-}
-
-func (s *LayerStack) entry(w Widget) *Layer {
-	_, i := s.Position(w)
-	if i < 0 {
-		return nil
-	}
-
-	return s.items[i]
 }
 
 func (s *LayerStack) groupEntry(group *LayerGroup, i int) *Layer {

@@ -857,8 +857,8 @@ func (ctx *Context) MeasureReset() {
 
 // Redraw requests fresh layout and paint for the entire window after property changes.
 func (ctx *Context) Redraw() {
-	for root := range ctx.ordered {
-		if !root.redrawTree(ctx) {
+	for item := range ctx.ordered {
+		if !item.root().redrawTree(ctx) {
 			return
 		}
 	}
@@ -2535,8 +2535,8 @@ func (ctx *Context) frameNodes() []*Base {
 	var nodes []*Base
 
 	collect := func(n *Base) { nodes = append(nodes, n) }
-	for root := range ctx.ordered {
-		walkFrames(root, ctx, collect)
+	for item := range ctx.ordered {
+		walkFrames(item.root(), ctx, collect)
 	}
 
 	ctx.hasFrameListeners = len(nodes) > 0
