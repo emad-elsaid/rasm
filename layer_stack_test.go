@@ -112,7 +112,7 @@ func TestLayerStack_Mount(t *testing.T) {
 			places := 0
 
 			require.True(t, ctx.Layers.Mount(rasm.Layer{
-				Widget: w, Position: rasm.AfterRoot, Anchor: anchor, Passive: true,
+				Widget: w, Position: rasm.BeforeRoot, Anchor: anchor, Passive: true,
 				Place: func(n *rasm.Base, rd *rasm.Renderer) {
 					places++
 
@@ -173,6 +173,72 @@ func TestLayerStack_Mount(t *testing.T) {
 			require.Equal(t, 1, detached)
 		})
 	}
+
+	t.Run("application group follows paint order independently of popups", func(t *testing.T) {
+		root := newFrameProbe()
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		var group rasm.LayerGroup
+
+		a, b := newFrameProbe(), newFrameProbe()
+		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: a, Position: rasm.AfterRoot, Group: &group}))
+		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: b, Position: rasm.AfterHeader, Group: &group}))
+		require.Same(t, &a.Base, ctx.Layers.GroupAt(&group, 0))
+		require.Same(t, &b.Base, ctx.Layers.GroupAt(&group, 1))
+		require.True(t, ctx.Layers.SetPosition(a, rasm.AfterHover))
+		require.Same(t, &b.Base, ctx.Layers.GroupAt(&group, 0))
+		require.Same(t, &a.Base, ctx.Layers.GroupAt(&group, 1))
+
+		snapshot, ok := ctx.Layers.Lookup(a)
+		require.True(t, ok)
+		require.Nil(t, snapshot.Group)
+		clone := newFrameProbe()
+		snapshot.Widget = clone
+		require.True(t, ctx.Layers.Mount(snapshot))
+		require.Nil(t, ctx.Layers.GroupAt(&group, 2))
+
+		popup := newFrameProbe()
+		ctx.Popups.Open(popup, root, nil)
+		ctx.Popups.CloseAll()
+		require.Same(t, &b.Base, ctx.Layers.GroupAt(&group, 0))
+		require.Same(t, &a.Base, ctx.Layers.GroupAt(&group, 1))
+	})
+
+	t.Run("detach callbacks survive reentrant removal and remount", func(t *testing.T) {
+		root := newFrameProbe()
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		w := newFrameProbe()
+		before, after := 0, 0
+
+		require.True(t, ctx.Layers.Mount(rasm.Layer{
+			Widget: w, Position: rasm.AfterRoot, Anchor: root,
+			BeforeDetach: func(n *rasm.Base) {
+				before++
+
+				require.Same(t, &root.Base, n.Parent())
+				ctx.Layers.Remove(w)
+			},
+			OnDetach: func(n *rasm.Base) {
+				after++
+				require.Nil(t, n.Parent())
+				require.True(t, ctx.Layers.Add(w))
+			},
+		}))
+		require.True(t, ctx.Layers.Remove(w))
+
+		require.Equal(t, 1, before)
+		require.Equal(t, 1, after)
+		_, ok := ctx.Layers.Lookup(w)
+		require.True(t, ok)
+		require.True(t, ctx.Layers.Remove(w))
+		require.Equal(t, 1, before)
+		require.Equal(t, 1, after)
+	})
 }
 
 func TestLayerStack_SetBounds(t *testing.T) {

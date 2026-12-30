@@ -116,6 +116,34 @@ func TestPopupStack_At(t *testing.T) {
 }
 
 func TestPopupStack_Open(t *testing.T) {
+	t.Run("removing a borrowed popup closes higher popups first", func(t *testing.T) {
+		body := newTestRow()
+		owner := newTestStack(body)
+		ctx := NewContext(newTestStack(owner))
+
+		defer ctx.Free()
+
+		popup := newBorrowedPanel()
+		ctx.Popups.Open(popup, owner, nil)
+		closed := 0
+		upper := InitBase(&freeFixture{free: func() {
+			closed++
+
+			require.Same(t, popup, body.Parent())
+			require.Same(t, popup, ctx.Popups.At(0))
+		}})
+		ctx.Popups.Open(upper, owner, popup)
+		require.Equal(t, 2, ctx.Popups.Len())
+		require.True(t, ctx.Layers.Remove(popup))
+		require.Equal(t, 1, closed)
+		require.Zero(t, ctx.Popups.Len())
+
+		require.Nil(t, ctx.Popups.At(0))
+
+		require.Same(t, &owner.Base, body.Parent())
+		require.Nil(t, popup.Parent())
+	})
+
 	t.Run("direct registration honors position with unrelated popup", func(t *testing.T) {
 		root := newTestStack()
 		ctx := NewContext(root)

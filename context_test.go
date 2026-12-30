@@ -324,7 +324,7 @@ func TestNewContext(t *testing.T) {
 	ctx.PointerX, ctx.PointerY = 12, 34
 	ctx.Layers.groups[LayerPopup] = append(
 		ctx.Layers.groups[LayerPopup],
-		&Layer{Widget: &Base{}, Position: LayerPopup, Group: &ctx.Popups},
+		&Layer{Widget: &Base{}, Position: LayerPopup},
 	)
 	ctx.transitions = append(ctx.transitions, &Base{})
 	ctx.Dirty = append(ctx.Dirty, image.Rect(1, 2, 3, 4))
