@@ -39,10 +39,10 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 	}
 
 	pos := LayerPopup
-	for _, existing := range s.ctx.Layers.items {
-		if existing.Group == &s.group {
-			pos = max(pos, existing.Position)
-		}
+
+	if top := s.At(s.Len() - 1); top != nil {
+		position, _ := s.ctx.Layers.Position(top)
+		pos = max(pos, position)
 	}
 
 	s.mountPopup(popup, pos, owner, body)
@@ -104,6 +104,7 @@ func (s *PopupStack) Len() int {
 	}
 
 	n := 0
+
 	for _, item := range s.ctx.Layers.items {
 		if item.Group == &s.group {
 			n++
@@ -199,9 +200,7 @@ func (s *PopupStack) mountPopup(popup *Base, pos LayerPosition, owner, body *Bas
 		return false
 	}
 
-	if s.Index(popup) >= 0 {
-		s.opened(popup)
-	}
+	s.opened(popup)
 
 	if owner != nil && s.Index(popup) >= 0 {
 		owner.Invalidate()
