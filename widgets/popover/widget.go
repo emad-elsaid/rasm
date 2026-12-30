@@ -68,6 +68,11 @@ func (n *Popover) PopupBody() *rasm.Base {
 	return &n.body.Base
 }
 
+// IsCollapsed reports whether the body is stored behind the trigger.
+func (n *Popover) IsCollapsed() bool {
+	return n.body.Parent() == &n.Base
+}
+
 // Metadata marks the button as a popup owner.
 func (*Popover) Metadata() rasm.Metadata {
 	return rasm.Metadata{

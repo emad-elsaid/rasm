@@ -773,11 +773,14 @@ func TestBase_Invalidate(t *testing.T) {
 	})
 }
 
-func TestBase_Has(t *testing.T) {
+func TestBase_A11yInfo(t *testing.T) {
 	t.Run("popup accessibility follows activation", func(t *testing.T) {
 		require.False(t, rasm.Init(&enum.Enum{}).A11yInfo().Popup)
 		require.True(t, rasm.Init(&swatch.Swatch{}).A11yInfo().Popup)
 	})
+}
+
+func TestBase_A11yKey(t *testing.T) {
 	t.Run("reader click falls back to pointer", func(t *testing.T) {
 		pad := &xypad.XYPad{}
 		s := coretest.New(pad, 200, 200)
@@ -787,7 +790,9 @@ func TestBase_Has(t *testing.T) {
 		require.True(t, a11y.Action(s.Ctx, &a11y.Request{ID: pad.Accessibility.ID(-1), Action: a11y.Click}))
 		require.InDelta(t, .5, pad.XValue, .01)
 	})
+}
 
+func TestBase_Has(t *testing.T) {
 	cases := []struct {
 		name string
 		new  func() *rasm.Base
@@ -818,13 +823,11 @@ func TestBase_Has(t *testing.T) {
 			func() *rasm.Base { return rasm.Init(&slider.Slider{}).BaseWidget() },
 			rasm.FlagTabStop,
 		},
-
 		{
 			"dropdown",
 			func() *rasm.Base { return rasm.Init(&dropdown.Dropdown{}).BaseWidget() },
 			rasm.FlagPopupOwner,
 		},
-
 		{
 			"menubutton",
 			func() *rasm.Base { return rasm.Init(&menubutton.Menubutton{}).BaseWidget() },
@@ -836,6 +839,7 @@ func TestBase_Has(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			n := c.new()
+			require.True(t, n.Has(c.want))
 			require.Equal(t, c.want, n.Meta.Flags&c.want)
 		})
 	}
@@ -2388,6 +2392,27 @@ func TestContext_FocusNode(t *testing.T) {
 }
 
 func TestEditNext(t *testing.T) {
+	t.Run("only visit popover fields inside their open panel", func(t *testing.T) {
+		first, last := &textfield.TextField{}, &textfield.TextField{}
+		a, b := &textfield.TextField{}, &dial.Dial{}
+		trigger := &popover.Popover{Content: []rasm.Widget{a, b}}
+		s := coretest.New(&column.Column{Content: []rasm.Widget{first, trigger, last}}, 400, 480)
+
+		defer s.Close()
+
+		first.Activate()
+		s.Key("", "Tab", 0)
+		require.Same(t, &last.Base, s.Focus())
+
+		s.Ctx.EndEdit(true)
+		trigger.Press(&input.Event{})
+		a.Activate()
+		s.Key("", "Tab", 0)
+		require.Same(t, &b.Base, s.Focus())
+
+		s.Key("", "Tab", 0)
+		require.Same(t, &a.Base, s.Focus())
+	})
 	t.Run("popup traversal stays in the popup", func(t *testing.T) {
 		root := &textfield.TextField{}
 		s := coretest.New(root, 360, 240)
