@@ -569,6 +569,7 @@ func TestContext_HitAt(t *testing.T) {
 			require.True(t, ctx.Layers.Remove(layer))
 			require.True(t, ctx.Layers.Mount(Layer{Widget: layer, Position: AfterRoot, Passive: true}))
 		}
+
 		require.Same(t, root, ctx.HitAt(10, 10))
 	})
 
@@ -1519,8 +1520,10 @@ func TestContext_RenderFrame(t *testing.T) {
 	t.Run("after draw survives bounds override", func(t *testing.T) {
 		ctx := NewContext(nil)
 		t.Cleanup(ctx.Free)
+
 		layer := InitBase(&Base{})
 		calls := 0
+
 		require.True(t, ctx.Layers.Mount(Layer{
 			Widget: layer, Position: AfterRoot,
 			AfterDraw: func(*Base, *Renderer) { calls++ },

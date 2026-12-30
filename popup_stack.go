@@ -339,6 +339,7 @@ func (s *PopupStack) closeTo(keep int, suppressed *Base) {
 
 		p := s.At(i)
 		previous := s.removing
+
 		s.removing = p
 
 		ctx.Layers.Remove(p)
