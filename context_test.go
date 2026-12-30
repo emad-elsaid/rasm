@@ -566,6 +566,7 @@ func TestContext_HitAt(t *testing.T) {
 		InitBase(layer)
 		require.True(t, ctx.Layers.Mount(Layer{Widget: layer, Position: AfterRoot}))
 		ctx.Configure(100, 100)
+
 		layer.remount = func() {
 			require.True(t, ctx.Layers.Remove(layer))
 			require.True(t, ctx.Layers.Mount(Layer{Widget: layer, Position: AfterRoot, Passive: true}))
@@ -873,6 +874,20 @@ func TestContext_PauseVirtualFrames(t *testing.T) {
 }
 
 func TestContext_Free(t *testing.T) {
+	t.Run("hover finalizer closes during anchor removal", func(t *testing.T) {
+		root := InitBase(&Base{})
+		ctx := NewContext(root)
+		layer := &hoverFixture{free: ctx.Free}
+		InitBase(layer)
+		require.True(t, ctx.MountHover(layer, LayerHover, root))
+
+		ctx.Layers.Remove(root)
+
+		require.True(t, ctx.closed)
+		require.Nil(t, ctx.HoverLayer())
+		require.Nil(t, root.Ctx())
+	})
+
 	t.Run("font callback closes during frame setup", func(t *testing.T) {
 		ctx := NewContext(newTestStack())
 		r := gpu.NewRaster(100, 40)

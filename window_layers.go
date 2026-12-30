@@ -338,7 +338,7 @@ func (l *windowLayers) notifications() []notify {
 
 	for root, item := range l.mounted {
 		ready := item.NotifyReady == nil || item.NotifyReady(root)
-		if l.Layers.entry(root) != item {
+		if item.NotifyReady != nil && l.Layers.entry(root) != item {
 			continue
 		}
 
@@ -506,7 +506,8 @@ func (l *windowLayers) targetAt(x, y int, grab *Base, lift DragOverlay, mode hit
 			continue
 		}
 
-		blocked := mode != inspectHit && item.BlockInput && root.Visible() && !root.clipExcludes(x, y) && root.Contains(x, y)
+		blocked := mode != inspectHit && item.BlockInput && root.Visible() &&
+			!root.clipExcludes(x, y) && root.Contains(x, y)
 		if target != nil || item.GrabOnly || blocked {
 			return target
 		}
