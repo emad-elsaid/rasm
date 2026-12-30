@@ -102,7 +102,7 @@ func (w *PropertyInspector) Layout(rd *rasm.Renderer, limits rasm.Constraints) (
 func (*PropertyInspector) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name: "propertyinspector", A11yRole: a11y.RoleGroup,
-		Flags: rasm.ClsInteractive | rasm.ClsDrags, DragCursor: input.CursorMove,
+		Flags: rasm.FlagInteractive | rasm.FlagTouchPress, DragCursor: input.CursorMove,
 	}
 }
 

@@ -6,6 +6,7 @@ package checkbox
 import (
 	"image"
 	"math"
+	"strings"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
@@ -120,7 +121,7 @@ func (*Checkbox) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "checkbox",
 		A11yRole: a11y.RoleCheckbox,
-		Flags:    rasm.ClsInteractive | rasm.ClsValue,
+		Flags:    rasm.FlagInteractive,
 	}
 }
 
@@ -186,6 +187,8 @@ func (b *Boolean) ToText() (string, bool) {
 
 // FromText recognizes 1/0, true/false, yes/no and on/off.
 func (b *Boolean) FromText(s string) bool {
+	s = strings.TrimSpace(s)
+
 	if input.KeysymIs(s, "1") || input.KeysymIs(s, "true") || input.KeysymIs(s, "yes") || input.KeysymIs(s, "on") {
 		b.SetValue(1)
 

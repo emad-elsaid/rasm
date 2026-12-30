@@ -3,36 +3,42 @@
 package rasm
 
 import (
-	"strings"
-
 	"github.com/emad-elsaid/rasm/input"
 )
 
-// CopyValue writes a formatted value to the owning clipboard.
-func CopyValue(n *Base) {
-	if provider, ok := n.widget.(TextProvider); ok {
-		s, ok := provider.ToText()
-		if !ok {
-			return
-		}
+// CopyValue reports whether a formatted value was copied.
+func CopyValue(n *Base) bool {
+	provider, ok := n.widget.(TextProvider)
+	ctx := n.Ctx()
 
-		if ctx := n.Ctx(); ctx != nil {
-			ctx.Clipboard.Set(s)
-		}
+	if !ok || ctx == nil {
+		return false
 	}
+
+	s, ok := provider.ToText()
+	if !ok || n.Ctx() != ctx {
+		return false
+	}
+
+	ctx.Clipboard.Set(s)
+
+	return true
 }
 
-// PasteValue parses the trimmed clipboard contents into a widget.
-func PasteValue(n *Base) {
+// PasteValue delivers the original clipboard text to a supported recipient.
+func PasteValue(n *Base) bool {
 	ctx := n.Ctx()
 	parser, ok := n.widget.(TextParser)
 
-	if ctx == nil || !ok {
-		return
+	if !ok || ctx == nil || !ctx.canInteract(n) || !n.AnimationVisible() {
+		return false
 	}
 
-	s := strings.Trim(ctx.Clipboard.Get(), " \t\n\v\f\r") // Trim ASCII whitespace only.
-	parser.FromText(s)
+	if s, available := ctx.Clipboard.PasteText(); available && ctx.canInteract(n) && n.AnimationVisible() {
+		parser.FromText(s)
+	}
+
+	return true
 }
 
 // ValueKey handles shared value shortcuts and reports whether it consumed the key.
@@ -40,26 +46,20 @@ func ValueKey(widget Widget, e *input.Event) bool {
 	n := BaseOf(widget)
 	c := n.widget
 
-	if e.Mods&input.Ctrl != 0 && e.Mods&input.Alt != 0 {
-		return false // Ctrl+Alt+C/V: the whole vector, handled by the parent
+	if input.Matches("Ctrl+C", e.Mods, e.Keysym) {
+		return CopyValue(n)
 	}
 
-	if e.Mods&input.Ctrl != 0 && input.KeysymIs(e.Keysym, "c") {
-		CopyValue(n)
-
-		return true
+	if input.Matches("Ctrl+V", e.Mods, e.Keysym) {
+		return PasteValue(n)
 	}
 
-	if e.Mods&input.Ctrl != 0 && input.KeysymIs(e.Keysym, "v") {
-		PasteValue(n)
-
-		return true
+	if e.Mods&(input.Ctrl|input.Alt|input.Shift) != 0 {
+		return false
 	}
 
 	if input.KeysymIs(e.Keysym, "BackSpace") {
-		ResetValue(n)
-
-		return true
+		return ResetValue(n)
 	}
 
 	if input.KeysymIs(e.Keysym, "minus") || input.KeysymIs(e.Keysym, "KP_Subtract") {
@@ -75,9 +75,9 @@ func ValueKey(widget Widget, e *input.Event) bool {
 	if input.KeysymIs(e.Keysym, "Return") || input.KeysymIs(e.Keysym, "KP_Enter") {
 		if activator, ok := c.(Activator); ok {
 			activator.Activate()
-		}
 
-		return true
+			return true
+		}
 	}
 
 	return false
@@ -90,7 +90,7 @@ func NodeKey(widget Widget, e *input.Event) bool {
 		return handler.Key(e) != 0
 	}
 
-	return n.Meta.Flags&ClsValue != 0 && ValueKey(n, e)
+	return ValueKey(n, e)
 }
 
 // ValueWheel steps the value on Ctrl+wheel and returns one if handled.
@@ -111,13 +111,17 @@ func ValueWheel(widget Widget, e *input.Event) int {
 }
 
 // ResetValue invokes the widget's reset action if it has one.
-func ResetValue(w Widget) {
+func ResetValue(w Widget) bool {
 	n := BaseOf(w)
 	if n == nil {
-		return
+		return false
 	}
 
 	if resetter, ok := n.widget.(Resetter); ok {
 		resetter.Reset()
+
+		return true
 	}
+
+	return false
 }

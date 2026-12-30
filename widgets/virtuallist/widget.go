@@ -74,7 +74,7 @@ func (v *VirtualList) Init() {
 
 // Metadata identifies the interactive scrolling viewport.
 func (*VirtualList) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "virtuallist", Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "virtuallist", Flags: rasm.FlagInteractive}
 }
 
 // SetCount appends or removes rows at the end after the backing model changes.

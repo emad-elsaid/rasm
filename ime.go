@@ -178,7 +178,7 @@ func imeComp(n *Base) *text.Composition {
 		return nil
 	}
 
-	if c, ok := n.widget.(IMEProvider); ok && !n.Has(CapNoIme) {
+	if c, ok := n.widget.(IMEProvider); ok {
 		return c.Ime()
 	}
 

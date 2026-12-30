@@ -18,7 +18,9 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/canvas"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/dial"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/enum"
 	"github.com/emad-elsaid/rasm/widgets/flex"
@@ -27,19 +29,23 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/menubutton"
 	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/popover"
 	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
+	"github.com/emad-elsaid/rasm/widgets/rangeslider"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/search"
 	"github.com/emad-elsaid/rasm/widgets/sidebar"
 	"github.com/emad-elsaid/rasm/widgets/sidetabs"
 	"github.com/emad-elsaid/rasm/widgets/slider"
+	"github.com/emad-elsaid/rasm/widgets/swatch"
 	"github.com/emad-elsaid/rasm/widgets/tabs"
 
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/timeline"
 	"github.com/emad-elsaid/rasm/widgets/viewport"
+	"github.com/emad-elsaid/rasm/widgets/xypad"
 	"github.com/stretchr/testify/require"
 )
 
@@ -769,52 +775,74 @@ func TestBase_Invalidate(t *testing.T) {
 	})
 }
 
+func TestBase_A11yInfo(t *testing.T) {
+	t.Run("popup accessibility follows activation", func(t *testing.T) {
+		require.False(t, rasm.Init(&enum.Enum{}).A11yInfo().Popup)
+		require.True(t, rasm.Init(&swatch.Swatch{}).A11yInfo().Popup)
+	})
+}
+
+func TestBase_A11yKey(t *testing.T) {
+	t.Run("reader click falls back to pointer", func(t *testing.T) {
+		pad := &xypad.XYPad{}
+		s := coretest.New(pad, 200, 200)
+
+		defer s.Close()
+
+		require.True(t, a11y.Action(s.Ctx, &a11y.Request{ID: pad.Accessibility.ID(-1), Action: a11y.Click}))
+		require.InDelta(t, .5, pad.XValue, .01)
+	})
+}
+
 func TestBase_Has(t *testing.T) {
 	cases := []struct {
 		name string
 		new  func() *rasm.Base
-		want rasm.Capability
+		want rasm.WidgetFlags
 	}{
 		{
 			"textfield",
 			func() *rasm.Base { return rasm.Init(&textfield.TextField{}).BaseWidget() },
-			rasm.CapTextInput,
+			rasm.FlagTextInput | rasm.FlagTabStop,
 		},
-		{"search", func() *rasm.Base { return rasm.Init(&search.Search{}).BaseWidget() }, rasm.CapTextInput},
+		{
+			"search",
+			func() *rasm.Base { return rasm.Init(&search.Search{}).BaseWidget() },
+			rasm.FlagTextInput | rasm.FlagTabStop,
+		},
 		{
 			"textarea",
 			func() *rasm.Base { return rasm.Init(&textarea.Textarea{}).BaseWidget() },
-			rasm.CapMultilineInput,
+			rasm.FlagMultilineInput,
 		},
 		{
 			"number",
 			func() *rasm.Base { return rasm.Init(&number.Number{}).BaseWidget() },
-			rasm.CapTextInput | rasm.CapNoIme,
+			rasm.FlagTextInput | rasm.FlagTabStop,
 		},
 		{
 			"slider",
 			func() *rasm.Base { return rasm.Init(&slider.Slider{}).BaseWidget() },
-			rasm.CapTabStop | rasm.CapNoIme,
+			rasm.FlagTabStop,
 		},
-		{"hotkey", func() *rasm.Base { return rasm.Init(&hotkey.Hotkey{}).BaseWidget() }, rasm.CapNoIme},
 		{
 			"dropdown",
 			func() *rasm.Base { return rasm.Init(&dropdown.Dropdown{}).BaseWidget() },
-			rasm.CapPopupOwner,
+			rasm.FlagPopupOwner,
 		},
-		{"enum", func() *rasm.Base { return rasm.Init(&enum.Enum{}).BaseWidget() }, rasm.CapPopupOwner},
 		{
 			"menubutton",
 			func() *rasm.Base { return rasm.Init(&menubutton.Menubutton{}).BaseWidget() },
-			rasm.CapPopupOwner,
+			rasm.FlagPopupOwner,
 		},
-		{"popover", func() *rasm.Base { return rasm.Init(&popover.Popover{}).BaseWidget() }, rasm.CapPopupOwner},
-		{"canvas", func() *rasm.Base { return rasm.Init(&canvas.Canvas{}).BaseWidget() }, rasm.CapCanvas},
+		{"popover", func() *rasm.Base { return rasm.Init(&popover.Popover{}).BaseWidget() }, rasm.FlagPopupOwner},
+		{"canvas", func() *rasm.Base { return rasm.Init(&canvas.Canvas{}).BaseWidget() }, rasm.FlagTouchRightEdge},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			n := c.new()
-			require.True(t, n.Has(c.want), "%s: want %#x, have %#x", c.name, c.want, n.Meta.Caps)
+			require.True(t, n.Has(c.want))
+			require.Equal(t, c.want, n.Meta.Flags&c.want)
 		})
 	}
 }
@@ -949,7 +977,7 @@ func TestContext_PreservesFocus(t *testing.T) {
 			popup := &popupProbe{}
 			rasm.InitBase(popup)
 
-			popup.Meta.Flags |= rasm.ClsInteractive
+			popup.Meta.Flags |= rasm.FlagInteractive
 			s.Ctx.Popups.Open(popup, editor, nil)
 			s.Frame()
 			require.Same(t, &popup.Base, s.Ctx.HitAt(20, 20))
@@ -1373,6 +1401,132 @@ func TestContext_TakeFocus(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestContext_KeyTarget(t *testing.T) {
+	t.Run("collapsed panel keeps header controls interactive", func(t *testing.T) {
+		field := &textfield.TextField{}
+		box := rasm.Init(&checkbox.Checkbox{})
+
+		box.Meta.Flags |= rasm.FlagTabStop
+
+		group := &panel.Panel{Collapsed: true, Header: []rasm.Widget{box}, Content: []rasm.Widget{&dial.Dial{}}}
+		s := coretest.New(&column.Column{Content: []rasm.Widget{field, group}}, 400, 180)
+
+		defer s.Close()
+
+		field.Activate()
+		s.Key("", "Tab", 0)
+		require.Same(t, &box.Base, s.Focus())
+		s.Key("", "Return", 0)
+		s.Key("", "c", input.Ctrl)
+		require.Equal(t, "True", s.Clipboard())
+
+		s.SetClipboard("False")
+		s.Key("", "v", input.Ctrl)
+		require.Zero(t, box.Value)
+		require.True(t, group.IsCollapsed())
+	})
+
+	t.Run("collapsed panel blocks activation before layout", func(t *testing.T) {
+		box := &checkbox.Checkbox{}
+		group := &panel.Panel{Content: []rasm.Widget{box}}
+		s := coretest.New(group, 300, 120)
+
+		defer s.Close()
+
+		require.True(t, s.Ctx.TakeFocus(box))
+		box.SetEvents(true)
+
+		s.Ctx.Hover = &box.Base
+		s.Ctx.Tap = func(e rasm.Event) {
+			if key, ok := e.(rasm.KeyEvent); ok && key.N == &box.Base {
+				t.Fatal("collapsed checkbox received a key")
+			}
+		}
+
+		group.SetCollapsed(true)
+		s.Ctx.Key("", "Return", 0)
+		require.Zero(t, box.Value)
+	})
+}
+
+func TestContext_FocusedKey(t *testing.T) {
+	t.Run("focused popup sees Escape once", func(t *testing.T) {
+		s := coretest.New(newDot(), 300, 180)
+		defer s.Close()
+
+		popup := &popupProbe{}
+		rasm.InitBase(popup)
+
+		popup.Meta.Flags |= rasm.FlagTabStop
+
+		s.Ctx.Popups.Open(popup, s.Ctx.Root, nil)
+		require.True(t, s.Ctx.TakeFocus(popup))
+		s.Key("", "Escape", 0)
+		require.Equal(t, 1, popup.keys)
+		require.Zero(t, s.Ctx.Popups.Len())
+	})
+
+	t.Run("Tab stop keeps value actions without a key handler", func(t *testing.T) {
+		field := &textfield.TextField{}
+		box := rasm.Init(&checkbox.Checkbox{})
+
+		box.Meta.Flags |= rasm.FlagTabStop
+
+		s := coretest.New(&column.Column{Content: []rasm.Widget{field, box}}, 300, 120)
+
+		defer s.Close()
+
+		field.Activate()
+		s.Key("", "Tab", 0)
+		require.Same(t, &box.Base, s.Focus())
+		require.Equal(t, 1, s.Key("", "Return", 0))
+		require.Equal(t, 1, s.Key("", "c", input.Ctrl))
+		require.Equal(t, "True", s.Clipboard())
+		require.Equal(t, 1, s.Key("", "BackSpace", 0))
+		require.Zero(t, box.Value)
+	})
+	t.Run("only non-editing controls pass shortcuts to the window", func(t *testing.T) {
+		field, knob := &textfield.TextField{}, &dial.Dial{}
+		group := &panel.Panel{Content: []rasm.Widget{field, knob}}
+		s := coretest.New(group, 300, 180)
+
+		defer s.Close()
+
+		saved := 0
+
+		s.Ctx.Bind("Ctrl+S", func() { saved++ })
+		field.Activate()
+		s.Key("", "s", input.Ctrl)
+		require.Zero(t, saved)
+
+		s.Key("", "Tab", 0)
+		require.Same(t, &knob.Base, s.Focus())
+		s.Key("", "s", input.Ctrl)
+		require.Equal(t, 1, saved)
+
+		s.Key("", "space", 0)
+		require.False(t, group.IsCollapsed())
+	})
+	t.Run("clipboard callback collapses the parent", func(t *testing.T) {
+		knob := &dial.Dial{Value: .25}
+		group := &panel.Panel{Content: []rasm.Widget{knob}}
+		s := coretest.New(group, 300, 180)
+
+		defer s.Close()
+
+		require.True(t, s.Ctx.TakeFocus(knob))
+		s.Ctx.SetHost(rasm.HostFuncs{ClipGetFunc: func() (string, bool) {
+			group.SetCollapsed(true)
+
+			return "0.75", true
+		}})
+		s.Key("", "v", input.Ctrl)
+		require.True(t, group.IsCollapsed())
+		require.Same(t, &knob.Base, s.Focus())
+		require.InDelta(t, .25, knob.Value, 0)
+	})
 }
 
 func TestContext_InKey(t *testing.T) {
@@ -1985,7 +2139,7 @@ func TestPopupStack_CaptureKey(t *testing.T) {
 		root := &popupProbe{}
 		rasm.InitBase(root)
 
-		root.Meta.Flags |= rasm.ClsInteractive
+		root.Meta.Flags |= rasm.FlagInteractive
 
 		s := coretest.New(root, 400, 300)
 		defer s.Close()
@@ -2082,7 +2236,7 @@ func TestPopupStack_CaptureKey(t *testing.T) {
 		parent := &popupProbe{}
 		rasm.InitBase(parent)
 
-		parent.Meta.Flags |= rasm.ClsInteractive
+		parent.Meta.Flags |= rasm.FlagInteractive
 		s.Ctx.Popups.Open(parent, s.Ctx.Root, nil)
 		s.Ctx.Popups.Open(newDot(), parent, parent)
 		s.Frame()
@@ -2366,6 +2520,79 @@ func TestContext_FocusNode(t *testing.T) {
 }
 
 func TestEditNext(t *testing.T) {
+	t.Run("only visit popover fields inside their open panel", func(t *testing.T) {
+		first, last := &textfield.TextField{}, &textfield.TextField{}
+		a, b := &textfield.TextField{}, &dial.Dial{}
+		trigger := &popover.Popover{Content: []rasm.Widget{a, b}}
+		s := coretest.New(&column.Column{Content: []rasm.Widget{first, trigger, last}}, 400, 480)
+
+		defer s.Close()
+
+		first.Activate()
+		s.Key("", "Tab", 0)
+		require.Same(t, &last.Base, s.Focus())
+
+		trigger.Meta.Flags |= rasm.FlagTabStop
+
+		s.Key("", "Tab", input.Shift)
+		require.Same(t, &trigger.Base, s.Focus())
+		s.Key("", "Tab", 0)
+		require.Same(t, &last.Base, s.Focus())
+
+		s.Ctx.EndEdit(true)
+		trigger.Press(&input.Event{})
+		a.Activate()
+		s.Key("", "Tab", 0)
+		require.Same(t, &b.Base, s.Focus())
+
+		s.Key("", "Tab", 0)
+		require.Same(t, &a.Base, s.Focus())
+
+		s.Key("", "Tab", 0)
+		require.Same(t, &b.Base, s.Focus())
+		s.Key("", "Escape", 0)
+		require.Zero(t, s.Ctx.Popups.Len())
+		require.Nil(t, s.Focus())
+	})
+	t.Run("popup traversal stays in the popup", func(t *testing.T) {
+		root := &textfield.TextField{}
+		s := coretest.New(root, 360, 240)
+
+		defer s.Close()
+
+		first, last := &textfield.TextField{}, &dial.Dial{}
+		panel := &column.Column{Content: []rasm.Widget{first, last}}
+		s.Ctx.Popups.Open(panel, root, nil)
+		first.Activate()
+		require.Same(t, &first.Base, s.Focus())
+		s.Key("", "Tab", 0)
+		require.Same(t, &last.Base, s.Focus())
+		s.Key("", "ISO_Left_Tab", input.Shift)
+		require.Same(t, &first.Base, s.Focus())
+	})
+	t.Run("Tab through non-editing controls in both directions", func(t *testing.T) {
+		first, last := &textfield.TextField{}, &textfield.TextField{}
+		items := []rasm.Widget{first, &dial.Dial{}, &rangeslider.RangeSlider{}, &xypad.XYPad{}, last}
+		s := coretest.New(&column.Column{Content: items}, 360, 640)
+
+		defer s.Close()
+
+		first.Activate()
+
+		for _, item := range items[1:] {
+			s.Key("", "Tab", 0)
+			require.Same(t, item.BaseWidget(), s.Focus())
+		}
+
+		for _, item := range slices.Backward(items[:len(items)-1]) {
+			s.Key("", "Tab", input.Shift)
+			require.Same(t, item.BaseWidget(), s.Focus())
+		}
+
+		s.Key("", "Tab", 0)
+		s.Key("", "ISO_Left_Tab", input.Shift)
+		require.Same(t, &first.Base, s.Focus())
+	})
 	t.Run("skip disabled containers", func(t *testing.T) {
 		first := rasm.Init(&textfield.TextField{})
 		middle := rasm.Init(&column.Column{Content: []rasm.Widget{rasm.Init(&textfield.TextField{})}})
@@ -2424,7 +2651,7 @@ func (b *counterButton) Layout(_ *rasm.Renderer, _ rasm.Constraints) (width, hei
 }
 
 func (*counterButton) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "counter", Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "counter", Flags: rasm.FlagInteractive}
 }
 
 func newCounterButton() *counterButton {
@@ -2445,7 +2672,8 @@ func (b *inlineButton) Init() {
 	b.inits++
 	rasm.InitBase(b)
 
-	b.Meta.Caps = rasm.CapTabStop
+	b.Meta.Flags |= rasm.FlagTabStop
+
 	b.Meta.A11yRole = a11y.RoleButton
 }
 

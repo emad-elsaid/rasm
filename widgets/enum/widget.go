@@ -63,8 +63,7 @@ func (*Enum) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "enum",
 		A11yRole: a11y.RoleRadioGroup,
-		Flags:    rasm.ClsInteractive | rasm.ClsValue,
-		Caps:     rasm.CapPopupOwner,
+		Flags:    rasm.FlagInteractive,
 	}
 }
 

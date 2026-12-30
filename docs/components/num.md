@@ -32,7 +32,8 @@ A floating-point value starts with fractional number behavior.
 
 ### Integer sample count
 
-Setting `Integer: true` selects integer mode. You can still set the bounds.
+Setting `Integer: true` selects integer mode. The field rounds values to the
+nearest integer within the bounds. A range that contains no integer causes a panic.
 
 ::: example num alternate
 :::

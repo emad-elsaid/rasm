@@ -183,7 +183,11 @@ func TestHandleKey(t *testing.T) {
 
 func TestTextField_Metadata(t *testing.T) {
 	field := rasm.Init(&TextField{})
-	require.Equal(t, rasm.ClsInteractive|rasm.ClsValue|rasm.ClsDrags|rasm.ClsBoundedTree, field.Meta.Flags)
+	require.Equal(
+		t,
+		rasm.FlagInteractive|rasm.FlagTouchPress|rasm.FlagBoundedTree|rasm.FlagTextInput|rasm.FlagTabStop,
+		field.Meta.Flags,
+	)
 	require.Equal(t, input.CursorText, field.Meta.Cursor)
 	require.True(t, func() bool {
 		_, ok := field.Widget().(rasm.Editor)
@@ -271,6 +275,25 @@ func TestTextField_SetValueString(t *testing.T) {
 }
 
 func TestTextField_Key(t *testing.T) {
+	t.Run("inactive paste distinguishes missing, literal and empty text", func(t *testing.T) {
+		w := &TextField{Text: "keep"}
+		s := coretest.New(w, 240, 40)
+
+		defer s.Close()
+
+		s.Ctx.SetHost(rasm.NoHost{})
+		s.Motion(10, 10, 0)
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, "keep", w.Text)
+
+		s.Ctx.Clipboard.Set("  keep  ")
+		s.Key("", "v", input.Ctrl)
+		require.Equal(t, "  keep  ", w.Text)
+
+		s.Ctx.Clipboard.Set("")
+		s.Key("", "v", input.Ctrl)
+		require.Empty(t, w.Text)
+	})
 	t.Run("focused live paste ends typing burst after confirmation", func(t *testing.T) {
 		field := rasm.Init(&TextField{Live: true})
 		s := coretest.New(field, 200, 40)

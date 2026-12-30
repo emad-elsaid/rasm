@@ -143,7 +143,7 @@ func (w *List) ToText() (string, bool) {
 
 // Metadata exposes the rows as an interactive list box.
 func (w *List) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "list", Flags: rasm.ClsInteractive | rasm.ClsValue, A11yRole: a11y.RoleListBox}
+	return rasm.Metadata{Name: "list", Flags: rasm.FlagInteractive, A11yRole: a11y.RoleListBox}
 }
 
 func (w *List) selection(value float64) float64 {

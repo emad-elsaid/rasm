@@ -1399,7 +1399,7 @@ func (w *Filelist) PointerMove(e *input.Event) int {
 
 // Metadata identifies the interactive directory listing.
 func (w *Filelist) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "filelist", Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "filelist", Flags: rasm.FlagInteractive}
 }
 
 func (w *Filelist) pressScroller(l *fbLayout, e *input.Event) int {

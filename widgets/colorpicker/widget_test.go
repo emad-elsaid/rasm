@@ -547,6 +547,9 @@ func TestColorPicker_HexChanged(t *testing.T) {
 		require.InDelta(t, 0, sw.Color[1], 1e-6)
 		require.InDelta(t, 1, sw.Color[2], 1e-6)
 		require.Equal(t, "#0000FF", p.Hex.Text)
+
+		undo, _ := ctx.History.Depth()
+		require.Equal(t, 1, undo)
 	})
 }
 

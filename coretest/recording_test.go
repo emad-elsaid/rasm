@@ -223,7 +223,7 @@ func recordingTree(log *eventLog) rasm.Widget {
 	n := &recorder{log: log}
 	rasm.InitBase(n)
 
-	n.Meta = rasm.Metadata{Flags: rasm.ClsInteractive | rasm.ClsButtons, Caps: rasm.CapPreciseWheel}
+	n.Meta = rasm.Metadata{Flags: rasm.FlagInteractive | rasm.FlagExtraButtons | rasm.FlagPreciseWheel}
 
 	return rasm.Init(&column.Column{Content: []rasm.Widget{n}})
 }

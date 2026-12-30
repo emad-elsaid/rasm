@@ -12,17 +12,34 @@ import (
 type Metadata struct {
 	Name       string
 	Overhang   float32 // widget units drawn outside the rect
-	Caps       Capability
-	Flags      int // Cls*
+	Flags      WidgetFlags
 	A11yRole   int // a11y.Role*
 	Cursor     int // hover cursor
 	DragCursor int // while dragged (CursorNone = continuous grab)
 	AnimTime   time.Duration
 }
 
-// Has reports whether any requested capability is set.
-func (m *Metadata) Has(want Capability) bool {
-	return m != nil && m.Caps&want != 0
+// WidgetFlags select input, accessibility and drawing policies.
+type WidgetFlags uint32
+
+// Widget policies are independent of the methods a widget implements.
+const (
+	FlagInteractive    WidgetFlags = 1 << iota // accept hits within the widget
+	FlagExtraButtons                           // route middle and right presses to this widget
+	FlagTouchPress                             // press immediately instead of waiting for a tap
+	FlagTouchRightEdge                         // press immediately in the rightmost unit
+	FlagBoundedTree                            // DrawTree stays inside the subtree and declared overhang
+	FlagTextInput                              // focus starts a single-line edit
+	FlagMultilineInput                         // focus enters a multiline editor
+	FlagTabStop                                // participate in keyboard focus traversal
+	FlagPopupOwner                             // advertise an expandable popup to accessibility clients
+	FlagPreciseWheel                           // receive fractional wheel notches on both axes
+	FlagPointerGrab                            // receive all motion and extra buttons during capture
+)
+
+// Has reports whether any requested flag is set.
+func (m *Metadata) Has(want WidgetFlags) bool {
+	return m != nil && m.Flags&want != 0
 }
 
 // SetDecorative leaves the accessible name to the owning control.

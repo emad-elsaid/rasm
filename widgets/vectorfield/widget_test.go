@@ -242,6 +242,27 @@ func TestParseVector(t *testing.T) {
 }
 
 func TestVectorField_Key(t *testing.T) {
+	t.Run("paste loses focus during host read", func(t *testing.T) {
+		for _, mods := range []int{input.Ctrl, input.Ctrl | input.Alt} {
+			w := &VectorField{Fields: make([]number.Number, 2)}
+			s := coretest.New(w, 240, 100)
+			t.Cleanup(s.Close)
+			s.Motion(80, 10, 0)
+			s.Ctx.SetHost(rasm.HostFuncs{ClipGetFunc: func() (string, bool) {
+				require.True(t, s.Ctx.TakeFocus(&w.Fields[1]))
+
+				if mods == input.Ctrl {
+					return "7", true
+				}
+
+				return "[3, 4]", true
+			}})
+			s.Key("", "v", mods)
+			require.Same(t, w.Fields[1].BaseWidget(), s.Focus())
+			require.Equal(t, []float64{0, 0}, w.Values())
+			require.False(t, s.Ctx.History.Undo())
+		}
+	})
 	t.Run("Late axis handler", func(t *testing.T) {
 		var calls []string
 

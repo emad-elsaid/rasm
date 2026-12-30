@@ -53,7 +53,7 @@ func (n *HSVControl) Init() {
 
 // Metadata requests a crosshair for color selection.
 func (*HSVControl) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "hsv_control", Flags: rasm.ClsInteractive, Cursor: input.CursorCrosshair}
+	return rasm.Metadata{Name: "hsv_control", Flags: rasm.FlagInteractive, Cursor: input.CursorCrosshair}
 }
 
 // Press selects the initial color using the drag mapping.

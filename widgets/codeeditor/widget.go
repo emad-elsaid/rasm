@@ -74,7 +74,7 @@ func (w *CodeEditor) Metadata() rasm.Metadata {
 
 	info.Name = "codeeditor"
 
-	info.Flags |= rasm.ClsBoundedTree
+	info.Flags |= rasm.FlagBoundedTree
 
 	return info
 }

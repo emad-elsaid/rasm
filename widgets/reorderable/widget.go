@@ -33,7 +33,7 @@ func (w *Reorderable) Init() {
 func (*Reorderable) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name: "reorderable", A11yRole: a11y.RoleGroup,
-		Flags: rasm.ClsInteractive | rasm.ClsDrags, DragCursor: input.CursorMove,
+		Flags: rasm.FlagInteractive | rasm.FlagTouchPress, DragCursor: input.CursorMove,
 	}
 }
 

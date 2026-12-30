@@ -48,8 +48,7 @@ func (*PopoverPanel) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "popover_panel",
 		A11yRole: a11y.RoleDialog,
-		Flags:    rasm.ClsInteractive | rasm.ClsPopup,
-		Caps:     rasm.CapBorrowedBody,
+		Flags:    rasm.FlagInteractive,
 	}
 }
 

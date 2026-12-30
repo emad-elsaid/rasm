@@ -31,7 +31,7 @@ func (state *bounceState) Init() {
 
 	rasm.InitBase(state)
 
-	state.Meta = rasm.Metadata{Name: "bounce", Flags: rasm.ClsInteractive, Caps: rasm.CapPreciseWheel}
+	state.Meta = rasm.Metadata{Name: "bounce", Flags: rasm.FlagInteractive | rasm.FlagPreciseWheel}
 
 	colors := [][4]float32{
 		{0.95, 0.35, 0.45, 1},

@@ -81,7 +81,7 @@ func (*OrientationCube) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "orientationcube",
 		A11yRole: a11y.RoleGroup,
-		Flags:    rasm.ClsInteractive | rasm.ClsDrags,
+		Flags:    rasm.FlagInteractive | rasm.FlagTouchPress,
 		Cursor:   input.CursorHand,
 	}
 }

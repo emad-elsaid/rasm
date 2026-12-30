@@ -6,6 +6,7 @@ package swatch
 import (
 	"fmt"
 	"image"
+	"strings"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
@@ -108,7 +109,7 @@ func (*Swatch) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "swatch",
 		A11yRole: a11y.RoleColorWell,
-		Flags:    rasm.ClsInteractive | rasm.ClsValue | rasm.ClsDrags,
+		Flags:    rasm.FlagInteractive | rasm.FlagTouchPress | rasm.FlagPopupOwner,
 	}
 }
 
@@ -121,7 +122,7 @@ func (w *Swatch) ToText() (string, bool) {
 
 // FromText accepts hex colors and uses the current alpha when omitted.
 func (w *Swatch) FromText(s string) bool {
-	c, ok := colors.ParseHex(s, w.Color[3])
+	c, ok := colors.ParseHex(strings.TrimSpace(s), w.Color[3])
 	if !ok {
 		return false
 	}

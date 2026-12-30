@@ -83,8 +83,7 @@ func (*XYPad) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "xypad",
 		A11yRole: a11y.RoleSlider,
-		Flags:    rasm.ClsInteractive | rasm.ClsValue | rasm.ClsDrags,
-		Caps:     rasm.CapTabStop | rasm.CapNoIme,
+		Flags:    rasm.FlagInteractive | rasm.FlagTouchPress | rasm.FlagTabStop,
 		Cursor:   input.CursorCrosshair,
 	}
 }

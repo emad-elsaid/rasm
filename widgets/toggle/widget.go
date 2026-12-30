@@ -106,7 +106,7 @@ func (*Toggle) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "toggle",
 		A11yRole: a11y.RoleButton,
-		Flags:    rasm.ClsInteractive | rasm.ClsValue | rasm.ClsBoundedTree,
+		Flags:    rasm.FlagInteractive | rasm.FlagBoundedTree,
 	}
 }
 

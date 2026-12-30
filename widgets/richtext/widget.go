@@ -86,7 +86,7 @@ func (w *Richtext) Init() {
 func (*Richtext) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name: "richtext", A11yRole: a11y.RoleLabel,
-		Flags: rasm.ClsInteractive | rasm.ClsDrags, Cursor: input.CursorText,
+		Flags: rasm.FlagInteractive | rasm.FlagTouchPress, Cursor: input.CursorText,
 	}
 }
 

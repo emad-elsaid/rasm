@@ -11,6 +11,16 @@ func collapsed(n *Base) bool {
 	return ok && c.IsCollapsed()
 }
 
+func folded(n *Base) bool {
+	if n.parent == nil || !collapsed(n.parent) {
+		return false
+	}
+
+	owner, ok := n.parent.widget.(interface{ CollapseBody() *Base })
+
+	return !ok || owner.CollapseBody() == n
+}
+
 func htmlMode(n *Base) bool {
 	c, ok := n.Widget().(interface{ HTMLMode() bool })
 

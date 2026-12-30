@@ -84,8 +84,7 @@ func (*RangeSlider) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "rangeslider",
 		A11yRole: a11y.RoleSlider,
-		Flags:    rasm.ClsInteractive | rasm.ClsValue | rasm.ClsDrags,
-		Caps:     rasm.CapTabStop | rasm.CapNoIme,
+		Flags:    rasm.FlagInteractive | rasm.FlagTouchPress | rasm.FlagTabStop,
 		Cursor:   input.CursorEW,
 	}
 }

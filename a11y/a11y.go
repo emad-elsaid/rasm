@@ -282,8 +282,11 @@ func a11yTextRole(role int) bool {
 }
 
 func a11yNumericRole(role int) bool {
-	return role == RoleSpinButton || role == RoleSlider || role == RoleProgress ||
-		role == RoleMeter || role == RoleScrollBar
+	return role == RoleSpinButton || role == RoleSlider || role == RoleScrollBar || readOnlyNumericRole(role)
+}
+
+func readOnlyNumericRole(role int) bool {
+	return role == RoleProgress || role == RoleMeter
 }
 
 func sources(at func(int) Source) iter.Seq[Source] {
@@ -392,7 +395,7 @@ func setNumericState(r *Node, n Source, role int) {
 	}
 
 	r.Step = step
-	if role == RoleProgress || role == RoleMeter {
+	if readOnlyNumericRole(role) {
 		r.Flags |= Readonly
 	}
 }
@@ -438,12 +441,19 @@ func a11yStates(ctx Context, n Source, info Info) uint32 {
 		flags |= Focusable | Clickable
 	}
 
-	if info.Value {
+	control := n.A11yControl()
+	_, copyable := control.(textProvider)
+	_, pasteable := control.(textParser)
+	_, resettable := control.(interface{ Reset() })
+
+	if copyable || pasteable || resettable {
 		flags |= ContextMenu
 	}
 
 	// checkboxes, radios, and buttons that hold a value (toggles, decorators)
-	toggle := role == RoleButton && info.Value
+	_, scalar := control.(scalarProvider)
+	toggle := role == RoleButton && scalar
+
 	if role == RoleCheckbox || role == RoleRadio || role == RoleSwitch || toggle {
 		flags |= Checkable
 		if s, ok := n.A11yControl().(scalarProvider); ok && s.ScalarValue() != 0 {
@@ -458,9 +468,9 @@ func a11yStates(ctx Context, n Source, info Info) uint32 {
 		}
 	}
 
-	if info.Collapsible {
+	if d, ok := control.(collapsible); ok {
 		flags |= Expandable
-		if d, ok := n.A11yControl().(collapsible); !ok || !d.IsCollapsed() {
+		if !d.IsCollapsed() {
 			flags |= Expanded
 		}
 	}
@@ -746,9 +756,9 @@ func a11yNodeDo(a *a11yCtx, ctx Context, n Source, item int, q *Request) bool {
 
 		return true
 	case SetValue:
-		return a11ySetValue(ctx, n, q)
+		return !readOnlyNumericRole(role) && a11ySetValue(ctx, n, q)
 	case Increment, Decrement:
-		if s, ok := n.A11yControl().(stepper); ok {
+		if s, ok := n.A11yControl().(stepper); ok && !readOnlyNumericRole(role) {
 			dir := 1
 			if q.Action == Decrement {
 				dir = -1
@@ -804,7 +814,7 @@ func a11ySetValue(ctx Context, n Source, q *Request) bool {
 	}
 
 	value, ok := n.A11yControl().(valueSetter)
-	if ok && n.A11yInfo().Value && !math.IsNaN(q.Num) && !math.IsInf(q.Num, 0) {
+	if ok && !math.IsNaN(q.Num) && !math.IsInf(q.Num, 0) {
 		value.SetValue(q.Num)
 
 		return true

@@ -32,7 +32,7 @@ type Dial struct {
 	Integer             bool
 	NoUndo              bool
 	start, angle        float64
-	dragging, snap      bool
+	dragging            bool
 }
 
 const halfSweep = 3 * math.Pi / 4
@@ -52,11 +52,6 @@ func (w *Dial) Init() {
 	}
 
 	w.HasMin, w.HasMax = true, true
-	w.snap = w.Step > 0 && w.Step <= w.Vmax-w.Vmin
-
-	if !w.snap {
-		w.Step = (w.Vmax - w.Vmin) / 100
-	}
 
 	if math.IsNaN(w.Value) {
 		w.Value = w.Vmin
@@ -93,8 +88,7 @@ func (*Dial) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "dial",
 		A11yRole: a11y.RoleSlider,
-		Flags:    rasm.ClsInteractive | rasm.ClsValue | rasm.ClsDrags,
-		Caps:     rasm.CapTabStop | rasm.CapNoIme,
+		Flags:    rasm.FlagInteractive | rasm.FlagTouchPress | rasm.FlagTabStop,
 		Cursor:   input.CursorCrosshair,
 	}
 }
@@ -106,7 +100,15 @@ func (w *Dial) ScalarValue() float64 {
 
 // Bounds reports the limits and keyboard increment.
 func (w *Dial) Bounds() (lo, hi, step float64, hasMin, hasMax bool) {
-	return w.Vmin, w.Vmax, w.Step, w.HasMin, w.HasMax
+	step = w.Step
+	if !(step > 0 && step <= w.Vmax-w.Vmin) {
+		step = (w.Vmax - w.Vmin) / 100
+		if w.Integer {
+			step = 1
+		}
+	}
+
+	return w.Vmin, w.Vmax, step, w.HasMin, w.HasMax
 }
 
 // SetMin sets the lower stop.
@@ -123,7 +125,7 @@ func (w *Dial) SetMax(value float64) {
 	w.Vmax, w.HasMax = value, true
 }
 
-// SetStep sets the keyboard increment and the spacing of enabled snap points.
+// SetStep sets pointer snapping and keyboard increments. Zero restores continuous dragging.
 func (w *Dial) SetStep(value float64) {
 	w.Stale()
 
@@ -179,7 +181,7 @@ func (w *Dial) ToText() (string, bool) {
 
 // FromText accepts a numeric expression with an optional unit.
 func (w *Dial) FromText(s string) bool {
-	v, ok := number.EvalNumber(strings.TrimSuffix(s, w.Suffix))
+	v, ok := number.EvalNumber(strings.TrimSuffix(strings.TrimSpace(s), strings.TrimSpace(w.Suffix)))
 	if ok {
 		w.SetValue(v)
 	}
@@ -192,9 +194,10 @@ func (w *Dial) Reset() {
 	w.SetValue(w.Defval)
 }
 
-// StepBy nudges by the configured step or one percent of the range.
+// StepBy nudges by the effective keyboard increment.
 func (w *Dial) StepBy(dir int) {
-	w.SetValue(w.Value + float64(dir)*w.Step)
+	_, _, step, _, _ := w.Bounds()
+	w.SetValue(w.Value + float64(dir)*step)
 }
 
 // Key nudges on arrows and jumps to limits on Home and End.
@@ -254,7 +257,7 @@ func (w *Dial) Drag(e *input.Event) int {
 	bounded := max(-halfSweep, min(halfSweep, w.angle))
 	v := w.Vmin + (bounded+halfSweep)/(2*halfSweep)*(w.Vmax-w.Vmin)
 
-	if w.snap && bounded < halfSweep {
+	if w.Step > 0 && w.Step <= w.Vmax-w.Vmin && bounded < halfSweep {
 		v = scalar.SnapStep(v, w.Vmin, w.Step)
 	}
 

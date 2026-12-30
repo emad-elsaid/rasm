@@ -44,7 +44,7 @@ func (l *Lamp) Init() {
 func (*Lamp) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:  "lamp",
-		Flags: rasm.ClsInteractive,
+		Flags: rasm.FlagInteractive,
 	}
 }
 

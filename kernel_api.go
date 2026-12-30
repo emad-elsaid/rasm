@@ -6,6 +6,8 @@ package rasm
 
 import (
 	"image"
+
+	"github.com/emad-elsaid/rasm/input"
 )
 
 // Is reports whether the widget at n implements T.
@@ -123,13 +125,23 @@ func StateOf(w Widget) int {
 	return st
 }
 
-// EditNext activates the next editable field in the given direction.
+// EditNext moves focus to the next Tab stop in the given direction.
 func EditNext(widget Widget, dir int) {
 	from := BaseOf(widget)
-	if next := nextEditable(from, dir); next != nil {
-		if c, ok := next.widget.(Activator); ok {
-			c.Activate()
-		}
+	next := nextEditable(from, dir)
+
+	if next == nil {
+		return
+	}
+
+	editor, ok := next.widget.(interface {
+		Activator
+		Editor
+	})
+	if ok {
+		editor.Activate()
+	} else if ctx := from.Ctx(); ctx != nil && ctx.TakeFocus(next) {
+		next.Invalidate()
 	}
 }
 
@@ -157,9 +169,23 @@ func dispatchChange(n *Base) {
 	ctx.Emit(n, EvChange, nil, value, 0)
 }
 
-// isEditable reports whether Tab navigation visits the field.
-func isEditable(n *Base) bool {
-	return n.Has(CapTextInput | CapTabStop)
+func tabKey(n *Base, e *input.Event) bool {
+	if e.Ctrl() || e.Alt() {
+		return false
+	}
+
+	back := input.KeysymIs(e.Keysym, "ISO_Left_Tab")
+	if !back && !input.KeysymIs(e.Keysym, "Tab") {
+		return false
+	}
+
+	if back || e.Shift() {
+		EditNext(n, -1)
+	} else {
+		EditNext(n, 1)
+	}
+
+	return true
 }
 
 func collectEditable(n *Base, out []*Base) []*Base {
@@ -167,16 +193,14 @@ func collectEditable(n *Base, out []*Base) []*Base {
 		return out
 	}
 
-	if n.Meta.Flags&ClsCollapsible != 0 && collapsed(n) {
-		return out
-	}
-
-	if isEditable(n) {
+	if n.Has(FlagTabStop) {
 		out = append(out, n)
 	}
 
 	for _, k := range n.ChildBases() {
-		out = collectEditable(k, out)
+		if !folded(k) {
+			out = collectEditable(k, out)
+		}
 	}
 
 	return out
@@ -184,7 +208,9 @@ func collectEditable(n *Base, out []*Base) []*Base {
 
 func nextEditable(from *Base, dir int) *Base {
 	top := from
-	for top.parent != nil {
+	ctx := from.Ctx()
+
+	for top.parent != nil && (ctx == nil || !ctx.layerRoot(top)) {
 		top = top.parent
 	}
 

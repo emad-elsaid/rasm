@@ -406,7 +406,7 @@ func TestContextDamage_Add(t *testing.T) {
 func TestHit(t *testing.T) {
 	type hotWidget struct{ Base }
 
-	interactive := &hotWidget{Meta: Metadata{Name: "hot", Flags: ClsInteractive}}
+	interactive := &hotWidget{Meta: Metadata{Name: "hot", Flags: FlagInteractive}}
 
 	root := newTestStack()
 
@@ -516,7 +516,10 @@ func TestNodeInPopup(t *testing.T) {
 	item := newTestStack().BaseWidget()
 	menu := newTestStack(item)
 
-	menu.Meta.Flags = ClsPopup
+	ctx := NewContext(newTestStack())
+	defer ctx.Free()
+
+	ctx.Popups.Open(menu, ctx.Root, nil)
 
 	require.True(t, nodeInPopup(item))       // an item inside the popup
 	require.True(t, nodeInPopup(&menu.Base)) // the popup itself
@@ -530,7 +533,7 @@ func TestContext_HitAt(t *testing.T) {
 	ctx.WinW, ctx.WinH = 200, 100
 	root.X, root.Y, root.W, root.H = 0, 0, 200, 100
 
-	b := InitBase(&pressFixture{Meta: Metadata{Name: "hit-probe", Flags: ClsInteractive}})
+	b := InitBase(&pressFixture{Meta: Metadata{Name: "hit-probe", Flags: FlagInteractive}})
 
 	b.X, b.Y, b.W, b.H = 10, 10, 50, 20
 	root.Add(b)
@@ -854,7 +857,7 @@ func TestContext_Free(t *testing.T) {
 
 			root := InitBase(&hoverProviderFixture{layer: layer})
 
-			root.Meta.Flags = ClsInteractive
+			root.Meta.Flags = FlagInteractive
 			root.W, root.H = 40, 40
 
 			ctx := NewContext(root)
@@ -978,7 +981,7 @@ func TestContext_Free(t *testing.T) {
 	t.Run("root grab with active modal", func(t *testing.T) {
 		root := InitBase(&pressFixture{})
 
-		root.Meta.Flags = ClsInteractive
+		root.Meta.Flags = FlagInteractive
 		root.W, root.H = 40, 40
 
 		ctx := NewContext(root)
@@ -1133,7 +1136,7 @@ func TestContext_DirtyRect(t *testing.T) {
 func TestDamageMargin(t *testing.T) {
 	type popupWidget struct{ Base }
 
-	n := InitBase(&popupWidget{Meta: Metadata{Name: "popup-test", Flags: ClsPopup}})
+	n := InitBase(&popupWidget{Meta: Metadata{Name: "popup-test"}})
 	require.GreaterOrEqual(t, damageMargin(n, true),
 		int(float32(DefaultTheme().MenuShadowWidth)*float32(1))+6)
 }
@@ -1553,8 +1556,6 @@ func TestContext_Animating(t *testing.T) {
 
 	t.Run("OnlyVisibleOwnerNeedsFrames", func(t *testing.T) {
 		panel := newPropFixture()
-
-		panel.Meta.Flags |= ClsCollapsible
 
 		child := newPropFixture()
 		panel.Add(child)
@@ -2114,8 +2115,6 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 
 func newBorrowedPanel() *Base {
 	panel := InitBase(new(borrowedPanel))
-
-	panel.Meta.Caps |= CapBorrowedBody
 
 	return panel
 }

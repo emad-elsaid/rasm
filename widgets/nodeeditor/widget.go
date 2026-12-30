@@ -176,7 +176,7 @@ func (*NodeEditor) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "nodeeditor",
 		A11yRole: a11y.RoleGroup,
-		Flags:    rasm.ClsInteractive | rasm.ClsButtons | rasm.ClsDrags,
+		Flags:    rasm.FlagInteractive | rasm.FlagExtraButtons | rasm.FlagTouchPress,
 	}
 }
 

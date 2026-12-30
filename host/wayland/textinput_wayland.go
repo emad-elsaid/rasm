@@ -360,7 +360,7 @@ func (d *textInputDriver) sync(win *Window) {
 // contentType marks a multiline field, so the IME does not commit Return.
 func (d *textInputDriver) contentType(win *Window) {
 	hint := text_input.TextInputContentHintNone
-	if f := win.ctx.Focus; f != nil && f.Meta.Has(rasm.CapMultilineInput) {
+	if f := win.ctx.Focus; f != nil && f.Meta.Has(rasm.FlagMultilineInput) {
 		hint |= text_input.TextInputContentHintMultiline
 	}
 

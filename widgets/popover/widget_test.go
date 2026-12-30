@@ -26,6 +26,30 @@ type replacedPopup struct {
 }
 
 func TestPopover_Press(t *testing.T) {
+	t.Run("paste stops when the popover closes", func(t *testing.T) {
+		field := &textfield.TextField{Text: "draft"}
+		owner := &Popover{Content: []rasm.Widget{field}}
+		s := coretest.New(owner, 480, 360)
+
+		defer s.Close()
+
+		reads := 0
+
+		s.Ctx.SetHost(rasm.HostFuncs{ClipGetFunc: func() (string, bool) {
+			reads++
+
+			s.Ctx.Popups.CloseAll()
+
+			return "replacement", true
+		}})
+		owner.Press(&input.Event{})
+		require.True(t, rasm.PasteValue(&field.Base))
+		require.Equal(t, "draft", field.TextValue())
+		require.True(t, owner.IsCollapsed())
+		require.False(t, rasm.PasteValue(&field.Base))
+		require.Equal(t, 1, reads)
+	})
+
 	for _, action := range []string{"close", "detach"} {
 		t.Run(action+" while replacing popup", func(t *testing.T) {
 			field := &text.Text{String: "Value"}
@@ -110,10 +134,8 @@ func TestPopover_Press(t *testing.T) {
 
 		pop := ctx.Popups.At(0)
 		require.Equal(t, "popover_panel", pop.Meta.Name)
-		require.True(t, pop.Meta.Has(rasm.CapBorrowedBody))
 		require.Same(t, p.BaseWidget(), ctx.Popups.Owner(0))
 		require.Same(t, pop, body.Parent(), "the body moves into the panel")
-		require.Zero(t, pop.Meta.Flags&rasm.ClsPopup^rasm.ClsPopup)
 
 		ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &p.Base, Body: &p.Text.Base}, p, nil)
 		require.Same(t, &p.Base, p.Text.Parent())

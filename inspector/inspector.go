@@ -1921,7 +1921,7 @@ func (i *Inspector) performancePage() rasm.Widget {
 	p.changed = true
 	p.chart = rasm.Init(&viewport.Viewport{OnPress: p.pressChart, Fallback: p.drawChart})
 
-	p.chart.Meta = rasm.Metadata{Name: "frame timeline", Flags: rasm.ClsInteractive, Cursor: input.CursorHand}
+	p.chart.Meta = rasm.Metadata{Name: "frame timeline", Flags: rasm.FlagInteractive, Cursor: input.CursorHand}
 	p.chart.SetTooltip(tooltip.Text("Click a bar to locate its frame in the table"))
 
 	p.summary = rasm.Init(&text.Text{Bold: true})

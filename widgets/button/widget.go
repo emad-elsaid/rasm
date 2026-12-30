@@ -186,7 +186,7 @@ func (b *Button) Draw(rd *rasm.Renderer) {
 
 // Metadata identifies a clickable button without a value.
 func (*Button) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "button", A11yRole: a11y.RoleButton, Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "button", A11yRole: a11y.RoleButton, Flags: rasm.FlagInteractive}
 }
 
 // Layout sizes to the image if present, otherwise to the button text.

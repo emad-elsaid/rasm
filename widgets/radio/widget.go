@@ -109,7 +109,7 @@ func (b *Radio) Draw(rd *rasm.Renderer) {
 
 // Metadata identifies an interactive radio option.
 func (*Radio) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "radio", A11yRole: a11y.RoleRadio, Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "radio", A11yRole: a11y.RoleRadio, Flags: rasm.FlagInteractive}
 }
 
 // Press sets an unselected option to one and leaves a selected one alone.

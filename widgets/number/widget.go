@@ -173,14 +173,18 @@ func EvalNumber(expression string) (float64, bool) {
 	return expr.EvalNumber(expression)
 }
 
-// Clamp applies active bounds before rounding whole numbers toward the larger integer on ties.
+// Clamp rounds ties up in integer mode and panics if the bounds contain no integer.
 func Clamp(value, lo, hi float64, hasMin, hasMax, integer bool) float64 {
-	value = scalar.ClampBounds(value, lo, hi, hasMin, hasMax)
 	if integer {
-		return math.Floor(value + 0.5)
+		lo, hi = math.Ceil(lo), math.Floor(hi)
+		if hasMin && hasMax && lo > hi {
+			panic("number: empty integer range")
+		}
+
+		value = math.Floor(value + 0.5)
 	}
 
-	return value
+	return scalar.ClampBounds(value, lo, hi, hasMin, hasMax)
 }
 
 // LinkFields moves fields into one Alt-drag group. A singleton unlinks a field.
@@ -820,8 +824,7 @@ func (*Number) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:       "number",
 		A11yRole:   a11y.RoleSpinButton,
-		Flags:      rasm.ClsInteractive | rasm.ClsValue | rasm.ClsDrags,
-		Caps:       rasm.CapTextInput | rasm.CapNoIme,
+		Flags:      rasm.FlagInteractive | rasm.FlagTouchPress | rasm.FlagTextInput | rasm.FlagTabStop,
 		Cursor:     input.CursorEW,
 		DragCursor: input.CursorNone,
 	}

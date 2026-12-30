@@ -89,7 +89,7 @@ func (w *Fsmenu) Places() (*filelist.FBPlaces, filelist.FBCategory) {
 
 // Metadata registers the places menu as an interactive widget.
 func (w *Fsmenu) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "fsmenu", Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "fsmenu", Flags: rasm.FlagInteractive}
 }
 
 // Layout reserves six UI units of width and at least one padded row.

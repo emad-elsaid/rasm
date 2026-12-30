@@ -107,7 +107,7 @@ func TestContext_Touch(t *testing.T) {
 		under := &contactProbe{}
 		InitBase(under)
 
-		under.Meta.Flags = ClsInteractive
+		under.Meta.Flags = FlagInteractive
 		As[*stackFixture](ctx.Root).Add(under)
 		Arrange(under, 0, 0, 120, 80, ctx.RD)
 		require.Same(t, &under.Base, ctx.HitAt(10, 10))
@@ -121,9 +121,9 @@ func TestContext_Touch(t *testing.T) {
 	})
 
 	t.Run("overlay root frees itself on press", func(t *testing.T) {
-		ctx, _ := newTouchRig(t, ClsInteractive)
+		ctx, _ := newTouchRig(t, FlagInteractive)
 		owner := As[*touchTestClass](ctx.Root.ChildBase(0))
-		layer := &touchTestClass{Meta: Metadata{Flags: ClsInteractive}, log: &touchLog{}}
+		layer := &touchTestClass{Meta: Metadata{Flags: FlagInteractive}, log: &touchLog{}}
 		InitBase(layer)
 		layer.SetEvents(true)
 		On(layer, Handlers{Press: func(Widget, int, int, int, int) { layer.Free() }})
@@ -224,7 +224,7 @@ func TestContext_Touch(t *testing.T) {
 	})
 
 	t.Run("TouchTapNoHover", func(t *testing.T) {
-		ctx, log := newTouchRig(t, ClsInteractive)
+		ctx, log := newTouchRig(t, FlagInteractive)
 		require.Equal(t, 0, ctx.Touch(1, input.TouchDown, 10, 10, 1000*time.Millisecond, 0))
 		require.Equal(t, TouchTap, ctx.touch.State)
 		require.Equal(t, 1, ctx.Touch(1, input.TouchUp, 10, 10, 1010*time.Millisecond, 0))
@@ -235,7 +235,7 @@ func TestContext_Touch(t *testing.T) {
 	})
 
 	t.Run("TouchDoubleTap", func(t *testing.T) {
-		ctx, log := newTouchRig(t, ClsInteractive)
+		ctx, log := newTouchRig(t, FlagInteractive)
 		ctx.Touch(1, input.TouchDown, 20, 20, 1000*time.Millisecond, 0)
 		ctx.Touch(1, input.TouchUp, 20, 20, 1010*time.Millisecond, 0)
 		ctx.Touch(2, input.TouchDown, 20, 20, 1100*time.Millisecond, 0)
@@ -244,7 +244,7 @@ func TestContext_Touch(t *testing.T) {
 	})
 
 	t.Run("close during timer long press", func(t *testing.T) {
-		ctx, log := newTouchRig(t, ClsInteractive)
+		ctx, log := newTouchRig(t, FlagInteractive)
 
 		log.items = []MenuItem{{Text: "Item"}}
 
@@ -259,7 +259,7 @@ func TestContext_Touch(t *testing.T) {
 	})
 
 	t.Run("TouchLongPressContextMenu", func(t *testing.T) {
-		ctx, log := newTouchRig(t, ClsInteractive)
+		ctx, log := newTouchRig(t, FlagInteractive)
 
 		log.items = []MenuItem{{Text: "Item"}}
 
@@ -285,7 +285,7 @@ func TestContext_Touch(t *testing.T) {
 	})
 
 	t.Run("TouchSlopScrollAndFling", func(t *testing.T) {
-		ctx, log := newTouchRig(t, ClsInteractive)
+		ctx, log := newTouchRig(t, FlagInteractive)
 		ctx.Touch(1, input.TouchDown, 100, 100, 1000*time.Millisecond, 0)
 		require.Equal(t, 0, ctx.Touch(1, input.TouchMove, 100, 104, 1005*time.Millisecond, 0))
 		require.Equal(t, TouchTap, ctx.touch.State, "within the slop")
@@ -317,7 +317,7 @@ func TestContext_Touch(t *testing.T) {
 	})
 
 	t.Run("TouchTwoFingerPanMagnifyRotate", func(t *testing.T) {
-		ctx, log := newTouchRig(t, ClsInteractive)
+		ctx, log := newTouchRig(t, FlagInteractive)
 		ctx.Touch(1, input.TouchDown, 100, 100, 1000*time.Millisecond, 0)
 		require.Equal(t, TouchTap, ctx.touch.State)
 		ctx.Touch(2, input.TouchDown, 140, 100, 1000*time.Millisecond, 0)
@@ -361,7 +361,7 @@ func TestContext_Touch(t *testing.T) {
 	})
 
 	t.Run("TouchPressAndCancel", func(t *testing.T) {
-		ctx, log := newTouchRig(t, ClsInteractive|ClsDrags)
+		ctx, log := newTouchRig(t, FlagInteractive|FlagTouchPress)
 		ctx.Touch(1, input.TouchDown, 50, 50, 1000*time.Millisecond, 0)
 		require.Equal(t, TouchPress, ctx.touch.State)
 		require.Equal(t, 1, log.press)
@@ -376,7 +376,7 @@ func TestContext_Touch(t *testing.T) {
 	})
 
 	t.Run("TouchCancelTapClicksNothing", func(t *testing.T) {
-		ctx, log := newTouchRig(t, ClsInteractive)
+		ctx, log := newTouchRig(t, FlagInteractive)
 		ctx.Touch(1, input.TouchDown, 10, 10, 1000*time.Millisecond, 0)
 		ctx.CancelTouches() // the host's window lost focus
 		require.Equal(t, TouchSpent, ctx.touch.State)
@@ -386,7 +386,7 @@ func TestContext_Touch(t *testing.T) {
 	})
 
 	t.Run("TouchCancel", func(t *testing.T) {
-		ctx, log := newTouchRig(t, ClsInteractive)
+		ctx, log := newTouchRig(t, FlagInteractive)
 		ctx.Touch(1, input.TouchDown, 10, 10, 1000*time.Millisecond, 0)
 		require.Equal(t, 1, ctx.Cancel(0))
 		require.Equal(t, TouchSpent, ctx.touch.State)
@@ -396,7 +396,7 @@ func TestContext_Touch(t *testing.T) {
 	})
 
 	t.Run("GestureWaitsForEveryContact", func(t *testing.T) {
-		ctx, _ := newTouchRig(t, ClsInteractive)
+		ctx, _ := newTouchRig(t, FlagInteractive)
 		for id := range 24 {
 			ctx.Touch(id, input.TouchDown, float32(id+10), 10, time.Second, 0)
 		}
@@ -411,7 +411,7 @@ func TestContext_Touch(t *testing.T) {
 	})
 
 	t.Run("TouchRawFlagClearsOnLift", func(t *testing.T) {
-		ctx, _ := newTouchRig(t, ClsInteractive)
+		ctx, _ := newTouchRig(t, FlagInteractive)
 		ctx.Touch(1, input.TouchDown, 10, 10, 1000*time.Millisecond, 0)
 		require.Equal(t, TouchTap, ctx.touch.State)
 		ctx.Touch(1, input.TouchUp, 10, 10, 1010*time.Millisecond, 0)
@@ -422,7 +422,7 @@ func TestContext_Touch(t *testing.T) {
 	})
 }
 
-func newTouchRig(t *testing.T, flags int) (*Context, *touchLog) {
+func newTouchRig(t *testing.T, flags WidgetFlags) (*Context, *touchLog) {
 	t.Helper()
 
 	root := newTestStack()
@@ -457,9 +457,9 @@ func lastWheel(log *touchLog) *input.Event {
 func touchOverlayRig(t *testing.T) (*Context, *touchTestClass) {
 	t.Helper()
 
-	ctx, _ := newTouchRig(t, ClsInteractive)
+	ctx, _ := newTouchRig(t, FlagInteractive)
 	owner := As[*touchTestClass](ctx.Root.ChildBase(0))
-	target := &touchTestClass{Meta: Metadata{Flags: ClsInteractive}, log: &touchLog{}}
+	target := &touchTestClass{Meta: Metadata{Flags: FlagInteractive}, log: &touchLog{}}
 	InitBase(target)
 
 	owner.overlay = newTestStack(target)

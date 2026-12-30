@@ -301,7 +301,7 @@ func fbBindHandlers(widget *Filebrowser) {
 
 // Metadata exposes the browser as an interactive group.
 func (w *Filebrowser) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "filebrowser", A11yRole: a11y.RoleGroup, Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "filebrowser", A11yRole: a11y.RoleGroup, Flags: rasm.FlagInteractive}
 }
 
 func fbButton(b *button.Button, icon icons.Icon, tip string, cb func()) {

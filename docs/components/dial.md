@@ -9,9 +9,10 @@ dial is the midpoint.
 ::: example dial
 :::
 
-`Min` and `Max` default to 0 and 1. Set `Step` to snap pointer input
-relative to `Min` and set the keyboard increment. Without a step, dragging
-is continuous and arrows move by 1% of the range. `Suffix` labels the unit.
+`Vmin` and `Vmax` default to 0 and 1. Set `Step` to snap pointer input
+relative to `Vmin` and set the keyboard increment. A zero step lets you
+drag continuously. Arrows then move by 1 in integer mode or 1% of the range
+otherwise. `Suffix` labels the unit.
 
 Use arrows or Ctrl+wheel to adjust, Home and End to reach the limits,
 and Backspace to reset. Ctrl+C copies the number and Ctrl+V accepts a

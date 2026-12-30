@@ -777,7 +777,7 @@ func (area *Area) Accept(child *rasm.Base) bool {
 
 // Metadata exposes the area as an interactive pane.
 func (*Area) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "area", A11yRole: a11y.RolePane, Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "area", A11yRole: a11y.RolePane, Flags: rasm.FlagInteractive}
 }
 
 // ForwardEvent returns the enclosing screen or nil for a standalone area.

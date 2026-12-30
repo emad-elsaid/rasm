@@ -1127,6 +1127,14 @@ func TestAction(t *testing.T) {
 		require.True(t, a11y.Action(dst.Ctx, clickItem(t, dst, "Child")))
 		require.Same(t, child, other.Selected())
 	})
+	t.Run("meter rejects reader updates", func(t *testing.T) {
+		gauge := &meter.Meter{Value: 0.4}
+		s := actionSession(t, gauge, 200, 80)
+		id := gauge.Accessibility.ID(-1)
+		require.NotZero(t, id)
+		require.False(t, a11y.Action(s.Ctx, &a11y.Request{ID: id, Action: a11y.SetValue, Num: 0.8}))
+		require.InDelta(t, 0.4, gauge.Value, 0)
+	})
 	t.Run("A11yNumericActions", func(t *testing.T) {
 		ctx, root := a11yRig(t)
 		defer ctx.Free()

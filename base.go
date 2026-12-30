@@ -81,17 +81,6 @@ const (
 	declaredChildren
 )
 
-// Widget flags.
-const (
-	ClsInteractive = 1 << 0
-	ClsValue       = 1 << 1
-	ClsPopup       = 1 << 2
-	ClsButtons     = 1 << 3
-	ClsDrags       = 1 << 4
-	ClsCollapsible = 1 << 5 // hides its content while collapsed
-	ClsBoundedTree = 1 << 6 // DrawTree stays within the subtree's layout bounds and declared overhang
-)
-
 // Visible reports whether both the widget and its parent layout allow it to appear.
 func (n *Base) Visible() bool {
 	return !n.Hidden && !n.layoutHidden
@@ -220,11 +209,9 @@ func (n *Base) A11yContext() a11y.Context {
 func (n *Base) A11yInfo() a11y.Info {
 	return a11y.Info{
 		Role: n.Meta.A11yRole, X: n.X, Y: n.Y, W: n.W, H: n.H,
-		Interactive: n.Meta.Flags&ClsInteractive != 0,
-		Value:       n.Meta.Flags&ClsValue != 0,
-		Collapsible: n.Meta.Flags&ClsCollapsible != 0,
-		Popup:       n.Has(CapPopupOwner),
-		Multiline:   n.Has(CapMultilineInput),
+		Interactive: n.Meta.Flags&FlagInteractive != 0,
+		Popup:       n.Has(FlagPopupOwner),
+		Multiline:   n.Has(FlagMultilineInput),
 	}
 }
 
@@ -577,10 +564,10 @@ func (n *Base) IsWithin(subtree *Base) bool {
 	return false
 }
 
-// AnimationVisible excludes hidden widgets and descendants of collapsed containers.
+// AnimationVisible excludes hidden widgets and folded subtrees.
 func (n *Base) AnimationVisible() bool {
 	for p := range n.Lineage() {
-		if !p.Visible() || (p.Meta.Flags&ClsCollapsible != 0 && p != n && collapsed(p)) {
+		if !p.Visible() || folded(p) {
 			return false
 		}
 	}
@@ -787,7 +774,7 @@ func (n *Base) ForgetTween(key any) {
 }
 
 // Has reports whether the widget has any requested capability; nil nodes have none.
-func (n *Base) Has(want Capability) bool {
+func (n *Base) Has(want WidgetFlags) bool {
 	return n != nil && n.Meta.Has(want)
 }
 

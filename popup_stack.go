@@ -61,7 +61,7 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 	}
 
 	if anchor := popup.parent; s.contextMenu == nil && anchor == s.contextTarget &&
-		anchor.Has(CapTextInput|CapMultilineInput) && ctx.Focus == anchor {
+		anchor.Has(FlagTextInput|FlagMultilineInput) && ctx.Focus == anchor {
 		s.contextMenu = popup
 	}
 
@@ -164,12 +164,12 @@ func (s *PopupStack) validateOpen(popup, owner *Base) (*Base, bool) {
 		return nil, false
 	}
 
-	if !popup.Has(CapBorrowedBody) {
+	provider, ok := popup.widget.(interface{ BorrowedBody(anchor *Base) *Base })
+	if !ok {
 		return nil, true
 	}
 
-	provider, ok := popup.widget.(interface{ BorrowedBody(anchor *Base) *Base })
-	if !ok || owner == nil || owner.borrowedBody() != nil {
+	if owner == nil || owner.borrowedBody() != nil {
 		return nil, false
 	}
 
@@ -425,7 +425,7 @@ func (s *PopupStack) captureKey(e *input.Event, imeCommit bool) (result int, cap
 		return 0, true, true
 	}
 
-	if result = s.key(e); result != 0 {
+	if result = s.key(e, nil); result != 0 {
 		return result, true, false
 	}
 
@@ -440,9 +440,9 @@ func (s *PopupStack) captureKey(e *input.Event, imeCommit bool) (result int, cap
 	return result, captured, s.At(s.Len()-1) != next || next != nil && !slices.Contains(original, next)
 }
 
-func (s *PopupStack) key(e *input.Event) int {
+func (s *PopupStack) key(e *input.Event, alreadyTried *Base) int {
 	top := s.items[len(s.items)-1]
-	if handler, ok := top.widget.(KeyHandler); ok && handler.Key(e) != 0 {
+	if handler, ok := top.widget.(KeyHandler); ok && top != alreadyTried && handler.Key(e) != 0 {
 		return 1
 	}
 

@@ -63,7 +63,7 @@ func (n *Scroll) Init() {
 
 // Metadata returns the scroll widget's class metadata.
 func (*Scroll) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "scroll", Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "scroll", Flags: rasm.FlagInteractive}
 }
 
 // BarWidth returns the width in pixels to reserve for a vertical scrollbar.

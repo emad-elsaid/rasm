@@ -173,52 +173,58 @@ func (w *VectorField) SetValuesSilent(value []float64) {
 
 // Key handles copy and paste for linked vector components.
 func (w *VectorField) Key(e *input.Event) int {
-	const mods = input.Ctrl | input.Alt
-
-	if e.Mods&mods != mods || len(w.Fields) == 0 {
+	if !input.Matches("Ctrl+Alt+C", e.Mods, e.Keysym) && !input.Matches("Ctrl+Alt+V", e.Mods, e.Keysym) {
 		return 0
 	}
 
 	ctx := w.Ctx()
-	if ctx == nil {
+	if ctx == nil || !w.axesAvailable() {
 		return 0
 	}
 
-	for i := range w.Fields {
-		field := &w.Fields[i]
-		if !field.Enabled() || !field.Visible() {
-			return 0
-		}
-	}
-
-	switch {
-	case input.KeysymIs(e.Keysym, "c"):
+	if input.KeysymIs(e.Keysym, "c") {
 		parts := make([]string, len(w.Fields))
 		for i := range w.Fields {
 			parts[i] = strconv.FormatFloat(w.Fields[i].Value, 'g', -1, 64)
 		}
 
 		ctx.Clipboard.Set("[" + strings.Join(parts, ", ") + "]")
-	case input.KeysymIs(e.Keysym, "v"):
-		vals := parseVector(ctx.Clipboard.Get(), len(w.Fields))
-		if len(vals) != len(w.Fields) {
-			return 1
-		}
 
-		for i := range w.Fields {
-			field := &w.Fields[i]
-			if field.ClampValue(vals[i]) != field.Value {
-				rasm.RecordUndo(w, rasm.UndoNumbers)
-				w.SetValues(vals)
+		return 1
+	}
 
-				break
-			}
+	s, ok := ctx.Clipboard.PasteText()
+	if !ok || w.Ctx() != ctx || !w.axesAvailable() {
+		return 1
+	}
+
+	vals := parseVector(s, len(w.Fields))
+	if len(vals) != len(w.Fields) {
+		return 1
+	}
+
+	for i := range w.Fields {
+		field := &w.Fields[i]
+		if field.ClampValue(vals[i]) != field.Value {
+			rasm.RecordUndo(w, rasm.UndoNumbers)
+			w.SetValues(vals)
+
+			break
 		}
-	default:
-		return 0
 	}
 
 	return 1
+}
+
+func (w *VectorField) axesAvailable() bool {
+	for i := range w.Fields {
+		field := &w.Fields[i]
+		if !field.Enabled() || !field.AnimationVisible() {
+			return false
+		}
+	}
+
+	return len(w.Fields) != 0
 }
 
 func (w *VectorField) axisItem(rd *rasm.Renderer, _, child, _ *rasm.Base, item flex.Item) flex.Item {

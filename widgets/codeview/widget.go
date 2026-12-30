@@ -77,7 +77,7 @@ func (w *Codeview) Child(i int) rasm.Widget {
 
 // Metadata enables wheel input over the listing.
 func (*Codeview) Metadata() rasm.Metadata {
-	return rasm.Metadata{Name: "codeview", Flags: rasm.ClsInteractive}
+	return rasm.Metadata{Name: "codeview", Flags: rasm.FlagInteractive}
 }
 
 // SetScroll sets the vertical offset in pixels.

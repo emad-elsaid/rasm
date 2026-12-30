@@ -109,8 +109,7 @@ func (*ZoomView) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "zoomview",
 		A11yRole: a11y.RoleGroup,
-		Flags:    rasm.ClsInteractive | rasm.ClsButtons | rasm.ClsDrags,
-		Caps:     rasm.CapPreciseWheel,
+		Flags:    rasm.FlagInteractive | rasm.FlagExtraButtons | rasm.FlagTouchPress | rasm.FlagPreciseWheel,
 	}
 }
 
