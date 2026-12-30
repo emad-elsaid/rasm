@@ -116,6 +116,25 @@ func TestPopupStack_At(t *testing.T) {
 }
 
 func TestPopupStack_Open(t *testing.T) {
+	t.Run("copied stack cannot register popups", func(t *testing.T) {
+		root := newTestStack()
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		copied := ctx.Popups
+		popup := newTestStack()
+
+		copied.Open(popup, root, nil)
+		require.Nil(t, popup.Ctx())
+		require.False(t, copied.AddAt(popup, LayerPopup, root))
+		require.Nil(t, popup.Ctx())
+
+		_, index := ctx.Layers.Position(popup)
+		require.Equal(t, -1, index)
+		require.Zero(t, ctx.Popups.Len())
+	})
+
 	t.Run("removing a borrowed popup closes higher popups first", func(t *testing.T) {
 		body := newTestRow()
 		owner := newTestStack(body)
