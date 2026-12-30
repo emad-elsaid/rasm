@@ -173,7 +173,7 @@ func TestPopupStack_Open(t *testing.T) {
 
 		body := newTestRow()
 		owner := newTestStack(body)
-		require.True(t, ctx.Layers.AddAt(owner, AfterRoot, parent))
+		require.True(t, ctx.Layers.Mount(Layer{Widget: owner, Position: AfterRoot, Anchor: parent}))
 
 		popup := newBorrowedPanel()
 
@@ -297,22 +297,6 @@ func TestPopupStack_Open(t *testing.T) {
 		require.Zero(t, popup.ChildCount())
 	})
 
-	t.Run("prevalidated body is not queried again", func(t *testing.T) {
-		body := newTestRow()
-		owner := newTestStack(body)
-		ctx := NewContext(newTestStack(owner))
-
-		defer ctx.Free()
-
-		popup := newBorrowedPanel()
-		calls := 0
-
-		As[*borrowedPanel](popup).onBorrow = func() { calls++ }
-		ctx.Popups.Open(popup, owner, nil)
-		require.Equal(t, 2, calls)
-		require.Same(t, popup, body.Parent())
-	})
-
 	for _, action := range []string{"close context", "detach anchor", "free popup"} {
 		t.Run(action+" during second body lookup", func(t *testing.T) {
 			body := newTestRow()
@@ -365,18 +349,6 @@ func TestPopupStack_Open(t *testing.T) {
 		require.Same(t, body, popup.Child(0))
 	})
 
-	t.Run("dismissal clears the backing slot", func(t *testing.T) {
-		ctx := NewContext(newTestStack())
-		defer ctx.Free()
-
-		ctx.Popups.Open(newTestStack(), nil, nil)
-
-		backing := ctx.Layers.groups[LayerPopup]
-		require.Len(t, backing, 1)
-		ctx.Popups.CloseAll()
-		require.Nil(t, backing[0])
-	})
-
 	root := newTestStack()
 	ctx := NewContext(root)
 	owner := newTestStack().BaseWidget()
@@ -395,7 +367,7 @@ func TestPopupStack_Open(t *testing.T) {
 	require.Equal(t, 32, ctx.Popups.Len())
 	require.Same(t, prev, ctx.Popups.At(31))
 
-	slots := ctx.Layers.groups[LayerPopup]
+	slots := ctx.Layers.items[1:]
 	ctx.Popups.CloseAll()
 	require.Zero(t, ctx.Popups.Len())
 

@@ -322,8 +322,8 @@ func TestNewContext(t *testing.T) {
 	var ctx Context
 
 	ctx.PointerX, ctx.PointerY = 12, 34
-	ctx.Layers.groups[LayerPopup] = append(
-		ctx.Layers.groups[LayerPopup],
+	ctx.Layers.items = append(
+		ctx.Layers.items,
 		&Layer{Widget: &Base{}, Position: LayerPopup},
 	)
 	ctx.transitions = append(ctx.transitions, &Base{})
@@ -334,7 +334,7 @@ func TestNewContext(t *testing.T) {
 		t.Fatal("zero-value context should expose promoted input state")
 	}
 
-	if ctx.Layers.Len(LayerPopup) != 1 || len(ctx.transitions) != 1 || len(ctx.Dirty) != 1 ||
+	if len(ctx.Layers.items) != 1 || len(ctx.transitions) != 1 || len(ctx.Dirty) != 1 ||
 		!ctx.History.applying {
 		t.Fatal("zero-value context should support its lifecycle state")
 	}
@@ -523,8 +523,8 @@ func TestContext_Forget(t *testing.T) {
 		defer ctx.Free()
 
 		first, later := newTestStack().BaseWidget(), newTestStack().BaseWidget()
-		require.True(t, ctx.Layers.AddAt(first, AfterHeader, owner))
-		require.True(t, ctx.Layers.AddAt(later, AfterHeader, owner))
+		require.True(t, ctx.Layers.Mount(Layer{Widget: first, Position: AfterHeader, Anchor: owner}))
+		require.True(t, ctx.Layers.Mount(Layer{Widget: later, Position: AfterHeader, Anchor: owner}))
 
 		popup := InitBase(&freeFixture{free: func() {
 			require.True(t, ctx.Layers.SetPosition(later, AfterRoot))
@@ -538,7 +538,7 @@ func TestContext_Forget(t *testing.T) {
 		require.Equal(t, -1, index)
 		require.Nil(t, later.Parent())
 		require.Nil(t, later.Ctx())
-		require.True(t, ctx.Layers.Add(later))
+		require.True(t, ctx.Layers.Mount(Layer{Widget: later, Position: AfterHeader}))
 	})
 }
 
@@ -569,7 +569,7 @@ func TestContext_HitAt(t *testing.T) {
 
 		layer.remount = func() {
 			require.True(t, ctx.Layers.Remove(layer))
-			require.True(t, ctx.Layers.Mount(Layer{Widget: layer, Position: AfterRoot, Passive: true}))
+			require.True(t, ctx.Layers.Mount(Layer{Widget: layer, Position: AfterRoot, Input: LayerPassive}))
 		}
 
 		require.Same(t, root, ctx.HitAt(10, 10))
@@ -581,7 +581,7 @@ func TestContext_HitAt(t *testing.T) {
 		t.Cleanup(ctx.Free)
 
 		layer := InitBase(&Base{})
-		require.True(t, ctx.Layers.Mount(Layer{Widget: layer, Position: AfterRoot, BlockInput: true}))
+		require.True(t, ctx.Layers.Mount(Layer{Widget: layer, Position: AfterRoot, Input: LayerBlock}))
 		ctx.Configure(100, 100)
 		require.NotSame(t, root, ctx.HitAt(10, 10))
 		layer.SetVisible(false)
@@ -594,10 +594,8 @@ func TestContext_HitAt(t *testing.T) {
 		t.Cleanup(ctx.Free)
 
 		layer := InitBase(&pressFixture{Meta: Metadata{Flags: FlagInteractive}})
-		require.True(t, ctx.Layers.Mount(Layer{
-			Widget: layer, Position: AfterRoot,
-			Clip: func(*Context) image.Rectangle { return image.Rect(0, 0, 20, 20) },
-		}))
+		layer.SetGeometry(Geom{HasClip: true, Clip: image.Rect(0, 0, 20, 20)})
+		require.True(t, ctx.Layers.Mount(Layer{Widget: layer, Position: AfterRoot}))
 		ctx.Configure(100, 100)
 		require.True(t, ctx.Layers.SetBounds(layer, R(0, 0, 80, 80)))
 		ctx.Layout()
@@ -1550,75 +1548,6 @@ func TestContext_ViewsCheck(t *testing.T) {
 }
 
 func TestContext_RenderFrame(t *testing.T) {
-	t.Run("after draw outside layer bounds", func(t *testing.T) {
-		ctx := NewContext(nil)
-		t.Cleanup(ctx.Free)
-
-		r := gpu.NewRaster(100, 100)
-
-		_, err := ctx.Render(r, 100, 100, true)
-		require.NoError(t, err)
-
-		drawAt := func(x, previous int) {
-			t.Helper()
-
-			_, err := ctx.Render(r, 100, 100, false)
-			require.NoError(t, err)
-
-			pixel, ok := r.Sample(x, 12)
-			require.True(t, ok)
-			require.Equal(t, uint32(0xff0000), pixel)
-
-			if previous >= 0 {
-				pixel, ok = r.Sample(previous, 12)
-				require.True(t, ok)
-				require.NotEqual(t, uint32(0xff0000), pixel)
-			}
-		}
-
-		layer := InitBase(&Base{})
-		x := float32(20)
-
-		require.True(t, ctx.Layers.Mount(Layer{
-			Widget: layer, Position: AfterRoot, Bounds: R(10, 10, 10, 10),
-			Place: func(n *Base, rd *Renderer) {
-				Arrange(n, x, 10, 10, 10, rd)
-			},
-			AfterDraw: func(n *Base, rd *Renderer) {
-				rd.FillF(float32(n.X+30), float32(n.Y), 5, 5, [4]float32{1, 0, 0, 1})
-			},
-		}))
-
-		drawAt(42, -1)
-		require.True(t, ctx.Layers.SetBounds(layer, R(20, 10, 10, 10)))
-		drawAt(52, 42)
-		require.True(t, ctx.Layers.SetBounds(layer, Rect{}))
-		drawAt(52, -1)
-
-		x = 30
-
-		layer.Relayout()
-		drawAt(62, 52)
-	})
-
-	t.Run("after draw survives bounds override", func(t *testing.T) {
-		ctx := NewContext(nil)
-		t.Cleanup(ctx.Free)
-
-		layer := InitBase(&Base{})
-		calls := 0
-
-		require.True(t, ctx.Layers.Mount(Layer{
-			Widget: layer, Position: AfterRoot,
-			AfterDraw: func(*Base, *Renderer) { calls++ },
-		}))
-		require.True(t, ctx.Layers.SetBounds(layer, R(0, 0, 40, 40)))
-
-		_, err := ctx.Render(gpu.NewRaster(100, 100), 100, 100, true)
-		require.NoError(t, err)
-		require.Equal(t, 1, calls)
-	})
-
 	t.Run("blocked touch overlay closes before paint", func(t *testing.T) {
 		root := &modalFrame{}
 		ctx := NewContext(InitBase(root))

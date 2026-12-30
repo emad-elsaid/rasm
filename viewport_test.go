@@ -54,7 +54,7 @@ func TestContext_ScrollViewport(t *testing.T) {
 		var placed int
 
 		panel := &layerProbe{place: func() { placed++ }}
-		require.True(t, s.Ctx.Layers.AddPassive(rasm.InitBase(panel)))
+		require.True(t, s.Ctx.Layers.Mount(rasm.Layer{Widget: rasm.InitBase(panel), Position: rasm.AfterHeader, Input: rasm.LayerPassive}))
 		s.Frame()
 
 		before := rows[0].arranges

@@ -133,7 +133,7 @@ func TestWanted(t *testing.T) {
 			trigger := rasm.Init(&openingButton{})
 
 			trigger.open = func() { a11y.SetWanted(ctx, false) }
-			require.True(t, ctx.Layers.AddAt(trigger, rasm.AfterRoot))
+			require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: trigger, Position: rasm.AfterRoot}))
 
 			published := false
 
@@ -168,7 +168,7 @@ func TestTree(t *testing.T) {
 			require.Nil(t, nodes)
 			require.Zero(t, focus)
 		}
-		require.True(t, ctx.Layers.AddAt(trigger, rasm.AfterRoot))
+		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: trigger, Position: rasm.AfterRoot}))
 
 		nodes, focus := a11y.Tree(ctx, "outer")
 		require.Nil(t, nodes)
@@ -215,8 +215,8 @@ func TestTree(t *testing.T) {
 		popup := rasm.Init(&button.Button{String: "Popup"})
 
 		root.Add(body)
-		require.True(t, ctx.Layers.AddAt(before, rasm.BeforeRoot))
-		require.True(t, ctx.Layers.AddAt(after, rasm.AfterPopups))
+		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: before, Position: rasm.BeforeRoot}))
+		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: after, Position: rasm.AfterPopups}))
 		ctx.Popups.Open(popup, body, nil)
 
 		require.True(t, ctx.Layers.SetPosition(popup, rasm.AfterTouch))

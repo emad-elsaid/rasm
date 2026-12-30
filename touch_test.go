@@ -135,7 +135,8 @@ func TestContext_Touch(t *testing.T) {
 		ctx.Touch(1, input.TouchDown, 10, 10, 0, 0)
 		ctx.Touch(1, input.TouchUp, 10, 10, 0, 0)
 		require.Equal(t, 1, layer.log.destroy)
-		require.Nil(t, ctx.Layers.At(LayerTouch, 0))
+		_, index := ctx.Layers.Position(layer)
+		require.Equal(t, -1, index)
 	})
 
 	t.Run("detach captured child during overlay drag", func(t *testing.T) {
