@@ -557,6 +557,49 @@ func TestNodeInPopup(t *testing.T) {
 }
 
 func TestContext_HitAt(t *testing.T) {
+	t.Run("remounted passive layer is not a hit", func(t *testing.T) {
+		root := InitBase(&pressFixture{Meta: Metadata{Flags: FlagInteractive}})
+		ctx := NewContext(root)
+		t.Cleanup(ctx.Free)
+		layer := &remountHit{}
+		InitBase(layer)
+		require.True(t, ctx.Layers.Mount(Layer{Widget: layer, Position: AfterRoot}))
+		ctx.Configure(100, 100)
+		layer.remount = func() {
+			require.True(t, ctx.Layers.Remove(layer))
+			require.True(t, ctx.Layers.Mount(Layer{Widget: layer, Position: AfterRoot, Passive: true}))
+		}
+		require.Same(t, root, ctx.HitAt(10, 10))
+	})
+
+	t.Run("hidden blocking layer falls through", func(t *testing.T) {
+		root := InitBase(&pressFixture{Meta: Metadata{Flags: FlagInteractive}})
+		ctx := NewContext(root)
+		t.Cleanup(ctx.Free)
+		layer := InitBase(&Base{})
+		require.True(t, ctx.Layers.Mount(Layer{Widget: layer, Position: AfterRoot, BlockInput: true}))
+		ctx.Configure(100, 100)
+		require.NotSame(t, root, ctx.HitAt(10, 10))
+		layer.SetVisible(false)
+		require.Same(t, root, ctx.HitAt(10, 10))
+	})
+
+	t.Run("custom clip survives bounds override", func(t *testing.T) {
+		root := InitBase(&pressFixture{Meta: Metadata{Flags: FlagInteractive}})
+		ctx := NewContext(root)
+		t.Cleanup(ctx.Free)
+		layer := InitBase(&pressFixture{Meta: Metadata{Flags: FlagInteractive}})
+		require.True(t, ctx.Layers.Mount(Layer{
+			Widget: layer, Position: AfterRoot,
+			Clip: func(*Context) image.Rectangle { return image.Rect(0, 0, 20, 20) },
+		}))
+		ctx.Configure(100, 100)
+		require.True(t, ctx.Layers.SetBounds(layer, R(0, 0, 80, 80)))
+		ctx.Layout()
+		require.Same(t, layer, ctx.HitAt(10, 10))
+		require.Same(t, root, ctx.HitAt(30, 30))
+	})
+
 	root := newTestStack()
 	ctx := NewContext(root)
 
@@ -1473,6 +1516,21 @@ func TestContext_ViewsCheck(t *testing.T) {
 }
 
 func TestContext_RenderFrame(t *testing.T) {
+	t.Run("after draw survives bounds override", func(t *testing.T) {
+		ctx := NewContext(nil)
+		t.Cleanup(ctx.Free)
+		layer := InitBase(&Base{})
+		calls := 0
+		require.True(t, ctx.Layers.Mount(Layer{
+			Widget: layer, Position: AfterRoot,
+			AfterDraw: func(*Base, *Renderer) { calls++ },
+		}))
+		require.True(t, ctx.Layers.SetBounds(layer, R(0, 0, 40, 40)))
+		_, err := ctx.Render(gpu.NewRaster(100, 100), 100, 100, true)
+		require.NoError(t, err)
+		require.Equal(t, 1, calls)
+	})
+
 	t.Run("blocked touch overlay closes before paint", func(t *testing.T) {
 		root := &modalFrame{}
 		ctx := NewContext(InitBase(root))
