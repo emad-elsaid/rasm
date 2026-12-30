@@ -44,6 +44,40 @@ func (w *viewportLeaf) Layout(_ *rasm.Renderer, _ rasm.Constraints) (width, heig
 	return 100, w.height
 }
 
+func TestWindowLayers_TargetAt(t *testing.T) {
+	for _, interactive := range []bool{false, true} {
+		name := "noninteractive"
+		if interactive {
+			name = "interactive"
+		}
+		t.Run(name, func(t *testing.T) {
+			root, _ := newViewportTable(8)
+			s := coretest.New(root, 320, 180)
+			t.Cleanup(s.Close)
+
+			blocker := newFrameProbe()
+			blocker.SetEvents(interactive)
+			require.True(t, s.Ctx.Layers.Mount(rasm.Layer{
+				Widget: blocker, Anchor: root, Position: rasm.AfterHover, Input: rasm.LayerBlock,
+				Bounds: rasm.R(100, 0, 100, 100),
+			}))
+			s.Frame()
+			s.ScrollPx(110, 70, 0, -10, 0)
+			s.Frame()
+			require.Zero(t, root.Y)
+
+			popup := newFrameProbe()
+			s.Ctx.Popups.Open(popup, root, nil)
+			s.Frame()
+			rasm.Arrange(popup, 0, 0, 40, 24, s.Ctx.RD)
+			s.Click(110, 10, 0)
+			require.Equal(t, 1, s.Ctx.Popups.Len())
+			s.Ctx.ContextMenu(110, 10, 0)
+			require.Equal(t, 1, s.Ctx.Popups.Len())
+		})
+	}
+}
+
 func TestContext_ScrollViewport(t *testing.T) {
 	t.Run("scroll preserves pending layer placement", func(t *testing.T) {
 		root, rows := newViewportTable(8)

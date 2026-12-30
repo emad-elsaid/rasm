@@ -23,7 +23,6 @@ const (
 	pointerHit hitMode = iota
 	inspectHit
 	wheelHit
-	releaseHit
 )
 
 func (l *windowLayers) detachRoot(n *Base) {
@@ -255,21 +254,23 @@ func (l *windowLayers) popupAt(x, y int, except *Base) *Base {
 }
 
 func (l *windowLayers) hitAt(x, y int, grab *Base, lift DragOverlay) *Base {
-	return l.targetAt(x, y, grab, lift, pointerHit, nil)
+	target, _ := l.targetAt(x, y, grab, lift, pointerHit, nil)
+	return target
 }
 
 func (l *windowLayers) inspectAt(x, y int) *Base {
-	return l.targetAt(x, y, nil, DragOverlay{}, inspectHit, nil)
+	target, _ := l.targetAt(x, y, nil, DragOverlay{}, inspectHit, nil)
+	return target
 }
 
-func (l *windowLayers) targetAt(x, y int, grab *Base, lift DragOverlay, mode hitMode, stop *Base) *Base {
+func (l *windowLayers) targetAt(
+	x, y int, grab *Base, lift DragOverlay, mode hitMode, stop *Base,
+) (target, blocker *Base) {
 	ctx := l.Layers.ctx
-	if ctx == nil {
-		return nil
-	}
 
 	for _, item := range slices.Backward(l.Layers.items) {
-		if item == nil || item.Input == LayerPassive {
+		if item == nil || item.Input == LayerPassive ||
+			item.Input == LayerGrab && !grab.IsWithin(item.root()) {
 			continue
 		}
 
@@ -282,11 +283,7 @@ func (l *windowLayers) targetAt(x, y int, grab *Base, lift DragOverlay, mode hit
 			break
 		}
 
-		if item.Input == LayerGrab && !grab.IsWithin(root) {
-			continue
-		}
-
-		if item.Group == &l.touchGroup && grab.IsWithin(root) && ctx.touchLayer() != root {
+		if item.Group == &l.touchGroup && ctx.touchLayer() != root {
 			continue
 		}
 
@@ -301,16 +298,16 @@ func (l *windowLayers) targetAt(x, y int, grab *Base, lift DragOverlay, mode hit
 
 		blocked := mode != inspectHit && item.Input == LayerBlock && root.Visible() &&
 			!root.clipExcludes(x, y) && root.Contains(x, y)
-		if blocked && target == nil && mode == releaseHit {
-			return root
+		if blocked {
+			return target, root
 		}
 
-		if target != nil || item.Input == LayerGrab || blocked {
-			return target
+		if target != nil || item.Input == LayerGrab {
+			return target, nil
 		}
 	}
 
-	return nil
+	return nil, nil
 }
 
 func placeHover(n *Base, rd *Renderer) {

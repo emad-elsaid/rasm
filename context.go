@@ -3251,10 +3251,9 @@ func (ctx *Context) inPress(x, y, button, mods int) int {
 		return 1
 	}
 
-	outside := ctx.Popups.Len() > 0 && ctx.popupAt(x, y, nil) == nil
-	target := ctx.pressTarget(x, y, button)
+	target, dismiss := ctx.pressTarget(x, y, button)
 
-	if outside && target == nil {
+	if dismiss {
 		ctx.Popups.CloseAll() // an outside click only closes menus
 
 		ctx.Hover = nil
@@ -3307,8 +3306,13 @@ func (ctx *Context) preparePressFocus(target *Base, x, y, button int) bool {
 
 	ctx.EndEdit(true)
 
-	return !ctx.closed && ctx.Modal == nil && ctx.Focus == nil &&
-		target == ctx.pressTarget(x, y, button) && popup == ctx.Popups.containing(target)
+	if ctx.closed || ctx.Modal != nil || ctx.Focus != nil {
+		return false
+	}
+
+	current, dismiss := ctx.pressTarget(x, y, button)
+
+	return !dismiss && target == current && popup == ctx.Popups.containing(target)
 }
 
 func (ctx *Context) popupHitChanged(popup, target *Base, x, y int) bool {
@@ -3449,7 +3453,12 @@ func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 
 func (ctx *Context) releasePopupItem(grab *Base, x, y, mods int) {
 	p := ctx.popupAt(x, y, grab)
-	if p == nil || !p.IsWithin(grab) || ctx.targetAt(x, y, nil, ctx.overlay, releaseHit, p) != nil {
+	if p == nil || !p.IsWithin(grab) {
+		return
+	}
+
+	target, blocker := ctx.targetAt(x, y, nil, ctx.overlay, pointerHit, p)
+	if target != nil || blocker != nil {
 		return
 	}
 
@@ -3499,16 +3508,17 @@ func (ctx *Context) cancelDrag() bool {
 	return true
 }
 
-func (ctx *Context) pressTarget(x, y, button int) *Base {
+func (ctx *Context) pressTarget(x, y, button int) (target *Base, dismiss bool) {
 	if top := ctx.Popups.At(ctx.Popups.Len() - 1); top != nil && ctx.popupAt(x, y, nil) == nil {
-		return ctx.targetAt(x, y, nil, ctx.overlay, pointerHit, top)
+		target, blocker := ctx.targetAt(x, y, nil, ctx.overlay, pointerHit, top)
+		return target, target == nil && blocker == nil
 	}
 
 	if button == 2 || button == 3 {
-		return ctx.buttonsTarget(x, y, true)
+		return ctx.buttonsTarget(x, y, true), false
 	}
 
-	return ctx.HitAt(x, y)
+	return ctx.HitAt(x, y), false
 }
 
 // Bubbling lets an editor handle button events over interactive descendants.
@@ -3578,9 +3588,9 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 	}
 
 	inPopup := ctx.popupAt(x, y, nil) != nil
-	target := ctx.HitAt(x, y)
+	target, blocker := ctx.targetAt(x, y, nil, ctx.overlay, pointerHit, nil)
 
-	if !inPopup {
+	if !inPopup && blocker == nil {
 		ctx.Popups.CloseAll()
 	}
 
@@ -3781,7 +3791,8 @@ func (ctx *Context) bubbleKey(start *Base, e *input.Event, mods int) int {
 
 // wheelTarget falls back to noninteractive nodes so their containers can scroll.
 func (ctx *Context) wheelTarget(x, y int) *Base {
-	return ctx.targetAt(x, y, nil, ctx.overlay, wheelHit, nil)
+	target, _ := ctx.targetAt(x, y, nil, ctx.overlay, wheelHit, nil)
+	return target
 }
 
 // pointerTarget honors pointer grabs even when a modal tool blocks hit testing.
@@ -3797,14 +3808,14 @@ func (ctx *Context) pointerTarget(x, y int) *Base {
 	return ctx.HitAt(x, y)
 }
 
-func (ctx *Context) wheelRoute(x, y int) (start, target *Base) {
+func (ctx *Context) wheelRoute(x, y int) (start, target, blocker *Base) {
 	if ctx.Grab.Has(FlagPointerGrab) {
-		return ctx.Grab, ctx.Grab
+		return ctx.Grab, ctx.Grab, nil
 	}
 
-	target = ctx.wheelTarget(x, y)
+	target, blocker = ctx.targetAt(x, y, nil, ctx.overlay, wheelHit, nil)
 
-	return wheelStart(target, x, y), target
+	return wheelStart(target, x, y), target, blocker
 }
 
 // inWheel offers scrolling to the node, then its ancestors and finally the region.
@@ -3815,7 +3826,7 @@ func (ctx *Context) inWheel(x, y, mods, delta int, dx, dy float32, pixels bool) 
 		return 1
 	}
 
-	start, target := ctx.wheelRoute(x, y)
+	start, target, blocker := ctx.wheelRoute(x, y)
 	if ctx.closed {
 		return 1
 	}
@@ -3823,6 +3834,10 @@ func (ctx *Context) inWheel(x, y, mods, delta int, dx, dy float32, pixels bool) 
 	var handled int
 
 	for n := range start.Lineage() {
+		if blocker != nil && n == blocker.Parent() {
+			break
+		}
+
 		if !n.Enabled() {
 			continue
 		}
@@ -3862,6 +3877,10 @@ func (ctx *Context) inWheel(x, y, mods, delta int, dx, dy float32, pixels bool) 
 		if ctx.closed || dx == 0 && dy == 0 {
 			return handled
 		}
+	}
+
+	if blocker != nil {
+		return handled
 	}
 
 	return handled | ctx.scrollViewport(delta, dy, pixels)
