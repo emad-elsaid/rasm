@@ -29,7 +29,7 @@ func (l *windowLayers) detachRoot(n *Base) {
 	ctx := l.Layers.ctx
 	ctx.dropLift(n)
 	ctx.forget(n)
-	ctx.damageForget(n, false)
+	ctx.forgetShown(n, false, Pixels(0, 0, ctx.WinW, ctx.WinH))
 
 	n.ctxRoot = nil
 	n.parent = nil

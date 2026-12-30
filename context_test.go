@@ -1214,6 +1214,28 @@ func TestContext_QueueImageDamage(t *testing.T) {
 }
 
 func TestContext_DirtyRect(t *testing.T) {
+	t.Run("removed anchored layer damages outside anchor clip", func(t *testing.T) {
+		root, layer := newTestStack(), newTestStack()
+		root.SetGeometry(Geom{HasClip: true, Clip: Pixels(0, 0, 20, 20)})
+
+		ctx := NewContext(root)
+		t.Cleanup(ctx.Free)
+		require.True(t, ctx.Layers.Mount(Layer{
+			Widget: layer, Anchor: root, Position: AfterRoot, Bounds: R(60, 60, 20, 20),
+		}))
+
+		_, err := ctx.Render(gpu.NewRaster(100, 100), 100, 100, true)
+		require.NoError(t, err)
+		require.Equal(t, Pixels(60, 60, 20, 20), layer.shown)
+
+		ctx.FullDirty = false
+		ctx.Dirty = nil
+
+		require.True(t, ctx.Layers.Remove(layer))
+		require.NotEmpty(t, ctx.Dirty)
+		require.True(t, image.Pt(60, 60).In(ctx.Dirty[0]))
+	})
+
 	ctx := NewContext(nil)
 
 	ctx.FullDirty = false
