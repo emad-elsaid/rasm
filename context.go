@@ -3835,13 +3835,9 @@ func (ctx *Context) inWheel(x, y, mods, delta int, dx, dy float32, pixels bool) 
 
 	var handled int
 
-	for n := start; n != nil && (blocker == nil || n != blocker.parent); n = n.parent {
+	for n := start; n != nil && (blocker == nil || n != blocker.parent); n, target = n.parent, nil {
 		if !n.Enabled() {
 			continue
-		}
-
-		if n != start {
-			target = nil
 		}
 
 		e := ctx.makeEvent(n, x, y, mods)
