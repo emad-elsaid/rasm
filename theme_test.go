@@ -55,8 +55,8 @@ func TestContext_SetTheme(t *testing.T) {
 	require.NotSame(t, a.ThemeSnapshot(), b.ThemeSnapshot())
 	require.Nil(t, b.Theme)
 	require.Equal(t, theme.LightTheme(), *a.Theme)
-	require.False(t, RendererOf(a.Root).TextShadow())
-	require.True(t, RendererOf(b.Root).TextShadow())
+	require.False(t, RendererOf(a.Root()).TextShadow())
+	require.True(t, RendererOf(b.Root()).TextShadow())
 	require.InDelta(t, 0.2, a.Theme.Num.Roundness, 1e-6)
 
 	require.False(t, a.SetTheme(""))
@@ -69,8 +69,8 @@ func TestContext_SetTheme(t *testing.T) {
 	require.Equal(t, theme.LightTheme(), *a.Theme)
 	require.True(t, a.SetTheme("dark"))
 	require.True(t, b.SetTheme("Blender Light"))
-	require.True(t, RendererOf(a.Root).TextShadow())
-	require.False(t, RendererOf(b.Root).TextShadow())
+	require.True(t, RendererOf(a.Root()).TextShadow())
+	require.False(t, RendererOf(b.Root()).TextShadow())
 
 	b.SetTextShadow(true)
 	require.True(t, b.TextShadow())
@@ -630,10 +630,10 @@ func TestContext_ApplyTheme(t *testing.T) {
 		require.True(t, a.ApplyTheme(left, "SHARED"))
 		a.SetScale(1)
 
-		require.Equal(t, "Local", RendererOf(a.Root).FontFamily())
-		require.InDelta(t, float32(42), RendererOf(a.Root).FontSize(), 0)
-		require.False(t, RendererOf(a.Root).TextShadow())
-		require.Empty(t, RendererOf(b.Root).FontFamily())
+		require.Equal(t, "Local", RendererOf(a.Root()).FontFamily())
+		require.InDelta(t, float32(42), RendererOf(a.Root()).FontSize(), 0)
+		require.False(t, RendererOf(a.Root()).TextShadow())
+		require.Empty(t, RendererOf(b.Root()).FontFamily())
 		require.Equal(t, DefaultTheme(), b.ThemeSnapshot())
 		require.True(t, b.ApplyTheme(right, "shared"))
 
@@ -653,7 +653,7 @@ func TestContext_ApplyTheme(t *testing.T) {
 		left.At(0).Text = color.NRGBA{}
 
 		require.True(t, a.ApplyTheme(left, "shared"))
-		require.Empty(t, RendererOf(a.Root).FontFamily())
+		require.Empty(t, RendererOf(a.Root()).FontFamily())
 		require.Equal(t, color.NRGBA{1, 2, 3, 255}, a.ThemeSnapshot().Text)
 		require.Equal(t, color.NRGBA{171, 205, 239, 255}, b.ThemeSnapshot().Text)
 	})

@@ -75,7 +75,7 @@ func TestMain(t *testing.T) {
 	t.Setenv("RASM_BOOKMARKS", filepath.Join(t.TempDir(), "bookmarks"))
 
 	e.app.Ctx.NewWindow = func(_ string, ctx *rasm.Context, _, _ int) (rasm.HostWindow, error) {
-		fb := rasm.As[*filebrowser.Filebrowser](ctx.Root)
+		fb := rasm.As[*filebrowser.Filebrowser](ctx.Root())
 		target := path
 
 		if fb.Mode() == filebrowser.FBModeSave {

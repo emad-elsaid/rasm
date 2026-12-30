@@ -187,7 +187,7 @@ By default, each layer fills the window as it resizes. `SetBounds` takes
 window coordinates in pixels. Pass `rasm.Rect{}` to fill the window again.
 
 Use `AddAt` for a widget that accepts input. Both `AddAt` and `AddPassiveAt`
-accept these positions, from back to front:
+accept these app positions, from back to front:
 
 | Position | Where the widget paints |
 | --- | --- |
@@ -204,8 +204,49 @@ in front of tooltips, call `ctx.Layers.SetPosition(notice, rasm.AfterHover)`.
 Within one position, `Raise` brings a widget to the front and `Lower`
 sends it to the back.
 
-Call `ctx.Layers.Remove(notice)` to detach the widget for reuse. Removing
-a layer or closing the context leaves the widget available to the caller.
+Call `ctx.Layers.Remove(notice)` to detach the widget for reuse. To detach
+it automatically when another widget leaves the window, pass that widget
+as the third argument to `AddAt` or `AddPassiveAt`.
+
+### Find a layer
+
+The window uses the same stack for built-in roles and app widgets.
+`ctx.Layers.At(pos, i)` returns the widget at index `i` or `nil`.
+Index `0` is the back of a position. `Len(pos)` counts its widgets.
+`Position(widget)` returns the position and index, or `-1` for the index
+if the widget isn't a layer root.
+
+```go
+root := ctx.Layers.At(rasm.LayerRoot, 0) // Same as ctx.Root()
+header := ctx.Layers.At(rasm.LayerHeader, 0) // Same as ctx.Header()
+```
+
+Use `ctx.Layers.All` to visit every layer in paint order. For example:
+
+```go
+for node, pos := range ctx.Layers.All {
+    fmt.Println(pos, node.Type())
+}
+```
+
+### Register a built-in role
+
+Use `AddAt` or `AddPassiveAt` with the role as the position. The role
+determines placement and cleanup for any widget you register there.
+
+| Position | Registration |
+| --- | --- |
+| `rasm.LayerRoot` | `AddAt(body, rasm.LayerRoot)` fills the empty scrolling root. |
+| `rasm.LayerHeader` | `AddAt(bar, rasm.LayerHeader)` fills the empty fixed header. |
+| `rasm.LayerTouch` | `AddAt(controls, rasm.LayerTouch, ctx.Focus)` attaches controls to the focused widget. |
+| `rasm.LayerPopup` | `AddAt(menu, rasm.LayerPopup, anchor)` stacks a popup. Use `ctx.Popups.Open` to borrow content or close other menus first. |
+| `rasm.LayerHover` | `AddPassiveAt(hint, rasm.LayerHover, anchor)` attaches a `rasm.HoverLayer` to its provider. |
+
+Each role holds one widget except `LayerPopup`, which holds a stack.
+Registration returns `false` for an occupied single slot or a widget
+that already belongs to a tree. Removing a root, header, or app widget
+detaches it for reuse. Dismissing a popup, selection control, or tooltip
+frees it.
 
 ### Work with fixed children
 

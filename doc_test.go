@@ -243,7 +243,7 @@ func TestDrawTree(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			ctx := coretest.Bind(sampleRoot(w))
 			defer ctx.Free()
-			defer ctx.Root.Free()
+			defer ctx.Root().Free()
 
 			frame := renderSample(t, ctx, widgetWidth, widgetHeight)
 			checkModal(t, w, frame)

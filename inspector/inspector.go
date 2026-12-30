@@ -942,7 +942,7 @@ func (i *Inspector) expand(open bool) {
 func (i *Inspector) syncTree() {
 	roots := make([]*rasm.Base, 2, 2+i.ctx.Popups.Len())
 
-	roots[0], roots[1] = i.ctx.Header(), i.ctx.Root
+	roots[0], roots[1] = i.ctx.Header(), i.ctx.Root()
 
 	roots = slices.AppendSeq(roots, i.ctx.Layers.AppRoots)
 
@@ -1775,7 +1775,7 @@ func (i *Inspector) visibleBounds(n *rasm.Base) image.Rectangle {
 			b = b.Intersect(g.Clip)
 		}
 
-		if a == i.ctx.Root {
+		if a == i.ctx.Root() {
 			b.Min.Y = max(b.Min.Y, i.ctx.HeaderHeight())
 		}
 

@@ -338,7 +338,7 @@ func TestContext_Motion(t *testing.T) {
 
 	t.Run("enter remount stops motion", func(t *testing.T) {
 		ctx, n := pointerRig(t)
-		root := ctx.Root
+		root := ctx.Root()
 
 		n.SetEvents(true)
 		On(n, Handlers{Enter: func(Widget, int) {
@@ -424,7 +424,7 @@ func TestContext_Motion(t *testing.T) {
 		ctx.Motion(20, 20, 0)
 		require.Nil(t, root.Ctx())
 		require.Nil(t, layer.Parent())
-		require.Nil(t, ctx.hoverLayer)
+		require.Nil(t, ctx.HoverLayer())
 		require.Equal(t, 1, freed)
 	})
 
@@ -647,7 +647,7 @@ func TestContext_InGesture(t *testing.T) {
 	for _, closer := range []string{"raw", "handler", "pinch"} {
 		t.Run("remount from "+closer, func(t *testing.T) {
 			ctx, parent := pointerRig(t)
-			root := ctx.Root
+			root := ctx.Root()
 			remount := func() {
 				ctx.Free()
 				t.Cleanup(NewContext(root).Free)
@@ -964,12 +964,12 @@ func TestContext_ContextMenu(t *testing.T) {
 
 		for _, ctx := range []*Context{first, second} {
 			ctx.WinW, ctx.WinH = 100, 100
-			ctx.Root.X, ctx.Root.Y, ctx.Root.W, ctx.Root.H = 0, 0, 100, 100
+			ctx.Root().X, ctx.Root().Y, ctx.Root().W, ctx.Root().H = 0, 0, 100, 100
 
 			node := InitBase(&menuItemTestClass{Meta: Metadata{Name: "menu-items", Flags: FlagInteractive}})
 
 			node.X, node.Y, node.W, node.H = 0, 0, 100, 100
-			As[*stackFixture](ctx.Root).Add(node)
+			As[*stackFixture](ctx.Root()).Add(node)
 			ctx.ContextMenu(10, 10, 0)
 		}
 
@@ -1402,16 +1402,15 @@ func remountOnHoverDismissal(t *testing.T) (*Context, *pointerProbe) {
 	t.Helper()
 
 	ctx, n := pointerRig(t)
-	root := ctx.Root
+	root := ctx.Root()
 	layer := &hoverFixture{}
 	InitBase(layer)
 
-	layer.parent = &n.Base
 	layer.free = func() {
 		ctx.Free()
 		t.Cleanup(NewContext(root).Free)
 	}
-	ctx.hoverLayer = layer
+	require.True(t, ctx.Layers.AddPassiveAt(layer, LayerHover, n))
 
 	return ctx, n
 }

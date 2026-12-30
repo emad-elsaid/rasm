@@ -18,11 +18,18 @@ import (
 type layerProbe struct {
 	rasm.Base
 
+	destroy  func()
 	place    func()
 	wheel    int
 	keys     int
 	ups      int
 	releases int
+}
+
+func (p *layerProbe) Destroy() {
+	if p.destroy != nil {
+		p.destroy()
+	}
 }
 
 func (p *layerProbe) Key(*input.Event) int {
@@ -56,6 +63,171 @@ func (p *layerProbe) Wheel(*input.Event) int {
 }
 
 func TestLayerStack_Add(t *testing.T) {
+	t.Run("a popup cannot dismiss its own anchor during registration", func(t *testing.T) {
+		root, hover, popup := newFrameProbe(), newFrameProbe(), newFrameProbe()
+
+		ctx := rasm.NewContext(root)
+		defer ctx.Free()
+
+		require.True(t, ctx.Layers.AddPassiveAt(hover, rasm.LayerHover, root))
+		require.False(t, ctx.Layers.AddAt(popup, rasm.LayerPopup, hover))
+		require.Zero(t, popup.frees)
+		require.Same(t, &hover.Base, ctx.HoverLayer())
+
+		ctx.Popups.Open(popup, hover, nil)
+		require.Zero(t, ctx.Popups.Len())
+		require.Zero(t, popup.frees)
+		require.True(t, ctx.Layers.AddAt(popup, rasm.LayerPopup, root))
+		require.Nil(t, ctx.HoverLayer())
+	})
+
+	t.Run("anchored app layers detach for reuse when the anchor leaves", func(t *testing.T) {
+		root := newFrameProbe()
+
+		ctx := rasm.NewContext(root)
+		defer ctx.Free()
+
+		panel, notice := newFrameProbe(), newFrameProbe()
+		require.True(t, ctx.Layers.AddAt(panel, rasm.AfterRoot, root))
+		require.True(t, ctx.Layers.AddPassiveAt(notice, rasm.AfterHover, panel))
+		require.Same(t, &panel.Base, notice.Parent())
+		require.False(t, ctx.Layers.SetPosition(panel, rasm.AfterHover))
+
+		require.True(t, ctx.Layers.Remove(root))
+		require.Nil(t, panel.Parent())
+		require.Nil(t, notice.Parent())
+		require.Zero(t, ctx.Layers.Len(rasm.AfterHover))
+		require.True(t, ctx.Layers.Add(notice))
+	})
+
+	t.Run("popup peers use shared ordering without crossing their anchor", func(t *testing.T) {
+		root := newFrameProbe()
+
+		ctx := rasm.NewContext(root)
+		defer ctx.Free()
+
+		a, b, child := newFrameProbe(), newFrameProbe(), newFrameProbe()
+		require.True(t, ctx.Layers.AddAt(a, rasm.LayerPopup, root))
+		require.True(t, ctx.Layers.AddAt(b, rasm.LayerPopup, root))
+
+		var seen []*rasm.Base
+
+		for node, pos := range ctx.Layers.All {
+			if pos == rasm.LayerPopup {
+				seen = append(seen, node)
+				if node == &a.Base {
+					require.True(t, ctx.Layers.Raise(a))
+				}
+			}
+		}
+
+		require.Len(t, seen, 2)
+		require.Same(t, &b.Base, seen[1])
+		require.Same(t, &a.Base, ctx.Popups.At(1))
+		require.True(t, ctx.Layers.Lower(a))
+		require.Same(t, &a.Base, ctx.Popups.At(0))
+
+		require.True(t, ctx.Layers.AddAt(child, rasm.LayerPopup, b))
+		require.False(t, ctx.Layers.Raise(b))
+		require.False(t, ctx.Layers.Lower(child))
+	})
+
+	t.Run("a departing anchor cannot acquire new layers", func(t *testing.T) {
+		root := newFrameProbe()
+
+		ctx := rasm.NewContext(root)
+		defer ctx.Free()
+
+		hint := newFrameProbe()
+		popup := &layerProbe{destroy: func() {
+			require.False(t, ctx.Layers.AddPassiveAt(hint, rasm.LayerHover, root))
+		}}
+		ctx.Popups.Open(rasm.InitBase(popup), root, nil)
+		require.True(t, ctx.Layers.Remove(root))
+		require.Nil(t, ctx.HoverLayer())
+		require.Nil(t, hint.Parent())
+	})
+
+	t.Run("traversal retains peers when a callback moves the current layer", func(t *testing.T) {
+		ctx := rasm.NewContext(nil)
+		defer ctx.Free()
+
+		a, b, c := newFrameProbe(), newFrameProbe(), newFrameProbe()
+		require.True(t, ctx.Layers.Add(a))
+		require.True(t, ctx.Layers.Add(b))
+		require.True(t, ctx.Layers.Add(c))
+
+		var seen []*rasm.Base
+
+		for node := range ctx.Layers.All {
+			seen = append(seen, node)
+			if node == &a.Base {
+				require.True(t, ctx.Layers.Raise(a))
+			}
+		}
+
+		require.Len(t, seen, 3)
+		require.Same(t, &a.Base, seen[0])
+		require.Same(t, &b.Base, seen[1])
+		require.Same(t, &c.Base, seen[2])
+	})
+
+	t.Run("one registry for window roles and app widgets", func(t *testing.T) {
+		ctx := rasm.NewContext(nil)
+		defer ctx.Free()
+
+		root, header, app := newFrameProbe(), newFrameProbe(), newFrameProbe()
+		touch, popup, hover := newFrameProbe(), newFrameProbe(), newFrameProbe()
+
+		require.True(t, ctx.Layers.AddAt(root, rasm.LayerRoot))
+		require.True(t, ctx.Layers.AddAt(header, rasm.LayerHeader))
+		require.True(t, ctx.Layers.AddAt(app, rasm.AfterHeader))
+		require.False(t, ctx.Layers.AddAt(newFrameProbe(), rasm.LayerHeader))
+		require.Same(t, &root.Base, ctx.Root())
+		require.Same(t, &header.Base, ctx.Header())
+		ctx.Configure(160, 90)
+
+		ctx.Focus = &root.Base
+		require.True(t, ctx.Layers.AddAt(touch, rasm.LayerTouch, root))
+		ctx.Layout()
+		require.Equal(t, 160, touch.W)
+
+		require.True(t, ctx.Layers.AddAt(popup, rasm.LayerPopup, touch))
+		require.Same(t, &popup.Base, ctx.Popups.At(0))
+		require.True(t, ctx.Layers.AddPassiveAt(hover, rasm.LayerHover, popup))
+		require.Same(t, &hover.Base, ctx.HoverLayer())
+		require.Equal(t, 40, hover.W)
+
+		want := []*frameProbe{root, header, app, touch, popup, hover}
+
+		var seen []*rasm.Base
+
+		for node, pos := range ctx.Layers.All {
+			got, index := ctx.Layers.Position(node)
+			require.Equal(t, pos, got)
+			require.Equal(t, 1, ctx.Layers.Len(pos))
+			require.Same(t, node, ctx.Layers.At(pos, index))
+
+			seen = append(seen, node)
+		}
+
+		require.Len(t, seen, len(want))
+
+		for i, w := range want {
+			require.Same(t, &w.Base, seen[i])
+		}
+
+		require.True(t, ctx.Layers.Remove(root))
+		require.Nil(t, ctx.Root())
+		require.Nil(t, ctx.HoverLayer())
+		require.Zero(t, ctx.Popups.Len())
+		require.Zero(t, ctx.Layers.Len(rasm.LayerTouch))
+		require.True(t, ctx.Layers.Remove(header))
+		require.Nil(t, ctx.Header())
+		require.True(t, ctx.Layers.AddAt(header, rasm.LayerRoot))
+		require.Same(t, &header.Base, ctx.Root())
+	})
+
 	t.Run("header changes during placement", func(t *testing.T) {
 		ctx := rasm.NewContext(nil)
 		defer ctx.Free()

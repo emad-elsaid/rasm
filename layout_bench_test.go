@@ -22,7 +22,7 @@ func BenchmarkContext_Layout(b *testing.B) {
 
 		ctx.Configure(240, 240)
 
-		label := rasm.As[*text.Text](ctx.Root.Child(0))
+		label := rasm.As[*text.Text](ctx.Root().Child(0))
 		next := "Edit"
 
 		for b.Loop() {

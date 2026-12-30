@@ -871,7 +871,7 @@ func TestOpenContextMenu(t *testing.T) {
 
 		field := rasm.Init(&textfield.TextField{Text: "abc", Live: true})
 		panel := rasm.Init(&column.Column{Content: []rasm.Widget{field}})
-		s.Ctx.Popups.Open(panel, s.Ctx.Root, nil)
+		s.Ctx.Popups.Open(panel, s.Ctx.Root(), nil)
 		rasm.Arrange(panel, 10, 10, 300, 100, s.Ctx.RD)
 		s.Ctx.FocusNode(field)
 		s.Ctx.ContextMenu(30, 20, 0)
@@ -1072,7 +1072,7 @@ func TestOpenContextMenu(t *testing.T) {
 		defer ctx.Free()
 
 		ctx.WinW, ctx.WinH = 400, 300
-		ctx.Root.W, ctx.Root.H = ctx.WinW, ctx.WinH
+		ctx.Root().W, ctx.Root().H = ctx.WinW, ctx.WinH
 		value.W, value.H = 120, 30
 
 		rasm.Bind(ctx)
@@ -1099,7 +1099,7 @@ func TestBind(t *testing.T) {
 		rasm.BindEvent(ctx, rasm.BuiltinKind(rasm.EvContextClick), func(rasm.Event) { calls++ })
 		Bind(ctx)
 		Bind(ctx)
-		ctx.Deliver(ctx.Root, rasm.PointerEvent{N: ctx.Root, Kind: rasm.EvContextClick})
+		ctx.Deliver(ctx.Root(), rasm.PointerEvent{N: ctx.Root(), Kind: rasm.EvContextClick})
 		require.Equal(t, 1, calls)
 	})
 	t.Run("BindOnUnbind", func(t *testing.T) {

@@ -123,7 +123,7 @@ func TestPopupStack_CloseAfter(t *testing.T) {
 			outer, inner := &popupProbe{}, &popupProbe{}
 			rasm.InitBase(outer)
 			rasm.InitBase(inner)
-			ctx.Popups.Open(outer, ctx.Root, nil)
+			ctx.Popups.Open(outer, ctx.Root(), nil)
 			ctx.Popups.Open(inner, outer, outer)
 
 			corner := color.NRGBA{0, 255, 0, 255}
@@ -197,7 +197,7 @@ func TestPopupStack_CloseAfter(t *testing.T) {
 		outer, inner := &popupProbe{}, &popupProbe{}
 		rasm.InitBase(outer)
 		rasm.InitBase(inner)
-		ctx.Popups.Open(outer, ctx.Root, nil)
+		ctx.Popups.Open(outer, ctx.Root(), nil)
 		ctx.Popups.Open(inner, outer, outer)
 		ctx.SetHost(rasm.HostFuncs{RequestFunc: func() {
 			ctx.SetHost(nil)
@@ -217,7 +217,7 @@ func TestPopupStack_CloseAfter(t *testing.T) {
 			outer, inner := &popupProbe{}, &popupProbe{}
 			rasm.InitBase(outer)
 			rasm.InitBase(inner)
-			ctx.Popups.Open(outer, ctx.Root, nil)
+			ctx.Popups.Open(outer, ctx.Root(), nil)
 			ctx.Popups.Open(inner, outer, outer)
 			require.Equal(t, 2, ctx.Popups.Len())
 
@@ -249,7 +249,7 @@ func TestContext_CheckDamage(t *testing.T) {
 	r := gpu.NewRaster(64, 48)
 	popup := &popupProbe{}
 	rasm.InitBase(popup)
-	ctx.Popups.Open(popup, ctx.Root, nil)
+	ctx.Popups.Open(popup, ctx.Root(), nil)
 
 	_, err := ctx.Render(r, 64, 48, true)
 	require.NoError(t, err)
@@ -268,7 +268,7 @@ func TestContext_CheckDamage(t *testing.T) {
 
 	regions, err := ctx.Render(r, 64, 48, false)
 	require.NoError(t, err)
-	require.Nil(t, ctx.Root)
+	require.Nil(t, ctx.Root())
 	require.Zero(t, regions)
 	require.Equal(t, before, r.Pixels())
 }
@@ -360,8 +360,8 @@ func TestContext_Render(t *testing.T) {
 		_, drawErr = b.Render(bRaster, 180, 50, true)
 		require.NoError(t, drawErr)
 
-		aWidth, aHeight := rasm.Natural(a.Root, a.RD)
-		bWidth, bHeight := rasm.Natural(b.Root, b.RD)
+		aWidth, aHeight := rasm.Natural(a.Root(), a.RD)
+		bWidth, bHeight := rasm.Natural(b.Root(), b.RD)
 		require.NotEqual(t, [2]float32{aWidth, aHeight}, [2]float32{bWidth, bHeight})
 		require.NotEqual(t, aRaster.Pixels(), bRaster.Pixels())
 

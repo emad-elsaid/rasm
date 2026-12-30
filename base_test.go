@@ -305,16 +305,16 @@ func TestContext_MeasureReset(t *testing.T) {
 	a.Layout()
 	b.Layout()
 
-	first, second := a.Root.layoutGen, b.Root.layoutGen
+	first, second := a.Root().layoutGen, b.Root().layoutGen
 
 	a.MeasureReset()
 	require.True(t, a.LayoutDirty)
 	require.False(t, b.LayoutDirty)
 	a.Layout()
-	Natural(b.Root, b.RD)
+	Natural(b.Root(), b.RD)
 
-	require.NotSame(t, first, a.Root.layoutGen)
-	require.Same(t, second, b.Root.layoutGen)
+	require.NotSame(t, first, a.Root().layoutGen)
+	require.Same(t, second, b.Root().layoutGen)
 }
 
 func TestBase_Relayout(t *testing.T) {
@@ -387,7 +387,7 @@ func TestBase_Free(t *testing.T) {
 
 			parent.detached = func(n *Base) {
 				if kind == "popup" {
-					ctx.Popups.Open(n, ctx.Root, nil)
+					ctx.Popups.Open(n, ctx.Root(), nil)
 				} else {
 					ctx.BeginModal(n)
 				}
@@ -430,7 +430,7 @@ func TestBase_Free(t *testing.T) {
 
 		parent.detached = func(n *Base) {
 			n.Free()
-			require.False(t, As[*stackFixture](dst.Root).Add(n))
+			require.False(t, As[*stackFixture](dst.Root()).Add(n))
 		}
 
 		sibling.RequestFrame(4 * time.Hour)
@@ -438,12 +438,12 @@ func TestBase_Free(t *testing.T) {
 		subtree.Free()
 		require.Equal(t, 1, destroyed)
 		require.Nil(t, subtree.Parent())
-		require.Zero(t, dst.Root.ChildCount())
+		require.Zero(t, dst.Root().ChildCount())
 		require.Nil(t, child.Parent())
 		require.Zero(t, dst.nextFrameWake())
 		require.Equal(t, sibling.frame.wakeAt, src.nextFrameWake())
 
-		require.True(t, As[*stackFixture](dst.Root).Add(child))
+		require.True(t, As[*stackFixture](dst.Root()).Add(child))
 		require.Equal(t, time.Hour, dst.nextFrameWake().Sub(dst.Now()))
 	})
 
@@ -461,7 +461,7 @@ func TestBase_Free(t *testing.T) {
 
 		defer ctx.Free()
 
-		parent.detached = func(n *Base) { require.False(t, As[*stackFixture](ctx.Root).Add(n)) }
+		parent.detached = func(n *Base) { require.False(t, As[*stackFixture](ctx.Root()).Add(n)) }
 
 		remaining.RequestFrame(2 * time.Hour)
 		subtree.Free()
@@ -486,13 +486,13 @@ func TestBase_Free(t *testing.T) {
 				defer target.Free()
 			}
 
-			parent.detached = func(n *Base) { require.False(t, As[*stackFixture](target.Root).Add(n)) }
+			parent.detached = func(n *Base) { require.False(t, As[*stackFixture](target.Root()).Add(n)) }
 			if name == "other header" {
 				parent.detached = func(n *Base) { target.SetHeader(n) }
 			}
 
 			sibling := InitBase(new(wakeProbe))
-			As[*stackFixture](target.Root).Add(sibling)
+			As[*stackFixture](target.Root()).Add(sibling)
 			sibling.RequestFrame(2 * time.Hour)
 			child.RequestFrame(time.Hour)
 			child.Free()
@@ -552,7 +552,7 @@ func TestContainer_Remove(t *testing.T) {
 
 		v.Cleanup = func() { ctx.Playback = nil }
 		anim.Setter(parent.SetHeight).To(3).Options(v).Play(parent.AnimationPlayer()).Release()
-		As[*stackFixture](ctx.Root).Remove(parent)
+		As[*stackFixture](ctx.Root()).Remove(parent)
 		require.Nil(t, ctx.Playback)
 	})
 

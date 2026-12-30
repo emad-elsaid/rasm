@@ -150,7 +150,7 @@ func TestContext_ShowTouchOverlay(t *testing.T) {
 	t.Run("provider redirects focus and installs another layer", func(t *testing.T) {
 		ctx, owner, _ := frameRig(t)
 		other, current := newFrameProbe(), newFrameProbe()
-		rasm.As[*column.Column](ctx.Root).Add(other)
+		rasm.As[*column.Column](ctx.Root()).Add(other)
 
 		owner.overlay = newFrameProbe()
 		other.overlay = current
@@ -294,7 +294,7 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 		ctx, owner, r := frameRig(t)
 		clicks := 0
 		under := rasm.Init(&button.Button{String: "Under", OnClick: func() { clicks++ }})
-		rasm.As[*column.Column](ctx.Root).Add(under)
+		rasm.As[*column.Column](ctx.Root()).Add(under)
 
 		owner.overlay = rasm.Init(&button.Button{String: "Copy", OnClick: ctx.HideTouchOverlay})
 		ctx.Focus = &owner.Base
@@ -383,7 +383,7 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 		ctx, owner, r := frameRig(t)
 		clicks := 0
 		under := rasm.Init(&button.Button{String: "Under", OnClick: func() { clicks++ }})
-		rasm.As[*column.Column](ctx.Root).Add(under)
+		rasm.As[*column.Column](ctx.Root()).Add(under)
 
 		layer := rasm.Init(&button.Button{String: "Disabled", OnClick: func() { clicks++ }})
 		layer.SetEnabled(false)
@@ -437,7 +437,7 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 	t.Run("sweep stays inside the overlay", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
 		under := rasm.Init(&checkbox.Checkbox{Label: text.Text{String: "Under"}})
-		rasm.As[*column.Column](ctx.Root).Add(under)
+		rasm.As[*column.Column](ctx.Root()).Add(under)
 
 		first := rasm.Init(&checkbox.Checkbox{Label: text.Text{String: "First"}})
 		second := rasm.Init(&checkbox.Checkbox{Label: text.Text{String: "Second"}})
@@ -497,8 +497,8 @@ func TestContext_NextFrameWake(t *testing.T) {
 	ctx, first, r := frameRig(t)
 	other, _, _ := frameRig(t)
 	moving, last := newFrameProbe(), newFrameProbe()
-	rasm.As[*column.Column](ctx.Root).Add(moving)
-	rasm.As[*column.Column](ctx.Root).Add(last)
+	rasm.As[*column.Column](ctx.Root()).Add(moving)
+	rasm.As[*column.Column](ctx.Root()).Add(last)
 
 	var source, target []time.Duration
 
@@ -522,7 +522,7 @@ func TestContext_NextFrameWake(t *testing.T) {
 	first.onFrame = func() {
 		order = append(order, "first")
 
-		require.True(t, rasm.As[*column.Column](other.Root).Add(moving))
+		require.True(t, rasm.As[*column.Column](other.Root()).Add(moving))
 		last.RequestFrame(2 * time.Hour)
 	}
 	last.onFrame = func() { order = append(order, "last") }
@@ -601,7 +601,7 @@ func TestContext_FrameNodes(t *testing.T) {
 	t.Run("earlier callback moves listener into input-only modal", func(t *testing.T) {
 		ctx, first, r := frameRig(t)
 		later := newFrameProbe()
-		root := rasm.As[*column.Column](ctx.Root)
+		root := rasm.As[*column.Column](ctx.Root())
 		require.True(t, root.Add(later))
 
 		tool := rasm.Init(&column.Column{})
@@ -689,7 +689,7 @@ func TestContext_FrameNodes(t *testing.T) {
 	t.Run("FreeDuringFrame", func(t *testing.T) {
 		ctx, n, r := frameRig(t)
 		other := newFrameProbe()
-		rasm.As[*column.Column](ctx.Root).Add(other)
+		rasm.As[*column.Column](ctx.Root()).Add(other)
 
 		n.onFrame = other.Free
 
@@ -744,7 +744,7 @@ func TestContext_FrameNodes(t *testing.T) {
 		pop := rasm.Init(&column.Column{})
 		child := newFrameProbe()
 		pop.Add(child)
-		ctx.Popups.Open(pop, ctx.Root, nil)
+		ctx.Popups.Open(pop, ctx.Root(), nil)
 		require.Equal(t, 1, ctx.Popups.Len())
 		ctx.Popups.CloseAll()
 

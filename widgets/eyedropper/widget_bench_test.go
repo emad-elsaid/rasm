@@ -20,7 +20,7 @@ func BenchmarkWidget(b *testing.B) {
 		ctx := coretest.Bind(w)
 
 		defer ctx.Free()
-		defer ctx.Root.Free()
+		defer ctx.Root().Free()
 
 		frame := gpu.NewRaster(256, 192)
 		if _, err := ctx.Render(frame, 256, 192, true); err != nil {

@@ -204,7 +204,7 @@ func TestIME_State(t *testing.T) {
 		b := rasm.Init(&textfield.TextField{})
 
 		b.Text = "b"
-		rasm.As[*column.Column](ctx.Root).Add(b)
+		rasm.As[*column.Column](ctx.Root()).Add(b)
 		ctx.Configure(300, 200)
 
 		ctx.FocusNode(a)
@@ -299,7 +299,7 @@ func TestIME_DeleteSurrounding(t *testing.T) {
 			t,
 			rasm.Init(&textfield.TextField{Text: "abc", Live: true, OnChange: func(string) { next.Activate() }}),
 		)
-		rasm.As[*column.Column](ctx.Root).Add(next)
+		rasm.As[*column.Column](ctx.Root()).Add(next)
 		ctx.FocusNode(field)
 		require.True(t, ctx.IME.DeleteSurrounding(2, 0))
 		require.Equal(t, "a", field.Text)

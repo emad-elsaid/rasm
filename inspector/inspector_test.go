@@ -32,7 +32,7 @@ func TestAttach(t *testing.T) {
 	t.Run("undo follows edited target", func(t *testing.T) {
 		i, b, _ := attachTarget(t, nil)
 		ctx := i.ctx
-		root := rasm.As[*column.Column](i.ctx.Root)
+		root := rasm.As[*column.Column](i.ctx.Root())
 		panel, dst := bindPanel(t, i)
 
 		root.SetItem(b, flex.Item{Grow: 2})
@@ -59,10 +59,10 @@ func TestAttach(t *testing.T) {
 		edited := root.Item(b).Grow
 		require.Greater(t, edited, float32(2))
 		selectRow(0)
-		require.Same(t, ctx.Root, i.Selected)
+		require.Same(t, ctx.Root(), i.Selected)
 		panel.Key("", "z", input.Ctrl)
 
-		require.InDelta(t, float32(5), ctx.Root.HeightUnits, 0)
+		require.InDelta(t, float32(5), ctx.Root().HeightUnits, 0)
 		require.InDelta(t, float32(2), root.Item(b).Grow, 0)
 		panel.Key("", "y", input.Ctrl)
 		require.InDelta(t, edited, root.Item(b).Grow, 0)
@@ -106,10 +106,10 @@ func TestAttach(t *testing.T) {
 		panel.Press(x, y, 0)
 		panel.Release(x, y, 0)
 
-		require.Same(t, ctx.Root, i.Selected)
+		require.Same(t, ctx.Root(), i.Selected)
 		require.NotContains(t, i.pathText(), " › ")
 		require.True(t, i.padding.FromText("12 px"))
-		require.Equal(t, 12, guttersOf(ctx.Root).Padding)
+		require.Equal(t, 12, guttersOf(ctx.Root()).Padding)
 		i.undoEdit()
 	})
 
@@ -120,7 +120,7 @@ func TestAttach(t *testing.T) {
 
 		i.tabs.Select(2)
 
-		i.event(ctx.Root, rasm.PointerEvent{Kind: rasm.EvPress})
+		i.event(ctx.Root(), rasm.PointerEvent{Kind: rasm.EvPress})
 		i.event(&b.Base, rasm.PointerEvent{Kind: rasm.EvRelease})
 		i.Refresh()
 
@@ -134,7 +134,7 @@ func TestAttach(t *testing.T) {
 		require.Equal(t, 2, i.tabs.Current)
 		require.Contains(t, l.Items[0], "Release")
 		panel.Press(l.X+10, l.RowY(0)+5, 0)
-		i.event(ctx.Root, rasm.PointerEvent{Kind: rasm.EvEnter})
+		i.event(ctx.Root(), rasm.PointerEvent{Kind: rasm.EvEnter})
 		i.Refresh()
 		panel.Release(l.X+10, l.RowY(0)+5, 0)
 		require.Same(t, &b.Base, i.Selected)
@@ -153,7 +153,7 @@ func TestAttach(t *testing.T) {
 
 	t.Run("one undo per drag and none for cancellation", func(t *testing.T) {
 		i, b, _ := attachTarget(t, nil)
-		root := rasm.As[*column.Column](i.ctx.Root)
+		root := rasm.As[*column.Column](i.ctx.Root())
 		panel, dst := bindPanel(t, i)
 
 		i.selectNode(&b.Base)
@@ -192,7 +192,7 @@ func TestAttach(t *testing.T) {
 		ctx := i.ctx
 		panel, dst := bindPanel(t, i)
 
-		i.selectNode(ctx.Root)
+		i.selectNode(ctx.Root())
 
 		_, drawErr := panel.Render(dst, 1040, 720, true)
 		require.NoError(t, drawErr)
@@ -201,7 +201,7 @@ func TestAttach(t *testing.T) {
 		x, y := w.X+w.W/2, w.Y+w.H/2
 		y2 := i.spacing.Y + i.spacing.H/2
 
-		height, spacing := ctx.Root.HeightUnits, guttersOf(ctx.Root).Spacing
+		height, spacing := ctx.Root().HeightUnits, guttersOf(ctx.Root()).Spacing
 
 		panel.Press(x, y, 0)
 		panel.Motion(x, y+8, 0)
@@ -209,12 +209,12 @@ func TestAttach(t *testing.T) {
 		panel.Motion(x+12, y2, 0)
 		panel.Motion(x+44, y2, 0)
 		panel.Release(x+44, y2, 0)
-		require.NotEqual(t, height, ctx.Root.HeightUnits)
-		require.NotEqual(t, spacing, guttersOf(ctx.Root).Spacing)
+		require.NotEqual(t, height, ctx.Root().HeightUnits)
+		require.NotEqual(t, spacing, guttersOf(ctx.Root()).Spacing)
 
 		i.undoEdit()
-		require.InDelta(t, height, ctx.Root.HeightUnits, 0)
-		require.Equal(t, spacing, guttersOf(ctx.Root).Spacing)
+		require.InDelta(t, height, ctx.Root().HeightUnits, 0)
+		require.Equal(t, spacing, guttersOf(ctx.Root()).Spacing)
 	})
 
 	t.Run("drag divider and double click to reset", func(t *testing.T) {
@@ -334,11 +334,11 @@ func TestAttach(t *testing.T) {
 		ctx := i.ctx
 		bindPanel(t, i)
 
-		i.selectNode(ctx.Root)
+		i.selectNode(ctx.Root())
 		i.padding.SetValue(12)
-		require.Equal(t, 12, guttersOf(ctx.Root).Padding)
+		require.Equal(t, 12, guttersOf(ctx.Root()).Padding)
 		i.undoEdit()
-		require.Zero(t, guttersOf(ctx.Root).Padding)
+		require.Zero(t, guttersOf(ctx.Root()).Padding)
 	})
 
 	t.Run("filter follows tooltip and expansion", func(t *testing.T) {
@@ -348,9 +348,9 @@ func TestAttach(t *testing.T) {
 		i.filter("missing")
 		require.Zero(t, i.tree.RowCount())
 
-		root := i.items[ctx.Root]
+		root := i.items[ctx.Root()]
 		i.Refresh()
-		require.Same(t, root, i.items[ctx.Root])
+		require.Same(t, root, i.items[ctx.Root()])
 
 		b.SetTooltip(tooltip.Text("missing"))
 

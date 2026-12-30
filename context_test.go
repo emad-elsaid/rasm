@@ -322,7 +322,7 @@ func TestNewContext(t *testing.T) {
 	var ctx Context
 
 	ctx.PointerX, ctx.PointerY = 12, 34
-	ctx.Layers.groups[popupLayer] = append(ctx.Layers.groups[popupLayer], &Base{})
+	ctx.Layers.groups[LayerPopup] = append(ctx.Layers.groups[LayerPopup], layer{root: &Base{}})
 	ctx.transitions = append(ctx.transitions, &Base{})
 	ctx.Dirty = append(ctx.Dirty, image.Rect(1, 2, 3, 4))
 	ctx.History.applying = true
@@ -331,7 +331,7 @@ func TestNewContext(t *testing.T) {
 		t.Fatal("zero-value context should expose promoted input state")
 	}
 
-	if len(ctx.Layers.groups[popupLayer]) != 1 || len(ctx.transitions) != 1 || len(ctx.Dirty) != 1 ||
+	if ctx.Layers.Len(LayerPopup) != 1 || len(ctx.transitions) != 1 || len(ctx.Dirty) != 1 ||
 		!ctx.History.applying {
 		t.Fatal("zero-value context should support its lifecycle state")
 	}
@@ -520,7 +520,7 @@ func TestNodeInPopup(t *testing.T) {
 	ctx := NewContext(newTestStack())
 	defer ctx.Free()
 
-	ctx.Popups.Open(menu, ctx.Root, nil)
+	ctx.Popups.Open(menu, ctx.Root(), nil)
 
 	require.True(t, nodeInPopup(item))       // an item inside the popup
 	require.True(t, nodeInPopup(&menu.Base)) // the popup itself
@@ -895,7 +895,7 @@ func TestContext_Free(t *testing.T) {
 
 		var unbind func()
 
-		ctx.OnFree(func() { unbind = ctx.Bind("ctrl+k", ctx.Root) })
+		ctx.OnFree(func() { unbind = ctx.Bind("ctrl+k", ctx.Root()) })
 		ctx.Free()
 		require.Empty(t, ctx.keys)
 		unbind()
@@ -1069,7 +1069,7 @@ func TestContext_Free(t *testing.T) {
 		require.Empty(t, ctx.keys)
 		require.Zero(t, ctx.Popups.Len())
 		require.Nil(t, root.ctxRoot)
-		require.Nil(t, ctx.Root)
+		require.Nil(t, ctx.Root())
 	})
 }
 
@@ -1389,7 +1389,7 @@ func TestContext_ViewsCheck(t *testing.T) {
 
 			defer ctx.Free()
 
-			n := ctx.Root
+			n := ctx.Root()
 
 			switch layer {
 			case "header":
@@ -1721,7 +1721,7 @@ func TestContext_Animating(t *testing.T) {
 		v.Events = anim.EvMotionUpdate
 		v.On = func(*anim.Motion, int) { calls++ }
 
-		m := anim.Setter(a.Root.SetHeight).To(1).Options(v).Play(a.Root.AnimationPlayer())
+		m := anim.Setter(a.Root().SetHeight).To(1).Options(v).Play(a.Root().AnimationPlayer())
 
 		defer m.Release()
 
@@ -1742,7 +1742,7 @@ func TestContext_Animating(t *testing.T) {
 			r := gpu.NewRaster(100, 100)
 
 			for range 8 {
-				m := anim.Setter(ctx.Root.SetHeight).To(1).Play(ctx.Root.AnimationPlayer())
+				m := anim.Setter(ctx.Root().SetHeight).To(1).Play(ctx.Root().AnimationPlayer())
 				_, drawErr := ctx.Render(r, 100, 100, true)
 				require.NoError(t, drawErr)
 				m.Cancel()
@@ -1861,7 +1861,7 @@ func TestContext_SetA11yHooks(t *testing.T) {
 		other := NewContext(newTestStack())
 		defer other.Free()
 
-		other.Root.Free()
+		other.Root().Free()
 		root.Free()
 		require.Len(t, freed, 2)
 		require.Same(t, root.BaseWidget(), freed[0])
@@ -2100,7 +2100,7 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 		require.Empty(t, src.frameNodes())
 		require.Empty(t, first.timers)
 
-		require.True(t, As[*stackFixture](dst.Root).Add(child))
+		require.True(t, As[*stackFixture](dst.Root()).Add(child))
 		require.Len(t, second.timers, 1)
 		require.Equal(t, time.Hour, second.timers[0].delay)
 	})
@@ -2179,9 +2179,9 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 			require.Equal(t, 1, probe.frames)
 
 			child.RequestFrame(time.Hour)
-			As[*stackFixture](ctx.Root).Remove(child)
+			As[*stackFixture](ctx.Root()).Remove(child)
 			child.RequestFrame(delay)
-			require.True(t, As[*stackFixture](ctx.Root).Add(child))
+			require.True(t, As[*stackFixture](ctx.Root()).Add(child))
 			ctx.updateFrames()
 			require.Equal(t, 2, probe.frames)
 			require.Equal(t, time.Hour, ctx.nextFrameWake().Sub(ctx.Now()))
@@ -2199,7 +2199,7 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 		ctx.SetHost(&virtualTimerHost{now: time.Unix(0, 0)})
 		child.RequestFrame(time.Hour)
 
-		ctx.Popups.Open(newBorrowedPanel(), ctx.Root, nil)
+		ctx.Popups.Open(newBorrowedPanel(), ctx.Root(), nil)
 		require.Same(t, ctx.Popups.At(0), body.Parent())
 		require.True(t, other.Add(body))
 		require.Same(t, other.BaseWidget(), body.Parent())
@@ -2212,7 +2212,7 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 
 		host := &virtualTimerHost{now: time.Unix(7200, 0)}
 		dst.SetHost(host)
-		require.True(t, As[*stackFixture](dst.Root).Add(body))
+		require.True(t, As[*stackFixture](dst.Root()).Add(body))
 		require.Zero(t, ctx.nextFrameWake())
 		require.Len(t, host.timers, 1)
 		require.Equal(t, time.Hour, host.timers[0].delay)
@@ -2245,14 +2245,14 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 		child.RequestFrame(time.Hour)
 
 		first.now = first.now.Add(time.Minute)
-		require.True(t, As[*stackFixture](dst.Root).Add(parent))
+		require.True(t, As[*stackFixture](dst.Root()).Add(parent))
 		require.Equal(t, 1, first.timers[0].stops)
 		require.Len(t, second.timers, 1)
 		require.Equal(t, 59*time.Minute, second.timers[0].delay)
 
-		As[*stackFixture](dst.Root).Remove(parent)
+		As[*stackFixture](dst.Root()).Remove(parent)
 		child.RequestFrame(time.Minute)
-		require.True(t, As[*stackFixture](src.Root).Add(parent))
+		require.True(t, As[*stackFixture](src.Root()).Add(parent))
 		require.Len(t, first.timers, 2)
 		require.Equal(t, time.Minute, first.timers[1].delay)
 	})
@@ -2264,7 +2264,7 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 		parent := &detachFixture{
 			detach: func(*Base) {},
 			detached: func(child *Base) {
-				require.True(t, As[*stackFixture](other.Root).Add(child))
+				require.True(t, As[*stackFixture](other.Root()).Add(child))
 			},
 		}
 		InitBase(parent, parent.Component())
@@ -2277,7 +2277,7 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 
 		child.RequestFrame(time.Hour)
 		sibling.RequestFrame(2 * time.Hour)
-		require.False(t, As[*stackFixture](ctx.Root).Add(child))
+		require.False(t, As[*stackFixture](ctx.Root()).Add(child))
 		require.Equal(t, child.frame.wakeAt, other.nextFrameWake())
 
 		child.Free()
@@ -2314,7 +2314,7 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 			sibling.RequestFrame(2 * time.Hour)
 			require.Equal(t, child.frame.wakeAt, ctx.nextFrameWake())
 
-			As[*stackFixture](ctx.Root).Remove(parent)
+			As[*stackFixture](ctx.Root()).Remove(parent)
 			require.Equal(t, sibling.frame.wakeAt, ctx.nextFrameWake())
 		})
 	}

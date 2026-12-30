@@ -38,7 +38,7 @@ to share choices with other menus. Pass `nil` for a private history.
 Use a root key handler when the shortcut should also work during text entry:
 
 ```go
-a.Root.SetEvents(true)
+a.Ctx.Root().SetEvents(true)
 var recent menu.RecentSearches
 openPalette := func(_ rasm.Widget, _, key string, mods int) {
     if input.Matches("ctrl+shift+p", mods, key) {
@@ -49,5 +49,5 @@ openPalette := func(_ rasm.Widget, _, key string, mods int) {
         }, &recent)
     }
 }
-rasm.On(a.Root, rasm.Handlers{Key: openPalette})
+rasm.On(a.Ctx.Root(), rasm.Handlers{Key: openPalette})
 ```

@@ -194,7 +194,7 @@ func (v *VirtualList) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, heig
 
 	width, height = 12*unit, 8*unit
 
-	if rd.Ctx != nil && rd.Ctx.Root == &v.Base {
+	if rd.Ctx != nil && rd.Ctx.Root() == &v.Base {
 		height = 0
 	}
 

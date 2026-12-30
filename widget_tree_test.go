@@ -169,12 +169,12 @@ func TestNaturalAtWidth(t *testing.T) {
 
 				ctx.Configure(480, 240)
 
-				next := ctx.Root.ChildBase(3)
+				next := ctx.Root().ChildBase(3)
 				top := next.Y
 				_, narrow := rasm.NaturalAtWidth(root, ctx.RD, 120)
-				require.Greater(t, narrow, ctx.Root.LayoutRect.H())
+				require.Greater(t, narrow, ctx.Root().LayoutRect.H())
 
-				rasm.Arrange(root, 0, 10, 480, ctx.Root.LayoutRect.H(), ctx.RD)
+				rasm.Arrange(root, 0, 10, 480, ctx.Root().LayoutRect.H(), ctx.RD)
 				require.Equal(t, top+10, next.Y)
 			})
 		}

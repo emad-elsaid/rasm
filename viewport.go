@@ -10,7 +10,6 @@ import (
 
 // rootViewport keeps a fixed header above vertically scrolling content.
 type rootViewport struct {
-	header   *Base
 	headerH  float32
 	contentH float32
 	scrollY  int
@@ -31,8 +30,8 @@ func (v *rootViewport) measure(root *Base, h int, rd *Renderer) bool {
 	width := float32(rd.Ctx.WinW)
 	c := Constraints{MinWidth: width, MaxWidth: width, MaxHeight: Unbounded}
 
-	if v.header != nil {
-		_, hh = Layout(v.header, rd, c)
+	if header := rd.Ctx.Header(); header != nil {
+		_, hh = Layout(header, rd, c)
 	}
 
 	v.headerH = hh
@@ -49,7 +48,7 @@ func (v *rootViewport) measure(root *Base, h int, rd *Renderer) bool {
 }
 
 func (v *rootViewport) arrange(root *Base, rd *Renderer) {
-	if root == v.header {
+	if root == rd.Ctx.Header() {
 		publish(root, 0, 0, rd)
 	} else {
 		publish(root, 0, v.headerH-float32(v.scrollY), rd)
@@ -61,7 +60,7 @@ func (v *rootViewport) translate(ctx *Context, rd *Renderer) bool {
 
 	v.pendingY = 0
 
-	if dy == 0 || ctx.Root == nil || ctx.reflow || ctx.arrangeEpoch != ctx.measureEpoch {
+	if dy == 0 || ctx.Root() == nil || ctx.reflow || ctx.arrangeEpoch != ctx.measureEpoch {
 		return false
 	}
 
@@ -79,7 +78,7 @@ func (v *rootViewport) translate(ctx *Context, rd *Renderer) bool {
 		}
 	}
 
-	if n := v.header; n != nil {
+	if n := ctx.Header(); n != nil {
 		if n.arrange || n.layoutScale != rd.ViewScale || n.LayoutRect != R(0, 0, float32(ctx.WinW), v.headerH) {
 			return false
 		}
@@ -91,18 +90,18 @@ func (v *rootViewport) translate(ctx *Context, rd *Renderer) bool {
 		return false
 	}
 
-	next := ctx.Root.LayoutRect
+	next := ctx.Root().LayoutRect
 	next.Translate(0, float32(dy))
 
 	if next != R(0, v.headerH-float32(v.scrollY), float32(ctx.WinW), v.contentH) {
 		return false
 	}
 
-	if !canTranslate(ctx.Root, rd.ViewScale) {
+	if !canTranslate(ctx.Root(), rd.ViewScale) {
 		return false
 	}
 
-	translateLayout(ctx, ctx.Root, dy)
+	translateLayout(ctx, ctx.Root(), dy)
 
 	ctx.LayoutDirty = false
 
@@ -183,7 +182,7 @@ func (v *rootViewport) wheel(h, delta, unit int, px float32) (moved, consumed bo
 }
 
 func (v *rootViewport) draw(root *Base, w, h int, rd *Renderer) {
-	if root == v.header {
+	if root == rd.Ctx.Header() {
 		DrawTree(root, rd)
 
 		return

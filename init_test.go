@@ -456,12 +456,12 @@ func TestBind(t *testing.T) {
 		menu.Bind(ctx)
 
 		ctx.WinW, ctx.WinH = 100, 100
-		ctx.Root.X, ctx.Root.Y, ctx.Root.W, ctx.Root.H = 0, 0, 100, 100
+		ctx.Root().X, ctx.Root().Y, ctx.Root().W, ctx.Root().H = 0, 0, 100, 100
 
 		node := rasm.InitBase(&contextMenuTestWidget{})
 
 		node.X, node.Y, node.W, node.H = 0, 0, 100, 100
-		rasm.As[*column.Column](ctx.Root).Add(node)
+		rasm.As[*column.Column](ctx.Root()).Add(node)
 		ctx.ContextMenu(10, 10, 0)
 		require.Equal(t, 1, ctx.Popups.Len())
 		require.Same(t, node, ctx.Popups.At(0).Parent())

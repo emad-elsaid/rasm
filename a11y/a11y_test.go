@@ -748,7 +748,7 @@ func TestA11yCtxFree(t *testing.T) {
 
 		header.Free()
 		require.Nil(t, ctx.Header())
-		require.Same(t, root, ctx.Root, "freeing the header leaves the body")
+		require.Same(t, root, ctx.Root(), "freeing the header leaves the body")
 		require.True(t, ctx.LayoutDirty, "the header's band must relayout")
 		ctx.Layout()
 		require.Zero(t, ctx.HeaderHeight())
@@ -756,7 +756,7 @@ func TestA11yCtxFree(t *testing.T) {
 		ctx.LayoutDirty = false
 
 		root.Free()
-		require.Nil(t, ctx.Root)
+		require.Nil(t, ctx.Root())
 		require.True(t, ctx.LayoutDirty)
 	})
 }

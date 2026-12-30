@@ -46,7 +46,7 @@ func buildWindow(owner *App, title string, size [2]int, o Opts, root rasm.Widget
 	}
 
 	ctx := rasm.NewContextWithResources(root, &owner.gpu, &owner.caches)
-	if ctx.Root == nil {
+	if ctx.Root() == nil {
 		ctx.Free()
 
 		return nil

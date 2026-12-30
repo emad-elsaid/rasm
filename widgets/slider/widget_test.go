@@ -129,7 +129,7 @@ func TestSlider_Init(t *testing.T) {
 		slider := rasm.Init(&Slider{})
 		root.Add(slider)
 
-		ctx.WinH, ctx.Root.H = 120, 120
+		ctx.WinH, ctx.Root().H = 120, 120
 		ctx.Layout()
 
 		angle.Vmin, angle.Vmax, angle.Value = 0, 360, 45
@@ -160,7 +160,7 @@ func TestSlider_Init(t *testing.T) {
 		slider := rasm.Init(&Slider{})
 		root.Add(slider)
 
-		ctx.WinH, ctx.Root.H = 120, 120
+		ctx.WinH, ctx.Root().H = 120, 120
 		ctx.Layout()
 
 		angle.Vmin, angle.Vmax, angle.Value, angle.Step = 0, 360, 45, 5

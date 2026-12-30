@@ -228,8 +228,8 @@ func TestBase_ChildBases(t *testing.T) {
 		w := &fixedSidebar{}
 		for range 2 {
 			ctx := rasm.NewContext(w)
-			require.Same(t, &w.Base, ctx.Root)
-			require.Same(t, w, ctx.Root.Widget())
+			require.Same(t, &w.Base, ctx.Root())
+			require.Same(t, w, ctx.Root().Widget())
 			require.Equal(t, 1, w.inits)
 			require.Same(t, &w.pair, w.pair.top.ParentWidget())
 			require.Equal(t, 1, w.pair.top.inits)
@@ -243,7 +243,7 @@ func TestBase_ChildBases(t *testing.T) {
 
 		defer ctx.Free()
 
-		require.Nil(t, ctx.Root)
+		require.Nil(t, ctx.Root())
 		require.Nil(t, w.Widget())
 		require.False(t, rasm.Init(&column.Column{}).Add(w))
 
@@ -342,7 +342,7 @@ func TestBase_ChildBases(t *testing.T) {
 		require.Equal(t, []rasm.Widget{bottom, top}, slices.Collect(w.pair.Children()))
 
 		w.Free()
-		require.Nil(t, s.Ctx.Root)
+		require.Nil(t, s.Ctx.Root())
 		require.Nil(t, s.Focus())
 		require.Equal(t, 1, bottom.destructions)
 		require.Equal(t, 1, top.destructions)
@@ -576,7 +576,7 @@ func TestContext_BeginModal(t *testing.T) {
 		ctx := rasm.NewContext(newDot())
 		tool := &closingInit{ctx: ctx}
 		ctx.BeginModal(tool)
-		require.Nil(t, ctx.Root)
+		require.Nil(t, ctx.Root())
 		require.Nil(t, ctx.Modal)
 		require.Nil(t, tool.Parent())
 	})
@@ -608,7 +608,7 @@ func TestContext_SetHeader(t *testing.T) {
 		ctx := rasm.NewContext(newDot())
 		header := &closingInit{ctx: ctx}
 		ctx.SetHeader(header)
-		require.Nil(t, ctx.Root)
+		require.Nil(t, ctx.Root())
 		require.Nil(t, ctx.Header())
 		require.Nil(t, header.Ctx())
 	})
@@ -692,14 +692,14 @@ func TestContext_SetHeader(t *testing.T) {
 
 		for _, mounted := range []rasm.Widget{root, header, child} {
 			other := rasm.NewContext(mounted)
-			require.Nil(t, other.Root)
+			require.Nil(t, other.Root())
 			other.Free()
 			require.Same(t, a, mounted.BaseWidget().Ctx())
 		}
 
 		require.False(t, destination.Add(root))
 		require.False(t, destination.Add(header))
-		b.Popups.Open(header, b.Root, nil)
+		b.Popups.Open(header, b.Root(), nil)
 		b.Popups.Open(newDot(), header, nil)
 		b.BeginModal(root)
 		require.Zero(t, b.Popups.Len())
@@ -733,7 +733,7 @@ func TestContext_SetHeader(t *testing.T) {
 		ctx.SetHeader(header)
 		require.Same(t, ctx, root.Ctx())
 		require.Same(t, ctx, header.BaseWidget().Ctx())
-		require.Same(t, root.BaseWidget(), ctx.Root)
+		require.Same(t, root.BaseWidget(), ctx.Root())
 		require.Same(t, header.BaseWidget(), ctx.Header())
 	})
 }
@@ -1052,7 +1052,7 @@ func TestContext_CanFocus(t *testing.T) {
 
 		target := &popupProbe{}
 		rasm.InitBase(target)
-		s.Ctx.Popups.Open(target, s.Ctx.Root, nil)
+		s.Ctx.Popups.Open(target, s.Ctx.Root(), nil)
 
 		editor.OnChange = func(string) {
 			target.placement = func() *rasm.PopupPlacement {
@@ -1216,7 +1216,7 @@ func TestContext_TakeFocus(t *testing.T) {
 
 			target := &popupProbe{}
 			rasm.InitBase(target)
-			s.Ctx.Popups.Open(target, s.Ctx.Root, nil)
+			s.Ctx.Popups.Open(target, s.Ctx.Root(), nil)
 			target.SetEnabled(state != "disabled")
 			target.SetVisible(state != "hidden")
 
@@ -1237,7 +1237,7 @@ func TestContext_TakeFocus(t *testing.T) {
 
 		target := &popupProbe{}
 		rasm.InitBase(target)
-		s.Ctx.Popups.Open(target, s.Ctx.Root, nil)
+		s.Ctx.Popups.Open(target, s.Ctx.Root(), nil)
 
 		target.placement = func() *rasm.PopupPlacement {
 			s.Ctx.Popups.CloseAll()
@@ -1461,7 +1461,7 @@ func TestContext_FocusedKey(t *testing.T) {
 
 		popup.Meta.Flags |= rasm.FlagTabStop
 
-		s.Ctx.Popups.Open(popup, s.Ctx.Root, nil)
+		s.Ctx.Popups.Open(popup, s.Ctx.Root(), nil)
 		require.True(t, s.Ctx.TakeFocus(popup))
 		s.Key("", "Escape", 0)
 		require.Equal(t, 1, popup.keys)
@@ -1536,7 +1536,7 @@ func TestContext_InKey(t *testing.T) {
 
 		popup := &popupProbe{}
 		rasm.InitBase(popup)
-		s.Ctx.Popups.Open(popup, s.Ctx.Root, nil)
+		s.Ctx.Popups.Open(popup, s.Ctx.Root(), nil)
 
 		popup.placement = func() *rasm.PopupPlacement {
 			s.Close()
@@ -1545,7 +1545,7 @@ func TestContext_InKey(t *testing.T) {
 		}
 
 		s.Key("", "Escape", 0)
-		require.Nil(t, s.Ctx.Root)
+		require.Nil(t, s.Ctx.Root())
 		require.Zero(t, popup.keys)
 	})
 
@@ -1562,7 +1562,7 @@ func TestContext_InKey(t *testing.T) {
 
 		popup := &popupProbe{}
 		rasm.InitBase(popup)
-		s.Ctx.Popups.Open(popup, s.Ctx.Root, nil)
+		s.Ctx.Popups.Open(popup, s.Ctx.Root(), nil)
 
 		popup.placement = func() *rasm.PopupPlacement {
 			s.Ctx.FocusNode(editor)
@@ -1718,7 +1718,7 @@ func TestContext_InKey(t *testing.T) {
 			parent := rasm.Init(&column.Column{Content: []rasm.Widget{editor}})
 			child := &popupProbe{}
 			rasm.InitBase(child)
-			s.Ctx.Popups.Open(parent, s.Ctx.Root, nil)
+			s.Ctx.Popups.Open(parent, s.Ctx.Root(), nil)
 			s.Ctx.FocusNode(editor)
 			s.Ctx.Popups.Open(child, parent, parent)
 
@@ -1802,7 +1802,7 @@ func TestContext_DispatchKeyBinding(t *testing.T) {
 			require.Zero(t, s.Ctx.Popups.Len())
 
 			if action == "closes context" {
-				require.Nil(t, s.Ctx.Root)
+				require.Nil(t, s.Ctx.Root())
 			} else {
 				require.Same(t, &tool.Base, s.Ctx.Modal)
 				require.Same(t, &editor.Base, s.Focus())
@@ -1819,7 +1819,7 @@ func TestContext_ModalKey(t *testing.T) {
 
 			parent := &popupProbe{}
 			rasm.InitBase(parent)
-			s.Ctx.Popups.Open(parent, s.Ctx.Root, nil)
+			s.Ctx.Popups.Open(parent, s.Ctx.Root(), nil)
 
 			tool := &inlineButton{}
 
@@ -1852,7 +1852,7 @@ func TestContext_ModalKey(t *testing.T) {
 
 			handled := s.Key("", "Escape", 0)
 			if action == "closes context" {
-				require.Nil(t, s.Ctx.Root)
+				require.Nil(t, s.Ctx.Root())
 
 				return
 			}
@@ -1872,7 +1872,7 @@ func TestContext_ModalKey(t *testing.T) {
 
 			parent := &popupProbe{}
 			rasm.InitBase(parent)
-			s.Ctx.Popups.Open(parent, s.Ctx.Root, nil)
+			s.Ctx.Popups.Open(parent, s.Ctx.Root(), nil)
 
 			capture := &rasm.PopupPlacement{CaptureKeys: true}
 			tool := &inlineButton{}
@@ -1907,7 +1907,7 @@ func TestContext_ModalKey(t *testing.T) {
 			handled := s.Key("", "Escape", 0)
 
 			if action == "closes context on recheck" {
-				require.Nil(t, s.Ctx.Root)
+				require.Nil(t, s.Ctx.Root())
 				require.Zero(t, tool.inits)
 
 				return
@@ -1931,7 +1931,7 @@ func TestPopupStack_CapturesKeys(t *testing.T) {
 			parent, child := &popupProbe{}, &popupProbe{}
 			rasm.InitBase(parent)
 			rasm.InitBase(child)
-			s.Ctx.Popups.Open(parent, s.Ctx.Root, nil)
+			s.Ctx.Popups.Open(parent, s.Ctx.Root(), nil)
 			s.Ctx.Popups.Open(child, parent, parent)
 
 			tool := &inlineButton{}
@@ -2059,12 +2059,12 @@ func TestPopupStack_CaptureKey(t *testing.T) {
 
 		popup := &popupProbe{}
 		rasm.InitBase(popup)
-		s.Ctx.Popups.Open(popup, s.Ctx.Root, nil)
+		s.Ctx.Popups.Open(popup, s.Ctx.Root(), nil)
 
 		editor := rasm.Init(&textfield.TextField{})
 
 		popup.placement = func() *rasm.PopupPlacement {
-			s.Ctx.Popups.Open(rasm.Init(&column.Column{Content: []rasm.Widget{editor}}), s.Ctx.Root, nil)
+			s.Ctx.Popups.Open(rasm.Init(&column.Column{Content: []rasm.Widget{editor}}), s.Ctx.Root(), nil)
 			s.Ctx.FocusNode(editor)
 
 			return nil
@@ -2121,12 +2121,12 @@ func TestPopupStack_CaptureKey(t *testing.T) {
 
 		child := rasm.Init(&viewport.Viewport{OnKey: func(*input.Event) int {
 			s.Ctx.Popups.CloseAll()
-			s.Ctx.Popups.Open(replacement, s.Ctx.Root, nil)
+			s.Ctx.Popups.Open(replacement, s.Ctx.Root(), nil)
 
 			return 0
 		}})
 
-		s.Ctx.Popups.Open(parent, s.Ctx.Root, nil)
+		s.Ctx.Popups.Open(parent, s.Ctx.Root(), nil)
 		s.Ctx.Popups.Open(child, parent, parent)
 		s.Key("", "Down", 0)
 		require.Same(t, &replacement.Base, s.Ctx.Popups.At(0))
@@ -2237,7 +2237,7 @@ func TestPopupStack_CaptureKey(t *testing.T) {
 		rasm.InitBase(parent)
 
 		parent.Meta.Flags |= rasm.FlagInteractive
-		s.Ctx.Popups.Open(parent, s.Ctx.Root, nil)
+		s.Ctx.Popups.Open(parent, s.Ctx.Root(), nil)
 		s.Ctx.Popups.Open(newDot(), parent, parent)
 		s.Frame()
 		s.Motion(20, 20, 0)
@@ -2334,7 +2334,7 @@ func TestPopupStack_CaptureKey(t *testing.T) {
 			return 0
 		}})
 
-		s.Ctx.Popups.Open(parent, s.Ctx.Root, nil)
+		s.Ctx.Popups.Open(parent, s.Ctx.Root(), nil)
 		s.Ctx.Popups.Open(child, parent, parent)
 		s.Key("", "Down", 0)
 		require.Same(t, &replacement.Base, s.Ctx.Popups.At(1))
@@ -2355,7 +2355,7 @@ func TestPopupStack_CaptureKey(t *testing.T) {
 
 			parent := &popupProbe{}
 			rasm.InitBase(parent)
-			s.Ctx.Popups.Open(parent, s.Ctx.Root, nil)
+			s.Ctx.Popups.Open(parent, s.Ctx.Root(), nil)
 			s.Ctx.Popups.Open(newDot(), parent, parent)
 			require.Equal(t, 2, s.Ctx.Popups.Len())
 

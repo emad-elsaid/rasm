@@ -1387,7 +1387,7 @@ func clickWidget(t *testing.T, ctx *rasm.Context, w rasm.Widget) {
 
 	child := w.BaseWidget()
 	x, y := child.X+child.W/2, child.Y+child.H/2
-	require.Same(t, child, rasm.Hit(ctx.Root, x, y))
+	require.Same(t, child, rasm.Hit(ctx.Root(), x, y))
 	ctx.Press(x, y, 0)
 	ctx.Release(x, y, 0)
 }

@@ -86,7 +86,9 @@ Application widgets and built-ins use the same extension model. Implement drawin
 
 `windowLayers` owns mounting, replacement, dismissal and traversal of the window's trees. `Context` coordinates input, frame phases and callback dispatch. `rootViewport` computes root and header geometry, and `PopupStack` manages popup lifetime, stacking and borrowing.
 
-Built-ins and app widgets register with `Context.Layers.AddAt` or `AddPassiveAt`. `LayerStack` stores the ordered roots, including the live popup sequence used by `PopupStack`. Named app positions alternate with built-ins and survive replacement. `Add` and `AddPassive` default to `AfterHeader`. `SetPosition` moves between positions; `Raise` and `Lower` reorder peers. `SetBounds` selects a window-relative rectangle or full-window placement. `Remove` and context teardown detach app roots without freeing them.
+Built-ins and app widgets register with `Context.Layers.AddAt` or `AddPassiveAt`. `LayerStack` is the sole store of ordered roots and their input and bounds policies. `At`, `Len`, `Position` and `All` query those entries. `Context.Root()`, `Header()`, `HoverLayer()` and `PopupStack.At` read the same stack. The viewport stores geometry only. Modal tools receive input without registering a visual layer.
+
+Named app positions alternate with built-in roles and survive replacement. `Add` and `AddPassive` default to `AfterHeader`. `SetPosition` moves between app positions; `Raise` and `Lower` reorder peers while preserving anchor order. `SetBounds` selects a window-relative rectangle or full-window placement. An optional anchor must belong to a live tree. Its removal detaches dependent app roots for reuse and dismisses owned overlays.
 
 Redraw, frame collection and view/configure notifications follow stack order with the hover and popup slots exchanged to preserve callback order. Notifications follow active child links, collect before dispatch and skip nodes that leave the context. The walk tracks subscriptions even when view fractions stay unchanged or touch controls await placement.
 
