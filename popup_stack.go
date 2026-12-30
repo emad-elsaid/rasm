@@ -33,6 +33,7 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 	}
 
 	s.CloseAfter(parentPopup)
+
 	if s.ctx == nil {
 		return
 	}
@@ -163,11 +164,14 @@ func (s *PopupStack) mountPopup(popup *Base, pos LayerPosition, owner, body *Bas
 			if i := s.Index(n); i >= 0 && n != s.removing && i < s.Len()-1 {
 				s.CloseAfter(n)
 			}
+
 			if s.Index(n) >= 0 {
 				if n == s.contextMenu {
 					s.contextMenu = nil
 				}
+
 				n.Invalidate()
+
 				if n.parent != nil {
 					n.parent.Invalidate()
 				}
@@ -336,7 +340,9 @@ func (s *PopupStack) closeTo(keep int, suppressed *Base) {
 		p := s.At(i)
 		previous := s.removing
 		s.removing = p
+
 		ctx.Layers.Remove(p)
+
 		s.removing = previous
 	}
 }

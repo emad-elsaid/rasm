@@ -483,6 +483,10 @@ func (l *windowLayers) targetAt(x, y int, grab *Base, lift DragOverlay, mode hit
 			break
 		}
 
+		if item.GrabOnly && !grab.IsWithin(root) {
+			continue
+		}
+
 		if item.Active != nil && !item.Active(root) {
 			continue
 		}
@@ -490,10 +494,6 @@ func (l *windowLayers) targetAt(x, y int, grab *Base, lift DragOverlay, mode hit
 			continue
 		}
 		if !l.layerContains(item, x, y) {
-			continue
-		}
-
-		if item.GrabOnly && !grab.IsWithin(root) {
 			continue
 		}
 
