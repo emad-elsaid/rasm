@@ -564,10 +564,10 @@ func (n *Base) IsWithin(subtree *Base) bool {
 	return false
 }
 
-// AnimationVisible excludes hidden widgets and descendants of collapsed containers.
+// AnimationVisible excludes hidden widgets and folded subtrees.
 func (n *Base) AnimationVisible() bool {
 	for p := range n.Lineage() {
-		if !p.Visible() || (p != n && collapsed(p)) {
+		if !p.Visible() || folded(p) {
 			return false
 		}
 	}

@@ -125,6 +125,11 @@ func (n *Panel) IsCollapsed() bool {
 	return n.Collapsed
 }
 
+// CollapseBody identifies the child that folds while header controls stay visible.
+func (n *Panel) CollapseBody() *rasm.Base {
+	return &n.Body.Base
+}
+
 // SetCollapsed folds or opens the panel without sending an input event.
 func (n *Panel) SetCollapsed(on bool) {
 	n.UpdateStyle(&n.Collapsed, on, true)

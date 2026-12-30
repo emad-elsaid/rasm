@@ -12,6 +12,7 @@ The [original port record](docs/history/port.md) is historical; no external chec
 
 - Input handlers receive `*input.Event`. The `input` package owns key names, shortcuts, modifiers, cursor shapes and gesture phases.
 - `Metadata.Flags` selects widget policies. `FlagTabStop` controls traversal independently of editing. Optional methods supply value actions, collapse state, popup borrowing and IME composition. Popup membership comes from `Context.Popups`.
+- `IsCollapsed` folds all children by default. A container with visible header controls can identify the child that folds with `CollapseBody() *rasm.Base`.
 - Independent popup controls keep undo history until dismissal. The color picker sets `NoUndo` on its internal fields so the swatch alone records color changes.
 - `Base.Enabled()` checks the widget and its current ancestors. `SetEnabled` changes only the local `Disabled` flag, so disabling and restoring a container preserves each child's setting.
 - `events.go` defines the built-in event payloads and routing keys. For events sent to `Base.On` and `Context.On`, `N` is the source widget's base.

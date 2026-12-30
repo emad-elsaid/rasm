@@ -1404,6 +1404,30 @@ func TestContext_TakeFocus(t *testing.T) {
 }
 
 func TestContext_KeyTarget(t *testing.T) {
+	t.Run("collapsed panel keeps header controls interactive", func(t *testing.T) {
+		field := &textfield.TextField{}
+		box := rasm.Init(&checkbox.Checkbox{})
+
+		box.Meta.Flags |= rasm.FlagTabStop
+
+		group := &panel.Panel{Collapsed: true, Header: []rasm.Widget{box}, Content: []rasm.Widget{&dial.Dial{}}}
+		s := coretest.New(&column.Column{Content: []rasm.Widget{field, group}}, 400, 180)
+
+		defer s.Close()
+
+		field.Activate()
+		s.Key("", "Tab", 0)
+		require.Same(t, &box.Base, s.Focus())
+		s.Key("", "Return", 0)
+		s.Key("", "c", input.Ctrl)
+		require.Equal(t, "True", s.Clipboard())
+
+		s.SetClipboard("False")
+		s.Key("", "v", input.Ctrl)
+		require.Zero(t, box.Value)
+		require.True(t, group.IsCollapsed())
+	})
+
 	t.Run("collapsed panel blocks activation before layout", func(t *testing.T) {
 		box := &checkbox.Checkbox{}
 		group := &panel.Panel{Content: []rasm.Widget{box}}

@@ -197,12 +197,10 @@ func collectEditable(n *Base, out []*Base) []*Base {
 		out = append(out, n)
 	}
 
-	if collapsed(n) {
-		return out
-	}
-
 	for _, k := range n.ChildBases() {
-		out = collectEditable(k, out)
+		if !folded(k) {
+			out = collectEditable(k, out)
+		}
 	}
 
 	return out
