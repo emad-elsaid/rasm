@@ -679,6 +679,24 @@ func TestLayerStack_SetPosition(t *testing.T) {
 }
 
 func TestLayerStack_All(t *testing.T) {
+	t.Run("copied stack has no entries after removal", func(t *testing.T) {
+		layer := newFrameProbe()
+		ctx := rasm.NewContext(layer)
+
+		defer ctx.Free()
+
+		copied := ctx.Layers
+		require.True(t, ctx.Layers.Remove(layer))
+		require.Nil(t, copied.GroupAt(nil, 0))
+
+		_, index := copied.Position(layer)
+		require.Equal(t, -1, index)
+
+		for range copied.All {
+			t.Fatal("copied stack returned an entry")
+		}
+	})
+
 	t.Run("traversal retains moved peers and skips removed peers", func(t *testing.T) {
 		ctx := rasm.NewContext(nil)
 		defer ctx.Free()

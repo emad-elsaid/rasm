@@ -50,7 +50,7 @@ func (s *LayerStack) Bounds(w Widget) Rect {
 // Position returns the widget's position and absolute stack index, or -1 if absent.
 func (s *LayerStack) Position(w Widget) (LayerPosition, int) {
 	n := BaseOf(w)
-	if n != nil {
+	if s.owned() && n != nil {
 		for i, item := range s.items {
 			if item.root() == n {
 				return item.Position, i
@@ -112,23 +112,32 @@ func (s *LayerStack) Mount(l Layer) bool {
 
 // Remove unlinks and detaches the widget.
 func (s *LayerStack) Remove(w Widget) bool {
-	item := s.entry(w)
-	if !s.owned() || item == nil {
+	_, i := s.Position(w)
+	if i < 0 {
 		return false
 	}
 
+	item := s.items[i]
 	n := item.root()
+
 	if before := item.BeforeDetach; before != nil {
 		item.BeforeDetach = nil
 
 		before(n)
 
-		if s.entry(n) != item {
+		_, i = s.Position(n)
+		if i < 0 || s.items[i] != item {
 			return true
 		}
 	}
 
-	s.unlink(n)
+	if i == len(s.items)-1 {
+		s.items[i] = nil
+		s.items = s.items[:i:i]
+	} else {
+		s.items = slices.Concat(s.items[:i], s.items[i+1:])
+	}
+
 	s.ctx.detachRoot(n)
 
 	if item.OnDetach != nil {
@@ -185,7 +194,7 @@ func (s *LayerStack) entry(w Widget) *Layer {
 }
 
 func (s *LayerStack) groupEntry(group *LayerGroup, i int) *Layer {
-	if i < 0 {
+	if !s.owned() || i < 0 {
 		return nil
 	}
 
@@ -259,32 +268,20 @@ func (s *LayerStack) changed(full bool) {
 	}
 }
 
-func (s *LayerStack) unlink(n *Base) {
-	_, i := s.Position(n)
-	if i < 0 {
+func (s *LayerStack) walk(yield func(*Layer) bool) {
+	if !s.owned() {
 		return
 	}
 
-	if i == len(s.items)-1 {
-		s.items[i] = nil
-		s.items = s.items[:i:i]
-	} else {
-		s.items = slices.Concat(s.items[:i], s.items[i+1:])
+	for i, item := range s.items {
+		if s.contains(i, item) && !yield(item) {
+			return
+		}
 	}
 }
 
-func (s *LayerStack) walk(yield func(*Layer) bool) {
-	for i, item := range s.items {
-		if item == nil {
-			continue
-		}
-
-		if i < len(s.items) && s.items[i] == item || s.entry(item.Widget) == item {
-			if !yield(item) {
-				return
-			}
-		}
-	}
+func (s *LayerStack) contains(i int, item *Layer) bool {
+	return item != nil && (i < len(s.items) && s.items[i] == item || slices.Contains(s.items, item))
 }
 
 func (s *LayerStack) insertIndex(item *Layer, pos LayerPosition, front bool, owner *Base) int {

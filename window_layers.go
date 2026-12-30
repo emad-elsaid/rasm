@@ -269,17 +269,13 @@ func (l *windowLayers) targetAt(
 ) (target, blocker *Base) {
 	ctx := l.Layers.ctx
 
-	for _, item := range slices.Backward(l.Layers.items) {
-		if item == nil || item.Input == LayerPassive ||
+	for i, item := range slices.Backward(l.Layers.items) {
+		if !l.Layers.contains(i, item) || item.Input == LayerPassive ||
 			item.Input == LayerGrab && !grab.IsWithin(item.root()) {
 			continue
 		}
 
 		root := item.root()
-		if l.Layers.entry(root) != item {
-			continue
-		}
-
 		if root == stop {
 			break
 		}
@@ -293,7 +289,8 @@ func (l *windowLayers) targetAt(
 		}
 
 		target := layerTarget(root, x, y, lift, mode)
-		if l.Layers.entry(root) != item {
+
+		if !l.Layers.contains(i, item) {
 			continue
 		}
 
