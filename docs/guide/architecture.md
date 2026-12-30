@@ -204,7 +204,8 @@ if mounted {
 ```
 
 `Mount` returns whether registration succeeded and copies the supplied layer.
-`Place` arranges the widget. `OnDetach` controls cleanup after detachment.
+`Place` arranges the widget after its anchor, even when the layer paints behind it.
+`BeforeDetach` runs once while the stack still links the layer. `OnDetach` runs after detachment.
 `SetBounds` overrides placement in window pixels, and `Bounds` reports the
 override. Pass `rasm.Rect{}` to restore automatic placement.
 
@@ -227,7 +228,11 @@ Any layer can use a named position. An opaque root can obscure a layer at
 bounds. `Raise` and `Lower` reorder peers within a position while respecting
 anchor and nested popup order.
 
-`Lookup(w)` returns a `Layer` copy and a boolean. `At(pos, i)` finds a layer
+`Lookup(w)` returns a `Layer` copy and a boolean. The copy omits `Group`, so
+copying settings can't grant group membership. To group layers, declare
+`var group rasm.LayerGroup` and set `Group: &group` when mounting each layer.
+`ctx.Layers.GroupAt(&group, i)` finds members in paint order, even after moves.
+`At(pos, i)` finds a layer
 at a position, counting from the back. `Len(pos)` counts them. `Position(w)`
 returns its position and index, and `All` visits layers in paint order.
 
@@ -246,11 +251,10 @@ restores borrowed content to its owner before freeing the popup.
 
 Painting follows the shared stack from back to front. Layout establishes anchor
 geometry before automatic popup placement, regardless of paint order. Hit testing
-reverses paint order and skips passive layers. Redraw, frame collection, and view
-and configure notifications keep hover callbacks before popup callbacks without
-changing the order of unrelated peers. Moving a hover overlay damages its old and
-new drawing reach. A press outside a popup dismisses the stack unless a higher
-layer takes the press.
+reverses paint order and skips passive layers. A nonzero `FramePriority` sorts
+callbacks stably through priority slots. Layers with zero priority keep their
+slots. Moving a hover overlay damages its old and new drawing reach. A press
+outside a popup dismisses the stack unless a higher layer takes the press.
 
 ### Work with fixed children
 
