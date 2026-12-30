@@ -39,8 +39,10 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 	}
 
 	pos := LayerPopup
-	for _, existing := range s.ctx.Layers.byGroup(&s.group) {
-		pos = max(pos, existing)
+	for _, existing := range s.ctx.Layers.items {
+		if existing.Group == &s.group {
+			pos = max(pos, existing.Position)
+		}
 	}
 
 	s.mountPopup(popup, pos, owner, body)
@@ -80,7 +82,11 @@ func (s *PopupStack) Index(widget Widget) int {
 	root := BaseOf(widget)
 	i := 0
 
-	for item := range s.ctx.Layers.byGroup(&s.group) {
+	for _, item := range s.ctx.Layers.items {
+		if item.Group != &s.group {
+			continue
+		}
+
 		if item.root() == root {
 			return i
 		}
@@ -98,8 +104,10 @@ func (s *PopupStack) Len() int {
 	}
 
 	n := 0
-	for range s.ctx.Layers.byGroup(&s.group) {
-		n++
+	for _, item := range s.ctx.Layers.items {
+		if item.Group == &s.group {
+			n++
+		}
 	}
 
 	return n
@@ -148,8 +156,8 @@ func (s *PopupStack) mountPopup(popup *Base, pos LayerPosition, owner, body *Bas
 	ctx := s.ctx
 
 	anchor := cmp.Or(owner, ctx.Root())
-	for item, existing := range ctx.Layers.byGroup(&s.group) {
-		if existing > pos && anchor.IsWithin(item.root()) {
+	for _, item := range ctx.Layers.items {
+		if item.Group == &s.group && item.Position > pos && anchor.IsWithin(item.root()) {
 			return false
 		}
 	}
@@ -158,7 +166,7 @@ func (s *PopupStack) mountPopup(popup *Base, pos LayerPosition, owner, body *Bas
 
 	if !ctx.Layers.Mount(Layer{
 		Widget: popup, Position: pos, Anchor: anchor, Group: &s.group,
-		BlockInput: true, FramePriority: 2, KeepAboveAnchor: true,
+		Input: LayerBlock,
 		Place: func(n *Base, rd *Renderer) {
 			popupPlaceAuto(n, rd.Ctx.WinW, rd.Ctx.WinH, rd)
 		},
@@ -209,7 +217,7 @@ func (s *PopupStack) opened(popup *Base) {
 		s.contextMenu = popup
 	}
 
-	ctx.dropHover(true)
+	ctx.DismissHover()
 
 	if !ctx.closed && ctx.WinW > 0 && s.Index(popup) >= 0 {
 		PopupPlace(popup, ctx.WinW, ctx.WinH)
