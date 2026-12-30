@@ -22,18 +22,6 @@ import (
 
 const W, H = 720, 480
 
-// blend is the raster's src-over blend at the source's alpha.
-func blend(d, s color.NRGBA) color.NRGBA {
-	f := uint16(float32(s.A)/255*256 + 0.5)
-	nf := 256 - f
-
-	mix := func(x, y uint8) uint8 {
-		return uint8((uint16(x)*f + uint16(y)*nf + 128) >> 8)
-	}
-
-	return color.NRGBA{mix(s.R, d.R), mix(s.G, d.G), mix(s.B, d.B), 255}
-}
-
 func main() {
 	timeout := flag.Duration("timeout", 6*time.Second, "run time (0: until closed)")
 	dump := flag.String("dump", "", "write the rendered raster to this PNG")
@@ -158,7 +146,11 @@ func checkSelection(win rasm.HostWindow, ta2 *textarea.Textarea) bool {
 
 		return colors.Shade(w.InnerSel, shade)
 	}
-	selWant := blend(background(selY), theme.Selection)
+	// Match the raster’s 8-bit fixed-point coverage.
+	f := uint16(float32(theme.Selection.A)/255*256 + 0.5)
+	selWant := colors.LerpNRGBA(background(selY), theme.Selection, float32(f)/256)
+
+	selWant.A = 255
 
 	checks := []struct {
 		name string

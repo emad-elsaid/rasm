@@ -5,6 +5,7 @@ package gpu
 import (
 	"fmt"
 
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/text"
 )
 
@@ -185,7 +186,7 @@ func (s *FuncSink) lcdText(x, y float32, run *text.Run, rgba [4]float32) {
 		return
 	}
 
-	ink := packedRGB(rgba[0], rgba[1], rgba[2])
+	ink := colors.PackRGB(rgba[0], rgba[1], rgba[2])
 	if img, dx, dy := runPixmap(x, y, run, ink); img != nil {
 		s.Image(dx, dy, float32(img.W), float32(img.H), img, nil, rgba[3], ImageNearest)
 	}

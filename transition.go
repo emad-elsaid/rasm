@@ -4,9 +4,9 @@ package rasm
 
 import (
 	"image"
-	"image/color"
 	"time"
 
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/theme"
 )
 
@@ -113,20 +113,13 @@ func lerpPaint(a, b, f float32) float32 {
 }
 
 func lerpPalette(a, b theme.WCol, f float32) theme.WCol {
-	channel := func(x, y uint8) uint8 {
-		return uint8(lerpPaint(float32(x), float32(y), f) + 0.5)
-	}
-	mix := func(x, y color.NRGBA) color.NRGBA {
-		return color.NRGBA{channel(x.R, y.R), channel(x.G, y.G), channel(x.B, y.B), channel(x.A, y.A)}
-	}
-
-	b.Inner = mix(a.Inner, b.Inner)
-	b.InnerSel = mix(a.InnerSel, b.InnerSel)
-	b.Outline = mix(a.Outline, b.Outline)
-	b.OutlineSel = mix(a.OutlineSel, b.OutlineSel)
-	b.Text = mix(a.Text, b.Text)
-	b.TextSel = mix(a.TextSel, b.TextSel)
-	b.Item = mix(a.Item, b.Item)
+	b.Inner = colors.LerpNRGBA(a.Inner, b.Inner, f)
+	b.InnerSel = colors.LerpNRGBA(a.InnerSel, b.InnerSel, f)
+	b.Outline = colors.LerpNRGBA(a.Outline, b.Outline, f)
+	b.OutlineSel = colors.LerpNRGBA(a.OutlineSel, b.OutlineSel, f)
+	b.Text = colors.LerpNRGBA(a.Text, b.Text, f)
+	b.TextSel = colors.LerpNRGBA(a.TextSel, b.TextSel, f)
+	b.Item = colors.LerpNRGBA(a.Item, b.Item, f)
 
 	b.Shadetop = int16(lerpPaint(float32(a.Shadetop), float32(b.Shadetop), f))
 	b.Shadedown = int16(lerpPaint(float32(a.Shadedown), float32(b.Shadedown), f))

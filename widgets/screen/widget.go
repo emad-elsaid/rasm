@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
-	"image/color"
 	"math"
 	"slices"
 	"strings"
@@ -1281,14 +1280,6 @@ func roundedCorners(rd *rasm.Renderer, space image.Rectangle, rect *rasm.Rect, i
 	}
 }
 
-func themeColor(c color.NRGBA, alphaFac float32) [4]float32 {
-	out := colors.RGBA(c)
-
-	out[3] *= alphaFac
-
-	return out
-}
-
 func (screen *Screen) drawEdges(rd *rasm.Renderer) {
 	space := rasm.NodeRect(screen)
 	if screen.state != ScreenNormal || screen.ChildCount() < 2 {
@@ -1371,7 +1362,7 @@ func (screen *Screen) drawMoveHighlight(rd *rasm.Renderer, dirAxis int, animFact
 	}
 
 	inner := [4]float32{1, 1, 1, 0.4 * animFactor}
-	outline := themeColor(rd.Theme.EditorBorder, animFactor)
+	outline := colors.RGBAAlpha(rd.Theme.EditorBorder, animFactor)
 	area.RoundBox(rd, rasm.NodeRect(screen), &rect, &inner, &outline, width-rd.Px(), 2.5*rd.Scale(), rasm.CnrAll)
 }
 
@@ -1466,7 +1457,7 @@ func (screen *Screen) drawDockPreview(rd *rasm.Renderer, source, target *area.Ar
 	animFactor := float32(1)
 	outline := [4]float32{1, 1, 1, 0.4 * animFactor}
 	inner := [4]float32{1, 1, 1, 0.1 * animFactor}
-	border := themeColor(rd.Theme.EditorBorder, animFactor)
+	border := colors.RGBAAlpha(rd.Theme.EditorBorder, animFactor)
 	halfLineWidth := float32(area.BorderWidth) * rd.Scale()
 
 	dest, split, corners := dockPreviewRect(rd, target, dockTarget, factor, halfLineWidth)

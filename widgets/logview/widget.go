@@ -11,6 +11,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -271,7 +272,7 @@ func (s *span) apply(params string) {
 
 			rgb := palette[index]
 
-			s.color = color.NRGBA{uint8(rgb >> 16 & 0xff), uint8(rgb >> 8 & 0xff), uint8(rgb & 0xff), 255}
+			s.color = colors.ARGB(rgb | 0xff000000)
 		}
 	}
 }

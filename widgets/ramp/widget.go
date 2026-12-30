@@ -130,13 +130,7 @@ func rampEval(d *rampData, order []int, t float32) colors.Color {
 		f = f * f * (3 - 2*f)
 	}
 
-	var out colors.Color
-
-	for k := range 4 {
-		out[k] = d.col[a][k] + float32((d.col[b][k]-d.col[a][k])*f)
-	}
-
-	return out
+	return colors.Lerp(d.col[a], d.col[b], f)
 }
 
 // Destroy clears the stops and selection state.

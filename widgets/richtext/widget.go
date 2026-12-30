@@ -322,14 +322,11 @@ func (w *Richtext) drawPart(rd *rasm.Renderer, row line, f fragment, start, end 
 	color := colors.RGBA(rd.Theme.Text)
 
 	if !w.Enabled() {
-		color[3] *= .5
+		color = colors.Fade(color, .5)
 	}
 
 	if run.Code {
-		bg := color
-
-		bg[3] *= .12
-		rd.R.FillRect(x, y, f.width, h, bg)
+		rd.R.FillRect(x, y, f.width, h, colors.Fade(color, .12))
 	}
 
 	if start < end && start < f.end && end > f.start {

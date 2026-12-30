@@ -49,6 +49,7 @@ See [developer workflows](docs/guide/contributing.md) for fixture replay, inspec
 - Document the current API and behavior only. Update examples in place, without migration guides or obsolete call signatures.
 - Read `ARCHITECTURE.md` for ownership and frame order. Keep it current.
 - `internal/architecture` checks native and wasm imports. Classify new packages there.
+- Put reusable straight-alpha color math in `colors`. Keep styling decisions, pixel formats and specialized compositing with their owners.
 - Library Go files cannot declare named package variables. Permitted test, command and example globals require `// shared: reason`.
 - Keep UI callbacks on the owning goroutine. Never mutate a tree from a trace hook.
 - Use `coretest` for reproducible gestures. Preserve callback and cleanup order. Read `coretest/AGENTS.md` for interaction work anywhere.

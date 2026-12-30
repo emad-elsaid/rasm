@@ -30,12 +30,10 @@ func boundaries(p string) []string {
 		"internal/videoclip",
 		"internal/desktop":
 		return []string{}
-	case "anim", "internal/expr":
+	case "anim", "colors", "internal/expr":
 		return []string{"internal/scalar"}
 	case "text":
 		return []string{"input", "internal/scalar"}
-	case "colors":
-		return []string{"internal/colorfield", "internal/scalar"}
 	case "internal/rows":
 		return []string{
 			"", "a11y", "colors", "icons", "input", "internal/scalar",
@@ -44,16 +42,21 @@ func boundaries(p string) []string {
 	case "internal/scope":
 		return []string{"", "gpu"}
 	case "theme":
-		return []string{"internal/colorfield", "internal/orderedjson", "internal/scalar"}
+		return []string{"colors", "internal/orderedjson", "internal/scalar"}
 	case "gpu":
-		return []string{"text", "gpu/internal/software", "gpu/internal/egl", "internal/colorfield", "internal/scalar"}
+		return []string{
+			"colors", "text", "gpu/internal/software", "gpu/internal/egl",
+			"internal/colorfield", "internal/scalar",
+		}
 	case "gpu/backends/gl":
 		return []string{"gpu", "gpu/internal/egl", "gpu/backends/internal/frame", "gpu/backends/internal/dl"}
 	case "internal/imagecache":
 		return []string{"gpu/imbuf"}
 	case "gpu/imbuf":
 		return []string{"gpu", "internal/scalar"}
-	case "icons", "gpu/backends/internal/parity":
+	case "icons":
+		return []string{"colors", "gpu"}
+	case "gpu/backends/internal/parity":
 		return []string{"gpu"}
 	case "gpu/imbuf/all":
 		return []string{"gpu/imbuf", "gpu/imbuf/"}
@@ -85,7 +88,7 @@ func widgetBoundaries(p string) []string {
 		return []string{"", "anim"}
 	case "widgets/number":
 		return []string{
-			"", "a11y", "input", "internal/scalar", "internal/expr", "text",
+			"", "a11y", "colors", "input", "internal/scalar", "internal/expr", "text",
 			"widgets/text", "widgets/textfield", "widgets/tooltip",
 		}
 	case "widgets/filelist":
@@ -137,7 +140,7 @@ func prefixBoundaries(p string) []string {
 	case strings.HasPrefix(p, "gpu/imbuf/"):
 		return []string{"gpu/imbuf", "gpu/imbuf/internal/"}
 	case p == "gpu/backends/internal/frame":
-		return []string{"gpu", "text"}
+		return []string{"colors", "gpu", "text"}
 	case strings.HasPrefix(p, "gpu/backends/"):
 		return []string{"gpu", "gpu/backends/internal/dl", "gpu/backends/internal/frame"}
 	case p == "host" || strings.HasPrefix(p, "host/"):

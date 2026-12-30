@@ -463,11 +463,7 @@ func drawSideBackgrounds(rd *rasm.Renderer, n *Sidetabs, tx, tw int, rad float32
 
 		hover := rd.Tween(i, float32(scalar.Btoi(b.Hovered() && i != n.Current)), rd.Theme.Motion.Hover)
 		if hover > 0 {
-			for k := range 3 {
-				c[k] = min(1, c[k]+15.0/255)
-			}
-
-			c[3] *= hover
+			c = colors.Fade(colors.ShadeRGBA(c, 15.0/255), hover)
 			rd.RoundBox(float32(tx), float32(ty), float32(tw), float32(th-1), rad, rasm.CnrAll, c)
 		}
 	}

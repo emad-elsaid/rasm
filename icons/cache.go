@@ -7,6 +7,7 @@ import (
 	"image"
 	"math"
 
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/srwiley/rasterx"
 )
@@ -94,7 +95,7 @@ func (cache *Cache) Bitmap(icon Icon, size int, c [4]float32, border uint8) *gpu
 	var rgb uint32
 
 	if !colored {
-		rgb = uint32(c[0]*255+0.5)<<16 | uint32(c[1]*255+0.5)<<8 | uint32(c[2]*255+0.5)
+		rgb = colors.PackRGB(c[0], c[1], c[2])
 	}
 
 	key := cacheKey{icon.name, size, rgb | uint32(border)<<24}
@@ -193,7 +194,7 @@ func tintCoverage(r, g, b, a uint8) uint32 {
 		sb = min(255, (int(b)*255+int(a)/2)/int(a))
 	}
 
-	gray := 0.2126*float32(sr) + 0.7152*float32(sg) + 0.0722*float32(sb)
+	gray := colors.Luma(float32(sr), float32(sg), float32(sb))
 
 	return min(uint32(gray*float32(a)/255+0.5), 255)
 }

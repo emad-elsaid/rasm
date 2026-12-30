@@ -8,6 +8,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -204,7 +205,7 @@ func pickerEnumDrawLabel(rd *rasm.Renderer, n *Enum) {
 
 	c := rd.Theme.Text
 	if !n.Enabled() {
-		c.A /= 2
+		colors.ScaleAlpha(0.5, &c)
 	}
 
 	rasm.As[*text.Text](n.labels.Child(0)).Paint(rd, lr, n.Label, c, rasm.AlignLeft, rd.Pad())

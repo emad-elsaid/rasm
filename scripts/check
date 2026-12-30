@@ -30,7 +30,7 @@ quick() {
   )
   local architecture=(
     TestGlobals TestIndependentType TestMatchingSourceFiles TestMatchingStructFiles
-    TestMatchingTestFunctions TestFunctionLayout TestMethodFiles
+    TestMatchingTestFunctions TestFunctionLayout TestMethodFiles TestColorMath
   )
   local tests packages
   tests=$(printf '%s\n' "${checks[@]}" "${architecture[@]}" | cut -d/ -f2 | sort -u | paste -sd'|')

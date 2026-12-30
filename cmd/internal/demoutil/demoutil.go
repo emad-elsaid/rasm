@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
@@ -29,7 +30,9 @@ func Px(r *gpu.Raster, x, y int) uint32 {
 
 // RGB unpacks the color channels of an ARGB pixel.
 func RGB(px uint32) (r, g, b int) {
-	return int((px >> 16) & 0xFF), int((px >> 8) & 0xFF), int(px & 0xFF)
+	c := colors.ARGB(px)
+
+	return int(c.R), int(c.G), int(c.B)
 }
 
 // Near compares a pixel with an RGBA color within a per-channel tolerance, ignoring alpha.
@@ -55,14 +58,9 @@ func Ink(r *gpu.Raster, x0, y0, x1, y1 int, bg uint32) int {
 	return n
 }
 
-// ARGB packs RGBA bytes into an ARGB pixel.
-func ARGB(c color.NRGBA) uint32 {
-	return uint32(c.A)<<24 | uint32(c.R)<<16 | uint32(c.G)<<8 | uint32(c.B)
-}
-
 // CloseRGB compares two pixels within a per-channel tolerance, ignoring alpha.
 func CloseRGB(a, b uint32, d int) bool {
-	return Near(a, color.NRGBA{uint8(b >> 16 & 255), uint8(b >> 8 & 255), uint8(b & 255), 255}, d)
+	return Near(a, colors.ARGB(b), d)
 }
 
 // Check prints a successful check or exits on failure.

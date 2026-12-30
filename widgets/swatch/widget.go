@@ -248,7 +248,7 @@ func drawColor(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, state, co
 	p.AlphaChecker = col[3] < 1
 
 	if state&rasm.STDisabled != 0 {
-		col[3] *= 0.5
+		col = colors.Fade(col, 0.5)
 	}
 
 	if state&rasm.STAlignDown != 0 {

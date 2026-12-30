@@ -66,16 +66,6 @@ func putStraight(keep bool, px *uint32, c *[4]float32) {
 	}
 }
 
-// colUnpack unpacks a 0xAABBGGRR vertex color into 0..1 RGBA.
-func colUnpack(c uint32) [4]float32 {
-	return [4]float32{
-		float32(c&0xFF) * (1.0 / 255.0),
-		float32((c>>8)&0xFF) * (1.0 / 255.0),
-		float32((c>>16)&0xFF) * (1.0 / 255.0),
-		float32(c>>24) * (1.0 / 255.0),
-	}
-}
-
 // meshFx quantizes a vertex coordinate to 1/256 px (D3D subpixel precision).
 func meshFx(v float32) int64 {
 	v = scalar.Clamp(v, -1e6, 1e6)

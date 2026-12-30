@@ -11,6 +11,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
@@ -457,10 +458,9 @@ func bounds(ctx *rasm.Context, owner *rasm.Base, width, height int) image.Rectan
 }
 
 func valueColor(rd *rasm.Renderer) color.NRGBA {
-	ink, inner := rd.Theme.Tooltip.Text, rd.Theme.Tooltip.Inner
-	mix := func(t, bg uint8) uint8 {
-		return uint8(0.8*float32(t) + 0.2*float32(bg) + 0.5)
-	}
+	ink := colors.LerpNRGBA(rd.Theme.Tooltip.Text, rd.Theme.Tooltip.Inner, 0.2)
 
-	return color.NRGBA{mix(ink.R, inner.R), mix(ink.G, inner.G), mix(ink.B, inner.B), 255}
+	ink.A = 255
+
+	return ink
 }

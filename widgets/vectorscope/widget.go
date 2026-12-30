@@ -123,7 +123,7 @@ func (w *Vectorscope) targets(rd *rasm.Renderer, x, y, r float32) {
 }
 
 func chroma(r, g, b float64) (cx, cy float64) {
-	y := scope.Luma(r, g, b)
+	y := colors.Luma(r, g, b)
 
 	return 0.5 + 0.8*(b-y)/1.8556, 0.5 - 0.8*(r-y)/1.5748
 }

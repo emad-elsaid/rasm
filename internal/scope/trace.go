@@ -20,11 +20,6 @@ type Trace struct {
 
 const side = 257
 
-// Luma returns full-range Rec. 709 luma for nonlinear RGB components.
-func Luma(r, g, b float64) float64 {
-	return 0.2126*r + 0.7152*g + 0.0722*b
-}
-
 // Scan visits visible pixels with normalized column and straight RGB values.
 func Scan(src image.Image, visit func(x, r, g, b float64)) {
 	if src == nil {

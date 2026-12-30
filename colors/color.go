@@ -58,3 +58,14 @@ func (c Color) WithAlpha(a float32) Color {
 
 	return c
 }
+
+// Hex returns #RRGGBB, ignoring alpha.
+func (c Color) Hex() string {
+	const digits = "0123456789ABCDEF"
+
+	n := c.NRGBA()
+
+	return string(
+		[]byte{'#', digits[n.R>>4], digits[n.R&15], digits[n.G>>4], digits[n.G&15], digits[n.B>>4], digits[n.B&15]},
+	)
+}

@@ -102,7 +102,7 @@ func checkPicker(win rasm.HostWindow, picker *colorpicker.ColorPicker, sw *swatc
 	W, H := win.Size()
 	r := win.Raster()
 	theme := win.Renderer().ThemeSnapshot()
-	menuBg := demoutil.ARGB(theme.MenuBack.Inner)
+	menuBg := colors.PackARGB(theme.MenuBack.Inner)
 
 	area, strip := &picker.Area, &picker.Strip
 	sl0, sl1 := &picker.Sliders[0], &picker.Sliders[1]
@@ -176,19 +176,17 @@ func checkSliders(r *gpu.Raster, sl0, sl1, alpha *slider.Slider) (alphaLeft, alp
 func checkHex(hex *textfield.TextField, sw *swatch.Swatch) {
 	hexText := hex.Text
 	hc, ok := colors.ParseHex(hexText, 1)
-	swc := sw.ColorValue()
+	swc := sw.ColorValue().NRGBA()
 	demoutil.Check("hex field is '#RRGGBB' of the swatch",
 		ok && len(hexText) == 7 && hexText[0] == '#' &&
-			scalar.AbsInt(int(hc[0]*255+0.5)-int(swc[0]*255+0.5)) <= 1 &&
-			scalar.AbsInt(int(hc[1]*255+0.5)-int(swc[1]*255+0.5)) <= 1 &&
-			scalar.AbsInt(int(hc[2]*255+0.5)-int(swc[2]*255+0.5)) <= 1)
+			demoutil.Near(colors.PackARGB(colors.Color(hc).NRGBA()), swc, 1))
 }
 
 func checkDropper(win rasm.HostWindow, ctx *rasm.Context, sw *swatch.Swatch, dropper *button.Button) {
 	W, _ := win.Size()
 	r := win.Raster()
 	theme := win.Renderer().ThemeSnapshot()
-	regionBg := demoutil.ARGB(theme.RegionBg)
+	regionBg := colors.PackARGB(theme.RegionBg)
 
 	// The dropper samples the last frame.
 	sx, sy := W-8, 8
@@ -203,9 +201,8 @@ func checkDropper(win rasm.HostWindow, ctx *rasm.Context, sw *swatch.Swatch, dro
 	demoutil.Check("dropper modal ends after the pick", ctx.Modal == nil)
 
 	picked := sw.ColorValue()
-	sr := float32(int(sample>>16&0xff)) / 255
-	sg := float32(int(sample>>8&0xff)) / 255
-	sb := float32(int(sample&0xff)) / 255
+	rgb := colors.RGBA(colors.ARGB(sample))
+	sr, sg, sb := rgb[0], rgb[1], rgb[2]
 	fmt.Printf("  sample=%d,%d pixel=%08x srgb=%.3f,%.3f,%.3f picked=%.3f,%.3f,%.3f,%.3f\n",
 		sx, sy, sample, sr, sg, sb, picked[0], picked[1], picked[2], picked[3])
 	demoutil.Check("dropper sets the swatch to the sampled pixel",
