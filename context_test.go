@@ -1578,6 +1578,7 @@ func TestContext_RenderFrame(t *testing.T) {
 
 		layer := InitBase(&Base{})
 		x := float32(20)
+
 		require.True(t, ctx.Layers.Mount(Layer{
 			Widget: layer, Position: AfterRoot, Bounds: R(10, 10, 10, 10),
 			Place: func(n *Base, rd *Renderer) {
@@ -1593,7 +1594,9 @@ func TestContext_RenderFrame(t *testing.T) {
 		drawAt(52, 42)
 		require.True(t, ctx.Layers.SetBounds(layer, Rect{}))
 		drawAt(52, -1)
+
 		x = 30
+
 		layer.Relayout()
 		drawAt(62, 52)
 	})
