@@ -1559,33 +1559,43 @@ func TestContext_RenderFrame(t *testing.T) {
 		_, err := ctx.Render(r, 100, 100, true)
 		require.NoError(t, err)
 
+		drawAt := func(x, previous int) {
+			t.Helper()
+
+			_, err := ctx.Render(r, 100, 100, false)
+			require.NoError(t, err)
+
+			pixel, ok := r.Sample(x, 12)
+			require.True(t, ok)
+			require.Equal(t, uint32(0xff0000), pixel)
+
+			if previous >= 0 {
+				pixel, ok = r.Sample(previous, 12)
+				require.True(t, ok)
+				require.NotEqual(t, uint32(0xff0000), pixel)
+			}
+		}
+
 		layer := InitBase(&Base{})
+		x := float32(20)
 		require.True(t, ctx.Layers.Mount(Layer{
 			Widget: layer, Position: AfterRoot, Bounds: R(10, 10, 10, 10),
+			Place: func(n *Base, rd *Renderer) {
+				Arrange(n, x, 10, 10, 10, rd)
+			},
 			AfterDraw: func(n *Base, rd *Renderer) {
 				rd.FillF(float32(n.X+30), float32(n.Y), 5, 5, [4]float32{1, 0, 0, 1})
 			},
 		}))
 
-		_, err = ctx.Render(r, 100, 100, false)
-		require.NoError(t, err)
-
-		pixel, ok := r.Sample(42, 12)
-		require.True(t, ok)
-		require.Equal(t, uint32(0xff0000), pixel)
-
+		drawAt(42, -1)
 		require.True(t, ctx.Layers.SetBounds(layer, R(20, 10, 10, 10)))
-
-		_, err = ctx.Render(r, 100, 100, false)
-		require.NoError(t, err)
-
-		pixel, ok = r.Sample(42, 12)
-		require.True(t, ok)
-		require.NotEqual(t, uint32(0xff0000), pixel)
-
-		pixel, ok = r.Sample(52, 12)
-		require.True(t, ok)
-		require.Equal(t, uint32(0xff0000), pixel)
+		drawAt(52, 42)
+		require.True(t, ctx.Layers.SetBounds(layer, Rect{}))
+		drawAt(52, -1)
+		x = 30
+		layer.Relayout()
+		drawAt(62, 52)
 	})
 
 	t.Run("after draw survives bounds override", func(t *testing.T) {

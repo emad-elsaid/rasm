@@ -428,7 +428,7 @@ func (l *windowLayers) arrangeLayers(w, h int, rd *Renderer) {
 
 func (l *windowLayers) arrangeLayer(item *Layer, w, h int, rd *Renderer) {
 	root := item.root()
-	old := NodeRect(root)
+	old := root.LayoutRect
 
 	switch {
 	case item.Bounds != (Rect{}):
@@ -440,9 +440,13 @@ func (l *windowLayers) arrangeLayer(item *Layer, w, h int, rd *Renderer) {
 		Arrange(root, 0, 0, float32(w), float32(h), rd)
 	}
 
-	if item.OwnDamage && old != NodeRect(root) && root.Ctx() == rd.Ctx {
-		rd.Ctx.damageGrown(old, root.Reach)
-		rd.Ctx.damageGrown(NodeRect(root), root.Reach)
+	if old != root.LayoutRect && root.Ctx() == rd.Ctx {
+		if item.OwnDamage {
+			rd.Ctx.damageGrown(old.Snap(), root.Reach)
+			rd.Ctx.damageGrown(root.LayoutRect.Snap(), root.Reach)
+		} else if item.AfterDraw != nil {
+			rd.Ctx.FullDirty = true
+		}
 	}
 }
 
