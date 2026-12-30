@@ -1582,6 +1582,7 @@ func TestContext_RenderFrame(t *testing.T) {
 		pixel, ok = r.Sample(42, 12)
 		require.True(t, ok)
 		require.NotEqual(t, uint32(0xff0000), pixel)
+
 		pixel, ok = r.Sample(52, 12)
 		require.True(t, ok)
 		require.Equal(t, uint32(0xff0000), pixel)
