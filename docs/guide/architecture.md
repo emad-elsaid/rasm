@@ -172,19 +172,18 @@ Use `Move` to reorder children and `Remove` to detach one.
 
 ### Window layers
 
-All window trees share `ctx.Layers`. The stack stores one concrete `rasm.Layer`
-with composable placement, input, attachment and lifetime behavior. Every
-registration reaches `LayerStack.Mount`; the stack knows no widget types or
-feature authorization. A position sets paint order, never behavior.
+All window trees share `ctx.Layers`. Use a `rasm.Layer` to compose placement,
+input, attachment, and lifetime behavior. Every registration uses
+`LayerStack.Mount`. A position sets paint order, never behavior.
 
-`ctx.Layers.AddAt(w, pos, anchor ...Widget)` mounts an interactive layer;
+`ctx.Layers.AddAt(w, pos, anchor ...Widget)` mounts an interactive layer.
 `AddPassiveAt` lets pointer input pass through. `Add` and `AddPassive` default
 to `AfterHeader`. An optional anchor must belong to a live tree. Removing the
 anchor detaches its dependent layer. Without custom placement, a layer fills the
 window. `Remove` detaches it for reuse unless its detach callback releases it.
 
 For custom placement and cleanup, mount a `Layer` directly. This example uses
-`text` from `github.com/emad-elsaid/rasm/widgets/text`; `body` is a widget
+`text` from `github.com/emad-elsaid/rasm/widgets/text`. `body` is a widget
 already mounted in `ctx`:
 
 ```go
@@ -205,7 +204,7 @@ if mounted {
 ```
 
 `Mount` returns whether registration succeeded and copies the supplied layer.
-`Place` arranges the widget; `OnDetach` controls cleanup after detachment.
+`Place` arranges the widget. `OnDetach` controls cleanup after detachment.
 `SetBounds` overrides placement in window pixels, and `Bounds` reports the
 override. Pass `rasm.Rect{}` to restore automatic placement.
 
@@ -225,24 +224,24 @@ override. Pass `rasm.Rect{}` to restore automatic placement.
 
 Any layer can use a named position. An opaque root can obscure a layer at
 `BeforeRoot`. `SetPosition` changes paint order without changing behavior or
-bounds. `Raise` and `Lower` reorder peers within a position, respecting anchor
-and nested popup order.
+bounds. `Raise` and `Lower` reorder peers within a position while respecting
+anchor and nested popup order.
 
 `Lookup(w)` returns a `Layer` copy and a boolean. `At(pos, i)` finds a layer
-at a position, counting from the back; `Len(pos)` counts them. `Position(w)`
+at a position, counting from the back. `Len(pos)` counts them. `Position(w)`
 returns its position and index, and `All` visits layers in paint order.
 
 Feature helpers return whether mounting succeeded: `ctx.MountRoot(w, pos)`,
 `ctx.MountHeader(w, pos)`, `ctx.MountTouch(w, pos, anchor)` and
 `ctx.MountHover(w, pos, anchor)`. They supply their own placement, input and
 lifetime policies through the same stack. `ctx.Root()` and `ctx.Header()` read
-the registered widgets from that stack. Root and header detach for reuse;
-dismissed selection controls and hover overlays are freed.
+the registered widgets from that stack. Root and header detach for reuse.
+Dismissing selection controls and hover overlays frees them.
 
 `ctx.Popups.AddAt(w, pos, anchor)` directly registers a popup and can borrow
-content. `ctx.Popups.Open` retains its existing semantics: it closes menus above
-its parent, or all menus when it has no parent, and chooses the default popup
-position or higher to keep a submenu in front of its moved parent. Dismissal
+content. Use `ctx.Popups.Open` to close menus in front of its parent, or all
+menus when it has no parent. It chooses the default popup position or higher
+to keep a submenu in front of its moved parent. Dismissal
 restores borrowed content to its owner before freeing the popup.
 
 Painting follows the shared stack from back to front. Layout establishes anchor
