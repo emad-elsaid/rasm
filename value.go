@@ -30,7 +30,7 @@ func PasteValue(n *Base) bool {
 	ctx := n.Ctx()
 	parser, ok := n.widget.(TextParser)
 
-	if !ok || ctx == nil || !ctx.canInteract(n) {
+	if !ok || ctx == nil || !ctx.canInteract(n) || !n.AnimationVisible() {
 		return false
 	}
 
