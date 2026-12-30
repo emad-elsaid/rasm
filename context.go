@@ -420,14 +420,9 @@ func (ctx *Context) MountRoot(w Widget, pos LayerPosition) bool {
 		return false
 	}
 
-	return ctx.Layers.Mount(
-		Layer{
-			Widget:   w,
-			Position: pos,
-			Group:    &ctx.rootGroup,
-			Place:    ctx.viewport.placeRoot,
-		},
-	)
+	return ctx.Layers.Mount(Layer{
+		Widget: w, Position: pos, Group: &ctx.rootGroup, Place: ctx.viewport.placeRoot,
+	})
 }
 
 // MountHeader mounts the fixed window header.
@@ -436,9 +431,9 @@ func (ctx *Context) MountHeader(w Widget, pos LayerPosition) bool {
 		return false
 	}
 
-	return ctx.Layers.Mount(
-		Layer{Widget: w, Position: pos, Group: &ctx.headerGroup, Place: ctx.viewport.placeHeader},
-	)
+	return ctx.Layers.Mount(Layer{
+		Widget: w, Position: pos, Group: &ctx.headerGroup, Place: ctx.viewport.placeHeader,
+	})
 }
 
 // MountTouch mounts touch controls anchored to the focused widget.
@@ -454,16 +449,10 @@ func (ctx *Context) MountTouch(w Widget, pos LayerPosition, anchor Widget) bool 
 		return false
 	}
 
-	return ctx.Layers.Mount(
-		Layer{
-			Widget:   w,
-			Position: pos,
-			Anchor:   anchor,
-			Group:    &ctx.touchGroup,
-			Input:    LayerGrab,
-			OnDetach: func(n *Base) { n.Free() },
-		},
-	)
+	return ctx.Layers.Mount(Layer{
+		Widget: w, Position: pos, Anchor: anchor, Group: &ctx.touchGroup,
+		Input: LayerGrab, OnDetach: (*Base).Free,
+	})
 }
 
 // MountHover mounts a passive hover overlay.
@@ -966,16 +955,7 @@ func (ctx *Context) ShowTouchOverlay() bool {
 		return false
 	}
 
-	layer := InitWidget(provider.TouchOverlay())
-	if layer == nil || layer.parent != nil || layer.ctxRoot != nil {
-		return false
-	}
-
-	if ctx.Focus != n || ctx.Modal != nil || ctx.Popups.Len() != 0 {
-		return false
-	}
-
-	return ctx.MountTouch(layer, LayerTouch, n)
+	return ctx.MountTouch(provider.TouchOverlay(), LayerTouch, n)
 }
 
 // HideTouchOverlay dismisses the touch controls and cancels their capture without changing focus.
@@ -1975,6 +1955,40 @@ func (ctx *Context) CancelPress(mods int) {
 		}
 
 		ctx.endPress(ctx.PointerX, ctx.PointerY, mods, true)
+	}
+}
+
+func (ctx *Context) dismissTouchForInput() {
+	if !ctx.Popups.touchOwned() {
+		ctx.HideTouchOverlay()
+	}
+}
+
+func (ctx *Context) touchLayer() *Base {
+	layer := ctx.touchRoot()
+	if layer == nil {
+		return nil
+	}
+
+	blocked := ctx.Popups.Len() != 0 && !ctx.Popups.touchOwned()
+	if layer.parent != ctx.Focus || ctx.Modal != nil || blocked || ctx.IME.Composing() {
+		ctx.HideTouchOverlay()
+
+		return nil
+	}
+
+	return layer
+}
+
+func (ctx *Context) dismissOriginalHover(hover *Base) {
+	if hover != nil && ctx.HoverLayer() == hover {
+		ctx.DismissHover()
+	}
+}
+
+func (ctx *Context) forgetHover(subtree *Base) {
+	if layer := ctx.HoverLayer(); layer != nil && layer.parent.IsWithin(subtree) {
+		ctx.DismissHover()
 	}
 }
 
