@@ -19,7 +19,6 @@ type PopupStack struct {
 
 // Open adds a detached popup above its parent using an anchor in this context.
 func (s *PopupStack) Open(w, anchor, parent Widget) {
-	ctx := s.ctx
 	popup, owner, parentPopup := InitWidget(w), BaseOf(anchor), BaseOf(parent)
 
 	body, ok := s.validateOpen(popup, owner)
@@ -38,17 +37,26 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 	}
 
 	pos := LayerPopup
-	for _, existing := range ctx.Layers.byRole(PopupRole) {
+	for _, existing := range s.ctx.Layers.byGroup(s) {
 		pos = max(pos, existing)
 	}
 
-	s.borrow(popup, owner, body)
+	s.addAt(popup, pos, owner, body)
+}
 
-	if ctx.Layers.AddAt(popup, pos, PopupRole, cmp.Or(owner, ctx.Root())) && owner != nil {
-		owner.Invalidate()
-	} else if popup.parent == nil && body != nil {
-		s.restoreBody(popup, owner)
+// AddAt registers a popup at pos without dismissing other popups.
+func (s *PopupStack) AddAt(w Widget, pos LayerPosition, anchor Widget) bool {
+	popup, owner := InitWidget(w), BaseOf(anchor)
+	if owner == nil {
+		return false
 	}
+
+	body, ok := s.validateOpen(popup, owner)
+	if !ok {
+		return false
+	}
+
+	return s.addAt(popup, pos, owner, body)
 }
 
 // CloseAfter closes everything above widget, or all popups if widget is absent.
@@ -70,8 +78,8 @@ func (s *PopupStack) Index(widget Widget) int {
 	root := BaseOf(widget)
 	i := 0
 
-	for item := range s.ctx.Layers.byRole(PopupRole) {
-		if item.root == root {
+	for item := range s.ctx.Layers.byGroup(s) {
+		if item.root() == root {
 			return i
 		}
 
@@ -88,7 +96,7 @@ func (s *PopupStack) Len() int {
 	}
 
 	n := 0
-	for range s.ctx.Layers.byRole(PopupRole) {
+	for range s.ctx.Layers.byGroup(s) {
 		n++
 	}
 
@@ -98,7 +106,7 @@ func (s *PopupStack) Len() int {
 // At returns the popup at index i or nil if out of range.
 func (s *PopupStack) At(i int) *Base {
 	if s.ctx != nil {
-		return s.ctx.Layers.RoleAt(PopupRole, i)
+		return s.ctx.Layers.GroupAt(s, i)
 	}
 
 	return nil
@@ -130,35 +138,45 @@ func (s *PopupStack) borrow(popup, owner, body *Base) {
 	popup.ResetMeasurement()
 }
 
-func (s *PopupStack) prepare(popup, owner *Base, pos LayerPosition) bool {
-	var body *Base
-
-	borrowed := popup.borrowedBody()
-	if borrowed != nil && (owner == nil || borrowed.parent != popup || owner.ChildIndex(borrowed) < 0) {
+func (s *PopupStack) addAt(popup *Base, pos LayerPosition, owner, body *Base) bool {
+	if !s.canOpen(popup, owner, body) {
 		return false
 	}
 
-	if borrowed != nil && (borrowed.freed || borrowed.Detaching() || !s.canOpen(popup, owner, nil)) {
-		return false
-	}
-
-	if borrowed == nil {
-		var ok bool
-
-		body, ok = s.validateOpen(popup, owner)
-
-		if !ok {
-			return false
-		}
-	}
-
-	for item, existing := range s.ctx.Layers.byRole(PopupRole) {
-		if existing > pos && owner.IsWithin(item.root) {
+	anchor := cmp.Or(owner, s.ctx.Root())
+	for item, existing := range s.ctx.Layers.byGroup(s) {
+		if existing > pos && anchor.IsWithin(item.root()) {
 			return false
 		}
 	}
 
 	s.borrow(popup, owner, body)
+
+	if !s.ctx.Layers.Mount(Layer{
+		Widget: popup, Position: pos, Anchor: anchor, Group: s,
+		BlockInput: true, AfterAnchor: true, FramePriority: 2, KeepAboveAnchor: true,
+		Place: func(n *Base, rd *Renderer) {
+			popupPlaceAuto(n, rd.Ctx.WinW, rd.Ctx.WinH, rd)
+		},
+		OnRemove: func(n *Base) {
+			if i := s.Index(n); i >= 0 {
+				s.closeTo(i, nil)
+			}
+		},
+	}) {
+		if popup.parent == nil && body != nil {
+			s.restoreBody(popup, owner)
+		}
+
+		return false
+	}
+
+	if s.Index(popup) >= 0 {
+		s.opened(popup)
+	}
+	if owner != nil && s.Index(popup) >= 0 {
+		owner.Invalidate()
+	}
 
 	return true
 }
@@ -385,7 +403,7 @@ func (s *PopupStack) forgetOwned(subtree, suppressed *Base) {
 }
 
 func (s *PopupStack) touchOwned() bool {
-	return s.Len() > 0 && s.At(0).IsWithin(s.ctx.Layers.RoleAt(TouchRole, 0))
+	return s.Len() > 0 && s.At(0).IsWithin(s.ctx.touchRoot())
 }
 
 func (s *PopupStack) containing(target *Base) *Base {
