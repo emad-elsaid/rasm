@@ -34,7 +34,7 @@ func PasteValue(n *Base) bool {
 		return false
 	}
 
-	if s, available := ctx.Clipboard.PasteText(); available && ctx.canInteract(n) {
+	if s, available := ctx.Clipboard.PasteText(); available && ctx.canInteract(n) && n.AnimationVisible() {
 		parser.FromText(s)
 	}
 

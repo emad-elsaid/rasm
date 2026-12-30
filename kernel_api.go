@@ -170,7 +170,7 @@ func dispatchChange(n *Base) {
 }
 
 func tabKey(n *Base, e *input.Event) bool {
-	if !n.Has(FlagTabStop) || e.Ctrl() || e.Alt() {
+	if e.Ctrl() || e.Alt() {
 		return false
 	}
 

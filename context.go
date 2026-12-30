@@ -3676,15 +3676,23 @@ func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
 
 func (ctx *Context) focusedKey(f *Base, e *input.Event) int {
 	mods := e.Mods
-	if handler, ok := f.widget.(KeyHandler); ok && (handler.Key(e) != 0 || ctx.closed) {
+	if f.nodeKey(e) || ctx.closed {
 		return 1
 	}
 
-	if ctx.Focus == f && tabKey(f, e) {
+	if ctx.Focus != f || !f.Has(FlagTabStop) {
+		return ctx.undoKey(e.Keysym, mods)
+	}
+
+	if tabKey(f, e) {
 		return 1
 	}
 
-	return ctx.undoKey(e.Keysym, mods)
+	if _, editing := f.widget.(Editor); editing {
+		return ctx.undoKey(e.Keysym, mods)
+	}
+
+	return ctx.bubbleKey(nil, e, mods)
 }
 
 func (ctx *Context) keyStart() *Base {

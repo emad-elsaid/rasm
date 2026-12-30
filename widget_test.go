@@ -18,6 +18,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/canvas"
+	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/dial"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
@@ -28,6 +29,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/menubutton"
 	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/popover"
 	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/rangeslider"
@@ -1399,6 +1401,68 @@ func TestContext_TakeFocus(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestContext_FocusedKey(t *testing.T) {
+	t.Run("Tab stop keeps value actions without a key handler", func(t *testing.T) {
+		field := &textfield.TextField{}
+		box := rasm.Init(&checkbox.Checkbox{})
+
+		box.Meta.Flags |= rasm.FlagTabStop
+
+		s := coretest.New(&column.Column{Content: []rasm.Widget{field, box}}, 300, 120)
+
+		defer s.Close()
+
+		field.Activate()
+		s.Key("", "Tab", 0)
+		require.Same(t, &box.Base, s.Focus())
+		require.Equal(t, 1, s.Key("", "Return", 0))
+		require.Equal(t, 1, s.Key("", "c", input.Ctrl))
+		require.Equal(t, "True", s.Clipboard())
+		require.Equal(t, 1, s.Key("", "BackSpace", 0))
+		require.Zero(t, box.Value)
+	})
+	t.Run("only non-editing controls pass shortcuts to the window", func(t *testing.T) {
+		field, knob := &textfield.TextField{}, &dial.Dial{}
+		group := &panel.Panel{Content: []rasm.Widget{field, knob}}
+		s := coretest.New(group, 300, 180)
+
+		defer s.Close()
+
+		saved := 0
+
+		s.Ctx.Bind("Ctrl+S", func() { saved++ })
+		field.Activate()
+		s.Key("", "s", input.Ctrl)
+		require.Zero(t, saved)
+
+		s.Key("", "Tab", 0)
+		require.Same(t, &knob.Base, s.Focus())
+		s.Key("", "s", input.Ctrl)
+		require.Equal(t, 1, saved)
+
+		s.Key("", "space", 0)
+		require.False(t, group.IsCollapsed())
+	})
+	t.Run("clipboard callback collapses the parent", func(t *testing.T) {
+		knob := &dial.Dial{Value: .25}
+		group := &panel.Panel{Content: []rasm.Widget{knob}}
+		s := coretest.New(group, 300, 180)
+
+		defer s.Close()
+
+		require.True(t, s.Ctx.TakeFocus(knob))
+		s.Ctx.SetHost(rasm.HostFuncs{ClipGetFunc: func() (string, bool) {
+			group.SetCollapsed(true)
+
+			return "0.75", true
+		}})
+		s.Key("", "v", input.Ctrl)
+		require.True(t, group.IsCollapsed())
+		require.Same(t, &knob.Base, s.Focus())
+		require.InDelta(t, .25, knob.Value, 0)
+	})
 }
 
 func TestContext_InKey(t *testing.T) {
