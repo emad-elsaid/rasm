@@ -3511,6 +3511,7 @@ func (ctx *Context) cancelDrag() bool {
 func (ctx *Context) pressTarget(x, y, button int) (target *Base, dismiss bool) {
 	if top := ctx.Popups.At(ctx.Popups.Len() - 1); top != nil && ctx.popupAt(x, y, nil) == nil {
 		target, blocker := ctx.targetAt(x, y, nil, ctx.overlay, pointerHit, top)
+
 		return target, target == nil && blocker == nil
 	}
 
@@ -3587,10 +3588,10 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 		rawEvent(under, EvPress, mods, &e, 3)
 	}
 
-	inPopup := ctx.popupAt(x, y, nil) != nil
-	target, blocker := ctx.targetAt(x, y, nil, ctx.overlay, pointerHit, nil)
+	target, dismiss := ctx.pressTarget(x, y, 1)
 
-	if !inPopup && blocker == nil {
+	if dismiss {
+		target = ctx.HitAt(x, y)
 		ctx.Popups.CloseAll()
 	}
 
@@ -3792,6 +3793,7 @@ func (ctx *Context) bubbleKey(start *Base, e *input.Event, mods int) int {
 // wheelTarget falls back to noninteractive nodes so their containers can scroll.
 func (ctx *Context) wheelTarget(x, y int) *Base {
 	target, _ := ctx.targetAt(x, y, nil, ctx.overlay, wheelHit, nil)
+
 	return target
 }
 
@@ -3809,6 +3811,12 @@ func (ctx *Context) pointerTarget(x, y int) *Base {
 }
 
 func (ctx *Context) wheelRoute(x, y int) (start, target, blocker *Base) {
+	ctx.DismissHover()
+
+	if ctx.closed {
+		return nil, nil, nil
+	}
+
 	if ctx.Grab.Has(FlagPointerGrab) {
 		return ctx.Grab, ctx.Grab, nil
 	}
@@ -3820,12 +3828,6 @@ func (ctx *Context) wheelRoute(x, y int) (start, target, blocker *Base) {
 
 // inWheel offers scrolling to the node, then its ancestors and finally the region.
 func (ctx *Context) inWheel(x, y, mods, delta int, dx, dy float32, pixels bool) int {
-	ctx.DismissHover()
-
-	if ctx.closed {
-		return 1
-	}
-
 	start, target, blocker := ctx.wheelRoute(x, y)
 	if ctx.closed {
 		return 1
@@ -3833,11 +3835,7 @@ func (ctx *Context) inWheel(x, y, mods, delta int, dx, dy float32, pixels bool) 
 
 	var handled int
 
-	for n := range start.Lineage() {
-		if blocker != nil && n == blocker.Parent() {
-			break
-		}
-
+	for n := start; n != nil && (blocker == nil || n != blocker.parent); n = n.parent {
 		if !n.Enabled() {
 			continue
 		}
@@ -3879,15 +3877,11 @@ func (ctx *Context) inWheel(x, y, mods, delta int, dx, dy float32, pixels bool) 
 		}
 	}
 
-	if blocker != nil {
-		return handled
-	}
-
-	return handled | ctx.scrollViewport(delta, dy, pixels)
+	return handled | ctx.scrollViewport(delta, dy, pixels, blocker)
 }
 
-func (ctx *Context) scrollViewport(delta int, dy float32, pixels bool) int {
-	if ctx.Popups.Len() != 0 || dy == 0 {
+func (ctx *Context) scrollViewport(delta int, dy float32, pixels bool, blocker *Base) int {
+	if blocker != nil || ctx.Popups.Len() != 0 || dy == 0 {
 		return 0
 	}
 

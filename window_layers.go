@@ -254,11 +254,13 @@ func (l *windowLayers) popupAt(x, y int, except *Base) *Base {
 
 func (l *windowLayers) hitAt(x, y int, grab *Base, lift DragOverlay) *Base {
 	target, _ := l.targetAt(x, y, grab, lift, pointerHit, nil)
+
 	return target
 }
 
 func (l *windowLayers) inspectAt(x, y int) *Base {
 	target, _ := l.targetAt(x, y, nil, DragOverlay{}, inspectHit, nil)
+
 	return target
 }
 

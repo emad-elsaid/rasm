@@ -50,6 +50,7 @@ func TestWindowLayers_TargetAt(t *testing.T) {
 		if interactive {
 			name = "interactive"
 		}
+
 		t.Run(name, func(t *testing.T) {
 			root, _ := newViewportTable(8)
 			s := coretest.New(root, 320, 180)
@@ -74,6 +75,9 @@ func TestWindowLayers_TargetAt(t *testing.T) {
 			require.Equal(t, 1, s.Ctx.Popups.Len())
 			s.Ctx.ContextMenu(110, 10, 0)
 			require.Equal(t, 1, s.Ctx.Popups.Len())
+			require.True(t, s.Ctx.Layers.SetPosition(blocker, rasm.AfterRoot))
+			s.Ctx.ContextMenu(110, 10, 0)
+			require.Zero(t, s.Ctx.Popups.Len())
 		})
 	}
 }
