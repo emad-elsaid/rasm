@@ -132,22 +132,6 @@ func (s *LayerStack) AddPassiveAt(w Widget, pos LayerPosition, anchor ...Widget)
 	return s.addLayer(w, pos, true, anchor)
 }
 
-func (s *LayerStack) addLayer(w Widget, pos LayerPosition, passive bool, anchor []Widget) bool {
-	if len(anchor) > 1 {
-		return false
-	}
-
-	l := Layer{Widget: w, Position: pos, Passive: passive}
-	if len(anchor) == 1 {
-		l.Anchor = anchor[0]
-		if BaseOf(l.Anchor) == nil {
-			return false
-		}
-	}
-
-	return s.Mount(l)
-}
-
 // Mount registers and mounts a copy of layer.
 func (s *LayerStack) Mount(l Layer) bool {
 	if !s.bound() || l.Position < 0 || l.Position >= positionCount || !l.Bounds.IsValid() {
@@ -279,6 +263,22 @@ func (s *LayerStack) SetBounds(w Widget, bounds Rect) bool {
 	}
 
 	return true
+}
+
+func (s *LayerStack) addLayer(w Widget, pos LayerPosition, passive bool, anchor []Widget) bool {
+	if len(anchor) > 1 {
+		return false
+	}
+
+	l := Layer{Widget: w, Position: pos, Passive: passive}
+	if len(anchor) == 1 {
+		l.Anchor = anchor[0]
+		if BaseOf(l.Anchor) == nil {
+			return false
+		}
+	}
+
+	return s.Mount(l)
 }
 
 func (s *LayerStack) entry(w Widget) *Layer {

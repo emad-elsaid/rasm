@@ -225,6 +225,7 @@ func TestLayerStack_Mount(t *testing.T) {
 			},
 			OnDetach: func(n *rasm.Base) {
 				after++
+
 				require.Nil(t, n.Parent())
 				require.True(t, ctx.Layers.Add(w))
 			},
