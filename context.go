@@ -424,6 +424,10 @@ func (ctx *Context) GrabHitAt(x, y int) *Base {
 		return nil
 	}
 
+	if ctx.Grab != nil && ctx.Layers.appRoot(ctx.Grab) != ctx.Layers.appRoot(target) {
+		return nil
+	}
+
 	return target
 }
 
@@ -580,6 +584,15 @@ func (ctx *Context) A11yState() *a11y.State {
 // A11yWindow returns the window size and its header and body.
 func (ctx *Context) A11yWindow() (width, height int, header, root a11y.Source) {
 	return ctx.WinW, ctx.WinH, accessible(ctx.Header()), accessible(ctx.Root)
+}
+
+// A11yLayers visits registered app roots in stacking order.
+func (ctx *Context) A11yLayers(yield func(a11y.Source) bool) {
+	for root := range ctx.Layers.AppRoots {
+		if !yield(root) {
+			return
+		}
+	}
 }
 
 // A11yFocus returns the widget with keyboard focus.
@@ -1252,7 +1265,7 @@ func (ctx *Context) KeyRelease(keysym string, mods int) int {
 
 	n := ctx.Focus
 	if n == nil {
-		n = ctx.Hover
+		n = ctx.keyStart()
 	}
 
 	for ; n != nil; n = n.parent {
@@ -3014,7 +3027,10 @@ func (ctx *Context) inPress(x, y, button, mods int) int {
 		return 1
 	}
 
-	if ctx.Popups.Len() > 0 && ctx.popupAt(x, y, nil) == nil {
+	outside := ctx.Popups.Len() > 0 && ctx.popupAt(x, y, nil) == nil
+	target := ctx.pressTarget(x, y, button)
+
+	if outside && target == nil {
 		ctx.Popups.CloseAll() // an outside click only closes menus
 
 		ctx.Hover = nil
@@ -3023,7 +3039,6 @@ func (ctx *Context) inPress(x, y, button, mods int) int {
 		return 1
 	}
 
-	target := ctx.pressTarget(x, y, button)
 	if !ctx.preparePressFocus(target, x, y, button) {
 		return 1
 	}
@@ -3209,8 +3224,16 @@ func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 }
 
 func (ctx *Context) releasePopupItem(grab *Base, x, y, mods int) {
+	if ctx.Popups.Len() == 0 || ctx.targetAt(x, y, nil, ctx.overlay, pointerHit, AfterPopups) != nil {
+		return
+	}
+
 	// press a menu button, drag onto an item, release to pick
 	if p := ctx.popupAt(x, y, grab); p != nil {
+		if root := ctx.Layers.appRoot(grab); root != nil && !p.IsWithin(root) {
+			return
+		}
+
 		e := ctx.makeEvent(p, x, y, mods)
 
 		e.Button = ctx.pressButton
@@ -3258,6 +3281,10 @@ func (ctx *Context) cancelDrag() bool {
 }
 
 func (ctx *Context) pressTarget(x, y, button int) *Base {
+	if ctx.Popups.Len() > 0 && ctx.popupAt(x, y, nil) == nil {
+		return ctx.targetAt(x, y, nil, ctx.overlay, pointerHit, AfterPopups)
+	}
+
 	if button == 2 || button == 3 {
 		return ctx.buttonsTarget(x, y, true)
 	}
@@ -3444,11 +3471,15 @@ func (ctx *Context) focusedKey(f, popup *Base, e *input.Event) int {
 }
 
 func (ctx *Context) keyStart() *Base {
+	if len(ctx.Layers.policy) != 0 && ctx.Grab == nil && ctx.Focus == nil {
+		return ctx.wheelTarget(ctx.PointerX, ctx.PointerY)
+	}
+
 	if ctx.Hover != nil {
 		return ctx.Hover
 	}
 
-	return ctx.viewport.deepest(ctx.Root, ctx.PointerX, ctx.PointerY)
+	return ctx.inspectAt(ctx.PointerX, ctx.PointerY)
 }
 
 func (ctx *Context) modalKey(keysym string) int {
@@ -3528,12 +3559,7 @@ func (ctx *Context) bubbleKey(start *Base, e *input.Event, mods int) int {
 
 // wheelTarget falls back to noninteractive nodes so their containers can scroll.
 func (ctx *Context) wheelTarget(x, y int) *Base {
-	target := ctx.HitAt(x, y)
-	if target == nil {
-		return ctx.viewport.deepest(ctx.Root, x, y)
-	}
-
-	return target
+	return ctx.targetAt(x, y, nil, ctx.overlay, wheelHit, BeforeRoot)
 }
 
 // pointerTarget honors pointer grabs even when a modal tool blocks hit testing.
@@ -4666,8 +4692,8 @@ func (ctx *Context) beginTouchOverlay(c *touchContact) bool {
 		return false
 	}
 
-	target := Hit(layer, scalar.IRound(c.x), scalar.IRound(c.y))
-	if target == nil {
+	target := ctx.targetAt(scalar.IRound(c.x), scalar.IRound(c.y), layer, ctx.overlay, pointerHit, touchLayer)
+	if !target.IsWithin(layer) {
 		ctx.HideTouchOverlay()
 
 		return false

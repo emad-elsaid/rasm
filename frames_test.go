@@ -538,9 +538,11 @@ func TestContext_NextFrameWake(t *testing.T) {
 }
 
 func TestContext_FrameNodes(t *testing.T) {
-	t.Run("hover receives frames before popups but paints last", func(t *testing.T) {
+	t.Run("named positions surround builtins and preserve frame order", func(t *testing.T) {
 		root, header, touch := newFrameProbe(), newFrameProbe(), newFrameProbe()
 		popup, hover := newFrameProbe(), newFrameProbe()
+		back, body, app := newFrameProbe(), newFrameProbe(), newFrameProbe()
+		handles, menu, front := newFrameProbe(), newFrameProbe(), newFrameProbe()
 
 		root.overlay = touch
 		popup.hint = hover
@@ -548,6 +550,13 @@ func TestContext_FrameNodes(t *testing.T) {
 		ctx := rasm.NewContext(root)
 		defer ctx.Free()
 
+		require.True(t, ctx.Layers.AddAt(back, rasm.BeforeRoot))
+		require.True(t, ctx.Layers.AddAt(body, rasm.AfterRoot))
+		require.True(t, ctx.Layers.Add(app))
+		require.True(t, ctx.Layers.AddAt(handles, rasm.AfterTouch))
+		require.True(t, ctx.Layers.AddAt(menu, rasm.AfterPopups))
+		require.True(t, ctx.Layers.AddPassiveAt(front, rasm.AfterHover))
+		ctx.SetHeader(newFrameProbe())
 		ctx.SetHeader(header)
 
 		ctx.Focus = &root.Base
@@ -560,7 +569,7 @@ func TestContext_FrameNodes(t *testing.T) {
 
 		var frames, draws []*rasm.Base
 
-		for _, node := range []*frameProbe{root, header, touch, popup, hover} {
+		for _, node := range []*frameProbe{back, root, body, header, app, touch, handles, popup, menu, hover, front} {
 			node.onFrame = func() { frames = append(frames, &node.Base) }
 		}
 
@@ -571,8 +580,22 @@ func TestContext_FrameNodes(t *testing.T) {
 
 		_, err := ctx.Render(gpu.NewRaster(320, 200), 320, 200, false)
 		require.NoError(t, err)
-		require.Equal(t, []*rasm.Base{&root.Base, &header.Base, &touch.Base, &hover.Base, &popup.Base}, frames)
-		require.Equal(t, []*rasm.Base{&root.Base, &header.Base, &touch.Base, &popup.Base, &hover.Base}, draws)
+		require.Equal(
+			t,
+			[]*rasm.Base{
+				&back.Base, &root.Base, &body.Base, &header.Base, &app.Base, &touch.Base,
+				&handles.Base, &hover.Base, &menu.Base, &popup.Base, &front.Base,
+			},
+			frames,
+		)
+		require.Equal(
+			t,
+			[]*rasm.Base{
+				&back.Base, &root.Base, &body.Base, &header.Base, &app.Base, &touch.Base,
+				&handles.Base, &popup.Base, &menu.Base, &hover.Base, &front.Base,
+			},
+			draws,
+		)
 	})
 
 	t.Run("earlier callback moves listener into input-only modal", func(t *testing.T) {

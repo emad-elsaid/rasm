@@ -27,8 +27,8 @@ in the driving function. A close request during dispatch asks the loop to quit.
 The deferred call releases the window and context once dispatch has stopped.
 
 1. **Input.** The host sends window coordinates to the context. Hit testing checks
-   popups before the header and root. Capture can redirect the gesture. Callbacks
-   can change state and request layout or damage a rectangle.
+   layers from front to back and skips passive widgets. Capture can redirect
+   the gesture. Callbacks can change state and request layout or damage a rectangle.
 2. **Frame.** `Render` adopts the theme and processes media, transitions, and
    scrolling. A resize can trigger layout immediately, even outside `Render`.
 3. **Layout.** Parents pass size limits to children and use the returned sizes
@@ -36,7 +36,8 @@ The deferred call releases the window and context once dispatch has stopped.
    and marks old and new bounds for repainting. View changes and frame callbacks
    can require another layout before painting.
 4. **Paint.** With no damage, return zero. Otherwise clip and paint each region:
-   viewport, popups, then tooltip. Keep tree mutations out of drawing code.
+   layers paint from back to front in stack order.
+   Keep tree mutations out of drawing code.
 5. **Submit.** The raster ends the full or partial frame. The host owns display
    presentation. The context clears consumed damage and publishes accessibility
    changes. Media notifications queue damage for the owning context's next frame.
@@ -166,8 +167,47 @@ mounted widgets and clears capture, focus, and popups from the previous header
 when replacing it.
 
 Ordinary containers can move children between them. `Add` and `AddAt` initialize
-unbound children and return false for live roots and headers. Use `Move` to
-reorder children and `Remove` to detach one.
+unbound children and return false for live roots, headers, and app layers.
+Use `Move` to reorder children and `Remove` to detach one.
+
+### Add an app layer
+
+Use `ctx.Layers.Add` to place a detached widget in front of the root and header.
+Use `AddPassive` for a status message that lets pointer input reach the
+widgets underneath. To keep the message in front of menus, use `AddPassiveAt`
+with `rasm.AfterPopups`. This example uses `text` from `github.com/emad-elsaid/rasm/widgets/text`:
+
+```go
+notice := &text.Text{String: "Saved"}
+ctx.Layers.AddPassiveAt(notice, rasm.AfterPopups)
+ctx.Layers.SetBounds(notice, rasm.R(12, 12, 160, 32))
+```
+
+By default, each layer fills the window as it resizes. `SetBounds` takes
+window coordinates in pixels. Pass `rasm.Rect{}` to fill the window again.
+
+Use `AddAt` for a widget that accepts input. Both `AddAt` and `AddPassiveAt`
+accept these positions, from back to front:
+
+| Position | Where the widget paints |
+| --- | --- |
+| `rasm.BeforeRoot` | Between the window background and the root |
+| `rasm.AfterRoot` | Between the root and the header |
+| `rasm.AfterHeader` | Between the header and selection handles. This is the default. |
+| `rasm.AfterTouch` | Between selection handles and popups |
+| `rasm.AfterPopups` | Between popups and tooltips |
+| `rasm.AfterHover` | In front of tooltips |
+
+Positions stay in place when a menu closes or a header changes.
+An opaque root can hide a widget at `BeforeRoot`. To move the message
+in front of tooltips, call `ctx.Layers.SetPosition(notice, rasm.AfterHover)`.
+Within one position, `Raise` brings a widget to the front and `Lower`
+sends it to the back.
+
+Call `ctx.Layers.Remove(notice)` to detach the widget for reuse. Removing
+a layer or closing the context leaves the widget available to the caller.
+
+### Work with fixed children
 
 Use fixed fields directly during layout and drawing. A popup can borrow a
 dynamic child. To lend a fixed child, implement `PopupBody() *rasm.Base` on

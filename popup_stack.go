@@ -11,7 +11,6 @@ import (
 
 // PopupStack owns the open popups of one context in stacking order.
 type PopupStack struct {
-	items         []*Base
 	unplaced      []*Base
 	ctx           *Context
 	contextTarget *Base
@@ -53,8 +52,8 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 	}
 
 	popup.parent = cmp.Or(owner, ctx.Root)
-	s.items = append(s.items, popup)
-	ctx.mountTree(popup)
+	ctx.Layers.opening = popup
+	ctx.Layers.AddAt(popup, popupLayer)
 
 	if s.Index(popup) < 0 {
 		return
@@ -95,7 +94,7 @@ func (s *PopupStack) CloseAll() {
 // Index returns the widget's stack index or -1 if absent.
 func (s *PopupStack) Index(widget Widget) int {
 	popup := BaseOf(widget)
-	for i, p := range s.items {
+	for i, p := range s.items() {
 		if p == popup {
 			return i
 		}
@@ -106,13 +105,13 @@ func (s *PopupStack) Index(widget Widget) int {
 
 // Len returns the number of open popups.
 func (s *PopupStack) Len() int {
-	return len(s.items)
+	return len(s.items())
 }
 
 // At returns the popup at index i or nil if out of range.
 func (s *PopupStack) At(i int) *Base {
-	if i >= 0 && i < len(s.items) {
-		return s.items[i]
+	if i >= 0 && i < s.Len() {
+		return s.items()[i]
 	}
 
 	return nil
@@ -120,11 +119,19 @@ func (s *PopupStack) At(i int) *Base {
 
 // Owner returns the owner of popup i or nil if out of range.
 func (s *PopupStack) Owner(i int) *Base {
-	if i >= 0 && i < len(s.items) {
-		return s.items[i].parent
+	if p := s.At(i); p != nil {
+		return p.parent
 	}
 
 	return nil
+}
+
+func (s *PopupStack) items() []*Base {
+	if s.ctx == nil {
+		return nil
+	}
+
+	return s.ctx.Layers.groups[popupLayer]
 }
 
 // Callbacks can close or replace later popups; visit live slots up to the initial depth.
@@ -137,7 +144,7 @@ func (s *PopupStack) active(yield func(*Base) bool) {
 }
 
 func (s *PopupStack) frontToBack(yield func(*Base) bool) {
-	for _, p := range slices.Backward(s.items) {
+	for _, p := range slices.Backward(s.items()) {
 		if !yield(p) {
 			return
 		}
@@ -237,12 +244,12 @@ func (s *PopupStack) closeTo(keep int, suppressed *Base) {
 	var closing []*Base
 
 	if suppressed != nil {
-		closing = slices.Clone(s.items[keep:])
+		closing = slices.Clone(s.items()[keep:])
 		keep = 0 // Nested dismissal can shift replacements below the original boundary.
 	}
 
-	for len(s.items) > keep && (suppressed == nil || suppressed.layoutHidden) {
-		i := len(s.items) - 1
+	for s.Len() > keep && (suppressed == nil || suppressed.layoutHidden) {
+		i := s.Len() - 1
 
 		if suppressed != nil {
 			i = s.suppressedIndex(suppressed, closing)
@@ -251,9 +258,10 @@ func (s *PopupStack) closeTo(keep int, suppressed *Base) {
 			}
 		}
 
-		p := s.items[i]
+		p := s.At(i)
 
-		s.items = slices.Delete(s.items, i, i+1)
+		ctx.Layers.unlink(p)
+
 		if p == s.contextMenu {
 			s.contextMenu = nil
 		}
@@ -266,23 +274,7 @@ func (s *PopupStack) closeTo(keep int, suppressed *Base) {
 			owner.Invalidate()
 		}
 
-		if body := p.borrowedBody(); body != nil {
-			p.list = nil
-
-			if i := slices.Index(s.unplaced, body); i >= 0 {
-				s.unplaced = slices.Delete(s.unplaced, i, i+1)
-				body.LayoutRect = Rect{}
-				body.X, body.Y, body.W, body.H = 0, 0, 0, 0
-			}
-
-			if body.parent == p {
-				body.parent = owner
-				body.relative = false
-				body.Relayout()
-			}
-
-			p.ResetMeasurement()
-		}
+		s.restoreBody(p, owner)
 
 		p.parent = nil
 		ctx.stopTreeMotions(p)
@@ -292,9 +284,32 @@ func (s *PopupStack) closeTo(keep int, suppressed *Base) {
 	ctx.Request()
 }
 
+func (s *PopupStack) restoreBody(p, owner *Base) {
+	body := p.borrowedBody()
+	if body == nil {
+		return
+	}
+
+	p.list = nil
+
+	if i := slices.Index(s.unplaced, body); i >= 0 {
+		s.unplaced = slices.Delete(s.unplaced, i, i+1)
+		body.LayoutRect = Rect{}
+		body.X, body.Y, body.W, body.H = 0, 0, 0, 0
+	}
+
+	if body.parent == p {
+		body.parent = owner
+		body.relative = false
+		body.Relayout()
+	}
+
+	p.ResetMeasurement()
+}
+
 // Original nested popups close together; replacements follow their own anchors.
 func (s *PopupStack) suppressedIndex(subtree *Base, closing []*Base) int {
-	for i, popup := range slices.Backward(s.items) {
+	for i, popup := range slices.Backward(s.items()) {
 		if popup.parent.IsWithin(subtree) || slices.Contains(closing, popup) {
 			return i
 		}
@@ -308,7 +323,7 @@ func (s *PopupStack) forget(subtree *Base) {
 }
 
 func (s *PopupStack) forgetOwned(subtree, suppressed *Base) {
-	for i, popup := range s.items {
+	for i, popup := range s.items() {
 		if parent := popup.parent; parent != nil && parent.IsWithin(subtree) {
 			s.closeTo(i, suppressed)
 
@@ -318,7 +333,7 @@ func (s *PopupStack) forgetOwned(subtree, suppressed *Base) {
 }
 
 func (s *PopupStack) touchOwned() bool {
-	return len(s.items) > 0 && s.ctx.touchOverlay != nil && s.items[0].IsWithin(s.ctx.touchOverlay)
+	return s.Len() > 0 && s.ctx.touchOverlay != nil && s.At(0).IsWithin(s.ctx.touchOverlay)
 }
 
 func (s *PopupStack) containing(target *Base) *Base {
@@ -326,7 +341,7 @@ func (s *PopupStack) containing(target *Base) *Base {
 }
 
 func (s *PopupStack) containingIndex(target *Base) int {
-	for i, popup := range slices.Backward(s.items) {
+	for i, popup := range slices.Backward(s.items()) {
 		if target.IsWithin(popup) {
 			return i
 		}
@@ -343,7 +358,7 @@ func (s *PopupStack) captures(target *Base) bool {
 			return false
 		}
 
-		path := slices.Clone(s.items[:i+1])
+		path := slices.Clone(s.items()[:i+1])
 		captured := s.capturesKeys(path)
 		next := s.containingIndex(target)
 
@@ -403,7 +418,7 @@ func (s *PopupStack) captureKey(e *input.Event, imeCommit bool) (result int, cap
 	}
 
 	// Replacements opened by Placement or Key must wait for the next key.
-	original := slices.Clone(s.items)
+	original := slices.Clone(s.items())
 	menu := s.contextMenu
 
 	capture := s.capturesKeys(original)
@@ -449,7 +464,7 @@ func (s *PopupStack) captureKey(e *input.Event, imeCommit bool) (result int, cap
 }
 
 func (s *PopupStack) key(e *input.Event, alreadyTried *Base) int {
-	top := s.items[len(s.items)-1]
+	top := s.At(s.Len() - 1)
 	if handler, ok := top.widget.(KeyHandler); ok && top != alreadyTried && handler.Key(e) != 0 {
 		return 1
 	}

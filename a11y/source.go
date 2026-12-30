@@ -26,6 +26,7 @@ type Source interface {
 type Context interface {
 	A11yState() *State // stable for the lifetime of the window
 	A11yWindow() (width, height int, header, root Source)
+	A11yLayers(yield func(Source) bool)
 	A11yFocus() Source
 	A11yPopup(index int) Source // bottom to top, then nil
 	A11yClosePopups()

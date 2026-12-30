@@ -45,6 +45,32 @@ func (w *viewportLeaf) Layout(_ *rasm.Renderer, _ rasm.Constraints) (width, heig
 }
 
 func TestContext_ScrollViewport(t *testing.T) {
+	t.Run("scroll preserves pending layer placement", func(t *testing.T) {
+		root, rows := newViewportTable(8)
+		s := coretest.New(root, 320, 180)
+
+		defer s.Close()
+
+		var placed int
+
+		panel := &layerProbe{place: func() { placed++ }}
+		require.True(t, s.Ctx.Layers.AddPassive(rasm.InitBase(panel)))
+		s.Frame()
+
+		before := rows[0].arranges
+
+		require.Equal(t, 1, s.ScrollPx(10, 70, 0, -10, 0))
+		s.Frame()
+		require.Equal(t, before, rows[0].arranges)
+
+		initial := placed
+
+		require.Equal(t, 1, s.ScrollPx(10, 70, 0, -10, 0))
+		panel.Relayout()
+		s.Frame()
+		require.Greater(t, placed, initial)
+	})
+
 	t.Run("a discarded width probe preserves scroll translation", func(t *testing.T) {
 		root, rows := newViewportTable(8)
 		s := coretest.New(root, 320, 180)

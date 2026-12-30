@@ -322,7 +322,7 @@ func TestNewContext(t *testing.T) {
 	var ctx Context
 
 	ctx.PointerX, ctx.PointerY = 12, 34
-	ctx.Popups.items = append(ctx.Popups.items, &Base{})
+	ctx.Layers.groups[popupLayer] = append(ctx.Layers.groups[popupLayer], &Base{})
 	ctx.transitions = append(ctx.transitions, &Base{})
 	ctx.Dirty = append(ctx.Dirty, image.Rect(1, 2, 3, 4))
 	ctx.History.applying = true
@@ -331,7 +331,8 @@ func TestNewContext(t *testing.T) {
 		t.Fatal("zero-value context should expose promoted input state")
 	}
 
-	if len(ctx.Popups.items) != 1 || len(ctx.transitions) != 1 || len(ctx.Dirty) != 1 || !ctx.History.applying {
+	if len(ctx.Layers.groups[popupLayer]) != 1 || len(ctx.transitions) != 1 || len(ctx.Dirty) != 1 ||
+		!ctx.History.applying {
 		t.Fatal("zero-value context should support its lifecycle state")
 	}
 }

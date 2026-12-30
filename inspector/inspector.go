@@ -944,6 +944,8 @@ func (i *Inspector) syncTree() {
 
 	roots[0], roots[1] = i.ctx.Header(), i.ctx.Root
 
+	roots = slices.AppendSeq(roots, i.ctx.Layers.AppRoots)
+
 	for j := range i.ctx.Popups.Len() {
 		roots = append(roots, i.ctx.Popups.At(j))
 	}

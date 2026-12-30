@@ -49,12 +49,10 @@ func (v *rootViewport) measure(root *Base, h int, rd *Renderer) bool {
 }
 
 func (v *rootViewport) arrange(root *Base, rd *Renderer) {
-	if root != nil {
+	if root == v.header {
+		publish(root, 0, 0, rd)
+	} else {
 		publish(root, 0, v.headerH-float32(v.scrollY), rd)
-	}
-
-	if v.header != nil {
-		publish(v.header, 0, 0, rd)
 	}
 }
 
@@ -73,6 +71,12 @@ func (v *rootViewport) translate(ctx *Context, rd *Renderer) bool {
 
 	if ctx.hasOverlays() || ctx.overlay.Node != nil {
 		return false
+	}
+
+	for n := range ctx.Layers.AppRoots {
+		if n.arrange || n.measurePending || n.layoutScale != rd.ViewScale {
+			return false
+		}
 	}
 
 	if n := v.header; n != nil {
@@ -152,26 +156,6 @@ func translateLayout(ctx *Context, n *Base, dy int) {
 	}
 }
 
-func (v *rootViewport) hit(root *Base, x, y int) *Base {
-	if v.header != nil && v.header.Contains(x, y) {
-		return Hit(v.header, x, y)
-	}
-
-	if root == nil || y < scalar.IRound(v.headerH) {
-		return nil
-	}
-
-	return Hit(root, x, y)
-}
-
-func (v *rootViewport) deepest(root *Base, x, y int) *Base {
-	if root == nil || y < scalar.IRound(v.headerH) {
-		return nil
-	}
-
-	return deepest(root, x, y)
-}
-
 func (v *rootViewport) wheel(h, delta, unit int, px float32) (moved, consumed bool) {
 	limit := v.limit(h)
 	if limit == 0 {
@@ -199,18 +183,17 @@ func (v *rootViewport) wheel(h, delta, unit int, px float32) (moved, consumed bo
 }
 
 func (v *rootViewport) draw(root *Base, w, h int, rd *Renderer) {
+	if root == v.header {
+		DrawTree(root, rd)
+
+		return
+	}
+
 	top := scalar.IRound(v.headerH)
 	rd.ClipPush(0, top, w, h-top)
 
-	if root != nil {
-		DrawTree(root, rd)
-	}
-
+	DrawTree(root, rd)
 	rd.ClipPop()
-
-	if v.header != nil {
-		DrawTree(v.header, rd)
-	}
 
 	if v.limit(h) > 0 {
 		track, thumb := v.scrollRects(rd.Ctx, w, h)

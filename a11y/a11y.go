@@ -692,6 +692,10 @@ func a11yBuild(a *a11yCtx, ctx Context, title string) {
 		a11yWalk(a, ctx, body, 0)
 	}
 
+	for layer := range ctx.A11yLayers {
+		a11yWalk(a, ctx, layer, 0)
+	}
+
 	var top Source
 
 	for popup := range sources(ctx.A11yPopup) {
@@ -932,6 +936,10 @@ func a11yCtxFree(ctx Context) {
 	_, _, header, body := ctx.A11yWindow()
 	walk(body)
 	walk(header)
+
+	for layer := range ctx.A11yLayers {
+		walk(layer)
+	}
 }
 
 func release(n Source) {

@@ -1003,8 +1003,7 @@ func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 		ctx.dropLift(n) // a root freed without a detach still drops its float
 
 		if dirty {
-			ctx.LayoutDirty = true // its band no longer exists
-			ctx.Request()
+			ctx.Layers.changed()
 		}
 
 		n.ctxRoot = nil
