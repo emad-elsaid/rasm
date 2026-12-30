@@ -330,12 +330,6 @@ func (l *windowLayers) notifications() []notify {
 	var changed []notify
 
 	for root, item := range l.mounted {
-		if item.Active != nil && !item.Active(root) {
-			continue
-		}
-		if l.Layers.entry(root) != item {
-			continue
-		}
 		ready := item.NotifyReady == nil || item.NotifyReady(root)
 		if l.Layers.entry(root) != item {
 			continue
