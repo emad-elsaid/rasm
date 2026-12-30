@@ -95,23 +95,22 @@ func (l *windowLayers) layerRoot(n *Base) bool {
 }
 
 func (l *windowLayers) ordered(yield func(*Base) bool) {
-	if l.Layers.ctx == nil {
-		return
-	}
-
-	hover := l.Layers.ctx.HoverLayer()
-	carry := l.Layers.entry(hover)
+	hover := l.Layers.groupEntry(&l.hoverGroup, 0)
+	carry := hover
 
 	for item := range l.Layers.walk {
-		root := item.root()
-		if carry != nil && (root == hover || item.Group == &l.Popups.group) {
+		if carry != nil && (item == hover || item.Group == &l.Popups.group) {
 			item, carry = carry, item
-			if carry.root() == hover {
+			if carry == hover {
 				carry = nil
+			}
+
+			if l.Layers.entry(item.root()) != item {
+				continue
 			}
 		}
 
-		if l.Layers.entry(item.root()) == item && !yield(item.root()) {
+		if !yield(item.root()) {
 			return
 		}
 	}
@@ -207,7 +206,7 @@ func (l *windowLayers) arrangeLayer(item *Layer, w, h int, rd *Renderer) {
 		Arrange(root, 0, 0, float32(w), float32(h), rd)
 	}
 
-	if root == rd.Ctx.HoverLayer() && old != root.LayoutRect && root.Ctx() == rd.Ctx {
+	if item.Group == &l.hoverGroup && old != root.LayoutRect && root.Ctx() == rd.Ctx {
 		rd.Ctx.damageGrown(old.Snap(), root.Reach)
 		rd.Ctx.damageGrown(root.LayoutRect.Snap(), root.Reach)
 	}
