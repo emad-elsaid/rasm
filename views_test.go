@@ -254,8 +254,11 @@ func TestAppendNotifications(t *testing.T) {
 		n.configured = true
 	}
 
-	require.Len(t, appendNotifications(nil, &root.Base), 256)
-	require.Empty(t, appendNotifications(nil, &root.Base))
+	var listeners bool
+
+	require.Len(t, appendNotifications(nil, &root.Base, &listeners, true), 256)
+	require.Empty(t, appendNotifications(nil, &root.Base, &listeners, true))
+	require.False(t, listeners)
 }
 
 func newScrollTestWidget() *scrollTestWidget {

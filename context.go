@@ -27,6 +27,7 @@ import (
 
 // Context binds a widget tree to a host and tracks input and rendering state.
 type Context struct {
+	windowLayers
 	contextInput
 	contextAnimation
 	contextDamage
@@ -41,8 +42,6 @@ type Context struct {
 	Trace         *Trace      // optional synchronous diagnostics on the UI thread
 	OnRenderError func(error) // recovered renderer failures on the UI thread
 	Opaque        bool        // the root paints every pixel of its frame
-	Root          *Base
-	viewport      rootViewport
 	Host          Host
 	OnHostClosed  func()                                               // tells the application loop to release the closed host after dispatch
 	NewWindow     func(string, *Context, int, int) (HostWindow, error) // optional child window factory
@@ -52,8 +51,6 @@ type Context struct {
 	a11yHooks     atomic.Pointer[a11y.Hooks]
 	A11y          a11y.State
 	cleanup       []func()
-	Popups        PopupStack
-	hoverLayer    HoverLayer
 	History       History
 	Clipboard     Clipboard
 	IME           IME
@@ -430,34 +427,14 @@ func (ctx *Context) Free() {
 
 // HitAt returns the widget under a window point, checking popups first.
 func (ctx *Context) HitAt(x, y int) *Base {
-	for _, p := range slices.Backward(ctx.Popups.items) {
-		if p.Contains(x, y) {
-			return Hit(p, x, y)
-		}
-	}
-
-	lift := ctx.overlay
-	if lift.Node == nil || y < ctx.HeaderHeight() && !lift.Node.IsWithin(ctx.Header()) {
-		return ctx.viewport.hit(ctx.Root, x, y)
-	}
-
-	if hit := lift.hit(x, y); hit != nil {
-		return hit
-	}
-
-	under := ctx.viewport.hit(ctx.Root, x, y)
-	if under.IsWithin(lift.Node) {
-		return nil
-	}
-
-	return under
+	return ctx.hitAt(x, y, ctx.overlay)
 }
 
 // GrabHitAt returns an enabled drag target within the captured layer.
 func (ctx *Context) GrabHitAt(x, y int) *Base {
 	var target *Base
 
-	if layer := ctx.touch.layer; layer != nil && ctx.Grab.IsWithin(layer) && !ctx.insidePopup(x, y) {
+	if layer := ctx.touchOverlay; layer != nil && ctx.Grab.IsWithin(layer) && !ctx.insidePopup(x, y) {
 		target = Hit(layer, x, y)
 	} else {
 		target = ctx.HitAt(x, y)
@@ -600,14 +577,14 @@ func (ctx *Context) EndEdit(confirm bool) {
 		return
 	}
 
-	layer := ctx.touch.layer
+	layer := ctx.touchOverlay
 
 	if editor, ok := f.widget.(Editor); ok && f.Ctx() == ctx {
 		editor.FinishEdit(confirm)
 	}
 
 	// Destroy can restart this editor; FinishEdit can install a new overlay.
-	if layer != nil && ctx.touch.layer == layer {
+	if layer != nil && ctx.touchOverlay == layer {
 		ctx.HideTouchOverlay()
 	}
 
@@ -878,14 +855,8 @@ func (ctx *Context) MeasureReset() {
 
 // Redraw requests fresh layout and paint for the entire window after property changes.
 func (ctx *Context) Redraw() {
-	for _, root := range []*Base{ctx.Root, ctx.Header(), ctx.touch.layer, ctx.HoverLayer()} {
+	for root := range ctx.mounted {
 		if !root.redrawTree(ctx) {
-			return
-		}
-	}
-
-	for popup := range ctx.Popups.active {
-		if !popup.redrawTree(ctx) {
 			return
 		}
 	}
@@ -912,11 +883,11 @@ func (ctx *Context) ShowTouchOverlay() bool {
 		return false
 	}
 
-	if ctx.Focus != n || ctx.touch.layer != nil || ctx.Modal != nil || ctx.Popups.Len() != 0 {
+	if ctx.Focus != n || ctx.touchOverlay != nil || ctx.Modal != nil || ctx.Popups.Len() != 0 {
 		return false
 	}
 
-	ctx.touch.layer = layer
+	ctx.touchOverlay = layer
 	layer.parent = n
 	ctx.mountTree(layer)
 
@@ -928,12 +899,12 @@ func (ctx *Context) ShowTouchOverlay() bool {
 
 // HideTouchOverlay dismisses the touch controls and cancels their capture without changing focus.
 func (ctx *Context) HideTouchOverlay() {
-	layer := ctx.touch.layer
+	layer := ctx.touchOverlay
 	if layer == nil {
 		return
 	}
 
-	ctx.touch.layer = nil
+	ctx.touchOverlay = nil
 	ctx.forget(layer)
 
 	layer.parent = nil
@@ -1035,17 +1006,7 @@ func (ctx *Context) Bind(combo string, ref any) func() {
 
 // InspectAt picks the deepest visible node, including noninteractive labels and containers.
 func (ctx *Context) InspectAt(x, y int) *Base {
-	for _, p := range slices.Backward(ctx.Popups.items) {
-		if n := deepest(p, x, y); n != nil {
-			return n
-		}
-	}
-
-	if header := ctx.Header(); header != nil && header.Contains(x, y) {
-		return deepest(header, x, y)
-	}
-
-	return ctx.viewport.deepest(ctx.Root, x, y)
+	return ctx.inspectAt(x, y)
 }
 
 // HoverLayer returns the current non-interactive overlay, including a pending one.
@@ -1278,7 +1239,7 @@ func (ctx *Context) Button(x, y, button int, release bool, mods int) int {
 
 // PreservesFocus reports whether pointer input targets a touch overlay or a key-capturing popup.
 func (ctx *Context) PreservesFocus(target *Base) bool {
-	return ctx.touch.layer != nil && target.IsWithin(ctx.touch.layer) || ctx.Popups.captures(target)
+	return ctx.touchOverlay != nil && target.IsWithin(ctx.touchOverlay) || ctx.Popups.captures(target)
 }
 
 // TakeFocus commits the previous edit for interactive targets outside the touch overlay and capturing popups.
@@ -1960,8 +1921,7 @@ func (ctx *Context) detachTrees() {
 		}
 	}
 
-	ctx.Root = nil
-	ctx.viewport = rootViewport{}
+	ctx.windowLayers = windowLayers{}
 	ctx.clips = nil
 	ctx.clear()
 }
@@ -2099,7 +2059,7 @@ func (ctx *Context) flushImageDamage() {
 
 func (ctx *Context) releaseLayer(n *Base) {
 	switch n {
-	case ctx.touch.layer:
+	case ctx.touchOverlay:
 		ctx.HideTouchOverlay()
 	case ctx.HoverLayer():
 		ctx.DismissHover()
@@ -2131,7 +2091,7 @@ func (ctx *Context) forgetInput(subtree *Base, suppression bool) {
 		return
 	}
 
-	if layer := ctx.touch.layer; layer != nil && layer.parent.IsWithin(subtree) {
+	if layer := ctx.touchOverlay; layer != nil && layer.parent.IsWithin(subtree) {
 		ctx.HideTouchOverlay()
 
 		if suppression && !subtree.layoutHidden {
@@ -2540,13 +2500,8 @@ func (ctx *Context) frameNodes() []*Base {
 	var nodes []*Base
 
 	collect := func(n *Base) { nodes = append(nodes, n) }
-	walkFrames(ctx.Root, ctx, collect)
-	walkFrames(ctx.Header(), ctx, collect)
-	walkFrames(ctx.touch.layer, ctx, collect)
-	walkFrames(ctx.HoverLayer(), ctx, collect)
-
-	for _, popup := range ctx.Popups.items {
-		walkFrames(popup, ctx, collect)
+	for root := range ctx.mounted {
+		walkFrames(root, ctx, collect)
 	}
 
 	ctx.hasFrameListeners = len(nodes) > 0
@@ -2564,7 +2519,7 @@ func (ctx *Context) inputOnly(n *Base) bool {
 			return true
 		}
 
-		if slices.Contains(ctx.Popups.items, n) || n == ctx.touch.layer || n == ctx.HoverLayer() {
+		if ctx.layerRoot(n) {
 			return false
 		}
 	}
@@ -3120,7 +3075,7 @@ func (ctx *Context) pointerMotion(x, y, mods int) int {
 		mover.PointerMove(&e)
 	}
 
-	if ctx.Grab == g && g.IsWithin(ctx.touch.layer) {
+	if ctx.Grab == g && g.IsWithin(ctx.touchOverlay) {
 		nodeEvent(g, EvMotion, mods, &e)
 	}
 
@@ -3398,7 +3353,7 @@ func (ctx *Context) releaseGrab(x, y, mods int, cancelled bool) {
 	e.Button = ctx.pressButton
 	e.Inside = e.Inside && !cancelled
 
-	if layer := ctx.touch.layer; layer != nil && grab.IsWithin(layer) {
+	if layer := ctx.touchOverlay; layer != nil && grab.IsWithin(layer) {
 		e.Inside = !cancelled && ctx.GrabHitAt(x, y) == grab
 	}
 
@@ -3922,18 +3877,14 @@ func (ctx *Context) damageLayout(window image.Rectangle) {
 		}
 	}
 
-	for _, r := range []*Base{ctx.Root, ctx.Header(), ctx.touch.layer} {
-		if r != nil && !ctx.closed {
-			ctx.damageMoved(r, true, false, window, window)
-		}
-	}
-
-	for p := range ctx.Popups.active {
+	for root, kind := range ctx.mounted {
 		if ctx.closed {
 			return
 		}
 
-		ctx.damageMoved(p, true, true, window, window)
+		if kind != hoverLayer {
+			ctx.damageMoved(root, true, kind == popupLayer, window, window)
+		}
 	}
 }
 
@@ -4264,19 +4215,7 @@ func (ctx *Context) drawRegion(frame *renderFrame, rect image.Rectangle) {
 		rd.Fill(float32(rect.Min.X), float32(rect.Min.Y), float32(rect.Dx()), float32(rect.Dy()), rd.Theme.RegionBg)
 	}
 
-	ctx.viewport.draw(ctx.Root, w, h, rd)
-
-	if layer := ctx.touchLayer(); layer != nil {
-		DrawTree(layer, rd)
-	}
-
-	for p := range ctx.Popups.active {
-		DrawTree(p, rd)
-	}
-
-	if ctx.hoverLayer != nil {
-		DrawTree(ctx.hoverLayer, rd)
-	}
+	ctx.drawLayers(frame)
 
 	if tr := ctx.Trace; tr != nil && tr.Overlay != nil {
 		tr.Overlay(rd)
@@ -4650,8 +4589,8 @@ func (ctx *Context) touchLeadEnd(c *touchContact, phase int, at time.Duration, m
 			r = 1
 		}
 	case TouchPress:
-		if t.layer != nil {
-			t.layer.parent.Invalidate()
+		if ctx.touchOverlay != nil {
+			ctx.touchOverlay.parent.Invalidate()
 		}
 
 		if up {
@@ -4870,15 +4809,19 @@ func (ctx *Context) touchAnimating() bool {
 
 // viewsCheck notifies the host of geometry and scroll changes after walking the tree.
 func (ctx *Context) viewsCheck() {
-	if (!ctx.hasViewListeners && !ctx.configurePending) || ctx.Root == nil {
+	if !ctx.hasViewListeners && !ctx.configurePending {
 		return
 	}
 
 	ctx.configurePending = false
+	ctx.hasViewListeners = false
 
-	changed := appendNotifications(nil, ctx.Root)
-	if layer := ctx.touch.layer; layer != nil && layer.W > 0 && layer.H > 0 {
-		changed = appendNotifications(changed, layer)
+	var changed []notify
+
+	for root, kind := range ctx.mounted {
+		ready := kind != touchLayer || root.W > 0 && root.H > 0
+
+		changed = appendNotifications(changed, root, &ctx.hasViewListeners, ready)
 	}
 
 	for _, c := range changed { // after the walk: callbacks may edit
@@ -4967,11 +4910,6 @@ func (ctx *Context) drawingReach(n *Base) image.Rectangle {
 	return r
 }
 
-// Layers draw independently of their anchors' clips.
-func (ctx *Context) layerRoot(n *Base) bool {
-	return n == ctx.touch.layer || n == ctx.HoverLayer() || ctx.Popups.Index(n) >= 0
-}
-
 func (ctx *Context) dismissTouchForInput() {
 	if !ctx.Popups.touchOwned() {
 		ctx.HideTouchOverlay()
@@ -4979,7 +4917,7 @@ func (ctx *Context) dismissTouchForInput() {
 }
 
 func (ctx *Context) touchLayer() *Base {
-	layer := ctx.touch.layer
+	layer := ctx.touchOverlay
 	if layer == nil {
 		return nil
 	}
@@ -5064,7 +5002,7 @@ func (ctx *Context) touchHold() DoublePresser {
 		return nil
 	}
 
-	if layer := ctx.touch.layer; layer != nil && layer.parent == n {
+	if layer := ctx.touchOverlay; layer != nil && layer.parent == n {
 		if handler, ok := layer.widget.(DoublePresser); ok {
 			return handler
 		}

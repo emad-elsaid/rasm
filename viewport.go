@@ -71,7 +71,7 @@ func (v *rootViewport) translate(ctx *Context, rd *Renderer) bool {
 		return false
 	}
 
-	if ctx.touch.layer != nil || ctx.hoverLayer != nil || ctx.overlay.Node != nil || ctx.Popups.Len() != 0 {
+	if ctx.touchOverlay != nil || ctx.hoverLayer != nil || ctx.overlay.Node != nil || ctx.Popups.Len() != 0 {
 		return false
 	}
 

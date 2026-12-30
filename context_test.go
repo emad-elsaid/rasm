@@ -1236,6 +1236,133 @@ func TestContext_EndEdit(t *testing.T) {
 	require.Nil(t, n.Edit)
 }
 
+func TestContext_ViewsCheck(t *testing.T) {
+	t.Run("header can dismiss a popup before its notifications", func(t *testing.T) {
+		ctx := NewContext(nil)
+		defer ctx.Free()
+
+		header, popup := newTestStack(), newTestStack()
+		ctx.SetHeader(header)
+		ctx.Popups.Open(popup, header, nil)
+		require.Equal(t, 1, ctx.Popups.Len())
+
+		header.SetEvents(true)
+		popup.SetViewEvents(true)
+		Arrange(header, 0, 0, 120, 40, ctx.RD)
+
+		ctx.Tap = func(e Event) {
+			switch e.(type) {
+			case ConfigureEvent:
+				ctx.Popups.CloseAll()
+			case ViewEvent:
+				t.Fatal("delivered a view event after dismissal")
+			}
+		}
+		ctx.viewsCheck()
+		require.Zero(t, ctx.Popups.Len())
+
+		ctx.viewsCheck()
+		require.False(t, ctx.hasViewListeners)
+	})
+
+	t.Run("borrowed body follows the popup then its owner", func(t *testing.T) {
+		view := newScrollTestWidget()
+		owner := newTestStack(view)
+		ctx := NewContext(owner)
+
+		defer ctx.Free()
+
+		popup := newBorrowedPanel()
+		ctx.Popups.Open(popup, owner, nil)
+		require.Same(t, popup, view.Parent())
+
+		view.SetViewEvents(true)
+
+		var changes int
+
+		ctx.Tap = func(e Event) {
+			if event, ok := e.(ViewEvent); ok && event.N == &view.Base {
+				changes++
+			}
+		}
+		ctx.viewsCheck()
+		require.Equal(t, 1, changes)
+
+		ctx.Popups.CloseAll()
+
+		view.Scroll++
+
+		ctx.viewsCheck()
+		require.Equal(t, 2, changes)
+	})
+
+	for _, layer := range []string{"root", "header", "popup", "touch", "hover"} {
+		t.Run(layer, func(t *testing.T) {
+			overlay := newTestStack()
+			editor := &touchTestClass{log: &touchLog{}, overlay: overlay}
+			hover := &hoverFixture{free: func() {}}
+			provider := &hoverProviderFixture{layer: hover}
+			InitBase(hover)
+
+			root := newTestStack(InitBase(editor), InitBase(provider))
+			ctx := NewContext(root)
+
+			defer ctx.Free()
+
+			n := ctx.Root
+
+			switch layer {
+			case "header":
+				ctx.SetHeader(overlay)
+
+				n = ctx.Header()
+			case "popup":
+				ctx.Popups.Open(overlay, root, nil)
+
+				n = ctx.Popups.At(0)
+			case "touch":
+				ctx.Focus = &editor.Base
+				require.True(t, ctx.ShowTouchOverlay())
+
+				n = &overlay.Base
+			case "hover":
+				ctx.Hover = &provider.Base
+				ctx.StartHover(true)
+
+				n = ctx.HoverLayer()
+			}
+
+			require.NotNil(t, n)
+
+			var events []int
+
+			ctx.Tap = func(e Event) {
+				if node, kind, _, _, _ := rawOf(e); node == n {
+					events = append(events, kind)
+				}
+			}
+
+			n.SetEvents(true)
+			n.SetViewEvents(true)
+
+			if layer == "touch" {
+				ctx.viewsCheck()
+				require.Empty(t, events)
+			}
+
+			Arrange(n, 0, 0, 120, 40, ctx.RD)
+			ctx.viewsCheck()
+			ctx.viewsCheck()
+			require.Equal(t, []int{EvConfigure, EvView}, events)
+			require.True(t, ctx.hasViewListeners)
+
+			n.SetViewEvents(false)
+			ctx.viewsCheck()
+			require.False(t, ctx.hasViewListeners)
+		})
+	}
+}
+
 func TestContext_RenderFrame(t *testing.T) {
 	t.Run("blocked touch overlay closes before paint", func(t *testing.T) {
 		root := &modalFrame{}

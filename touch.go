@@ -25,8 +25,6 @@ type TouchState int
 
 // touch tracks gestures shared by contacts that are not delivered directly to widgets.
 type touch struct {
-	layer *Base
-
 	C            []touchContact
 	cancelling   bool
 	State        TouchState

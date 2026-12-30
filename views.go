@@ -63,13 +63,19 @@ func viewSetFirst(n *Base, axis, first int) {
 	}
 }
 
-func appendNotifications(out []notify, n *Base) []notify {
-	if n.configured {
+func appendNotifications(out []notify, n *Base, listeners *bool, ready bool) []notify {
+	if n.configured && ready {
 		n.configured = false
 		out = append(out, notify{n, EvConfigure})
 	}
 
 	if n.ViewEvents {
+		*listeners = true
+	} else {
+		n.viewSeen = nil
+	}
+
+	if n.ViewEvents && ready {
 		f0, l0 := ViewFractions(n, 0)
 		f1, l1 := ViewFractions(n, 1)
 		seen := [4]float32{f0, l0, f1, l1}
@@ -82,12 +88,10 @@ func appendNotifications(out []notify, n *Base) []notify {
 			*n.viewSeen = seen
 			out = append(out, notify{n, EvView})
 		}
-	} else {
-		n.viewSeen = nil
 	}
 
 	for _, k := range n.ChildBases() {
-		out = appendNotifications(out, k)
+		out = appendNotifications(out, k, listeners, ready)
 	}
 
 	return out

@@ -84,6 +84,8 @@ The [original port record](docs/history/port.md) is historical; no external chec
 
 Application widgets and built-ins use the same extension model. Implement drawing, input and lifecycle methods on the widget itself. Shared implementations may embed `rasm.Base` for the widget. `TestBase_BaseWidget` checks that `BaseWidget` comes from `rasm.Base`, rejects new widget-package interfaces that take their own widget as a delegate argument, and forbids a separate `widgets/custom` package. Widgets implementing `Frame()` receive an update after layout on first display, resize and explicit `RequestFrame` calls.
 
+`windowLayers` owns the window's mounted trees. Redraw, frame collection and view/configure notifications visit the root, fixed header, touch overlay, passive hover layer and popup stack in that order. Notifications follow active child links, collect before dispatch and skip nodes that leave the context. The walk tracks subscriptions even when view fractions stay unchanged. Painting puts hover above popups; hover has separate damage handling and never participates in hit testing.
+
 Each context tracks the earliest delayed frame by reference. Requests can only advance a deadline. Expiry or removal of the earliest listener triggers a rescan. A detached subtree retains the remaining delay from its virtual clock until mounted again. Frame callbacks follow a tree-order snapshot and check ownership before dispatch. Modal tools handle input only, but their popups receive frames. Borrowed bodies keep their owner's slot in the snapshot unless only the popup receives frames.
 
 ## Package map
