@@ -15,6 +15,7 @@ type PopupStack struct {
 	ctx           *Context
 	contextTarget *Base
 	contextMenu   *Base
+	removing      *Base
 	group         LayerGroup
 }
 
@@ -32,6 +33,9 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 	}
 
 	s.CloseAfter(parentPopup)
+	if s.ctx == nil {
+		return
+	}
 
 	pos := LayerPopup
 	for _, existing := range s.ctx.Layers.byGroup(&s.group) {
@@ -156,7 +160,9 @@ func (s *PopupStack) mountPopup(popup *Base, pos LayerPosition, owner, body *Bas
 			popupPlaceAuto(n, rd.Ctx.WinW, rd.Ctx.WinH, rd)
 		},
 		BeforeDetach: func(n *Base) {
-			s.CloseAfter(n)
+			if i := s.Index(n); i >= 0 && n != s.removing && i < s.Len()-1 {
+				s.CloseAfter(n)
+			}
 			if s.Index(n) >= 0 {
 				if n == s.contextMenu {
 					s.contextMenu = nil
@@ -319,27 +325,20 @@ func (s *PopupStack) closeTo(keep int, suppressed *Base) {
 		return
 	}
 
-	var closing []*Base
+	closing := s.snapshot(keep, s.Len())
 
-	if suppressed != nil {
-		closing = s.snapshot(keep, s.Len())
-		keep = 0 // Nested dismissal can shift replacements below the original boundary.
-	}
-
-	for s.Len() > keep && (suppressed == nil || suppressed.layoutHidden) {
-		i := s.Len() - 1
-
-		if suppressed != nil {
-			i = s.suppressedIndex(suppressed, closing)
-			if i < 0 {
-				break
-			}
+	for suppressed == nil || suppressed.layoutHidden {
+		i := s.suppressedIndex(suppressed, closing)
+		if i < 0 {
+			break
 		}
 
-		ctx.Layers.Remove(s.At(i))
+		p := s.At(i)
+		previous := s.removing
+		s.removing = p
+		ctx.Layers.Remove(p)
+		s.removing = previous
 	}
-
-	ctx.Request()
 }
 
 func (s *PopupStack) restoreBody(p, owner *Base) {
@@ -369,7 +368,7 @@ func (s *PopupStack) restoreBody(p, owner *Base) {
 func (s *PopupStack) suppressedIndex(subtree *Base, closing []*Base) int {
 	for i := s.Len() - 1; i >= 0; i-- {
 		popup := s.At(i)
-		if popup.parent.IsWithin(subtree) || slices.Contains(closing, popup) {
+		if slices.Contains(closing, popup) || subtree != nil && popup.parent.IsWithin(subtree) {
 			return i
 		}
 	}
