@@ -34,14 +34,17 @@ func (s *LayerStack) GroupAt(group *LayerGroup, i int) *Base {
 	if i < 0 {
 		return nil
 	}
+
 	for _, item := range s.items {
 		if item.Group == group {
 			if i == 0 {
 				return item.root()
 			}
+
 			i--
 		}
 	}
+
 	return nil
 }
 
@@ -50,6 +53,7 @@ func (s *LayerStack) Bounds(w Widget) Rect {
 	if item := s.entry(w); item != nil {
 		return item.Bounds
 	}
+
 	return Rect{}
 }
 
@@ -63,6 +67,7 @@ func (s *LayerStack) Position(w Widget) (LayerPosition, int) {
 			}
 		}
 	}
+
 	return 0, -1
 }
 
@@ -76,28 +81,43 @@ func (s *LayerStack) Mount(l Layer) bool {
 	if !s.bound() || l.Position < 0 || l.Position >= positionCount || !l.Bounds.IsValid() {
 		return false
 	}
+
 	n := InitWidget(l.Widget)
-	if !s.bound() || n == nil || n.parent != nil || n.ctxRoot != nil || n.freed {
+	if !s.bound() || n == nil {
 		return false
 	}
+
+	if n.parent != nil || n.ctxRoot != nil || n.freed {
+		return false
+	}
+
 	owner := BaseOf(l.Anchor)
 	if l.Anchor != nil && (owner == nil || !s.live(owner)) {
 		return false
 	}
+
 	if !s.order(&l, l.Position, owner) {
 		return false
 	}
-	s.insert(&l, l.Position, true)
+
+	i := s.insertIndex(l.Position, true)
+
+	s.items = slices.Concat(s.items[:i], []*Layer{&l}, s.items[i:])
+
 	if owner == nil {
 		n.ctxRoot = s.ctx
 	} else {
 		n.parent = owner
 	}
+
 	s.ctx.mountTree(n)
+
 	if !s.bound() || s.entry(n) != &l || !s.live(n) {
 		return false
 	}
+
 	s.changed(false)
+
 	return s.bound() && s.entry(n) == &l && s.live(n)
 }
 
@@ -107,20 +127,27 @@ func (s *LayerStack) Remove(w Widget) bool {
 	if !s.owned() || item == nil {
 		return false
 	}
+
 	n := item.root()
 	if before := item.BeforeDetach; before != nil {
 		item.BeforeDetach = nil
+
 		before(n)
+
 		if s.entry(n) != item {
 			return true
 		}
 	}
+
 	s.unlink(n)
 	s.ctx.detachRoot(n)
+
 	if item.OnDetach != nil {
 		item.OnDetach(n)
 	}
+
 	s.changed(false)
+
 	return true
 }
 
@@ -139,6 +166,7 @@ func (s *LayerStack) SetPosition(w Widget, to LayerPosition) bool {
 	if to < 0 || to >= positionCount {
 		return false
 	}
+
 	return s.move(w, to, true)
 }
 
@@ -148,10 +176,13 @@ func (s *LayerStack) SetBounds(w Widget, bounds Rect) bool {
 	if !s.bound() || item == nil || !bounds.IsValid() {
 		return false
 	}
+
 	if item.Bounds != bounds {
 		item.Bounds = bounds
+
 		s.changed(false)
 	}
+
 	return true
 }
 
@@ -160,6 +191,7 @@ func (s *LayerStack) entry(w Widget) *Layer {
 	if i < 0 {
 		return nil
 	}
+
 	return s.items[i]
 }
 
@@ -175,6 +207,7 @@ func (s *LayerStack) automatic(group *LayerGroup) *Base {
 	if n := s.GroupAt(group, 0); n != nil && s.Bounds(n) == (Rect{}) {
 		return n
 	}
+
 	return nil
 }
 
@@ -184,6 +217,7 @@ func (s *LayerStack) containing(n *Base) *Base {
 			return n
 		}
 	}
+
 	return nil
 }
 
@@ -192,14 +226,17 @@ func (s *LayerStack) live(n *Base) bool {
 		if n.freed || n.Detaching() {
 			return false
 		}
+
 		_, i := s.Position(n)
 		if n.parent == nil {
 			return i >= 0 && n.ctxRoot == s.ctx
 		}
+
 		if i < 0 && n != s.ctx.Modal && n.parent.ChildIndex(n) < 0 {
 			return false
 		}
 	}
+
 	return false
 }
 
@@ -208,6 +245,7 @@ func (s *LayerStack) changed(full bool) {
 		if full {
 			s.ctx.FullDirty = true
 		}
+
 		s.ctx.LayoutDirty = true
 		s.ctx.reflow = true
 		s.ctx.Request()
@@ -219,6 +257,7 @@ func (s *LayerStack) unlink(n *Base) {
 	if i < 0 {
 		return
 	}
+
 	if i == len(s.items)-1 {
 		s.items[i] = nil
 		s.items = s.items[:i:i]
@@ -228,9 +267,15 @@ func (s *LayerStack) unlink(n *Base) {
 }
 
 func (s *LayerStack) walk(yield func(*Layer) bool) {
-	for _, item := range s.items {
-		if item != nil && s.entry(item.Widget) == item && !yield(item) {
-			return
+	for i, item := range s.items {
+		if item == nil {
+			continue
+		}
+
+		if i < len(s.items) && s.items[i] == item || s.entry(item.Widget) == item {
+			if !yield(item) {
+				return
+			}
 		}
 	}
 }
@@ -239,26 +284,28 @@ func (s *LayerStack) order(item *Layer, to LayerPosition, owner *Base) bool {
 	if item.Group == nil {
 		return true
 	}
+
 	for _, peer := range s.items {
 		if peer == item || peer.Group != item.Group {
 			continue
 		}
-		if peer.Position < to && peer.root().IsWithin(item.root()) || peer.Position > to && owner.IsWithin(peer.root()) {
+
+		if peer.Position < to && peer.root().IsWithin(item.root()) ||
+			peer.Position > to && owner.IsWithin(peer.root()) {
 			return false
 		}
 	}
+
 	return true
 }
 
-func (s *LayerStack) insert(item *Layer, pos LayerPosition, front bool) {
+func (s *LayerStack) insertIndex(pos LayerPosition, front bool) int {
 	i := 0
 	for i < len(s.items) && (s.items[i].Position < pos || front && s.items[i].Position == pos) {
 		i++
 	}
-	items := make([]*Layer, 0, len(s.items)+1)
-	items = append(items, s.items[:i]...)
-	items = append(items, item)
-	s.items = append(items, s.items[i:]...)
+
+	return i
 }
 
 func (s *LayerStack) move(w Widget, to LayerPosition, front bool) bool {
@@ -266,28 +313,41 @@ func (s *LayerStack) move(w Widget, to LayerPosition, front bool) bool {
 	if !s.bound() || i < 0 {
 		return false
 	}
+
 	item := s.items[i]
+
 	if to < 0 {
 		to = from
 	}
-	if to == from && (front && (i == len(s.items)-1 || s.items[i+1].Position != from) ||
-		!front && (i == 0 || s.items[i-1].Position != from)) {
+
+	target := s.insertIndex(to, front)
+	if to == from && (target == i || target == i+1) {
 		return true
 	}
+
 	if !s.order(item, to, item.root().parent) {
 		return false
 	}
+
 	for _, peer := range s.items {
 		if peer == item || peer.Position != to {
 			continue
 		}
+
 		if front && peer.root().IsWithin(item.root()) || !front && item.root().IsWithin(peer.root()) {
 			return false
 		}
 	}
-	s.items = slices.Concat(s.items[:i], s.items[i+1:])
+
+	if target < i {
+		s.items = slices.Concat(s.items[:target], s.items[i:i+1], s.items[target:i], s.items[i+1:])
+	} else if target > i+1 {
+		s.items = slices.Concat(s.items[:i], s.items[i+1:target], s.items[i:i+1], s.items[target:])
+	}
+
 	item.Position = to
-	s.insert(item, to, front)
+
 	s.changed(true)
+
 	return true
 }
