@@ -2468,6 +2468,13 @@ func TestEditNext(t *testing.T) {
 		s.Key("", "Tab", 0)
 		require.Same(t, &last.Base, s.Focus())
 
+		trigger.Meta.Flags |= rasm.FlagTabStop
+
+		s.Key("", "Tab", input.Shift)
+		require.Same(t, &trigger.Base, s.Focus())
+		s.Key("", "Tab", 0)
+		require.Same(t, &last.Base, s.Focus())
+
 		s.Ctx.EndEdit(true)
 		trigger.Press(&input.Event{})
 		a.Activate()

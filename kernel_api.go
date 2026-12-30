@@ -193,12 +193,12 @@ func collectEditable(n *Base, out []*Base) []*Base {
 		return out
 	}
 
-	if collapsed(n) {
-		return out
-	}
-
 	if n.Has(FlagTabStop) {
 		out = append(out, n)
+	}
+
+	if collapsed(n) {
+		return out
 	}
 
 	for _, k := range n.ChildBases() {
