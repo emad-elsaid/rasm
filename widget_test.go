@@ -1403,6 +1403,30 @@ func TestContext_TakeFocus(t *testing.T) {
 	}
 }
 
+func TestContext_KeyTarget(t *testing.T) {
+	t.Run("collapsed panel blocks activation before layout", func(t *testing.T) {
+		box := &checkbox.Checkbox{}
+		group := &panel.Panel{Content: []rasm.Widget{box}}
+		s := coretest.New(group, 300, 120)
+
+		defer s.Close()
+
+		require.True(t, s.Ctx.TakeFocus(box))
+		box.SetEvents(true)
+
+		s.Ctx.Hover = &box.Base
+		s.Ctx.Tap = func(e rasm.Event) {
+			if key, ok := e.(rasm.KeyEvent); ok && key.N == &box.Base {
+				t.Fatal("collapsed checkbox received a key")
+			}
+		}
+
+		group.SetCollapsed(true)
+		s.Ctx.Key("", "Return", 0)
+		require.Zero(t, box.Value)
+	})
+}
+
 func TestContext_FocusedKey(t *testing.T) {
 	t.Run("Tab stop keeps value actions without a key handler", func(t *testing.T) {
 		field := &textfield.TextField{}
