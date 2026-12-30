@@ -42,6 +42,7 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 
 	if top := s.At(s.Len() - 1); top != nil {
 		position, _ := s.ctx.Layers.Position(top)
+
 		pos = max(pos, position)
 	}
 
