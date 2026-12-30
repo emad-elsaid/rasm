@@ -38,7 +38,7 @@ func TestPopupPlace(t *testing.T) {
 		popup.Add(rasm.Init(&text.Text{String: "popup"}))
 
 		require.True(t, ctx.Layers.SetBounds(root, rasm.R(4, 0, 60, 16)))
-		require.True(t, ctx.Layers.AddAt(popup, rasm.LayerPopup, rasm.PopupRole, root))
+		require.True(t, ctx.Popups.AddAt(popup, rasm.LayerPopup, root))
 		require.True(t, ctx.Layers.SetPosition(popup, rasm.BeforeRoot))
 		ctx.Configure(500, 500)
 		ctx.Layout()
@@ -66,7 +66,7 @@ func TestPopupPlace(t *testing.T) {
 		popup.Init()
 		popup.Add(rasm.Init(&text.Text{String: "popup"}))
 
-		require.True(t, ctx.Layers.AddAt(popup, rasm.LayerPopup, rasm.PopupRole, root))
+		require.True(t, ctx.Popups.AddAt(popup, rasm.LayerPopup, root))
 		require.True(t, ctx.Layers.SetBounds(popup, rasm.R(40, 50, 80, 60)))
 		rasm.PopupPlace(popup, 500, 500)
 		require.Equal(t, [4]int{40, 50, 80, 60}, [4]int{popup.X, popup.Y, popup.W, popup.H})

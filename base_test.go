@@ -847,7 +847,7 @@ func TestBase_AnimationVisible(t *testing.T) {
 	layer := newPropFixture()
 	child := newTestStack()
 	require.True(t, layer.Add(child))
-	require.True(t, ctx.Layers.AddAt(layer, AfterHeader, FillRole, anchor))
+	require.True(t, ctx.Layers.AddAt(layer, AfterHeader, anchor))
 	require.True(t, layer.AnimationVisible())
 	require.True(t, child.AnimationVisible())
 

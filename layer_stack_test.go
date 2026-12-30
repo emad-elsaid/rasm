@@ -73,29 +73,96 @@ func TestLayerStack_AddAt(t *testing.T) {
 		for _, passive := range []bool{false, true} {
 			root, header, peer := newFrameProbe(), newFrameProbe(), newFrameProbe()
 			ctx := rasm.NewContext(root)
-			require.True(t, ctx.Layers.AddAt(header, rasm.AfterRoot, rasm.HeaderRole))
+			require.True(t, ctx.MountHeader(header, rasm.AfterRoot))
 
 			if passive {
-				require.True(t, ctx.Layers.AddPassiveAt(peer, pos, rasm.FillRole))
+				require.True(t, ctx.Layers.AddPassiveAt(peer, pos))
 			} else {
-				require.True(t, ctx.Layers.AddAt(peer, pos, rasm.FillRole))
+				require.True(t, ctx.Layers.AddAt(peer, pos))
 			}
 
 			got, index := ctx.Layers.Position(peer)
 			require.Equal(t, pos, got)
 			require.Same(t, &peer.Base, ctx.Layers.At(pos, index))
-			require.Same(t, &root.Base, ctx.Layers.RoleAt(rasm.RootRole, 0))
-			require.Same(t, &header.Base, ctx.Layers.RoleAt(rasm.HeaderRole, 0))
-			require.Same(t, &peer.Base, ctx.Layers.RoleAt(rasm.FillRole, 0))
+			require.Same(t, &root.Base, ctx.Root())
+			require.Same(t, &header.Base, ctx.Header())
+			item, ok := ctx.Layers.Lookup(peer)
+			require.True(t, ok)
+			require.Same(t, peer, item.Widget)
 
 			require.True(t, ctx.Layers.Remove(peer))
 			require.Nil(t, peer.Ctx())
 			require.True(t, ctx.Layers.Add(peer))
 			require.True(t, ctx.Layers.Remove(peer))
-			require.False(t, ctx.Layers.AddAt(peer, pos, rasm.LayerRole(-1)))
-			require.False(t, ctx.Layers.AddPassiveAt(peer, pos, rasm.LayerRole(-1)))
+			require.False(t, ctx.Layers.AddAt(peer, rasm.LayerPosition(-1)))
+			require.False(t, ctx.Layers.AddPassiveAt(peer, rasm.LayerPosition(-1)))
 			ctx.Free()
 		}
+	}
+}
+
+func TestLayerStack_Mount(t *testing.T) {
+	for _, departure := range []string{"remove", "anchor", "widget", "context"} {
+		t.Run(departure, func(t *testing.T) {
+			anchor := &button.Button{String: "Anchor"}
+			w := &button.Button{String: "Layer"}
+			ctx := rasm.NewContext(anchor)
+			detached := 0
+			places := 0
+
+			require.True(t, ctx.Layers.Mount(rasm.Layer{
+				Widget: w, Position: rasm.AfterRoot, Anchor: anchor, Passive: true,
+				Place: func(n *rasm.Base, rd *rasm.Renderer) {
+					places++
+					rasm.Arrange(n, float32(anchor.W/2), 5, 30, 20, rd)
+				},
+				OnDetach: func(n *rasm.Base) {
+					detached++
+					require.Same(t, &w.Base, n)
+					_, ok := ctx.Layers.Lookup(w)
+					require.False(t, ok)
+					require.Nil(t, n.Parent())
+				},
+			}))
+
+			item, ok := ctx.Layers.Lookup(w)
+			require.True(t, ok)
+			require.Same(t, w, item.Widget)
+			require.True(t, item.Passive)
+			ctx.Configure(200, 100)
+			require.Equal(t, 100, w.X)
+			require.NotSame(t, &w.Base, ctx.HitAt(105, 10))
+			first := places
+			ctx.Configure(300, 100)
+			require.Greater(t, places, first)
+			require.Equal(t, 150, w.X)
+			require.True(t, ctx.Layers.SetPosition(w, rasm.AfterHover))
+			item, ok = ctx.Layers.Lookup(w)
+			require.True(t, ok)
+			require.Equal(t, rasm.AfterHover, item.Position)
+			require.True(t, ctx.Layers.SetBounds(w, rasm.R(10, 15, 40, 25)))
+			ctx.Layout()
+			require.Equal(t, [4]int{10, 15, 40, 25}, [4]int{w.X, w.Y, w.W, w.H})
+			require.True(t, ctx.Layers.SetBounds(w, rasm.Rect{}))
+			ctx.Layout()
+			require.Equal(t, 150, w.X)
+
+			switch departure {
+			case "remove":
+				require.True(t, ctx.Layers.Remove(w))
+			case "anchor":
+				require.True(t, ctx.Layers.Remove(anchor))
+			case "widget":
+				w.Free()
+			case "context":
+				ctx.Free()
+			}
+			require.Equal(t, 1, detached)
+			_, ok = ctx.Layers.Lookup(w)
+			require.False(t, ok)
+			ctx.Free()
+			require.Equal(t, 1, detached)
+		})
 	}
 }
 
@@ -195,15 +262,15 @@ func TestLayerStack_Add(t *testing.T) {
 		ctx := rasm.NewContext(root)
 		defer ctx.Free()
 
-		require.True(t, ctx.Layers.AddPassiveAt(hover, rasm.LayerHover, rasm.HoverRole, root))
-		require.False(t, ctx.Layers.AddAt(popup, rasm.LayerPopup, rasm.PopupRole, hover))
+		require.True(t, ctx.MountHover(hover, rasm.LayerHover, root))
+		require.False(t, ctx.Popups.AddAt(popup, rasm.LayerPopup, hover))
 		require.Zero(t, popup.frees)
 		require.Same(t, &hover.Base, ctx.HoverLayer())
 
 		ctx.Popups.Open(popup, hover, nil)
 		require.Zero(t, ctx.Popups.Len())
 		require.Zero(t, popup.frees)
-		require.True(t, ctx.Layers.AddAt(popup, rasm.LayerPopup, rasm.PopupRole, root))
+		require.True(t, ctx.Popups.AddAt(popup, rasm.LayerPopup, root))
 		require.Nil(t, ctx.HoverLayer())
 	})
 
@@ -271,7 +338,7 @@ func TestLayerStack_Add(t *testing.T) {
 		defer ctx.Free()
 
 		panel := &button.Button{String: "Drag"}
-		require.True(t, ctx.Layers.AddAt(panel, rasm.AfterPopups, rasm.FillRole))
+		require.True(t, ctx.Layers.AddAt(panel, rasm.AfterPopups))
 		require.True(t, ctx.Layers.SetBounds(panel, rasm.R(0, 0, 70, 50)))
 		ctx.Configure(160, 70)
 
@@ -297,7 +364,7 @@ func TestLayerStack_Add(t *testing.T) {
 		panel := rasm.Init(&column.Column{})
 		require.True(t, panel.Add(a))
 		require.True(t, panel.Add(b))
-		require.True(t, ctx.Layers.AddAt(panel, rasm.AfterPopups, rasm.FillRole))
+		require.True(t, ctx.Layers.AddAt(panel, rasm.AfterPopups))
 		require.True(t, ctx.Layers.SetBounds(panel, rasm.R(0, 0, 70, 60)))
 		ctx.Configure(160, 70)
 
@@ -510,8 +577,8 @@ func TestLayerStack_Raise(t *testing.T) {
 		defer ctx.Free()
 
 		a, b, child := newFrameProbe(), newFrameProbe(), newFrameProbe()
-		require.True(t, ctx.Layers.AddAt(a, rasm.LayerPopup, rasm.PopupRole, root))
-		require.True(t, ctx.Layers.AddAt(b, rasm.LayerPopup, rasm.PopupRole, root))
+		require.True(t, ctx.Popups.AddAt(a, rasm.LayerPopup, root))
+		require.True(t, ctx.Popups.AddAt(b, rasm.LayerPopup, root))
 
 		var seen []*rasm.Base
 
@@ -532,7 +599,7 @@ func TestLayerStack_Raise(t *testing.T) {
 		require.True(t, ctx.Layers.Lower(a))
 		require.Same(t, &a.Base, ctx.Popups.At(0))
 
-		require.True(t, ctx.Layers.AddAt(child, rasm.LayerPopup, rasm.PopupRole, b))
+		require.True(t, ctx.Popups.AddAt(child, rasm.LayerPopup, b))
 		require.False(t, ctx.Layers.Raise(b))
 		require.False(t, ctx.Layers.Lower(child))
 	})
@@ -548,8 +615,8 @@ func TestLayerStack_SetPosition(t *testing.T) {
 				defer ctx.Free()
 
 				owner, child := newFrameProbe(), newFrameProbe()
-				require.True(t, ctx.Layers.AddAt(owner, rasm.AfterRoot, rasm.FillRole, root))
-				require.True(t, ctx.Layers.AddAt(child, initial, rasm.FillRole, owner))
+				require.True(t, ctx.Layers.AddAt(owner, rasm.AfterRoot, root))
+				require.True(t, ctx.Layers.AddAt(child, initial, owner))
 
 				if initial != rasm.AfterHeader {
 					require.True(t, ctx.Layers.SetPosition(child, rasm.AfterHeader))
@@ -594,7 +661,7 @@ func TestLayerStack_SetPosition(t *testing.T) {
 		require.Same(t, &panel.Base, ctx.Layers.At(rasm.LayerHeader, 0))
 		require.Same(t, &root.Base, ctx.Root())
 		require.Same(t, &header.Base, ctx.Header())
-		require.False(t, ctx.Layers.AddAt(newFrameProbe(), rasm.LayerRoot, rasm.RootRole))
+		require.False(t, ctx.MountRoot(newFrameProbe(), rasm.LayerRoot))
 
 		require.True(t, ctx.Layers.SetBounds(root, rasm.R(4, 0, 60, 16)))
 		require.True(t, ctx.Layers.SetBounds(header, rasm.R(4, 20, 60, 16)))
@@ -624,10 +691,10 @@ func TestLayerStack_SetPosition(t *testing.T) {
 		defer ctx.Free()
 
 		ctx.Focus = &root.Base
-		require.True(t, ctx.Layers.AddAt(touch, rasm.LayerTouch, rasm.TouchRole, root))
+		require.True(t, ctx.MountTouch(touch, rasm.LayerTouch, root))
 		ctx.Popups.Open(menu, touch, nil)
-		require.True(t, ctx.Layers.AddPassiveAt(hint, rasm.LayerHover, rasm.HoverRole, menu))
-		require.True(t, ctx.Layers.AddAt(panel, rasm.AfterRoot, rasm.FillRole, root))
+		require.True(t, ctx.MountHover(hint, rasm.LayerHover, menu))
+		require.True(t, ctx.Layers.AddAt(panel, rasm.AfterRoot, root))
 		require.True(t, ctx.Layers.SetPosition(menu, rasm.AfterTouch))
 
 		for i, w := range []*frameProbe{touch, menu, hint, panel} {
@@ -661,7 +728,7 @@ func TestLayerStack_SetPosition(t *testing.T) {
 		var clicks int
 
 		panel := &button.Button{String: "Panel", OnClick: func() { clicks++ }}
-		require.True(t, ctx.Layers.AddAt(panel, rasm.BeforeRoot, rasm.FillRole))
+		require.True(t, ctx.Layers.AddAt(panel, rasm.BeforeRoot))
 		ctx.Configure(240, 100)
 		require.Same(t, &root.Base, ctx.HitAt(20, 10))
 		require.True(t, ctx.Layers.SetPosition(panel, rasm.AfterPopups))
@@ -742,22 +809,22 @@ func TestLayerStack_All(t *testing.T) {
 		root, header, app := newFrameProbe(), newFrameProbe(), newFrameProbe()
 		touch, popup, hover := newFrameProbe(), newFrameProbe(), newFrameProbe()
 
-		require.True(t, ctx.Layers.AddAt(root, rasm.LayerRoot, rasm.RootRole))
-		require.True(t, ctx.Layers.AddAt(header, rasm.LayerHeader, rasm.HeaderRole))
-		require.True(t, ctx.Layers.AddAt(app, rasm.AfterHeader, rasm.FillRole))
-		require.False(t, ctx.Layers.AddAt(newFrameProbe(), rasm.LayerHeader, rasm.HeaderRole))
+		require.True(t, ctx.MountRoot(root, rasm.LayerRoot))
+		require.True(t, ctx.MountHeader(header, rasm.LayerHeader))
+		require.True(t, ctx.Layers.AddAt(app, rasm.AfterHeader))
+		require.False(t, ctx.MountHeader(newFrameProbe(), rasm.LayerHeader))
 		require.Same(t, &root.Base, ctx.Root())
 		require.Same(t, &header.Base, ctx.Header())
 		ctx.Configure(160, 90)
 
 		ctx.Focus = &root.Base
-		require.True(t, ctx.Layers.AddAt(touch, rasm.LayerTouch, rasm.TouchRole, root))
+		require.True(t, ctx.MountTouch(touch, rasm.LayerTouch, root))
 		ctx.Layout()
 		require.Equal(t, 160, touch.W)
 
-		require.True(t, ctx.Layers.AddAt(popup, rasm.LayerPopup, rasm.PopupRole, touch))
+		require.True(t, ctx.Popups.AddAt(popup, rasm.LayerPopup, touch))
 		require.Same(t, &popup.Base, ctx.Popups.At(0))
-		require.True(t, ctx.Layers.AddPassiveAt(hover, rasm.LayerHover, rasm.HoverRole, popup))
+		require.True(t, ctx.MountHover(hover, rasm.LayerHover, popup))
 		require.Same(t, &hover.Base, ctx.HoverLayer())
 		require.Equal(t, 40, hover.W)
 
@@ -787,7 +854,7 @@ func TestLayerStack_All(t *testing.T) {
 		require.Zero(t, ctx.Layers.Len(rasm.LayerTouch))
 		require.True(t, ctx.Layers.Remove(header))
 		require.Nil(t, ctx.Header())
-		require.True(t, ctx.Layers.AddAt(header, rasm.LayerRoot, rasm.RootRole))
+		require.True(t, ctx.MountRoot(header, rasm.LayerRoot))
 		require.Same(t, &header.Base, ctx.Root())
 	})
 }
@@ -800,8 +867,8 @@ func TestLayerStack_Remove(t *testing.T) {
 		defer ctx.Free()
 
 		panel, notice := newFrameProbe(), newFrameProbe()
-		require.True(t, ctx.Layers.AddAt(panel, rasm.AfterRoot, rasm.FillRole, root))
-		require.True(t, ctx.Layers.AddPassiveAt(notice, rasm.AfterHover, rasm.FillRole, panel))
+		require.True(t, ctx.Layers.AddAt(panel, rasm.AfterRoot, root))
+		require.True(t, ctx.Layers.AddPassiveAt(notice, rasm.AfterHover, panel))
 		require.Same(t, &panel.Base, notice.Parent())
 		require.False(t, ctx.Layers.SetPosition(panel, rasm.AfterHover))
 
@@ -820,7 +887,7 @@ func TestLayerStack_Remove(t *testing.T) {
 
 		hint := newFrameProbe()
 		popup := &layerProbe{destroy: func() {
-			require.False(t, ctx.Layers.AddPassiveAt(hint, rasm.LayerHover, rasm.HoverRole, root))
+			require.False(t, ctx.MountHover(hint, rasm.LayerHover, root))
 		}}
 		ctx.Popups.Open(rasm.InitBase(popup), root, nil)
 		require.True(t, ctx.Layers.Remove(root))

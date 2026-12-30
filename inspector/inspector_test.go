@@ -125,7 +125,7 @@ func TestAttach(t *testing.T) {
 	t.Run("anchored layer is a visual root", func(t *testing.T) {
 		i, b, _ := attachTarget(t, nil)
 		layer := rasm.Init(&button.Button{String: "Layer"})
-		require.True(t, i.ctx.Layers.AddAt(layer, rasm.AfterPopups, rasm.FillRole, b))
+		require.True(t, i.ctx.Layers.AddAt(layer, rasm.AfterPopups, b))
 
 		b.X, b.Y, b.W, b.H = 0, 0, 10, 10
 		layer.X, layer.Y, layer.W, layer.H = 20, 30, 40, 20
@@ -139,7 +139,7 @@ func TestAttach(t *testing.T) {
 	t.Run("hidden anchor does not hide layer highlight", func(t *testing.T) {
 		i, b, dst := attachTarget(t, nil)
 		layer := rasm.Init(&button.Button{String: "Layer"})
-		require.True(t, i.ctx.Layers.AddAt(layer, rasm.AfterPopups, rasm.FillRole, b))
+		require.True(t, i.ctx.Layers.AddAt(layer, rasm.AfterPopups, b))
 		require.True(t, i.ctx.Layers.SetBounds(layer, rasm.R(20, 30, 40, 20)))
 		b.SetLayoutVisible(false)
 
@@ -219,8 +219,8 @@ func TestAttach(t *testing.T) {
 		after := rasm.Init(&button.Button{String: "After"})
 		popup := rasm.Init(&button.Button{String: "Popup"})
 
-		require.True(t, ctx.Layers.AddAt(before, rasm.BeforeRoot, rasm.FillRole))
-		require.True(t, ctx.Layers.AddAt(after, rasm.AfterPopups, rasm.FillRole))
+		require.True(t, ctx.Layers.AddAt(before, rasm.BeforeRoot))
+		require.True(t, ctx.Layers.AddAt(after, rasm.AfterPopups))
 		ctx.Popups.Open(popup, b, nil)
 		i.syncTree()
 

@@ -65,7 +65,7 @@ func TestContext_UpdateFrames(t *testing.T) {
 		ctx, anchor, r := frameRig(t)
 		child := newFrameProbe()
 		layer := rasm.Init(&column.Column{Content: []rasm.Widget{child}})
-		require.True(t, ctx.Layers.AddAt(layer, rasm.AfterHeader, rasm.FillRole, anchor))
+		require.True(t, ctx.Layers.AddAt(layer, rasm.AfterHeader, anchor))
 		anchor.SetLayoutVisible(false)
 
 		_, err := ctx.Render(r, 300, 200, true)
@@ -563,9 +563,9 @@ func TestContext_FrameNodes(t *testing.T) {
 
 		defer ctx.Free()
 
-		require.True(t, ctx.Layers.AddAt(popupPeer, rasm.LayerPopup, rasm.FillRole))
-		require.True(t, ctx.Layers.AddAt(menu, rasm.AfterPopups, rasm.FillRole))
-		require.True(t, ctx.Layers.AddAt(hoverPeer, rasm.LayerHover, rasm.FillRole))
+		require.True(t, ctx.Layers.AddAt(popupPeer, rasm.LayerPopup))
+		require.True(t, ctx.Layers.AddAt(menu, rasm.AfterPopups))
+		require.True(t, ctx.Layers.AddAt(hoverPeer, rasm.LayerHover))
 
 		var frames []*rasm.Base
 
@@ -589,7 +589,7 @@ func TestContext_FrameNodes(t *testing.T) {
 		ctx.Popups.Open(second, first, nil)
 		rasm.Arrange(first, 10, 10, 80, 60, ctx.RD)
 		rasm.Arrange(second, 20, 20, 80, 60, ctx.RD)
-		require.True(t, ctx.Layers.AddAt(peer, rasm.AfterPopups, rasm.FillRole))
+		require.True(t, ctx.Layers.AddAt(peer, rasm.AfterPopups))
 
 		second.hint = hover
 		ctx.Hover = &second.Base
@@ -620,14 +620,14 @@ func TestContext_FrameNodes(t *testing.T) {
 		ctx := rasm.NewContext(root)
 		defer ctx.Free()
 
-		require.True(t, ctx.Layers.AddAt(back, rasm.BeforeRoot, rasm.FillRole))
-		require.True(t, ctx.Layers.AddAt(body, rasm.AfterRoot, rasm.FillRole))
+		require.True(t, ctx.Layers.AddAt(back, rasm.BeforeRoot))
+		require.True(t, ctx.Layers.AddAt(body, rasm.AfterRoot))
 		require.True(t, ctx.Layers.Add(app))
-		require.True(t, ctx.Layers.AddAt(handles, rasm.AfterTouch, rasm.FillRole))
-		require.True(t, ctx.Layers.AddAt(popupPeer, rasm.LayerPopup, rasm.FillRole))
-		require.True(t, ctx.Layers.AddAt(menu, rasm.AfterPopups, rasm.FillRole))
-		require.True(t, ctx.Layers.AddAt(hoverPeer, rasm.LayerHover, rasm.FillRole))
-		require.True(t, ctx.Layers.AddPassiveAt(front, rasm.AfterHover, rasm.FillRole))
+		require.True(t, ctx.Layers.AddAt(handles, rasm.AfterTouch))
+		require.True(t, ctx.Layers.AddAt(popupPeer, rasm.LayerPopup))
+		require.True(t, ctx.Layers.AddAt(menu, rasm.AfterPopups))
+		require.True(t, ctx.Layers.AddAt(hoverPeer, rasm.LayerHover))
+		require.True(t, ctx.Layers.AddPassiveAt(front, rasm.AfterHover))
 
 		ctx.SetHeader(newFrameProbe())
 		ctx.SetHeader(header)

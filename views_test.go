@@ -123,9 +123,9 @@ func TestPopupStack_Open(t *testing.T) {
 		defer ctx.Free()
 
 		first, other := newTestStack(), newTestStack()
-		require.True(t, ctx.Layers.AddAt(first, LayerPopup, PopupRole, root))
+		require.True(t, ctx.Popups.AddAt(first, LayerPopup, root))
 		require.True(t, ctx.Layers.SetPosition(first, AfterHover))
-		require.True(t, ctx.Layers.AddAt(other, BeforeRoot, PopupRole, root))
+		require.True(t, ctx.Popups.AddAt(other, BeforeRoot, root))
 
 		pos, index := ctx.Layers.Position(other)
 
@@ -140,15 +140,15 @@ func TestPopupStack_Open(t *testing.T) {
 		defer ctx.Free()
 
 		parent := newTestStack()
-		require.True(t, ctx.Layers.AddAt(parent, AfterHover, PopupRole, root))
+		require.True(t, ctx.Popups.AddAt(parent, AfterHover, root))
 
 		body := newTestRow()
 		owner := newTestStack(body)
-		require.True(t, ctx.Layers.AddAt(owner, AfterRoot, FillRole, parent))
+		require.True(t, ctx.Layers.AddAt(owner, AfterRoot, parent))
 
 		popup := newBorrowedPanel()
 
-		require.False(t, ctx.Layers.AddAt(popup, BeforeRoot, PopupRole, owner))
+		require.False(t, ctx.Popups.AddAt(popup, BeforeRoot, owner))
 		require.Same(t, &owner.Base, body.Parent())
 		require.Nil(t, popup.Parent())
 		require.Zero(t, popup.ChildCount())
@@ -164,7 +164,7 @@ func TestPopupStack_Open(t *testing.T) {
 		body := newTestRow()
 		owner := newTestStack(body)
 		parent := newTestStack(owner)
-		require.True(t, ctx.Layers.AddAt(parent, LayerPopup, PopupRole, root))
+		require.True(t, ctx.Popups.AddAt(parent, LayerPopup, root))
 
 		popup := newBorrowedPanel()
 
@@ -172,7 +172,7 @@ func TestPopupStack_Open(t *testing.T) {
 			require.True(t, ctx.Layers.SetPosition(parent, AfterHover))
 		}
 
-		require.False(t, ctx.Layers.AddAt(popup, LayerPopup, PopupRole, owner))
+		require.False(t, ctx.Popups.AddAt(popup, LayerPopup, owner))
 		require.Same(t, &owner.Base, body.Parent())
 		require.Nil(t, popup.Parent())
 		require.Zero(t, popup.ChildCount())
@@ -183,7 +183,7 @@ func TestPopupStack_Open(t *testing.T) {
 		defer ctx.Free()
 
 		popup := newTestStack()
-		require.False(t, ctx.Layers.AddAt(popup, LayerPopup, PopupRole))
+		require.False(t, ctx.Popups.AddAt(popup, LayerPopup, nil))
 		require.Zero(t, ctx.Popups.Len())
 		require.Nil(t, popup.Parent())
 	})
@@ -227,7 +227,7 @@ func TestPopupStack_Open(t *testing.T) {
 		defer ctx.Free()
 
 		popup := newBorrowedPanel()
-		require.True(t, ctx.Layers.AddAt(popup, LayerPopup, PopupRole, owner))
+		require.True(t, ctx.Popups.AddAt(popup, LayerPopup, owner))
 		require.Same(t, body.BaseWidget(), BaseOf(popup.Child(0)))
 		require.Same(t, popup, body.Parent())
 		ctx.Popups.CloseAll()
@@ -244,7 +244,7 @@ func TestPopupStack_Open(t *testing.T) {
 		ctx.Popups.Open(current, owner, nil)
 
 		popup := newBorrowedPanel()
-		require.False(t, ctx.Layers.AddAt(popup, LayerPopup, PopupRole, owner))
+		require.False(t, ctx.Popups.AddAt(popup, LayerPopup, owner))
 		require.Same(t, &current.Base, ctx.Popups.At(0))
 		require.Nil(t, popup.Parent())
 		require.Zero(t, popup.ChildCount())
@@ -327,7 +327,7 @@ func TestPopupStack_Open(t *testing.T) {
 		backing := ctx.Layers.groups[LayerPopup]
 		require.Len(t, backing, 1)
 		ctx.Popups.CloseAll()
-		require.Nil(t, backing[0].root)
+		require.Nil(t, backing[0])
 	})
 
 	root := newTestStack()
@@ -353,7 +353,7 @@ func TestPopupStack_Open(t *testing.T) {
 	require.Zero(t, ctx.Popups.Len())
 
 	for _, slot := range slots {
-		require.Nil(t, slot.root)
+		require.Nil(t, slot)
 	}
 }
 

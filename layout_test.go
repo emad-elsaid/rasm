@@ -102,7 +102,7 @@ func TestContext_Layout(t *testing.T) {
 		ctx.Focus = &root.Base
 		root.onArrange = func(*Renderer) {
 			root.onArrange = nil
-			require.True(t, ctx.Layers.AddAt(touch, LayerTouch, TouchRole, root))
+			require.True(t, ctx.MountTouch(touch, LayerTouch, root))
 		}
 
 		ctx.Configure(100, 50)

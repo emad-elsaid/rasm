@@ -322,7 +322,7 @@ func TestNewContext(t *testing.T) {
 	var ctx Context
 
 	ctx.PointerX, ctx.PointerY = 12, 34
-	ctx.Layers.groups[LayerPopup] = append(ctx.Layers.groups[LayerPopup], layer{root: &Base{}, role: PopupRole})
+	ctx.Layers.groups[LayerPopup] = append(ctx.Layers.groups[LayerPopup], &Layer{Widget: &Base{}, Position: LayerPopup, Group: &ctx.Popups})
 	ctx.transitions = append(ctx.transitions, &Base{})
 	ctx.Dirty = append(ctx.Dirty, image.Rect(1, 2, 3, 4))
 	ctx.History.applying = true
@@ -520,8 +520,8 @@ func TestContext_Forget(t *testing.T) {
 		defer ctx.Free()
 
 		first, later := newTestStack().BaseWidget(), newTestStack().BaseWidget()
-		require.True(t, ctx.Layers.AddAt(first, AfterHeader, FillRole, owner))
-		require.True(t, ctx.Layers.AddAt(later, AfterHeader, FillRole, owner))
+		require.True(t, ctx.Layers.AddAt(first, AfterHeader, owner))
+		require.True(t, ctx.Layers.AddAt(later, AfterHeader, owner))
 
 		popup := InitBase(&freeFixture{free: func() {
 			require.True(t, ctx.Layers.SetPosition(later, AfterRoot))
