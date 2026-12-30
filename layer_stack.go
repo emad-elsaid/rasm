@@ -51,8 +51,8 @@ func (s *LayerStack) At(pos LayerPosition, i int) *Base {
 }
 
 // GroupAt returns the i-th widget in group in paint order.
-func (s *LayerStack) GroupAt(group any, i int) *Base {
-	if i < 0 || !comparableGroup(group) {
+func (s *LayerStack) GroupAt(group *LayerGroup, i int) *Base {
+	if i < 0 {
 		return nil
 	}
 
@@ -67,18 +67,6 @@ func (s *LayerStack) GroupAt(group any, i int) *Base {
 	return nil
 }
 
-func comparableGroup(group any) (ok bool) {
-	defer func() {
-		if recover() != nil {
-			ok = false
-		}
-	}()
-
-	_ = map[any]struct{}{group: {}}
-
-	return true
-}
-
 // Bounds returns the window-relative placement override, or zero for automatic placement.
 func (s *LayerStack) Bounds(w Widget) Rect {
 	if item := s.entry(w); item != nil {
@@ -88,10 +76,14 @@ func (s *LayerStack) Bounds(w Widget) Rect {
 	return Rect{}
 }
 
-// Lookup returns a copy of the registered layer.
+// Lookup returns a copy of the registered layer with Group omitted.
 func (s *LayerStack) Lookup(w Widget) (Layer, bool) {
 	if item := s.entry(w); item != nil {
-		return *item, true
+		result := *item
+
+		result.Group = nil
+
+		return result, true
 	}
 
 	return Layer{}, false
@@ -121,35 +113,31 @@ func (s *LayerStack) All(yield func(*Base, LayerPosition) bool) {
 }
 
 // Add mounts a detached widget after the header.
-func (s *LayerStack) Add(w Widget) bool { return s.AddAt(w, AfterHeader) }
+func (s *LayerStack) Add(w Widget) bool {
+	return s.AddAt(w, AfterHeader)
+}
 
 // AddPassive mounts a widget after the header without intercepting pointer input.
-func (s *LayerStack) AddPassive(w Widget) bool { return s.AddPassiveAt(w, AfterHeader) }
+func (s *LayerStack) AddPassive(w Widget) bool {
+	return s.AddPassiveAt(w, AfterHeader)
+}
 
 // AddAt mounts a widget, optionally tying its lifetime to an anchor.
 func (s *LayerStack) AddAt(w Widget, pos LayerPosition, anchor ...Widget) bool {
-	if len(anchor) > 1 {
-		return false
-	}
-
-	l := Layer{Widget: w, Position: pos}
-	if len(anchor) == 1 {
-		l.Anchor = anchor[0]
-		if BaseOf(l.Anchor) == nil {
-			return false
-		}
-	}
-
-	return s.Mount(l)
+	return s.addLayer(w, pos, false, anchor)
 }
 
 // AddPassiveAt mounts a pointer-transparent widget.
 func (s *LayerStack) AddPassiveAt(w Widget, pos LayerPosition, anchor ...Widget) bool {
+	return s.addLayer(w, pos, true, anchor)
+}
+
+func (s *LayerStack) addLayer(w Widget, pos LayerPosition, passive bool, anchor []Widget) bool {
 	if len(anchor) > 1 {
 		return false
 	}
 
-	l := Layer{Widget: w, Position: pos, Passive: true}
+	l := Layer{Widget: w, Position: pos, Passive: passive}
 	if len(anchor) == 1 {
 		l.Anchor = anchor[0]
 		if BaseOf(l.Anchor) == nil {
@@ -162,17 +150,25 @@ func (s *LayerStack) AddPassiveAt(w Widget, pos LayerPosition, anchor ...Widget)
 
 // Mount registers and mounts a copy of layer.
 func (s *LayerStack) Mount(l Layer) bool {
-	if !s.bound() || l.Position < 0 || l.Position >= positionCount || !l.Bounds.IsValid() || !comparableGroup(l.Group) {
+	if !s.bound() || l.Position < 0 || l.Position >= positionCount || !l.Bounds.IsValid() {
 		return false
 	}
 
 	n := InitWidget(l.Widget)
-	if !s.bound() || n == nil || n.parent != nil || n.ctxRoot != nil || n.freed {
+	if !s.bound() || n == nil {
+		return false
+	}
+
+	if n.parent != nil || n.ctxRoot != nil || n.freed {
 		return false
 	}
 
 	owner := BaseOf(l.Anchor)
 	if l.Anchor != nil && (owner == nil || !s.live(owner)) {
+		return false
+	}
+
+	if !s.groupOrder(&l, l.Position, owner) {
 		return false
 	}
 
@@ -185,7 +181,7 @@ func (s *LayerStack) Mount(l Layer) bool {
 
 	s.ctx.mountTree(n)
 
-	if s.entry(n) != &l {
+	if !s.bound() || s.entry(n) != &l || !s.live(n) {
 		return false
 	}
 
@@ -195,33 +191,27 @@ func (s *LayerStack) Mount(l Layer) bool {
 		s.changed()
 	}
 
-	return true
+	return s.bound() && s.entry(n) == &l && s.live(n)
 }
 
-// Remove invokes custom removal or detaches the widget.
+// Remove unlinks and detaches the widget.
 func (s *LayerStack) Remove(w Widget) bool {
 	item := s.entry(w)
 	if !s.owned() || item == nil {
 		return false
 	}
 
-	if item.OnRemove != nil {
-		item.OnRemove(item.root())
-
-		return true
-	}
-
-	return s.Detach(w)
-}
-
-// Detach unlinks and unmounts a layer without invoking its removal handler.
-func (s *LayerStack) Detach(w Widget) bool {
-	item := s.entry(w)
-	if !s.owned() || item == nil {
-		return false
-	}
-
 	n := item.root()
+	if before := item.BeforeDetach; before != nil {
+		item.BeforeDetach = nil
+
+		before(n)
+
+		if s.entry(n) != item {
+			return true
+		}
+	}
+
 	s.unlink(n)
 	s.ctx.detachRoot(n)
 
@@ -229,9 +219,9 @@ func (s *LayerStack) Detach(w Widget) bool {
 		item.OnDetach(n)
 	}
 
-	if item.OwnDamage {
+	if item.OwnDamage && s.bound() {
 		s.ctx.Request()
-	} else {
+	} else if !item.OwnDamage {
 		s.changed()
 	}
 
@@ -239,10 +229,14 @@ func (s *LayerStack) Detach(w Widget) bool {
 }
 
 // Raise moves a widget to the front of its position without crossing its descendants.
-func (s *LayerStack) Raise(w Widget) bool { return s.move(w, true) }
+func (s *LayerStack) Raise(w Widget) bool {
+	return s.move(w, true)
+}
 
 // Lower moves a widget to the back of its position without crossing its ancestors.
-func (s *LayerStack) Lower(w Widget) bool { return s.move(w, false) }
+func (s *LayerStack) Lower(w Widget) bool {
+	return s.move(w, false)
+}
 
 // SetPosition changes paint order without changing behavior or anchor.
 func (s *LayerStack) SetPosition(w Widget, to LayerPosition) bool {
@@ -260,7 +254,9 @@ func (s *LayerStack) SetPosition(w Widget, to LayerPosition) bool {
 		return false
 	}
 
-	s.groups[from] = slices.Delete(s.groups[from], i, i+1)
+	items := s.groups[from]
+
+	s.groups[from] = slices.Concat(items[:i], items[i+1:])
 	item.Position = to
 	s.groups[to] = append(s.groups[to], item)
 	s.changed()
@@ -294,20 +290,21 @@ func (s *LayerStack) entry(w Widget) *Layer {
 	return s.groups[pos][i]
 }
 
-func (s *LayerStack) owned() bool { return s.ctx != nil && &s.ctx.Layers == s }
-func (s *LayerStack) bound() bool { return s.owned() && !s.ctx.closed }
+func (s *LayerStack) owned() bool {
+	return s.ctx != nil && &s.ctx.Layers == s
+}
 
-func (s *LayerStack) byGroup(group any) iter.Seq2[*Layer, LayerPosition] {
+func (s *LayerStack) bound() bool {
+	return s.owned() && !s.ctx.closed
+}
+
+func (s *LayerStack) byGroup(group *LayerGroup) iter.Seq2[*Layer, LayerPosition] {
 	return func(yield func(*Layer, LayerPosition) bool) {
-		if !comparableGroup(group) {
-			return
-		}
-
 		s.walk(func(item *Layer, pos LayerPosition) bool { return item.Group != group || yield(item, pos) })
 	}
 }
 
-func (s *LayerStack) automatic(group any) *Base {
+func (s *LayerStack) automatic(group *LayerGroup) *Base {
 	for item := range s.byGroup(group) {
 		if item.Bounds == (Rect{}) {
 			return item.root()
@@ -360,20 +357,22 @@ func (s *LayerStack) changed() {
 func (s *LayerStack) unlink(n *Base) {
 	pos, i := s.Position(n)
 	if i >= 0 {
-		s.groups[pos] = slices.Delete(s.groups[pos], i, i+1)
+		items := s.groups[pos]
+		if i == len(items)-1 {
+			items[i] = nil
+			s.groups[pos] = items[:i:i]
+		} else {
+			s.groups[pos] = slices.Concat(items[:i], items[i+1:])
+		}
 	}
 }
 
 func (s *LayerStack) walk(yield func(*Layer, LayerPosition) bool) {
-	var groups [positionCount][]*Layer
+	groups := s.groups
 
 	for pos := range positionCount {
-		groups[pos] = slices.Clone(s.groups[pos])
-	}
-
-	for pos := range positionCount {
-		for _, item := range groups[pos] {
-			if s.entry(item.Widget) == item && !yield(item, pos) {
+		for i, item := range groups[pos] {
+			if item != nil && s.present(item, pos, i) && !yield(item, pos) {
 				return
 			}
 		}
@@ -381,19 +380,19 @@ func (s *LayerStack) walk(yield func(*Layer, LayerPosition) bool) {
 }
 
 func (s *LayerStack) interactive(yield func(*Layer) bool) {
-	var groups [positionCount][]*Layer
-
-	for pos := range positionCount {
-		groups[pos] = slices.Clone(s.groups[pos])
-	}
+	groups := s.groups
 
 	for pos := positionCount - 1; pos >= 0; pos-- {
-		for _, item := range slices.Backward(groups[pos]) {
-			if !item.Passive && s.entry(item.Widget) == item && !yield(item) {
+		for i, item := range slices.Backward(groups[pos]) {
+			if item != nil && !item.Passive && s.present(item, pos, i) && !yield(item) {
 				return
 			}
 		}
 	}
+}
+
+func (s *LayerStack) present(item *Layer, pos LayerPosition, i int) bool {
+	return i < len(s.groups[pos]) && s.groups[pos][i] == item || s.entry(item.Widget) == item
 }
 
 func (s *LayerStack) canMove(item *Layer, to LayerPosition, front bool) bool {
@@ -407,6 +406,10 @@ func (s *LayerStack) canMove(item *Layer, to LayerPosition, front bool) bool {
 		}
 	}
 
+	return s.groupOrder(item, to, item.root().parent)
+}
+
+func (s *LayerStack) groupOrder(item *Layer, to LayerPosition, owner *Base) bool {
 	if !item.KeepAboveAnchor {
 		return true
 	}
@@ -416,7 +419,10 @@ func (s *LayerStack) canMove(item *Layer, to LayerPosition, front bool) bool {
 			continue
 		}
 
-		if pos < to && peer.root().IsWithin(item.root()) || pos > to && item.root().IsWithin(peer.root()) {
+		aboveDescendant := pos < to && peer.root().IsWithin(item.root())
+		belowAnchor := pos > to && owner.IsWithin(peer.root())
+
+		if aboveDescendant || belowAnchor {
 			return false
 		}
 	}
