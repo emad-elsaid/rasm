@@ -16,6 +16,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 	"github.com/stretchr/testify/require"
 )
@@ -24,12 +25,6 @@ type dismissLabel struct {
 	rasm.Base
 
 	dismiss func()
-}
-
-type borrowingPopup struct {
-	rasm.Base
-
-	body *rasm.Base
 }
 
 func (w *dismissLabel) Init() {
@@ -42,14 +37,6 @@ func (w *dismissLabel) LabelValue() string {
 	}
 
 	return "Dismiss"
-}
-
-func (w *borrowingPopup) Init() {
-	rasm.InitBase(w)
-}
-
-func (w *borrowingPopup) BorrowedBody(*rasm.Base) *rasm.Base {
-	return w.body
 }
 
 func TestAttach(t *testing.T) {
@@ -165,7 +152,7 @@ func TestAttach(t *testing.T) {
 
 				defer i.Close()
 
-				popup := rasm.Init(&borrowingPopup{body: &body.Base})
+				popup := rasm.Init(&popoverpanel.PopoverPanel{Owner: &owner.Base, Body: &body.Base})
 				ctx.Popups.Open(popup, owner, nil)
 				require.Equal(t, 1, ctx.Popups.Len())
 				require.True(t, ctx.Layers.SetPosition(popup, rasm.BeforeRoot))
