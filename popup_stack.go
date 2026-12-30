@@ -41,7 +41,7 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 		pos = max(pos, existing)
 	}
 
-	s.addAt(popup, pos, owner, body)
+	s.mountPopup(popup, pos, owner, body)
 }
 
 // AddAt registers a popup at pos without dismissing other popups.
@@ -56,7 +56,7 @@ func (s *PopupStack) AddAt(w Widget, pos LayerPosition, anchor Widget) bool {
 		return false
 	}
 
-	return s.addAt(popup, pos, owner, body)
+	return s.mountPopup(popup, pos, owner, body)
 }
 
 // CloseAfter closes everything above widget, or all popups if widget is absent.
@@ -138,7 +138,7 @@ func (s *PopupStack) borrow(popup, owner, body *Base) {
 	popup.ResetMeasurement()
 }
 
-func (s *PopupStack) addAt(popup *Base, pos LayerPosition, owner, body *Base) bool {
+func (s *PopupStack) mountPopup(popup *Base, pos LayerPosition, owner, body *Base) bool {
 	if !s.canOpen(popup, owner, body) {
 		return false
 	}
@@ -174,6 +174,7 @@ func (s *PopupStack) addAt(popup *Base, pos LayerPosition, owner, body *Base) bo
 	if s.Index(popup) >= 0 {
 		s.opened(popup)
 	}
+
 	if owner != nil && s.Index(popup) >= 0 {
 		owner.Invalidate()
 	}

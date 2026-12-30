@@ -86,6 +86,7 @@ func TestLayerStack_AddAt(t *testing.T) {
 			require.Same(t, &peer.Base, ctx.Layers.At(pos, index))
 			require.Same(t, &root.Base, ctx.Root())
 			require.Same(t, &header.Base, ctx.Header())
+
 			item, ok := ctx.Layers.Lookup(peer)
 			require.True(t, ok)
 			require.Same(t, peer, item.Widget)
@@ -114,11 +115,14 @@ func TestLayerStack_Mount(t *testing.T) {
 				Widget: w, Position: rasm.AfterRoot, Anchor: anchor, Passive: true,
 				Place: func(n *rasm.Base, rd *rasm.Renderer) {
 					places++
+
 					rasm.Arrange(n, float32(anchor.W/2), 5, 30, 20, rd)
 				},
 				OnDetach: func(n *rasm.Base) {
 					detached++
+
 					require.Same(t, &w.Base, n)
+
 					_, ok := ctx.Layers.Lookup(w)
 					require.False(t, ok)
 					require.Nil(t, n.Parent())
@@ -132,11 +136,14 @@ func TestLayerStack_Mount(t *testing.T) {
 			ctx.Configure(200, 100)
 			require.Equal(t, 100, w.X)
 			require.NotSame(t, &w.Base, ctx.HitAt(105, 10))
+
 			first := places
+
 			ctx.Configure(300, 100)
 			require.Greater(t, places, first)
 			require.Equal(t, 150, w.X)
 			require.True(t, ctx.Layers.SetPosition(w, rasm.AfterHover))
+
 			item, ok = ctx.Layers.Lookup(w)
 			require.True(t, ok)
 			require.Equal(t, rasm.AfterHover, item.Position)
@@ -157,7 +164,9 @@ func TestLayerStack_Mount(t *testing.T) {
 			case "context":
 				ctx.Free()
 			}
+
 			require.Equal(t, 1, detached)
+
 			_, ok = ctx.Layers.Lookup(w)
 			require.False(t, ok)
 			ctx.Free()

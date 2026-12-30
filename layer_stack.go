@@ -74,7 +74,9 @@ func comparableGroup(group any) (ok bool) {
 		}
 	}()
 
-	return group == group
+	_ = map[any]struct{}{group: {}}
+
+	return true
 }
 
 // Bounds returns the window-relative placement override, or zero for automatic placement.
@@ -93,15 +95,6 @@ func (s *LayerStack) Lookup(w Widget) (Layer, bool) {
 	}
 
 	return Layer{}, false
-}
-
-func (s *LayerStack) entry(w Widget) *Layer {
-	pos, i := s.Position(w)
-	if i < 0 {
-		return nil
-	}
-
-	return s.groups[pos][i]
 }
 
 // Position returns the widget's position and index, or an index of -1 if absent.
@@ -290,6 +283,15 @@ func (s *LayerStack) SetBounds(w Widget, bounds Rect) bool {
 	}
 
 	return true
+}
+
+func (s *LayerStack) entry(w Widget) *Layer {
+	pos, i := s.Position(w)
+	if i < 0 {
+		return nil
+	}
+
+	return s.groups[pos][i]
 }
 
 func (s *LayerStack) owned() bool { return s.ctx != nil && &s.ctx.Layers == s }

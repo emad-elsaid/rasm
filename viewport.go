@@ -22,6 +22,7 @@ func (v *rootViewport) limit(h int) int {
 	if v.contentH == 0 {
 		return 0
 	}
+
 	return max(0, scalar.IRound(v.headerH+v.contentH)-h)
 }
 
@@ -54,8 +55,10 @@ func (v *rootViewport) placeHeader(root *Base, rd *Renderer) { publish(root, 0, 
 func (v *rootViewport) placeRoot(root *Base, rd *Renderer) {
 	publish(root, 0, v.headerH-float32(v.scrollY), rd)
 }
+
 func (v *rootViewport) clip(ctx *Context) image.Rectangle {
 	top := scalar.IRound(v.headerH)
+
 	return Pixels(0, top, ctx.WinW, ctx.WinH-top)
 }
 
