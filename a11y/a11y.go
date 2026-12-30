@@ -282,8 +282,11 @@ func a11yTextRole(role int) bool {
 }
 
 func a11yNumericRole(role int) bool {
-	return role == RoleSpinButton || role == RoleSlider || role == RoleProgress ||
-		role == RoleMeter || role == RoleScrollBar
+	return role == RoleSpinButton || role == RoleSlider || role == RoleScrollBar || readOnlyNumericRole(role)
+}
+
+func readOnlyNumericRole(role int) bool {
+	return role == RoleProgress || role == RoleMeter
 }
 
 func sources(at func(int) Source) iter.Seq[Source] {
@@ -392,7 +395,7 @@ func setNumericState(r *Node, n Source, role int) {
 	}
 
 	r.Step = step
-	if role == RoleProgress || role == RoleMeter {
+	if readOnlyNumericRole(role) {
 		r.Flags |= Readonly
 	}
 }
@@ -753,9 +756,9 @@ func a11yNodeDo(a *a11yCtx, ctx Context, n Source, item int, q *Request) bool {
 
 		return true
 	case SetValue:
-		return a11ySetValue(ctx, n, q)
+		return !readOnlyNumericRole(role) && a11ySetValue(ctx, n, q)
 	case Increment, Decrement:
-		if s, ok := n.A11yControl().(stepper); ok {
+		if s, ok := n.A11yControl().(stepper); ok && !readOnlyNumericRole(role) {
 			dir := 1
 			if q.Action == Decrement {
 				dir = -1
