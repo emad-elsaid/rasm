@@ -557,44 +557,15 @@ func TestContext_NextFrameWake(t *testing.T) {
 }
 
 func TestContext_FrameNodes(t *testing.T) {
-	t.Run("hover precedes multiple popups without moving peers", func(t *testing.T) {
-		root, first, second, hover := newFrameProbe(), newFrameProbe(), newFrameProbe(), newFrameProbe()
-		peer := newFrameProbe()
-		ctx := rasm.NewContext(root)
-
-		defer ctx.Free()
-
-		ctx.Popups.Open(first, root, nil)
-		ctx.Popups.Open(second, first, nil)
-		rasm.Arrange(first, 10, 10, 80, 60, ctx.RD)
-		rasm.Arrange(second, 20, 20, 80, 60, ctx.RD)
-		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: peer, Position: rasm.AfterPopups}))
-
-		second.hint = hover
-		ctx.Hover = &second.Base
-		ctx.StartHover(true)
-		require.Same(t, &hover.Base, ctx.HoverLayer())
-
-		var frames []*rasm.Base
-
-		for _, node := range []*frameProbe{root, first, second, peer, hover} {
-			node.onFrame = func() { frames = append(frames, &node.Base) }
-		}
-
-		_, err := ctx.Render(gpu.NewRaster(320, 200), 320, 200, true)
-		require.NoError(t, err)
-		require.Equal(t, []*rasm.Base{&root.Base, &hover.Base, &first.Base, &peer.Base, &second.Base}, frames)
-	})
-
 	t.Run("named positions surround builtins and preserve frame order", func(t *testing.T) {
 		root, header, touch := newFrameProbe(), newFrameProbe(), newFrameProbe()
-		popup, hover := newFrameProbe(), newFrameProbe()
+		popup, second, hover := newFrameProbe(), newFrameProbe(), newFrameProbe()
 		back, body, app := newFrameProbe(), newFrameProbe(), newFrameProbe()
 		handles, menu, front := newFrameProbe(), newFrameProbe(), newFrameProbe()
 		popupPeer, hoverPeer := newFrameProbe(), newFrameProbe()
 
 		root.overlay = touch
-		popup.hint = hover
+		second.hint = hover
 
 		ctx := rasm.NewContext(root)
 		defer ctx.Free()
@@ -606,7 +577,10 @@ func TestContext_FrameNodes(t *testing.T) {
 		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: popupPeer, Position: rasm.LayerPopup}))
 		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: menu, Position: rasm.AfterPopups}))
 		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: hoverPeer, Position: rasm.LayerHover}))
-		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: front, Position: rasm.AfterHover, Input: rasm.LayerPassive}))
+		require.True(
+			t,
+			ctx.Layers.Mount(rasm.Layer{Widget: front, Position: rasm.AfterHover, Input: rasm.LayerPassive}),
+		)
 
 		ctx.SetHeader(newFrameProbe())
 		ctx.SetHeader(header)
@@ -614,14 +588,17 @@ func TestContext_FrameNodes(t *testing.T) {
 		ctx.Focus = &root.Base
 		require.True(t, ctx.ShowTouchOverlay())
 		ctx.Popups.Open(popup, touch, nil)
+		ctx.Popups.Open(second, popup, nil)
 		rasm.Arrange(popup, 10, 10, 80, 60, ctx.RD)
+		rasm.Arrange(second, 20, 20, 80, 60, ctx.RD)
 
-		ctx.Hover = &popup.Base
+		ctx.Hover = &second.Base
 		ctx.StartHover(true)
+		require.Same(t, &hover.Base, ctx.HoverLayer())
 
 		var frames, draws []*rasm.Base
 
-		for _, node := range []*frameProbe{back, root, body, header, app, touch, handles, popupPeer, popup, menu, hoverPeer, hover, front} {
+		for _, node := range []*frameProbe{back, root, body, header, app, touch, handles, popupPeer, popup, second, menu, hoverPeer, hover, front} {
 			node.onFrame = func() { frames = append(frames, &node.Base) }
 		}
 
@@ -635,16 +612,40 @@ func TestContext_FrameNodes(t *testing.T) {
 		require.Equal(
 			t,
 			[]*rasm.Base{
-				&back.Base, &root.Base, &body.Base, &header.Base, &app.Base, &touch.Base,
-				&handles.Base, &popupPeer.Base, &hover.Base, &menu.Base, &hoverPeer.Base, &popup.Base, &front.Base,
+				&back.Base,
+				&root.Base,
+				&body.Base,
+				&header.Base,
+				&app.Base,
+				&touch.Base,
+				&handles.Base,
+				&popupPeer.Base,
+				&hover.Base,
+				&popup.Base,
+				&menu.Base,
+				&hoverPeer.Base,
+				&second.Base,
+				&front.Base,
 			},
 			frames,
 		)
 		require.Equal(
 			t,
 			[]*rasm.Base{
-				&back.Base, &root.Base, &body.Base, &header.Base, &app.Base, &touch.Base,
-				&handles.Base, &popupPeer.Base, &popup.Base, &menu.Base, &hoverPeer.Base, &hover.Base, &front.Base,
+				&back.Base,
+				&root.Base,
+				&body.Base,
+				&header.Base,
+				&app.Base,
+				&touch.Base,
+				&handles.Base,
+				&popupPeer.Base,
+				&popup.Base,
+				&second.Base,
+				&menu.Base,
+				&hoverPeer.Base,
+				&hover.Base,
+				&front.Base,
 			},
 			draws,
 		)

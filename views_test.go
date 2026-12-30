@@ -124,7 +124,9 @@ func TestPopupStack_Open(t *testing.T) {
 		defer ctx.Free()
 
 		popup := newBorrowedPanel()
-		ctx.Popups.Open(popup, owner, nil)
+		require.True(t, ctx.Popups.AddAt(popup, LayerPopup, owner))
+		require.Same(t, body.BaseWidget(), BaseOf(popup.Child(0)))
+		require.Same(t, popup, body.Parent())
 
 		closed := 0
 		upper := InitBase(&freeFixture{free: func() {
@@ -145,7 +147,7 @@ func TestPopupStack_Open(t *testing.T) {
 		require.Nil(t, popup.Parent())
 	})
 
-	t.Run("direct registration honors position with unrelated popup", func(t *testing.T) {
+	t.Run("direct registration honors positions and rejects borrowing behind an ancestor", func(t *testing.T) {
 		root := newTestStack()
 		ctx := NewContext(root)
 
@@ -160,17 +162,8 @@ func TestPopupStack_Open(t *testing.T) {
 
 		require.Equal(t, BeforeRoot, pos)
 		require.GreaterOrEqual(t, index, 0)
-	})
 
-	t.Run("direct nested registration rejects position behind ancestor before borrowing", func(t *testing.T) {
-		root := newTestStack()
-		ctx := NewContext(root)
-
-		defer ctx.Free()
-
-		parent := newTestStack()
-		require.True(t, ctx.Popups.AddAt(parent, AfterHover, root))
-
+		parent := first
 		body := newTestRow()
 		owner := newTestStack(body)
 		require.True(t, ctx.Layers.Mount(Layer{Widget: owner, Position: AfterRoot, Anchor: parent}))
@@ -181,7 +174,7 @@ func TestPopupStack_Open(t *testing.T) {
 		require.Same(t, &owner.Base, body.Parent())
 		require.Nil(t, popup.Parent())
 		require.Zero(t, popup.ChildCount())
-		require.Equal(t, 1, ctx.Popups.Len())
+		require.Equal(t, 2, ctx.Popups.Len())
 	})
 
 	t.Run("direct registration rechecks ancestor after body lookup", func(t *testing.T) {
@@ -246,21 +239,6 @@ func TestPopupStack_Open(t *testing.T) {
 		require.False(t, ctx.Layers.SetPosition(parent, AfterHover))
 		require.False(t, ctx.Layers.SetPosition(child, BeforeRoot))
 		require.True(t, ctx.Layers.SetPosition(parent, BeforeRoot))
-	})
-
-	t.Run("direct registration borrows body", func(t *testing.T) {
-		body := newTestRow()
-		owner := newTestStack(body)
-		ctx := NewContext(newTestStack(owner))
-
-		defer ctx.Free()
-
-		popup := newBorrowedPanel()
-		require.True(t, ctx.Popups.AddAt(popup, LayerPopup, owner))
-		require.Same(t, body.BaseWidget(), BaseOf(popup.Child(0)))
-		require.Same(t, popup, body.Parent())
-		ctx.Popups.CloseAll()
-		require.Same(t, &owner.Base, body.Parent())
 	})
 
 	t.Run("host closes context during borrowed popup registration", func(t *testing.T) {

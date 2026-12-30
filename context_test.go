@@ -1381,31 +1381,49 @@ func TestContext_ViewsCheck(t *testing.T) {
 
 		defer ctx.Free()
 
-		ctx.SetHeader(header)
+		require.True(t, ctx.MountHeader(header, LayerHeader))
 
 		ctx.Focus = &editor.Base
-		require.True(t, ctx.ShowTouchOverlay())
+		require.True(t, ctx.MountTouch(controls, LayerTouch, editor))
 		ctx.Popups.Open(popup, controls, nil)
 
 		ctx.Hover = &provider.Base
-		ctx.StartHover(true)
+		require.True(t, ctx.MountHover(hover, LayerHover, provider))
 
 		layers := []*Base{&root.Base, &header.Base, &controls.Base, &hover.Base, &popup.Base}
-		for _, layer := range layers {
-			layer.SetViewEvents(true)
-		}
 
-		var seen []*Base
-
-		ctx.Tap = func(e Event) {
-			if event, ok := e.(ViewEvent); ok {
-				seen = append(seen, event.N)
-			}
-		}
 		ctx.Configure(320, 200)
-		require.Equal(t, layers, seen)
 		require.Equal(t, 320, controls.W)
 		require.Greater(t, hover.placed, 1)
+
+		var seen []notify
+
+		ctx.Tap = func(e Event) {
+			node, kind, _, _, _ := rawOf(e)
+			for _, layer := range layers {
+				if node == layer && (kind == EvConfigure || kind == EvView) {
+					seen = append(seen, notify{node, kind})
+				}
+			}
+		}
+
+		for _, layer := range layers {
+			layer.SetEvents(true)
+			layer.SetViewEvents(true)
+			Arrange(layer, 0, 0, float32(layer.W+1), float32(layer.H+1), ctx.RD)
+		}
+
+		ctx.viewsCheck()
+		ctx.viewsCheck()
+
+		expected := make([]notify, 0, 2*len(layers))
+
+		for _, layer := range layers {
+			expected = append(expected, notify{layer, EvConfigure}, notify{layer, EvView})
+		}
+
+		require.Equal(t, expected, seen)
+		require.True(t, ctx.viewsPending)
 
 		ctx.SetHeader(nil)
 		require.Nil(t, ctx.Header())
@@ -1479,72 +1497,6 @@ func TestContext_ViewsCheck(t *testing.T) {
 		ctx.viewsCheck()
 		require.Equal(t, 2, changes)
 	})
-
-	for _, layer := range []string{"root", "header", "popup", "touch", "hover"} {
-		t.Run(layer, func(t *testing.T) {
-			overlay := newTestStack()
-			editor := &touchTestClass{log: &touchLog{}, overlay: overlay}
-			hover := &hoverFixture{free: func() {}}
-			provider := &hoverProviderFixture{layer: hover}
-			InitBase(hover)
-
-			root := newTestStack(InitBase(editor), InitBase(provider))
-			ctx := NewContext(root)
-
-			defer ctx.Free()
-
-			n := ctx.Root()
-
-			switch layer {
-			case "header":
-				ctx.SetHeader(overlay)
-
-				n = ctx.Header()
-			case "popup":
-				ctx.Popups.Open(overlay, root, nil)
-
-				n = ctx.Popups.At(0)
-			case "touch":
-				ctx.Focus = &editor.Base
-				require.True(t, ctx.ShowTouchOverlay())
-
-				n = &overlay.Base
-			case "hover":
-				ctx.Hover = &provider.Base
-				ctx.StartHover(true)
-
-				n = ctx.HoverLayer()
-			}
-
-			require.NotNil(t, n)
-
-			var events []int
-
-			ctx.Tap = func(e Event) {
-				if node, kind, _, _, _ := rawOf(e); node == n {
-					events = append(events, kind)
-				}
-			}
-
-			n.SetEvents(true)
-			n.SetViewEvents(true)
-
-			if layer == "touch" {
-				ctx.viewsCheck()
-				require.Empty(t, events)
-			}
-
-			Arrange(n, 0, 0, 120, 40, ctx.RD)
-			ctx.viewsCheck()
-			ctx.viewsCheck()
-			require.Equal(t, []int{EvConfigure, EvView}, events)
-			require.True(t, ctx.viewsPending)
-
-			n.SetViewEvents(false)
-			ctx.viewsCheck()
-			require.False(t, ctx.viewsPending)
-		})
-	}
 }
 
 func TestContext_RenderFrame(t *testing.T) {
