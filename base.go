@@ -1008,7 +1008,7 @@ func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 			return
 		}
 	} else if ctx != nil {
-		if !ctx.removeRoot(n) {
+		if !ctx.Layers.Remove(n) {
 			ctx.forget(n)
 			ctx.dropLift(n)
 

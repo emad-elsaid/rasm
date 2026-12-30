@@ -300,7 +300,9 @@ func NewContextWithResources(w Widget, rt *gpu.Runtime, caches *Caches) *Context
 	ctx.Playback.SetClock(ctx.Now)
 	ctx.Playback.SetWake(ctx.Request)
 
-	ctx.mountWindow(ctx, w)
+	ctx.Layers.ctx = ctx
+	ctx.Popups.ctx = ctx
+	ctx.MountRoot(w, LayerRoot)
 	touchInit(&ctx.touch)
 
 	return ctx
@@ -542,7 +544,31 @@ func (ctx *Context) HeaderHeight() int {
 
 // SetHeader installs a detached header, ignores mounted widgets and removes the header for nil.
 func (ctx *Context) SetHeader(w Widget) {
-	ctx.setHeader(w)
+	if ctx == nil || ctx.closed {
+		return
+	}
+
+	header := InitWidget(w)
+	if ctx.closed || header == nil && BaseOf(w) != nil {
+		return
+	}
+
+	old := ctx.Header()
+	if header == old || header != nil && (header.parent != nil || header.ctxRoot != nil) {
+		return
+	}
+
+	if header != nil {
+		if !ctx.Layers.Mount(Layer{
+			Widget: header, Position: LayerHeader, Group: &ctx.headerGroup, Place: ctx.viewport.placeHeader,
+		}) {
+			return
+		}
+	}
+
+	if old != nil {
+		ctx.Layers.Remove(old)
+	}
 }
 
 // Deliver routes an event and reports whether a registered context handler handled its kind.
@@ -916,7 +942,7 @@ func (ctx *Context) MeasureReset() {
 
 // Redraw requests fresh layout and paint for the entire window after property changes.
 func (ctx *Context) Redraw() {
-	for root := range ctx.mounted {
+	for root := range ctx.ordered {
 		if !root.redrawTree(ctx) {
 			return
 		}
@@ -927,12 +953,46 @@ func (ctx *Context) Redraw() {
 
 // ShowTouchOverlay mounts controls supplied by the focused widget without taking its focus.
 func (ctx *Context) ShowTouchOverlay() bool {
-	return ctx.showTouchOverlay()
+	ctx.HideTouchOverlay()
+
+	if ctx == nil || !ctx.canInteract(ctx.Focus) || ctx.Modal != nil || ctx.Popups.Len() != 0 {
+		return false
+	}
+
+	n := ctx.Focus
+	provider, ok := n.widget.(TouchOverlayProvider)
+
+	if !ok {
+		return false
+	}
+
+	layer := InitWidget(provider.TouchOverlay())
+	if layer == nil || layer.parent != nil || layer.ctxRoot != nil {
+		return false
+	}
+
+	if ctx.Focus != n || ctx.Modal != nil || ctx.Popups.Len() != 0 {
+		return false
+	}
+
+	return ctx.MountTouch(layer, LayerTouch, n)
 }
 
 // HideTouchOverlay dismisses the touch controls and cancels their capture without changing focus.
 func (ctx *Context) HideTouchOverlay() {
-	ctx.hideTouchOverlay()
+	if ctx == nil {
+		return
+	}
+
+	layer := ctx.touchRoot()
+	if layer == nil {
+		return
+	}
+
+	ctx.Layers.Remove(layer)
+
+	ctx.FullDirty = true
+	ctx.Request()
 }
 
 // Magnify sends a pinch centered at (x, y) to the target and its ancestors.
@@ -1031,17 +1091,61 @@ func (ctx *Context) InspectAt(x, y int) *Base {
 
 // HoverLayer returns the current non-interactive overlay, including a pending one.
 func (ctx *Context) HoverLayer() *Base {
-	return ctx.hoverLayer()
+	return ctx.Layers.GroupAt(&ctx.hoverGroup, 0)
 }
 
 // DismissHover cancels the current hover overlay and reports a visible change.
 func (ctx *Context) DismissHover() int {
-	return ctx.dropHover()
+	if ctx == nil {
+		return 0
+	}
+
+	layer := ctx.HoverLayer()
+	if layer == nil {
+		return 0
+	}
+
+	visible := layer.Visible()
+	ctx.Layers.Remove(layer)
+
+	if visible {
+		return 1
+	}
+
+	return 0
 }
 
 // StartHover asks the innermost eligible widget for a passive overlay.
 func (ctx *Context) StartHover(immediate bool) {
-	ctx.startHover(immediate)
+	if !ctx.canStartHover() {
+		return
+	}
+
+	// Passive siblings can share the same interactive target.
+	target, x, y := ctx.Hover, ctx.PointerX, ctx.PointerY
+	current := func() bool {
+		return ctx.canStartHover() && ctx.Hover == target && ctx.PointerX == x && ctx.PointerY == y
+	}
+
+	owner, provider := ctx.hoverTargetAt(target)
+	if owner == nil || !current() || owner.Ctx() != ctx {
+		return
+	}
+
+	layer := provider.HoverOverlay(owner, immediate)
+	n := InitWidget(layer)
+
+	if n == nil || n.parent != nil || n.ctxRoot != nil {
+		return
+	}
+
+	if !current() || owner.Ctx() != ctx {
+		n.Free()
+
+		return
+	}
+
+	ctx.MountHover(n, LayerHover, owner)
 }
 
 // HoverTarget resolves the current overlay owner after layout or hit testing changes.
@@ -1879,7 +1983,9 @@ func (ctx *Context) closeInput() {
 
 	ctx.History = History{inInput: ctx.History.inInput}
 	ctx.EndEdit(false)
-	ctx.closeOverlays()
+	ctx.HideTouchOverlay()
+	ctx.DismissHover()
+	ctx.Popups.CloseAll()
 
 	if ctx.Modal != nil {
 		ctx.pauseVirtualFrames(ctx.Modal)
@@ -2444,7 +2550,7 @@ func (ctx *Context) frameNodes() []*Base {
 	var nodes []*Base
 
 	collect := func(n *Base) { nodes = append(nodes, n) }
-	for root := range ctx.mounted {
+	for root := range ctx.ordered {
 		walkFrames(root, ctx, collect)
 	}
 
