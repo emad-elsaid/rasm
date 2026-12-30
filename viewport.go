@@ -34,13 +34,13 @@ func (v *rootViewport) measure(h int, rd *Renderer) bool {
 	width := float32(rd.Ctx.WinW)
 	c := Constraints{MinWidth: width, MaxWidth: width, MaxHeight: Unbounded}
 
-	if header := rd.Ctx.Layers.automatic(headerGroup("header")); header != nil {
+	if header := rd.Ctx.Layers.automatic(&rd.Ctx.headerGroup); header != nil {
 		_, hh = Layout(header, rd, c)
 	}
 
 	v.headerH = hh
 
-	if root := rd.Ctx.Layers.automatic(rootGroup("root")); root != nil {
+	if root := rd.Ctx.Layers.automatic(&rd.Ctx.rootGroup); root != nil {
 		c.MinHeight = max(0, float32(h)-hh)
 		_, ch = Layout(root, rd, c)
 	}
@@ -51,13 +51,25 @@ func (v *rootViewport) measure(h int, rd *Renderer) bool {
 	return oldContent != v.contentH || oldScroll != v.scrollY || oldHeader != v.headerH
 }
 
-func (v *rootViewport) placeHeader(root *Base, rd *Renderer) { publish(root, 0, 0, rd) }
+func (v *rootViewport) placeHeader(root *Base, rd *Renderer) {
+	publish(root, 0, 0, rd)
+}
+
 func (v *rootViewport) placeRoot(root *Base, rd *Renderer) {
 	publish(root, 0, v.headerH-float32(v.scrollY), rd)
 }
 
 func (v *rootViewport) clip(ctx *Context) image.Rectangle {
 	top := scalar.IRound(v.headerH)
+
+	if ctx.WinW <= 0 || ctx.WinH <= 0 {
+		if root := ctx.Root(); root != nil {
+			bounds := NodeRect(root)
+			bounds.Min.Y = max(bounds.Min.Y, top)
+
+			return bounds
+		}
+	}
 
 	return Pixels(0, top, ctx.WinW, ctx.WinH-top)
 }
@@ -71,7 +83,7 @@ func (v *rootViewport) translate(ctx *Context, rd *Renderer) bool {
 		return false
 	}
 
-	root := ctx.Layers.automatic(rootGroup("root"))
+	root := ctx.Layers.automatic(&ctx.rootGroup)
 	if root == nil || ctx.reflow || ctx.arrangeEpoch != ctx.measureEpoch {
 		return false
 	}
@@ -90,7 +102,7 @@ func (v *rootViewport) translate(ctx *Context, rd *Renderer) bool {
 		}
 	}
 
-	if n := ctx.Layers.automatic(headerGroup("header")); n != nil {
+	if n := ctx.Layers.automatic(&ctx.headerGroup); n != nil {
 		if n.LayoutRect != R(0, 0, float32(ctx.WinW), v.headerH) {
 			return false
 		}

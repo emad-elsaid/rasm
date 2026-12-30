@@ -412,6 +412,106 @@ func (ctx *Context) Free() {
 	ctx.Tap = nil
 }
 
+// MountRoot mounts the scrolling window content.
+func (ctx *Context) MountRoot(w Widget, pos LayerPosition) bool {
+	if InitWidget(w) == nil || ctx.closed || ctx.Root() != nil {
+		return false
+	}
+
+	return ctx.Layers.Mount(
+		Layer{
+			Widget:    w,
+			Position:  pos,
+			Group:     &ctx.rootGroup,
+			Place:     ctx.viewport.placeRoot,
+			Clip:      ctx.viewport.clip,
+			AfterDraw: func(_ *Base, rd *Renderer) { ctx.viewport.drawScrollbar(ctx.WinW, ctx.WinH, rd) },
+		},
+	)
+}
+
+// MountHeader mounts the fixed window header.
+func (ctx *Context) MountHeader(w Widget, pos LayerPosition) bool {
+	if InitWidget(w) == nil || ctx.closed || ctx.Header() != nil {
+		return false
+	}
+
+	return ctx.Layers.Mount(
+		Layer{Widget: w, Position: pos, Group: &ctx.headerGroup, Place: ctx.viewport.placeHeader},
+	)
+}
+
+// MountTouch mounts touch controls anchored to the focused widget.
+func (ctx *Context) MountTouch(w Widget, pos LayerPosition, anchor Widget) bool {
+	widget := InitWidget(w)
+	n := BaseOf(anchor)
+
+	if widget == nil || ctx.closed || n == nil || n != ctx.Focus {
+		return false
+	}
+
+	if ctx.touchRoot() != nil || ctx.Modal != nil || ctx.Popups.Len() != 0 {
+		return false
+	}
+
+	return ctx.Layers.Mount(
+		Layer{
+			Widget:      w,
+			Position:    pos,
+			Anchor:      anchor,
+			Group:       &ctx.touchGroup,
+			GrabOnly:    true,
+			Active:      func(n *Base) bool { return ctx.touchLayer() == n },
+			NotifyReady: func(n *Base) bool { return n.W > 0 && n.H > 0 },
+			OnDetach:    func(n *Base) { n.Free() },
+		},
+	)
+}
+
+// MountHover mounts a passive hover overlay.
+func (ctx *Context) MountHover(w Widget, pos LayerPosition, anchor Widget) bool {
+	n := InitWidget(w)
+	if n == nil || BaseOf(anchor) == nil || !ctx.canStartHover() {
+		return false
+	}
+
+	if _, ok := n.widget.(HoverLayer); !ok {
+		return false
+	}
+
+	if !ctx.Layers.Mount(
+		Layer{
+			Widget:        w,
+			Position:      pos,
+			Anchor:        anchor,
+			Group:         &ctx.hoverGroup,
+			Passive:       true,
+			OwnDamage:     true,
+			FramePriority: 1,
+			Place:         placeHover,
+			OnDetach: func(n *Base) {
+				if n.Visible() {
+					margin := n.Reach
+					if ctx.hoverPopup || ctx.Popups.Len() > 0 {
+						margin = 0
+					}
+
+					ctx.damageGrown(NodeRect(n), margin)
+				}
+
+				n.Free()
+			},
+		},
+	) {
+		return false
+	}
+
+	item := ctx.Layers.entry(n)
+	placeHover(n, CtxRenderer(ctx))
+
+	return item != nil && ctx.Layers.entry(n) == item
+}
+
 // HitAt returns the frontmost interactive widget under a window point.
 func (ctx *Context) HitAt(x, y int) *Base {
 	return ctx.hitAt(x, y, nil, ctx.overlay)
@@ -433,12 +533,12 @@ func (ctx *Context) GrabHitAt(x, y int) *Base {
 
 // Root returns the scrolling window root, or nil.
 func (ctx *Context) Root() *Base {
-	return ctx.Layers.GroupAt(rootGroup("root"), 0)
+	return ctx.Layers.GroupAt(&ctx.rootGroup, 0)
 }
 
 // Header returns the fixed widget above the scrolling root, or nil.
 func (ctx *Context) Header() *Base {
-	return ctx.Layers.GroupAt(headerGroup("header"), 0)
+	return ctx.Layers.GroupAt(&ctx.headerGroup, 0)
 }
 
 // HeaderHeight returns the header height in pixels from the last layout.
@@ -937,7 +1037,7 @@ func (ctx *Context) InspectAt(x, y int) *Base {
 
 // HoverLayer returns the current non-interactive overlay, including a pending one.
 func (ctx *Context) HoverLayer() *Base {
-	return ctx.Layers.GroupAt(hoverGroup("hover"), 0)
+	return ctx.Layers.GroupAt(&ctx.hoverGroup, 0)
 }
 
 // DismissHover cancels the current hover overlay and reports a visible change.
@@ -1778,6 +1878,10 @@ func (ctx *Context) CancelPress(mods int) {
 
 		ctx.endPress(ctx.PointerX, ctx.PointerY, mods, true)
 	}
+}
+
+func (ctx *Context) touchRoot() *Base {
+	return ctx.Layers.GroupAt(&ctx.touchGroup, 0)
 }
 
 func (ctx *Context) closeInput() {
@@ -4014,7 +4118,7 @@ func (ctx *Context) drawRegion(frame *renderFrame, rect image.Rectangle) {
 
 	if rd.R.Alpha() { // a transparent window: no region background
 		rd.R.Clear(rect.Min.X, rect.Min.Y, rect.Dx(), rect.Dy())
-	} else if !ctx.Opaque || ctx.Layers.automatic(rootGroup("root")) == nil {
+	} else if !ctx.Opaque || ctx.Layers.automatic(&ctx.rootGroup) == nil {
 		rd.Fill(float32(rect.Min.X), float32(rect.Min.Y), float32(rect.Dx()), float32(rect.Dy()), rd.Theme.RegionBg)
 	}
 
