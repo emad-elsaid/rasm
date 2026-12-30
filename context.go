@@ -3230,7 +3230,7 @@ func (ctx *Context) releasePopupItem(grab *Base, x, y, mods int) {
 
 	// press a menu button, drag onto an item, release to pick
 	if p := ctx.popupAt(x, y, grab); p != nil {
-		if root := ctx.Layers.appRoot(grab); root != nil && !p.IsWithin(root) {
+		if ctx.Layers.appRoot(grab) != nil && !p.IsWithin(grab) {
 			return
 		}
 

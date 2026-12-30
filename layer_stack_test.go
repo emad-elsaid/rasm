@@ -11,6 +11,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
+	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/stretchr/testify/require"
 )
 
@@ -135,6 +136,31 @@ func TestLayerStack_Add(t *testing.T) {
 		ctx.Motion(90, 10, 0)
 		ctx.Release(90, 10, 0)
 		require.Zero(t, menu.releases)
+	})
+
+	t.Run("only the menu anchor can drag to select", func(t *testing.T) {
+		ctx := rasm.NewContext(nil)
+		defer ctx.Free()
+
+		a, b := &button.Button{String: "A"}, &button.Button{String: "B"}
+		panel := rasm.Init(&column.Column{})
+		require.True(t, panel.Add(a))
+		require.True(t, panel.Add(b))
+		require.True(t, ctx.Layers.AddAt(panel, rasm.AfterPopups))
+		require.True(t, ctx.Layers.SetBounds(panel, rasm.R(0, 0, 70, 60)))
+		ctx.Configure(160, 70)
+
+		menu := &layerProbe{}
+		ctx.Popups.Open(rasm.InitBase(menu), b, nil)
+		rasm.Arrange(menu, 80, 0, 70, 60, ctx.RD)
+
+		for i, anchor := range []*button.Button{a, b} {
+			ctx.Press(10, anchor.Y+5, 0)
+			require.Same(t, &anchor.Base, ctx.Grab)
+			ctx.Motion(90, 10, 0)
+			ctx.Release(90, 10, 0)
+			require.Equal(t, i, menu.releases)
+		}
 	})
 
 	t.Run("input follows position across popup and root", func(t *testing.T) {
