@@ -163,21 +163,20 @@ func (s *PopupStack) mountPopup(popup *Base, pos LayerPosition, owner, body *Bas
 			popupPlaceAuto(n, rd.Ctx.WinW, rd.Ctx.WinH, rd)
 		},
 		BeforeDetach: func(n *Base) {
-			if i := s.Index(n); i >= 0 && n != s.removing && i < s.Len()-1 {
+			if n != s.removing {
 				s.CloseAfter(n)
-			}
 
-			if s.Index(n) >= 0 {
-				if n == s.contextMenu {
-					s.contextMenu = nil
-				}
-
-				n.Invalidate()
-
-				if n.parent != nil {
-					n.parent.Invalidate()
+				if s.Index(n) < 0 {
+					return
 				}
 			}
+
+			if n == s.contextMenu {
+				s.contextMenu = nil
+			}
+
+			n.Invalidate()
+			n.parent.Invalidate()
 		},
 		OnDetach: func(n *Base) {
 			s.restoreBody(n, owner)
@@ -261,11 +260,7 @@ func (s *PopupStack) canOpen(popup, owner, body *Base) bool {
 
 	anchor := cmp.Or(owner, s.ctx.Root())
 
-	if s.ctx.closed || popup.freed || anchor == nil || anchor.IsWithin(s.ctx.HoverLayer()) {
-		return false
-	}
-
-	if !s.ctx.Layers.live(anchor) {
+	if s.ctx.closed || popup.freed || anchor.IsWithin(s.ctx.HoverLayer()) || !s.ctx.Layers.live(anchor) {
 		return false
 	}
 
@@ -343,15 +338,27 @@ func returnBody(child *Base) bool {
 }
 
 func (s *PopupStack) closeTo(keep int, suppressed *Base) {
-	ctx := s.ctx
-	if ctx == nil {
+	ctx, end := s.ctx, s.Len()
+	if keep >= end {
 		return
 	}
 
-	closing := s.snapshot(keep, s.Len())
+	// Replacements survive unless their own anchor is suppressed.
+	closing := s.snapshot(keep, end)
 
 	for suppressed == nil || suppressed.layoutHidden {
-		p := s.suppressedPopup(suppressed, closing)
+		var p *Base
+
+		for _, item := range slices.Backward(ctx.Layers.items) {
+			popup := item.root()
+			if item.Group == &s.group &&
+				(slices.Contains(closing, popup) || suppressed != nil && popup.parent.IsWithin(suppressed)) {
+				p = popup
+
+				break
+			}
+		}
+
 		if p == nil {
 			break
 		}
@@ -387,26 +394,6 @@ func (s *PopupStack) restoreBody(p, owner *Base) {
 	}
 
 	p.ResetMeasurement()
-}
-
-// Original nested popups close together; replacements follow their own anchors.
-func (s *PopupStack) suppressedPopup(subtree *Base, closing []*Base) *Base {
-	if s.ctx == nil {
-		return nil
-	}
-
-	for _, item := range slices.Backward(s.ctx.Layers.items) {
-		if item.Group != &s.group {
-			continue
-		}
-
-		popup := item.root()
-		if slices.Contains(closing, popup) || subtree != nil && popup.parent.IsWithin(subtree) {
-			return popup
-		}
-	}
-
-	return nil
 }
 
 func (s *PopupStack) forget(subtree *Base) {
