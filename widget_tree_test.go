@@ -11,18 +11,21 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/disclosure"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/flex"
+	"github.com/emad-elsaid/rasm/widgets/menubutton"
 	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/radio"
 	"github.com/emad-elsaid/rasm/widgets/reorderable"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
+	"github.com/emad-elsaid/rasm/widgets/toggle"
 	"github.com/emad-elsaid/rasm/widgets/virtuallist"
 	"github.com/stretchr/testify/require"
 )
@@ -52,6 +55,32 @@ func (w *scaleTree) DrawTree(rd *rasm.Renderer) {
 }
 
 func TestNaturalAtWidth(t *testing.T) {
+	for _, control := range []rasm.Widget{
+		&badge.Badge{}, &button.Button{}, &menubutton.Menubutton{}, &toggle.Toggle{}, &toggle.Toggle{Switch: true},
+	} {
+		n := rasm.InitWidget(control)
+		t.Run(n.Type()+" caption scale overrides parent", func(t *testing.T) {
+			rd := rasm.NewRenderer()
+			caption := rasm.As[*text.Text](n.Child(0))
+			caption.SetText("Open recent files")
+
+			w, h := rasm.Natural(n, rd)
+
+			caption.SetFontScale(2)
+
+			wide, tall := rasm.Natural(n, rd)
+			require.Greater(t, wide, w)
+			require.Greater(t, tall, h)
+
+			n.SetFontScale(2)
+			caption.SetFontScale(1)
+
+			gotW, gotH := rasm.Natural(n, rd)
+			require.InDelta(t, w, gotW, 0)
+			require.InDelta(t, h, gotH, 0)
+		})
+	}
+
 	t.Run("labeled controls fit the inherited line height", func(t *testing.T) {
 		controls := []rasm.Widget{
 			&button.Button{String: "Open"},

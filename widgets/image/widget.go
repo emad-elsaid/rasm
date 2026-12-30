@@ -187,7 +187,7 @@ func LabelInset(rd *rasm.Renderer) int {
 func IconOverhang(rd *rasm.Renderer, width, height int) float32 {
 	unit, size := float32(rd.Unit()), float32(rd.IconSize())
 
-	return max(0, 0.2*unit+size-float32(width), (size-float32(height))/2) / unit
+	return max(0, 0.2*unit+size-float32(width), (size-float32(height))/2) / float32(rd.Ctx.Unit())
 }
 
 // ChoiceAlpha dims inactive selection icons.

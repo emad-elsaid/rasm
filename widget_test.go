@@ -127,6 +127,9 @@ func TestBase_Children(t *testing.T) {
 
 		defer s.Close()
 
+		existing := rasm.Init(&column.Column{})
+		s.Ctx.Popups.Open(existing, root, nil)
+
 		panel := &popoverpanel.PopoverPanel{Owner: &w.Base, Body: &w.title.Base}
 		calls := 0
 
@@ -138,7 +141,8 @@ func TestBase_Children(t *testing.T) {
 		}
 
 		s.Ctx.Popups.Open(panel, w, nil)
-		require.Zero(t, s.Ctx.Popups.Len())
+		require.Equal(t, 1, s.Ctx.Popups.Len())
+		require.Same(t, &existing.Base, s.Ctx.Popups.At(0))
 		require.Same(t, root, panel.ParentWidget())
 		require.Same(t, w, w.title.ParentWidget())
 	})

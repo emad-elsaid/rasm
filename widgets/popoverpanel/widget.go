@@ -63,12 +63,13 @@ func (n *PopoverPanel) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, hei
 	p := rd.LayoutPad()
 	minWidth := 10 * rd.LayoutUnit()
 
-	if n.Body == nil || n.Body.Parent() != &n.Base {
+	body := n.ChildBase(0)
+	if body == nil || body.Parent() != &n.Base {
 		return minWidth + 2*p, 2 * p
 	}
 
 	if c.MinWidth != c.MaxWidth {
-		bw, bh := rasm.NaturalAtWidth(n.Body, rd, max(0, c.MaxWidth-2*p))
+		bw, bh := rasm.NaturalAtWidth(body, rd, max(0, c.MaxWidth-2*p))
 
 		return max(bw, minWidth) + 2*p, bh + 2*p
 	}
@@ -78,16 +79,16 @@ func (n *PopoverPanel) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, hei
 	c.MinHeight = max(0, c.MinHeight-2*p)
 	c.MaxHeight = max(0, c.MaxHeight-2*p)
 
-	bw, bh := rasm.Layout(n.Body, rd, c)
-	rd.Position(n.Body, p, p)
+	bw, bh := rasm.Layout(body, rd, c)
+	rd.Position(body, p, p)
 
 	return bw + 2*p, bh + 2*p
 }
 
 // Hit targets the body first and falls back to the popup itself.
 func (n *PopoverPanel) Hit(x, y int) *rasm.Base {
-	if n.Body != nil && n.Body.Parent() == &n.Base {
-		if f := rasm.Hit(n.Body, x, y); f != nil {
+	if body := n.ChildBase(0); body != nil && body.Parent() == &n.Base {
+		if f := rasm.Hit(body, x, y); f != nil {
 			return f
 		}
 	}

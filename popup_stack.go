@@ -34,7 +34,7 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 
 	s.CloseAfter(parentPopup)
 
-	if current, valid := s.validateOpen(popup, owner); !valid || current != body {
+	if !s.canOpen(popup, owner, body) {
 		return
 	}
 
@@ -136,13 +136,31 @@ func (s *PopupStack) active(yield func(*Base) bool) {
 	}
 }
 
-func (s *PopupStack) validateOpen(popup, owner *Base) (*Base, bool) {
+func (s *PopupStack) canOpen(popup, owner, body *Base) bool {
 	if s.ctx == nil || popup == nil || popup.ctxRoot != nil || popup.parent != nil {
-		return nil, false
+		return false
 	}
 
 	anchor := cmp.Or(owner, s.ctx.Root)
+
 	if s.ctx.closed || popup.freed || anchor == nil || anchor.Ctx() != s.ctx {
+		return false
+	}
+
+	if body == nil {
+		return true
+	}
+
+	if body.parent != owner || body.Detaching() || body.freed || owner.borrowedBody() != nil {
+		return false
+	}
+
+	return !popup.managed && popup.children == ordinaryChildren &&
+		popup.ChildCount() == 0 && owner.ChildIndex(body) >= 0
+}
+
+func (s *PopupStack) validateOpen(popup, owner *Base) (*Base, bool) {
+	if !s.canOpen(popup, owner, nil) {
 		return nil, false
 	}
 
@@ -159,25 +177,25 @@ func (s *PopupStack) validateOpen(popup, owner *Base) (*Base, bool) {
 		return nil, false
 	}
 
-	ctx := s.ctx
-	body := provider.BorrowedBody(owner)
-	valid := func() bool {
-		return !ctx.closed && owner.Ctx() == ctx && !popup.freed && popup.parent == nil && popup.ctxRoot == nil &&
-			body.parent == owner && !body.Detaching() && !body.freed
-	}
+	var body *Base
 
-	if body == nil || !valid() {
-		return nil, false
-	}
-
-	if body.fixed {
-		lender, ok := owner.widget.(interface{ PopupBody() *Base })
-		if !ok || lender.PopupBody() != body || !valid() {
+	// Both callbacks must agree on a stable body before dismissing the current stack.
+	for range 2 {
+		next := provider.BorrowedBody(owner)
+		if next == nil || body != nil && next != body || !s.canOpen(popup, owner, next) {
 			return nil, false
+		}
+
+		body = next
+		if body.fixed {
+			lender, ok := owner.widget.(interface{ PopupBody() *Base })
+			if !ok || lender.PopupBody() != body || !s.canOpen(popup, owner, body) {
+				return nil, false
+			}
 		}
 	}
 
-	return body, popup.ChildCount() == 0 && owner.ChildIndex(body) >= 0
+	return body, true
 }
 
 // Dismiss before detaching so only the original owner runs its hooks.

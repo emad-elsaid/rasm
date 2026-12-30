@@ -240,16 +240,16 @@ func (b *Button) click() {
 
 // Measure sizes a button or toggle to its label and icon.
 func Measure(rd *rasm.Renderer, caption *text.Text, icon icons.Icon) (width, height float32) {
-	width, height = rd.LayoutUnit(), rd.LayoutUnit()
-	if caption.Visible() && caption.String != "" {
-		height = max(height, rd.LineHeight())
-		width = max(
-			caption.Width(rd, caption.String)+picture.IconWidth(rd, icon, caption.String)+2*rd.LayoutUnit(),
-			3*rd.LayoutUnit(),
-		)
+	unit := rd.LayoutUnit()
+	if !caption.Visible() || caption.String == "" {
+		return unit, unit
 	}
 
-	return width, height
+	w, h := caption.CaptionSize(rd)
+
+	w += picture.IconWidth(rd, icon, caption.String) + 2*unit
+
+	return max(w, 3*unit), max(h, unit)
 }
 
 // DrawBackground paints the button surface and omits idle flat buttons.

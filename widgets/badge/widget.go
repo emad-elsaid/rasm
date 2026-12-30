@@ -63,8 +63,9 @@ func (*Badge) Metadata() rasm.Metadata {
 func (n *Badge) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	pad := rd.LayoutPad()
 
-	height = max(rd.LayoutUnit(), rd.LineHeight())
-	width = max(n.Width(rd, n.TextValue())+2*pad, height)
+	width, height = n.CaptionSize(rd)
+	height = max(rd.LayoutUnit(), height)
+	width = max(width+2*pad, height)
 
 	cw, ch := c.Clamp(width, height)
 

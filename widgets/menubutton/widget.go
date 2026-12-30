@@ -108,8 +108,10 @@ func (n *Menubutton) Key(e *input.Event) int {
 func (n *Menubutton) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	pad := rd.LayoutPad()
 
-	width = n.Width(rd, n.String) + image.IconWidth(rd, n.Icon, n.String) + 2*pad + 0.4*rd.LayoutUnit()
-	height = max(rd.LayoutUnit(), rd.LineHeight())
+	w, h := n.CaptionSize(rd)
+
+	width = w + image.IconWidth(rd, n.Icon, n.String) + 3*pad
+	height = max(rd.LayoutUnit(), h)
 
 	cw, ch := c.Clamp(width, height)
 	left := pad

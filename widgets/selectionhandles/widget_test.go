@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/selectionhandles"
@@ -20,10 +21,11 @@ import (
 func TestSelectionHandles_Hit(t *testing.T) {
 	t.Run("handles above editor in the same frame", func(t *testing.T) {
 		field := rasm.Init(&textarea.Textarea{Text: "word"})
+		cover := rasm.Init(&button.Button{})
 		handles := rasm.Init(&selectionhandles.SelectionHandles{Owner: field})
-		root := rasm.Init(&frame.Frame{Content: []rasm.Widget{field, handles}})
+		root := rasm.Init(&frame.Frame{Content: []rasm.Widget{field, cover, handles}})
 
-		for _, child := range []rasm.Widget{field, handles} {
+		for _, child := range []rasm.Widget{field, cover, handles} {
 			root.SetChildLayout(child, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
 		}
 
@@ -31,6 +33,8 @@ func TestSelectionHandles_Hit(t *testing.T) {
 		defer s.Close()
 
 		field.Ime().SetCaret(120, 80, 1, 20)
+		require.Same(t, &cover.Base, s.Ctx.HitAt(120, 109))
+		cover.SetVisible(false)
 		require.Same(t, &handles.Base, s.Ctx.HitAt(120, 109))
 	})
 

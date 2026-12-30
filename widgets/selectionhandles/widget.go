@@ -34,6 +34,7 @@ type SelectionHandles struct {
 	offset             image.Point
 	reverse, collapsed bool
 	held, dragging     bool
+	checkingOwner      bool
 }
 
 // Init binds the selectionhandles at its final address.
@@ -73,7 +74,7 @@ func (*SelectionHandles) Metadata() rasm.Metadata {
 
 // Hit gives toolbar actions priority over nearby handles.
 func (w *SelectionHandles) Hit(x, y int) *rasm.Base {
-	if w.composition() == nil {
+	if w.checkingOwner || w.composition() == nil {
 		return nil
 	}
 
@@ -242,13 +243,18 @@ func (w *SelectionHandles) place(
 	ctx *rasm.Context,
 ) (caret image.Rectangle, bounds [2]image.Rectangle) {
 	owner := rasm.BaseOf(w.editor)
+	mounted := owner.Ctx() == ctx
+
+	w.checkingOwner = true
+
+	defer func() { w.checkingOwner = false }()
 
 	caret = image.Rect(c.CaretX, c.CaretY, c.CaretX+1, c.CaretY+c.CaretH)
 
 	first := caret.Min.Y < c.Anchor.Min.Y || caret.Min.Y == c.Anchor.Min.Y && caret.Min.X < c.Anchor.Min.X
 
 	for i, p := range [2]image.Rectangle{caret, c.Anchor} {
-		if p.Dy() == 0 || w.Parent() == owner && ctx.HitAt(p.Min.X, p.Min.Y+p.Dy()/2) != owner {
+		if p.Dy() == 0 || mounted && ctx.HitAt(p.Min.X, p.Min.Y+p.Dy()/2) != owner {
 			continue
 		}
 

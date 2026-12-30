@@ -260,6 +260,10 @@ func (w *Text) Paint(rd *rasm.Renderer, box image.Rectangle, s string, ink color
 // DrawIn paints the current caption without changing its alignment or padding.
 func (w *Text) DrawIn(rd *rasm.Renderer, box image.Rectangle, ink color.NRGBA, align, pad int) {
 	rasm.DrawFragment(w, rd, func() {
+		if !rd.ClipVisible(w.paintBounds(rd, box)) {
+			return
+		}
+
 		w.drawPadded(rd, box, ink, align, pad)
 	})
 }
@@ -289,6 +293,19 @@ func (w *Text) PaintRun(rd *rasm.Renderer, x, y float32, run *text.Run, ink [4]f
 
 	_, _, _, _, w.String = run.Source()
 	rasm.DrawFragment(w, rd, func() { rd.R.DrawTextRun(x, y, run, ink) })
+}
+
+// CaptionSize measures one line at the caption's font scale without padding.
+func (w *Text) CaptionSize(rd *rasm.Renderer) (width, height float32) {
+	scale := rd.TextScale
+	if w.FontScale > 0 {
+		rd.TextScale = w.FontScale
+	}
+
+	width, height = w.Width(rd, w.String), rd.LineHeight()
+	rd.TextScale = scale
+
+	return width, height
 }
 
 // Width measures text in this label's style.
@@ -462,6 +479,14 @@ func (w *Text) lines(
 	}
 }
 
+func (w *Text) paintBounds(rd *rasm.Renderer, r image.Rectangle) image.Rectangle {
+	if w.Meta.Overhang > 0 {
+		return r.Inset(-int(scalar.Ceil(w.Meta.Overhang * rd.LayoutUnit())))
+	}
+
+	return r
+}
+
 func (w *Text) drawLine(
 	rd *rasm.Renderer, r image.Rectangle, x, avail float32, s string, fg color.NRGBA, align, start int, run *text.Run,
 ) float32 {
@@ -490,9 +515,8 @@ func (w *Text) drawLine(
 	}
 
 	base := rd.TextBaseline(r)
-	if w.Meta.Overhang > 0 {
-		r = r.Inset(-int(scalar.Ceil(w.Meta.Overhang * rd.LayoutUnit())))
-	}
+
+	r = w.paintBounds(rd, r)
 
 	rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
 

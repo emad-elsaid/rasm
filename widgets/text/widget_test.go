@@ -386,6 +386,25 @@ func TestText_Draw(t *testing.T) {
 }
 
 func TestText_Paint(t *testing.T) {
+	t.Run("offscreen fragment skips text preparation", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		coretest.Frame(rd, 120, 32)
+
+		w := rasm.Init(&Text{})
+		calls := 0
+
+		w.ParagraphStyle = func(*rasm.Renderer, int) (color.NRGBA, float32) {
+			calls++
+
+			return rd.Theme.Text, 0
+		}
+
+		w.Paint(rd, image.Rect(120, 0, 240, 32), "Offscreen", rd.Theme.Text, rasm.AlignLeft, 0)
+		require.Zero(t, calls)
+		w.DrawIn(rd, image.Rect(0, 0, 120, 32), rd.Theme.Text, rasm.AlignLeft, 0)
+		require.Equal(t, 1, calls)
+	})
+
 	t.Run("fragment uses the caller's scale and clip without placement", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		frame := coretest.Frame(rd, 220, 80)

@@ -275,6 +275,19 @@ func TestPopoverPanel_Init(t *testing.T) {
 		require.Nil(t, child.ParentWidget())
 	})
 
+	t.Run("dismissal cannot redirect the approved body", func(t *testing.T) {
+		popup := rasm.Init(&PopoverPanel{Owner: &owner.Base, Body: &body.Base})
+		current := &dismissPopup{onDestroy: func() { popup.Body = nil }}
+		rasm.InitBase(current)
+		stack.Open(current, owner, nil)
+		stack.Open(popup, owner, nil)
+
+		defer stack.CloseAll()
+
+		require.Same(t, body, popup.Child(0))
+		require.Greater(t, popup.H, 2*s.Ctx.Pad())
+	})
+
 	t.Run("opening invalidates the empty panel measurement", func(t *testing.T) {
 		popup := rasm.Init(&PopoverPanel{Owner: &owner.Base, Body: &body.Base})
 		rd := rasm.RendererOf(owner)
