@@ -28,6 +28,7 @@ type Layer struct {
 	Clip func(*Context) image.Rectangle
 	// AfterDraw runs after the layer's clip is popped.
 	AfterDraw func(*Base, *Renderer)
+	// OwnDamage opts out of layout damage tracking and automatic mount layout.
 	OwnDamage bool
 
 	// Passive excludes the layer from pointer hit testing.

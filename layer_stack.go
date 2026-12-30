@@ -164,7 +164,7 @@ func (s *LayerStack) Mount(l Layer) bool {
 	if l.OwnDamage {
 		s.ctx.Request()
 	} else {
-		s.changed()
+		s.layout()
 	}
 
 	return s.bound() && s.entry(n) == &l && s.live(n)
@@ -249,9 +249,7 @@ func (s *LayerStack) SetBounds(w Widget, bounds Rect) bool {
 
 	if item.Bounds != bounds {
 		item.Bounds = bounds
-		s.ctx.LayoutDirty = true
-		s.ctx.reflow = true
-		s.ctx.Request()
+		s.layout()
 	}
 
 	return true
@@ -360,6 +358,12 @@ func (s *LayerStack) changed() {
 		s.ctx.reflow = true
 		s.ctx.Request()
 	}
+}
+
+func (s *LayerStack) layout() {
+	s.ctx.LayoutDirty = true
+	s.ctx.reflow = true
+	s.ctx.Request()
 }
 
 func (s *LayerStack) unlink(n *Base) {

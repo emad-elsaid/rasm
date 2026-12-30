@@ -924,6 +924,20 @@ func TestContext_Free(t *testing.T) {
 		require.Nil(t, ctx.RD.TextMetricsID())
 	})
 
+	t.Run("popup viewport", func(t *testing.T) {
+		root := newTestStack()
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		view := &closingViewport{}
+		InitBase(view, view.Component())
+		ctx.Popups.Open(view, root, nil)
+		require.True(t, ctx.Layers.SetBounds(view, R(0, 0, 100, 100)))
+		ctx.Layout()
+		require.True(t, ctx.closed)
+	})
+
 	t.Run("viewport damage closes before clipped child", func(t *testing.T) {
 		view := &closingViewport{}
 		InitBase(view, view.Component())

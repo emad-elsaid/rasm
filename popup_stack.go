@@ -137,7 +137,6 @@ func (s *PopupStack) borrow(popup, owner, body *Base) {
 	body.relative = false
 
 	owner.Stale()
-	s.ctx.LayoutDirty = true
 	popup.ResetMeasurement()
 }
 
@@ -159,7 +158,7 @@ func (s *PopupStack) mountPopup(popup *Base, pos LayerPosition, owner, body *Bas
 
 	if !ctx.Layers.Mount(Layer{
 		Widget: popup, Position: pos, Anchor: anchor, Group: &s.group,
-		BlockInput: true, FramePriority: 2, KeepAboveAnchor: true, OwnDamage: true,
+		BlockInput: true, FramePriority: 2, KeepAboveAnchor: true,
 		Place: func(n *Base, rd *Renderer) {
 			popupPlaceAuto(n, rd.Ctx.WinW, rd.Ctx.WinH, rd)
 		},
