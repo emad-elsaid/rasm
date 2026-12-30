@@ -93,7 +93,7 @@ func (n *Badge) Draw(rd *rasm.Renderer) {
 
 	bg := colors.RGBA(rd.Background)
 	if !n.Enabled() {
-		bg[3] *= 0.5
+		bg = colors.Fade(bg, 0.5)
 	}
 
 	rad := float32(n.H) * 0.5

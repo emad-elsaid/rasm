@@ -135,7 +135,7 @@ func checkEditors(
 
 	r := win.Raster()
 	theme := win.Renderer().ThemeSnapshot()
-	regionBg := demoutil.ARGB(theme.RegionBg)
+	regionBg := colors.PackARGB(theme.RegionBg)
 
 	demoutil.Check("ramp, curve, normal and histogram all measured",
 		stops.W > 0 && stops.H > 0 && graph.W > 0 && graph.H > 0 &&

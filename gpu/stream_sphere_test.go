@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/stretchr/testify/require"
 )
 
@@ -62,7 +63,7 @@ func TestRaster_StreamSphere(t *testing.T) {
 						continue
 					}
 
-					want := paintFrom(0, lerp4(a, b, 0.5)).rgb
+					want := paintFrom(0, colors.Lerp(a, b, 0.5)).rgb
 
 					got := px(dst, x, y)
 					for shift := 0; shift < 24; shift += 8 {

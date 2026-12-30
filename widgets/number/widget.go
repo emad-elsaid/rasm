@@ -15,6 +15,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -961,9 +962,9 @@ func (w *Number) arrowWidth() int {
 func (w *Field) DrawEditing(rd *rasm.Renderer) {
 	owner := w.OwnerBase()
 	r := rasm.NodeRect(owner)
-	colors := rd.WidgetState(&rd.Theme.Textfield, rasm.STSelect|rasm.STTextInput)
-	textfield.DrawBackground(rd, &colors, r, rasm.STSelect, owner.Corners)
-	textfield.DrawEdit(w.Edit, rd, &r, colors.Text)
+	style := rd.WidgetState(&rd.Theme.Textfield, rasm.STSelect|rasm.STTextInput)
+	textfield.DrawBackground(rd, &style, r, rasm.STSelect, owner.Corners)
+	textfield.DrawEdit(w.Edit, rd, &r, style.Text)
 }
 
 func (w *Number) endMulti(restore bool) {
@@ -1208,7 +1209,7 @@ func drawBackground(rd *rasm.Renderer, rect image.Rectangle, hot, corners, state
 		return w.Text
 	}
 
-	w.Item.R, w.Item.G, w.Item.B = w.Text.R, w.Text.G, w.Text.B
+	colors.CopyRGB(&w.Item, w.Text)
 
 	draw := func(r image.Rectangle, mask int, radius float32, side byte, hover bool) {
 		palette := w

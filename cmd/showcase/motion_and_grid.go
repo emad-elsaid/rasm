@@ -22,13 +22,7 @@ func tweenColor(from, to string, duration, delay time.Duration) *swatch.Swatch {
 	b, _ := colors.ParseHex(to, 1)
 	w := rasm.Init(&swatch.Swatch{Color: colors.Color(a)})
 	set := func(t float32) {
-		var c [4]float32
-
-		for i := range c {
-			c[i] = a[i] + (b[i]-a[i])*t
-		}
-
-		w.SetColor(c)
+		w.SetColor(colors.Lerp(a, b, t))
 	}
 	ease, _ := anim.ParseEase("easeInOut")
 	anim.Setter(set).

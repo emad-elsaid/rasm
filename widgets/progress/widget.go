@@ -8,6 +8,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -117,6 +118,6 @@ func DrawBar(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, corners int
 
 	fill := *w
 
-	fill.Inner.R, fill.Inner.G, fill.Inner.B = fill.Item.R, fill.Item.G, fill.Item.B
+	colors.CopyRGB(&fill.Inner, fill.Item)
 	rd.Box(bar, corners, &fill)
 }

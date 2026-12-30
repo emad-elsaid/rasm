@@ -186,7 +186,7 @@ func (w *Disclosure) DrawTree(rd *rasm.Renderer) {
 	col := rd.Theme.Text
 
 	if !w.Enabled() {
-		col.A /= 2
+		colors.ScaleAlpha(0.5, &col)
 	}
 
 	x, y, u := float32(w.X), float32(w.Y), float32(rd.Unit())

@@ -237,7 +237,8 @@ func DrawIcon(
 	var tint *color.NRGBA
 
 	if icon.Tint() == nil {
-		tint = &color.NRGBA{ink.R, ink.G, ink.B, 255}
+		ink.A = 255
+		tint = &ink
 	}
 
 	rd.Icon(icon, IconCX(rd, r, label), float32(r.Min.Y)+float32(r.Dy())*0.5, tint, alpha, 0)

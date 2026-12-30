@@ -300,7 +300,7 @@ func (w *Viewport) DrawTree(rd *rasm.Renderer) {
 	}
 
 	if !w.base.Enabled() {
-		box.Inner.A /= 2
+		colors.ScaleAlpha(0.5, &box.Inner)
 	}
 
 	rd.Box(rasm.NodeRect(w.base), w.base.Corners, &box)
@@ -658,7 +658,7 @@ func DrawItem(rd *rasm.Renderer, key any, rect image.Rectangle, state int) color
 	}
 
 	if state&rasm.STDisabled != 0 {
-		w.Text.A /= 2
+		colors.ScaleAlpha(0.5, &w.Text)
 	}
 
 	w = rd.ItemState(key, w, state)

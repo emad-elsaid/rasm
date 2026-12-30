@@ -11,10 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/emad-elsaid/rasm/widgets/tooltip"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/host"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -25,6 +24,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/pie"
 	"github.com/emad-elsaid/rasm/widgets/separator"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/tooltip"
 )
 
 // closeRGB: each color channel within d.
@@ -163,8 +163,8 @@ func checkMenu(win rasm.HostWindow, menuWidget *menu.Menu, tip image.Rectangle, 
 	W, H := win.Size()
 	r := win.Raster()
 	theme := win.Renderer().ThemeSnapshot()
-	menuBg := demoutil.ARGB(theme.MenuBack.Inner)
-	regionBg := demoutil.ARGB(theme.RegionBg)
+	menuBg := colors.PackARGB(theme.MenuBack.Inner)
+	regionBg := colors.PackARGB(theme.RegionBg)
 
 	gotBg := demoutil.Px(r, menuWidget.X+menuWidget.W/2, menuWidget.Y+menuWidget.H-4)
 	demoutil.Check("menu is inside the window",
@@ -199,7 +199,7 @@ func checkMenu(win rasm.HostWindow, menuWidget *menu.Menu, tip image.Rectangle, 
 	afterTip := demoutil.Px(r, tip.Min.X+tip.Dx()/2, tip.Min.Y+tip.Dy()/2)
 	demoutil.Check("tooltip is drawn over the frame", afterTip != beforeTip)
 	demoutil.Check("tooltip text draws",
-		demoutil.Ink(r, tip.Min.X, tip.Min.Y, tip.Max.X, tip.Max.Y, demoutil.ARGB(theme.Tooltip.Inner)) > 10)
+		demoutil.Ink(r, tip.Min.X, tip.Min.Y, tip.Max.X, tip.Max.Y, colors.PackARGB(theme.Tooltip.Inner)) > 10)
 	fmt.Printf("  tip=%d,%d,%d,%d before=%08x after=%08x\n",
 		tip.Min.X, tip.Min.Y, tip.Dx(), tip.Dy(), beforeTip, afterTip)
 }
@@ -244,7 +244,7 @@ func checkPie(win rasm.HostWindow, ctx *rasm.Context) {
 			menu.RowRect(pieWidget, 3).Min.Y < menu.RowRect(pieWidget, 2).Min.Y)
 	demoutil.Check("pie pointer direction selects East", pieWidget.Hot == 1)
 	demoutil.Check("pie sector is highlighted", east != west && blueish(east))
-	demoutil.Check("pie draws its ring and items", demoutil.Ink(r, 0, 0, W, H, demoutil.ARGB(theme.RegionBg)) > 600)
+	demoutil.Check("pie draws its ring and items", demoutil.Ink(r, 0, 0, W, H, colors.PackARGB(theme.RegionBg)) > 600)
 	fmt.Printf("  pie center=%d,%d east=%08x west=%08x hot=%d rows=%d\n",
 		cx, cy, east, west, pieWidget.Hot, menu.RowCount(pieWidget))
 }

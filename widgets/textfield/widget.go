@@ -10,6 +10,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -477,13 +478,13 @@ func (w *TextField) DrawTree(rd *rasm.Renderer) {
 		st = rasm.STSelect | rasm.STTextInput
 	}
 
-	colors := rd.WidgetState(&rd.Theme.Textfield, st)
-	DrawBackground(rd, &colors, r, st, w.Corners)
+	style := rd.WidgetState(&rd.Theme.Textfield, st)
+	DrawBackground(rd, &style, r, st, w.Corners)
 
 	if !w.Icon.IsZero() {
-		ic := colors.Text
+		ic := style.Text
 
-		ic.A = uint8(float32(ic.A) * 0.7)
+		colors.ScaleAlpha(0.7, &ic)
 		rd.Icon(w.Icon, float32(r.Min.X)+0.2*float32(rd.Unit())+float32(rd.IconSize())*0.5,
 			float32(r.Min.Y)+float32(r.Dy())*0.5, &ic, 1.0, 0)
 	}
@@ -491,17 +492,18 @@ func (w *TextField) DrawTree(rd *rasm.Renderer) {
 	if editing {
 		r.Min.X += w.inset(rd)
 
-		DrawEdit(w.Edit, rd, &r, colors.Text)
+		DrawEdit(w.Edit, rd, &r, style.Text)
 
 		return
 	}
 
 	shown := w.Text
-	tc := colors.Text
+	tc := style.Text
 
 	if shown == "" {
 		shown = w.Placeholder
-		tc.A = uint8(float32(tc.A) * 0.65)
+
+		colors.ScaleAlpha(0.65, &tc)
 	}
 
 	if w.Mask != 0 && w.Text != "" {

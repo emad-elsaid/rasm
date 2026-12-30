@@ -226,7 +226,7 @@ func checkNodes(editor *nodeeditor.NodeEditor, value, math, rgb *graphnode.Graph
 	body := demoutil.Px(r, int(vx+6), int(vy+vh-10))
 	demoutil.Check("node body is the node-body color", demoutil.Near(body, theme.NodeBody, 2))
 	fmt.Printf("  body=%06x want=%06x rect=%.0f,%.0f,%.0f,%.0f\n",
-		body, demoutil.ARGB(theme.NodeBody), vx, vy, vw, vh)
+		body, colors.PackARGB(theme.NodeBody), vx, vy, vw, vh)
 
 	// selected-only node: orange outline.
 	rx, ry, _, rh := graphnode.ScreenRect(editor, rgb)

@@ -236,10 +236,7 @@ func checkUI(win rasm.HostWindow, scene demoscene.Scene, height int) error {
 
 	lw := int(rasm.NewRenderer().TextWidth("Color", false)) + 2*rasm.Pad()
 	swX := scene.Swatch.X + lw + (scene.Swatch.W-lw)/4
-	c := [4]float32{0.2, 0.5, 0.9, 1}
-	wantSwatch := color.NRGBA{
-		uint8(c[0]*255 + 0.5), uint8(c[1]*255 + 0.5), uint8(c[2]*255 + 0.5), 255,
-	}
+	wantSwatch := colors.Color3(0.2, 0.5, 0.9).NRGBA()
 	check("swatch color", swX, scene.Swatch.Y+scene.Swatch.H/2, wantSwatch)
 
 	sbY := scene.Scrollbar.Y + 1 + int(0.375*float64(scene.Scrollbar.H-3))

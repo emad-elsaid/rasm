@@ -624,17 +624,13 @@ func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
 		w := rd.Theme.PieMenu
 
 		if i == n.Hot {
-			w.Text.R, w.Text.G, w.Text.B = w.TextSel.R, w.TextSel.G, w.TextSel.B
+			colors.CopyRGB(&w.Text, w.TextSel)
+
 			w.Inner = w.Item
 		}
 
 		if n.Anim < 1 { // Fade items during animation.
-			w.Inner.A = uint8(float32(w.Inner.A) * n.Anim)
-			w.InnerSel.A = uint8(float32(w.InnerSel.A) * n.Anim)
-			w.Item.A = uint8(float32(w.Item.A) * n.Anim)
-			w.Text.A = uint8(float32(w.Text.A) * n.Anim)
-			w.TextSel.A = uint8(float32(w.TextSel.A) * n.Anim)
-			w.Outline.A = uint8(float32(w.Outline.A) * n.Anim)
+			colors.ScaleAlpha(n.Anim, &w.Inner, &w.InnerSel, &w.Item, &w.Text, &w.TextSel, &w.Outline)
 		} else {
 			rd.ShadowRect(r, rasm.WidgetRadius(&w))
 		}

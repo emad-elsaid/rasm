@@ -6,7 +6,6 @@ import (
 	"image/color"
 
 	"github.com/emad-elsaid/rasm/colors"
-	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
 )
 
@@ -34,24 +33,24 @@ const (
 
 // WidgetActiveColor adjusts fill, outline and text colors in place for an active widget.
 func WidgetActiveColor(w *theme.WCol) {
-	dark := srgbToGrayscaleByte(w.Text) > srgbToGrayscaleByte(w.Inner)
+	dark := colors.Grayscale(w.Text) > colors.Grayscale(w.Inner)
 	lf := float32(1.1)
 
 	if dark {
 		lf = 1.2
 	}
 
-	colorMulHSL(&w.Inner, 1, 1.15, lf)
+	colors.MulHSL(&w.Inner, 1, 1.15, lf)
 
 	w.Outline = colors.Blend(w.Outline, w.OutlineSel, 0.5)
-	colorMulHSL(&w.OutlineSel, 1, 1.15, 1.15)
+	colors.MulHSL(&w.OutlineSel, 1, 1.15, 1.15)
 
 	tf := float32(0.8)
 	if dark {
 		tf = 1.25
 	}
 
-	colorMulHSL(&w.Text, 1, 1.15, tf)
+	colors.MulHSL(&w.Text, 1, 1.15, tf)
 }
 
 // WidgetState returns state colors immediately without animation; use [Renderer.WidgetState] when drawing a widget.
@@ -64,7 +63,7 @@ func WidgetState(palette *theme.WCol, state int) theme.WCol {
 	if state&STSelect != 0 {
 		w.Inner = w.InnerSel
 		w.Outline = w.OutlineSel
-		w.Text.R, w.Text.G, w.Text.B = w.TextSel.R, w.TextSel.G, w.TextSel.B
+		colors.CopyRGB(&w.Text, w.TextSel)
 		swapShade(&w)
 
 		return w
@@ -88,38 +87,12 @@ func WidgetRadius(w *theme.WCol) float32 {
 	return w.Roundness * float32(Unit())
 }
 
-func srgbToGrayscaleByte(c color.NRGBA) int {
-	return (54*int(c.R) + 182*int(c.G) + 19*int(c.B)) / 255
-}
-
-func colorMulHSL(ch *color.NRGBA, hFactor, sFactor, lFactor float32) {
-	h, s, l := colors.RGBToHSL(float32(ch.R)/255, float32(ch.G)/255, float32(ch.B)/255)
-
-	h *= hFactor
-	s *= sFactor
-	l *= lFactor
-
-	r, g, b := colors.HSLToRGB(h, s, l)
-
-	ch.R = uint8(scalar.Clamp(r*255+0.5, 0, 255))
-	ch.G = uint8(scalar.Clamp(g*255+0.5, 0, 255))
-	ch.B = uint8(scalar.Clamp(b*255+0.5, 0, 255))
-}
-
 func shadeColors4(ink color.NRGBA, shadetop, shadedown int16) (top, down color.NRGBA) {
 	return colors.Shade(ink, int(shadetop)), colors.Shade(ink, int(shadedown))
 }
 
 func widgetColorDisabled(w *theme.WCol) {
-	const f = 0.5
-
-	w.Outline.A = uint8(float32(w.Outline.A) * f)
-	w.OutlineSel.A = uint8(float32(w.OutlineSel.A) * f)
-	w.Inner.A = uint8(float32(w.Inner.A) * f)
-	w.InnerSel.A = uint8(float32(w.InnerSel.A) * f)
-	w.Item.A = uint8(float32(w.Item.A) * f)
-	w.Text.A = uint8(float32(w.Text.A) * f)
-	w.TextSel.A = uint8(float32(w.TextSel.A) * f)
+	colors.ScaleAlpha(0.5, &w.Outline, &w.OutlineSel, &w.Inner, &w.InnerSel, &w.Item, &w.Text, &w.TextSel)
 }
 
 func swapShade(w *theme.WCol) {

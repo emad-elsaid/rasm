@@ -10,6 +10,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/internal/scope"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
@@ -74,7 +75,7 @@ func (w *WaveformMonitor) SetImage(frame image.Image) {
 
 	scope.Scan(frame, func(x, r, g, b float64) {
 		if channels == 1 {
-			w.traces[0].Add(x, 1-scope.Luma(r, g, b))
+			w.traces[0].Add(x, 1-colors.Luma(r, g, b))
 
 			return
 		}

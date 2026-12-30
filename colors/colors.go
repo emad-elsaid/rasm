@@ -5,9 +5,7 @@ package colors
 
 import (
 	"image/color"
-	"strings"
 
-	"github.com/emad-elsaid/rasm/internal/colorfield"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
@@ -27,11 +25,23 @@ func RGBA(c color.NRGBA) [4]float32 {
 
 // RGBAAlpha converts a byte color to floats and multiplies its opacity by alpha.
 func RGBAAlpha(c color.NRGBA, alpha float32) [4]float32 {
-	out := RGBA(c)
+	return Fade(RGBA(c), alpha)
+}
 
-	out[3] *= alpha
+// Fade multiplies straight-alpha opacity without clamping.
+func Fade(c [4]float32, factor float32) [4]float32 {
+	c[3] *= factor
 
-	return out
+	return c
+}
+
+// ShadeRGBA adds a normalized offset to RGB, preserving alpha.
+func ShadeRGBA(c [4]float32, offset float32) [4]float32 {
+	for i := range 3 {
+		c[i] = scalar.Clamp(c[i]+offset, 0, 1)
+	}
+
+	return c
 }
 
 // Over blends c over an opaque background and returns an opaque color.
@@ -52,76 +62,14 @@ func Shade(c color.NRGBA, shade int) color.NRGBA {
 	return c
 }
 
-// RGBToHSL converts normalized RGB to HSL with hue measured in turns.
-func RGBToHSL(r, g, b float32) (h, s, l float32) {
-	cmax := max(r, g, b)
-	cmin := min(r, g, b)
-
-	l = min(1, (cmax+cmin)/2)
-
-	if cmax == cmin {
-		return 0, 0, l
-	}
-
-	d := cmax - cmin
-	if l > 0.5 {
-		s = d / (2 - cmax - cmin)
-	} else {
-		s = d / (cmax + cmin)
-	}
-
-	switch cmax {
-	case r:
-		h = (g - b) / d
-		if g < b {
-			h += 6
-		}
-	case g:
-		h = (b-r)/d + 2
-	default:
-		h = (r-g)/d + 4
-	}
-
-	return h / 6, s, l
-}
-
-// HSLToRGB converts HSL with hue in turns to normalized RGB.
-func HSLToRGB(h, s, l float32) (r, g, b float32) {
-	nr := scalar.FAbs(h*6-3) - 1
-	ng := 2 - scalar.FAbs(h*6-2)
-	nb := 2 - scalar.FAbs(h*6-4)
-
-	nr = scalar.Clamp(nr, 0, 1)
-	nb = scalar.Clamp(nb, 0, 1)
-	ng = scalar.Clamp(ng, 0, 1)
-
-	chroma := (1 - scalar.FAbs(2*l-1)) * s
-
-	return (nr-0.5)*chroma + l, (ng-0.5)*chroma + l, (nb-0.5)*chroma + l
-}
-
 // ARGB unpacks a straight-alpha 0xAARRGGBB color.
 func ARGB(c uint32) color.NRGBA {
 	return color.NRGBA{uint8(c >> 16 & 255), uint8(c >> 8 & 255), uint8(c & 255), uint8(c >> 24)}
 }
 
-// ParseHex parses #rrggbb or #rrggbbaa, using alpha when the input omits it.
-func ParseHex(s string, alpha float32) ([4]float32, bool) {
-	s = strings.TrimLeft(s, " #")
-	if len(s) != 6 && len(s) != 8 {
-		return [4]float32{}, false
-	}
-
-	v, ok := colorfield.DecodeHex(s)
-	if !ok {
-		return [4]float32{}, false
-	}
-
-	if len(s) == 6 {
-		v.A = byte(scalar.Clamp(alpha, 0, 1)*255 + 0.5)
-	}
-
-	return RGBA(v), true
+// CopyRGB replaces the RGB channels of dst, preserving its alpha.
+func CopyRGB(dst *color.NRGBA, src color.NRGBA) {
+	dst.R, dst.G, dst.B = src.R, src.G, src.B
 }
 
 // BlendRGB mixes the first three channels in place.
@@ -142,4 +90,44 @@ func Blend(c1, c2 color.NRGBA, fac float32) color.NRGBA {
 	}
 
 	return color.NRGBA{mix(c1.R, c2.R), mix(c1.G, c2.G), mix(c1.B, c2.B), mix(c1.A, c2.A)}
+}
+
+// PackARGB packs RGBA bytes into an ARGB pixel.
+func PackARGB(c color.NRGBA) uint32 {
+	return uint32(c.A)<<24 | uint32(c.R)<<16 | uint32(c.G)<<8 | uint32(c.B)
+}
+
+// ScaleAlpha multiplies opacity in place by a factor in [0, 1], truncating fractional bytes.
+func ScaleAlpha(factor float32, inks ...*color.NRGBA) {
+	for _, c := range inks {
+		c.A = uint8(float32(c.A) * factor)
+	}
+}
+
+// PackRGB packs normalized channels as 0x00RRGGBB.
+func PackRGB(r, g, b float32) uint32 {
+	return uint32(scalar.Clamp(r, 0, 1)*255+0.5)<<16 |
+		uint32(scalar.Clamp(g, 0, 1)*255+0.5)<<8 |
+		uint32(scalar.Clamp(b, 0, 1)*255+0.5)
+}
+
+// Normalized reports whether every component is in [0, 1].
+func Normalized(c [4]float32) bool {
+	for _, v := range c {
+		if !(v >= 0 && v <= 1) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// ABGR unpacks a 0xAABBGGRR vertex color into 0..1 RGBA.
+func ABGR(c uint32) [4]float32 {
+	return [4]float32{
+		float32(c&0xFF) * (1.0 / 255.0),
+		float32((c>>8)&0xFF) * (1.0 / 255.0),
+		float32((c>>16)&0xFF) * (1.0 / 255.0),
+		float32(c>>24) * (1.0 / 255.0),
+	}
 }

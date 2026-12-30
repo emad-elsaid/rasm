@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/stretchr/testify/require"
 )
@@ -20,11 +21,11 @@ type nativeHost struct {
 
 func TestRGB(t *testing.T) {
 	c := color.NRGBA{10, 20, 30, 255}
-	px := ARGB(c)
+	px := colors.PackARGB(c)
 	r, g, b := RGB(px)
 	require.Equal(t, []int{10, 20, 30}, []int{r, g, b})
 	require.True(t, Near(px, c, 0))
-	require.True(t, CloseRGB(px, ARGB(color.NRGBA{11, 20, 30, 0}), 1))
+	require.True(t, CloseRGB(px, colors.PackARGB(color.NRGBA{11, 20, 30, 0}), 1))
 	require.False(t, Near(px, color.NRGBA{10, 21, 30, 255}, 0))
 	require.True(t, Near(px, color.NRGBA{10, 21, 30, 255}, 1))
 }
@@ -32,13 +33,13 @@ func TestRGB(t *testing.T) {
 func TestInk(t *testing.T) {
 	r := gpu.NewRaster(3, 2)
 
-	bg := ARGB(color.NRGBA{0, 0, 0, 255})
+	bg := colors.PackARGB(color.NRGBA{0, 0, 0, 255})
 	for i := range r.Pixels() {
 		r.Pixels()[i] = bg
 	}
 
-	r.Pixels()[0] = ARGB(color.NRGBA{1, 2, 3, 255})
-	r.Pixels()[3] = ARGB(color.NRGBA{4, 5, 6, 255})
+	r.Pixels()[0] = colors.PackARGB(color.NRGBA{1, 2, 3, 255})
+	r.Pixels()[3] = colors.PackARGB(color.NRGBA{4, 5, 6, 255})
 
 	require.Equal(t, r.Pixels()[0], Px(r, 0, 0))
 	require.Zero(t, Px(r, -1, 0))

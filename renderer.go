@@ -565,11 +565,11 @@ func (rd *Renderer) Icon(icon icons.Icon, cx, cy float32, ink *color.NRGBA, alph
 	default:
 		c = colors.RGBA(rd.Foreground)
 		if !svg {
-			c[3] *= 0.9
+			c = colors.Fade(c, 0.9)
 		}
 	}
 
-	c[3] *= alpha
+	c = colors.Fade(c, alpha)
 	if svg {
 		if c[3] > 0 {
 			rd.svgIconDraw(icon, cx, cy, c, s, border)
@@ -690,10 +690,11 @@ func (rd *Renderer) ScrollerDraw(track, thumb image.Rectangle, alpha int, presse
 	if wc.Inner.A == 0 {
 		wc.Inner.A = uint8(0.25 * float32(alpha))
 	} else {
-		wc.Inner.A = uint8(float32(wc.Inner.A) * alphaFac)
+		colors.ScaleAlpha(alphaFac, &wc.Inner)
 	}
 
-	wc.Item.A = uint8(float32(wc.Item.A) * alphaFac)
+	colors.ScaleAlpha(alphaFac, &wc.Item)
+
 	wc.Outline.A = 0 // also disables the emboss
 	rd.DrawTrack(track, thumb, wc, pressed)
 }
@@ -929,7 +930,7 @@ func (rd *Renderer) WidgetState(palette *theme.WCol, state int) theme.WCol {
 	if state&STNoEmboss != 0 {
 		w.Text = rd.Theme.Text
 		if state&STDisabled != 0 {
-			w.Text.A /= 2
+			colors.ScaleAlpha(0.5, &w.Text)
 		} else if state&(STHover|STSelect) != 0 {
 			w.Text = rd.Theme.TextHi
 		}

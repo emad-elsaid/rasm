@@ -5,6 +5,7 @@ package eyedropper
 
 import (
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 )
 
@@ -36,7 +37,8 @@ func (w *Eyedropper) Press(e *input.Event) int {
 	ctx.EndModal()
 
 	if ok && w.Pick != nil {
-		w.Pick([3]float32{float32(px>>16&255) / 255, float32(px>>8&255) / 255, float32(px&255) / 255})
+		c := colors.RGBA(colors.ARGB(px))
+		w.Pick([3]float32(c[:3]))
 	}
 
 	return 1

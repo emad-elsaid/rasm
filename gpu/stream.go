@@ -138,13 +138,3 @@ func (b *streamBatch) lineCap(ax, ay, hw float32, segs int, rgba [4]float32) {
 		b.tri(vec2{ax, ay}, p, q, rgba, rgba, rgba)
 	}
 }
-
-func lerp4(a, b [4]float32, t float32) [4]float32 {
-	var c [4]float32
-
-	for k := range 4 {
-		c[k] = a[k] + (b[k]-a[k])*t
-	}
-
-	return c
-}

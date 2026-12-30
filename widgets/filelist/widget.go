@@ -1050,7 +1050,7 @@ func fbDrawHint(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 	c := rd.Theme.FileText
 
 	if f.search == "" {
-		c.A /= 2
+		colors.ScaleAlpha(0.5, &c)
 	}
 
 	msg := "No items"

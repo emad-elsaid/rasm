@@ -854,12 +854,7 @@ func socketColor(typ string) [4]float32 {
 		}
 	}
 
-	return [4]float32{
-		float32((rgb>>16)&255) / 255,
-		float32((rgb>>8)&255) / 255,
-		float32(rgb&255) / 255,
-		1,
-	}
+	return colors.RGBA(colors.ARGB(rgb | 0xff000000))
 }
 
 func linksGet(editor *NodeEditor) []indexedLink {

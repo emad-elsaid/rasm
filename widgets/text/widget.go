@@ -151,7 +151,7 @@ func (w *Text) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height
 func (w *Text) Draw(rd *rasm.Renderer) {
 	ink := rd.Foreground
 	if !w.Enabled() {
-		ink.A /= 2
+		colors.ScaleAlpha(0.5, &ink)
 	}
 
 	w.drawPadded(rd, rasm.NodeRect(w), ink, w.Align, w.Padding)
@@ -188,7 +188,7 @@ func (w *Text) PaintRotated(rd *rasm.Renderer, bx, by float32, s string, ink col
 		family: rd.FontFamily(),
 		size:   rd.FontSize(),
 		flags:  int(rd.TextMode() &^ gpu.TextLCD),
-		rgb:    uint32(ink.R)<<16 | uint32(ink.G)<<8 | uint32(ink.B),
+		rgb:    colors.PackARGB(ink) & 0xffffff,
 	}
 	gen := rd.TextResources().TextGeneration()
 
@@ -321,10 +321,10 @@ func (w *Text) foreground(ink color.NRGBA) color.NRGBA {
 	if w.Color != nil {
 		ink = *w.Color
 		if !w.Enabled() {
-			ink.A /= 2
+			colors.ScaleAlpha(0.5, &ink)
 		}
 	} else if w.Muted {
-		ink.A = uint8(float32(ink.A) * 0.75)
+		colors.ScaleAlpha(0.75, &ink)
 	}
 
 	return ink
@@ -375,7 +375,7 @@ func (w *Text) layoutText(
 		if w.ParagraphStyle != nil {
 			lineInk, gap = w.ParagraphStyle(rd, index)
 			if !w.Enabled() {
-				lineInk.A /= 2
+				colors.ScaleAlpha(0.5, &lineInk)
 			}
 		}
 

@@ -8,6 +8,7 @@ import (
 	"encoding/binary"
 	"math"
 
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/text"
 )
@@ -180,8 +181,8 @@ func (b *Builder) Clear(x, y, w, h int, rgba [4]float32) {
 }
 
 // Triangles appends one triangle list with per-vertex colors.
-func (b *Builder) Triangles(co [][2]float32, colors [][4]float32) {
-	n := min(len(co), len(colors))
+func (b *Builder) Triangles(co [][2]float32, inks [][4]float32) {
+	n := min(len(co), len(inks))
 
 	n -= n % 3
 
@@ -193,7 +194,7 @@ func (b *Builder) Triangles(co [][2]float32, colors [][4]float32) {
 
 	d := b.draw(DrawTriangles, BlankTexture, 0)
 	for i, pos := range co[:n] {
-		b.vertex(pos[0], pos[1], 0, 0, colors[i])
+		b.vertex(pos[0], pos[1], 0, 0, inks[i])
 	}
 
 	d.Count += n
@@ -292,7 +293,7 @@ func (b *Builder) Mesh(vtx []gpu.MeshVertex, idx []uint32, tex int, ox, oy float
 
 		for _, k := range [3]int{a, c, e} {
 			v := vtx[k]
-			b.vertex(v.X+ox, v.Y+oy, v.U, v.V, colUnpack(v.Col))
+			b.vertex(v.X+ox, v.Y+oy, v.U, v.V, colors.ABGR(v.Col))
 
 			added++
 		}
@@ -431,22 +432,12 @@ func meshIndex(v uint32, n int) (int, bool) {
 	return int(v), true
 }
 
-// colUnpack unpacks a 0xAABBGGRR vertex color into 0..1 RGBA.
-func colUnpack(c uint32) [4]float32 {
-	return [4]float32{
-		float32(c&0xFF) * (1.0 / 255.0),
-		float32((c>>8)&0xFF) * (1.0 / 255.0),
-		float32((c>>16)&0xFF) * (1.0 / 255.0),
-		float32(c>>24) * (1.0 / 255.0),
-	}
-}
-
 // Lines expands each endpoint pair into a 1px quad: the sink carries no
 // line width, and the stream already made thicker lines triangles.
-func (b *Builder) Lines(co [][2]float32, colors [][4]float32) {
-	n := min(len(co), len(colors))
+func (b *Builder) Lines(co [][2]float32, inks [][4]float32) {
+	n := min(len(co), len(inks))
 	for i := 0; i+1 < n; i += 2 {
-		b.line(co[i], co[i+1], colors[i])
+		b.line(co[i], co[i+1], inks[i])
 	}
 }
 
@@ -466,8 +457,8 @@ func pointSegs(rad float32) int {
 
 // Points expands each coordinate into a disc of radius max(size/2, 0.5),
 // matching Raster.Points.
-func (b *Builder) Points(co [][2]float32, colors [][4]float32, size float32) {
-	n := min(len(co), len(colors))
+func (b *Builder) Points(co [][2]float32, inks [][4]float32, size float32) {
+	n := min(len(co), len(inks))
 	if n == 0 {
 		return
 	}
@@ -478,7 +469,7 @@ func (b *Builder) Points(co [][2]float32, colors [][4]float32, size float32) {
 
 	for i, pos := range co[:n] {
 		cx, cy := pos[0], pos[1]
-		color := colors[i]
+		color := inks[i]
 
 		for s := range segs {
 			a := 2 * math.Pi * float64(s) / float64(segs)

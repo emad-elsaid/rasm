@@ -9,6 +9,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
@@ -122,7 +123,7 @@ func (w *Slider) DrawTree(rd *rasm.Renderer) {
 
 	r := rasm.NodeRect(w)
 	st := rasm.StateOf(w)
-	colors := rd.WidgetState(&rd.Theme.Numslider, st)
+	style := rd.WidgetState(&rd.Theme.Numslider, st)
 	timing := rd.Theme.Motion.Color
 
 	if w.TakeScrub() {
@@ -130,9 +131,9 @@ func (w *Slider) DrawTree(rd *rasm.Renderer) {
 	}
 
 	factor := rd.Tween("fill", w.fraction(w.Value), timing)
-	drawSlider(rd, &colors, r, st, w.Corners, factor)
+	drawSlider(rd, &style, r, st, w.Corners, factor)
 	number.Inset(&r)
-	text.Pair(rd, r, &w.Label, &w.ValueCaption, w.Display(), colors.Text)
+	text.Pair(rd, r, &w.Label, &w.ValueCaption, w.Display(), style.Text)
 }
 
 // The slider tracks pointer motion across its width at 1/20 speed with Shift.
@@ -179,7 +180,7 @@ func drawSlider(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, state, c
 
 	fill := *w
 
-	fill.Inner.R, fill.Inner.G, fill.Inner.B = w.Item.R, w.Item.G, w.Item.B
+	colors.CopyRGB(&fill.Inner, w.Item)
 
 	if state&rasm.STSelect == 0 {
 		fill.Shadetop, fill.Shadedown = fill.Shadedown, fill.Shadetop

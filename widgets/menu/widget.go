@@ -1005,7 +1005,7 @@ func drawSurface(rd *rasm.Renderer, r image.Rectangle, f float32) {
 	style := rd.Theme.MenuBack
 
 	style.NoEmboss = 1
-	style.Inner.A = uint8(float32(style.Inner.A) * (.75 + .25*f))
+	colors.ScaleAlpha(.75+.25*f, &style.Inner)
 	rd.ShadowRect(r, rd.WidgetRadius(&style))
 	rd.Box(r, rasm.CnrAll, &style)
 }
@@ -1107,7 +1107,7 @@ func menuDrawContent(
 	if it.Shortcut != "" {
 		sc := ink
 
-		sc.A = uint8(float32(sc.A) * 0.75)
+		colors.ScaleAlpha(0.75, &sc)
 
 		sw := min(scalar.IRound(text.PlainWidth(rd, it.Shortcut)), lr.Dx()/2)
 
@@ -1125,7 +1125,7 @@ func menuDrawContent(
 	if len(it.Sub) > 0 {
 		ac := ink
 
-		ac.A = uint8(float32(ac.A) * 0.8)
+		colors.ScaleAlpha(0.8, &ac)
 		rd.Icon(icons.RightArrow(), float32(row.Max.X)-0.5*uu,
 			float32(ry)+float32(rh)*0.5, &ac, 1, 0.6*uu)
 	}
@@ -2446,7 +2446,8 @@ func itemColors(palette *theme.WCol, state int) theme.WCol {
 		colors.BlendRGB(&w.Inner, &w.Text, 0.2)
 		colors.BlendRGB(&w.Outline, &w.OutlineSel, 0.5)
 
-		w.Text.R, w.Text.G, w.Text.B = w.TextSel.R, w.TextSel.G, w.TextSel.B
+		colors.CopyRGB(&w.Text, w.TextSel)
+
 		w.Inner.A = 255
 		w.Text.A = 255
 	}

@@ -8,7 +8,6 @@ import (
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
-	"github.com/emad-elsaid/rasm/internal/colorfield"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/enum"
@@ -61,7 +60,7 @@ func (p *ColorPicker) Init() {
 	color := p.Swatch.ColorValue()
 
 	p.alpha = color[3]
-	p.hsv[0], p.hsv[1], p.hsv[2] = colorfield.RGBToHSV(color[0], color[1], color[2])
+	p.hsv[0], p.hsv[1], p.hsv[2] = colors.RGBToHSV(color[0], color[1], color[2])
 
 	p.Area.Picker, p.Strip.Picker = p, p
 	p.selectorModes()
@@ -219,7 +218,7 @@ func (p *ColorPicker) SetHSV(h, s, v float32) {
 }
 
 func (p *ColorPicker) rgba() colors.Color {
-	r, g, b := colorfield.RGB(p.hsv[0], p.hsv[1], p.hsv[2])
+	r, g, b := colors.HSVToRGB(p.hsv[0], p.hsv[1], p.hsv[2])
 
 	return colors.Color{r, g, b, p.alpha}
 }
@@ -256,16 +255,8 @@ func (p *ColorPicker) sync() {
 		p.AlphaSlider.Value = float64(p.alpha)
 	}
 
-	p.Hex.Text = "#" + hexByte(rgba[0]) + hexByte(rgba[1]) + hexByte(rgba[2])
+	p.Hex.Text = rgba.Hex()
 	p.Invalidate()
-}
-
-func hexByte(v float32) string {
-	const digits = "0123456789ABCDEF"
-
-	n := scalar.IRound(v * 255)
-
-	return string([]byte{digits[(n>>4)&0xf], digits[n&0xf]})
 }
 
 func (p *ColorPicker) apply() {
@@ -274,7 +265,7 @@ func (p *ColorPicker) apply() {
 }
 
 func (p *ColorPicker) setRGB(rgb [3]float32) {
-	h, s, v := colorfield.RGBToHSV(rgb[0], rgb[1], rgb[2])
+	h, s, v := colors.RGBToHSV(rgb[0], rgb[1], rgb[2])
 	if s == 0 {
 		h = p.hsv[0] // Preserve hue through shades of gray.
 	}

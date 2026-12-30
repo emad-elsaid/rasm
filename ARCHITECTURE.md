@@ -22,6 +22,7 @@ The [original port record](docs/history/port.md) is historical; no external chec
 - When `ChildUndo` returns a model restore function, `ChildRedo(child *Base) func()` can capture the after-state instead of `ChildUndo`. A composite can keep that snapshot current without changing its undo baseline.
 - `CoalesceChildText(*Base) bool` lets a composite reuse a child snapshot when a rewrite or later drag step still targets the same item. This query must not mutate the tree or history.
 - `Context.Clipboard` reads from the current host and keeps a local text fallback. `PasteText` distinguishes an empty selection replacement from unavailable data and rejects reads that lose focus. `Context.Popups` owns popup lifetime and input capture. A capturing popup keeps the underlying focus and can dismiss itself without consuming a key.
+- `colors` owns reusable straight-alpha color math, including conversion, packing, luma, interpolation and opacity. Controls select styles. Raster, image and font code own pixel formats, premultiplication and specialized compositing.
 - Theme and widget styles use `color.NRGBA`. `colors.Color` preserves fractional values during color editing. `colors.RGBA` converts UI colors to normalized floats for the raster. `Renderer.Shape` builds a rounded `gpu.WidgetBase` from a palette. `Renderer.Box` draws it directly.
 - `Renderer.Foreground` and `Background` start at the theme text and region colors. Each draw scope restores both after its descendants. Controls select state colors, and children can override them. Background is a drawing default, not an automatic fill. Paint caches include both colors.
 - `widgets/menu` owns popup fades and anchor-based reveals. `widgets/tooltip` paints the background for hover and drag hints. Both compose `Renderer.ShadowRect` and `Renderer.Box`.
@@ -98,15 +99,15 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `internal/scope` | Rec. 709 sampling and density plots for waveform monitors and vectorscopes. | rasm, gpu |
 | `internal/expr` | Expression parsing and evaluation for numeric inputs. | internal/scalar |
 | `internal/scrollphysics` | Touch velocity estimation and single-axis spline flings. | no module package |
-| `internal/colorfield` | Transparency palette, HSV conversion and wheel coordinates shared by rasterizers and controls. | no module package |
+| `internal/colorfield` | Transparency checkerboard and wheel coordinates shared by rasterizers and controls. | no module package |
 | `text` | Font registration, discovery, shaping, layout, glyph rasterization, bounded caches, editing and Unicode navigation. | input, internal/scalar |
-| `gpu` | Raster drawing, text compositing and the Sink primitive stream. Attaching a sink releases the CPU frame. | text, gpu/internal/software, gpu/internal/egl, internal/colorfield, internal/scalar |
+| `gpu` | Raster drawing, text compositing and the Sink primitive stream. Attaching a sink releases the CPU frame. | colors, text, gpu/internal/software, gpu/internal/egl, internal/colorfield, internal/scalar |
 | `gpu/internal/egl` | EGL can return the same process-wide display handle to shaders and GL backends. Only its last user may terminate it. | none |
 | `gpu/internal/software` | Lazy CPU pixel storage and previous-frame damage tiles, shared by direct and streamed software rendering. | none |
 | `gpu/imbuf` | Pixel buffers, scaling and caller-owned `Decoders` with Go's `image` registry as the still-image fallback. Each `ImageCache` owns its selection. | gpu, internal/scalar |
 | `gpu/imbuf/<format>` | Application-selected animation, vector and specialized raster decoders; `all` also imports standard raster formats. | gpu/imbuf and shared codec helpers |
 | `gpu/backends/internal/dl` | Run-time shared-library loading for the GPU backends, without cgo. | no module package |
-| `gpu/backends/internal/frame` | Shared frame builder, texture atlas, caches and native target lifetime through UI submission. | gpu and text |
+| `gpu/backends/internal/frame` | Shared frame builder, texture atlas, caches and native target lifetime through UI submission. | colors, gpu and text |
 | `gpu/backends/internal/parity` | Test-only scenes and pixel measurements for independent GL and Vulkan comparisons against software. | gpu |
 | `gpu/backends` | Built-in renderer discovery without device initialization. | gpu and concrete backend packages |
 | `gpu/backends/gl` | Linux OpenGL rendering and EGL presentation. | gpu, gpu/internal/egl, gpu/backends/internal/dl and frame |
@@ -115,17 +116,17 @@ Mirrors each package's `doc.go`; `internal/architecture` enforces the import rul
 | `gpu/backends/metal` | macOS Metal renderer with retained BGRA target, drawable presentation and offscreen readback. | gpu and gpu/backends/internal/frame |
 | `gpu/backends/d3d11` | Windows Direct3D 11 renderer with retained BGRA target, DXGI presentation and offscreen readback. | gpu and gpu/backends/internal/frame |
 | `rasm` | The UI kernel: Context, node tree, layout primitives, input, render and host seams. | a11y, colors, internal/scalar, gpu, gpu/imbuf, anim, theme, icons, internal/colorfield, internal/scrollphysics, text and internal/imagecache; never widgets, hosts or app |
-| `colors` | Straight-alpha RGBA values, conversions and blending. | internal/colorfield, internal/scalar |
+| `colors` | Straight-alpha RGBA values, conversions and blending. | internal/scalar |
 | `anim` | Numeric setters, keyframes, easing, splines, physics and playback clocks. | internal/scalar |
-| `theme` | Theme data, presets, key aliases, ordered definitions and named registries. | internal/colorfield, internal/scalar and internal/orderedjson |
-| `icons` | Independently linkable artwork rasterized at the requested size and tint. `go generate ./icons` rebuilds SVG definitions and a test-only list. | gpu only |
+| `theme` | Theme data, presets, key aliases, ordered definitions and named registries. | colors, internal/scalar and internal/orderedjson |
+| `icons` | Independently linkable artwork rasterized at the requested size and tint. `go generate ./icons` rebuilds SVG definitions and a test-only list. | colors, gpu |
 | `shell` | [Desktop integration](docs/guide/hosts.md#desktop-shell): each `Session` owns application identity, tray callbacks and in-memory history. Hosts schedule tray events and windows handle progress. | rasm, internal/scalar and internal/desktop |
 | `internal/desktop` | Shared progress states, Linux session bus calls and per-window KDE job views. | no module package |
 | `internal/rename` | Platform-specific file moves that refuse to overwrite an existing path. | no module package |
 | `widgets/hsvcontrol` | Edits a shared HSV color with a wheel, square, hue strip or value strip. | rasm, input, colors, internal/colorfield, internal/scalar |
 | `widgets/flex` | Owns child sizing, animated growth, wrapping, alignment and placement. Row, Column, Box and Split configure this layout. | rasm, anim |
 | `widgets/column` | Vertical Flex defaults. | rasm, widgets/flex |
-| `widgets/number` | Numeric editing and scrubbing. One group owns the linked fields; each drag tracks its own participants. | rasm, a11y, input, internal/scalar, internal/expr, text, widgets/text, widgets/textfield and widgets/tooltip |
+| `widgets/number` | Numeric editing and scrubbing. One group owns the linked fields; each drag tracks its own participants. | rasm, a11y, colors, input, internal/scalar, internal/expr, text, widgets/text, widgets/textfield and widgets/tooltip |
 | `widgets/filelist` | Directory listing, selection, places and file operations. | rasm, input, colors, icons, internal/scalar, internal/rename, text, widgets/text and widgets/textfield |
 | `a11y` | Roles, nodes, subtree links, reader actions and per-context publication. `rasm.Base` implements `a11y.Source` and `rasm.Context` implements `a11y.Context`. | input, text |
 | `host` | Window host selection: picks the Win32, X11, Wayland, Cocoa, Android or wasm host for the platform. | rasm and the host sub-packages; never app |

@@ -3,6 +3,7 @@
 package gpu
 
 import (
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
@@ -22,7 +23,7 @@ type WidgetBase struct {
 }
 
 func (p *WidgetBase) shade(t float32, keep bool) paint {
-	return paintFrom(keepAlpha(keep), lerp4(p.Inner1, p.Inner2, t))
+	return paintFrom(keepAlpha(keep), colors.Lerp(p.Inner1, p.Inner2, t))
 }
 
 func (p *WidgetBase) paintInterior(dst *uint32, sx, sy, px1, ci float32, pIn paint, gradient, keep bool) {

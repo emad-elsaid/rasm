@@ -116,7 +116,7 @@ func (n *HSVControl) Draw(rd *rasm.Renderer) {
 
 	switch n.Mode {
 	case Square:
-		hue := colorfield.HSVRGBA(hsv[0], 1)
+		hue := colors.HSVRGBA(hsv[0], 1)
 		white := [4]float32{1, 1, 1, 1}
 		rd.R.Gradient(x, y, w, h, white, hue, black, black)
 
@@ -126,8 +126,8 @@ func (n *HSVControl) Draw(rd *rasm.Renderer) {
 		seg := w / 6
 
 		for i := range 6 {
-			a := colorfield.HSVRGBA(float32(i)/6, 1)
-			b := colorfield.HSVRGBA(float32(i+1)/6, 1)
+			a := colors.HSVRGBA(float32(i)/6, 1)
+			b := colors.HSVRGBA(float32(i+1)/6, 1)
 			x0 := scalar.IRound(x + float32(i)*seg)
 			x1 := scalar.IRound(x + float32(i+1)*seg)
 			rd.R.Gradient(float32(x0), y, float32(x1-x0), h, a, b, b, a)
@@ -136,7 +136,7 @@ func (n *HSVControl) Draw(rd *rasm.Renderer) {
 		x += hsv[0] * w
 		y += h * 0.5
 	case ValueStrip:
-		top := colorfield.HSVRGBA(hsv[0], hsv[1])
+		top := colors.HSVRGBA(hsv[0], hsv[1])
 		rd.R.Gradient(x, y, w, h, top, top, black, black)
 
 		x += w * 0.5
@@ -166,7 +166,7 @@ func (n *HSVControl) circleGeom() (cx, cy, r float32) {
 
 func (n *HSVControl) drawCursor(rd *rasm.Renderer, hsv [3]float32, x, y float32) {
 	// The disc shows the current color and its outline follows the value.
-	r, g, b := colorfield.RGB(hsv[0], hsv[1], hsv[2])
+	r, g, b := colors.HSVToRGB(hsv[0], hsv[1], hsv[2])
 	radius := ((12.0 * rd.Scale()) + rd.Px()) * 0.5
 
 	if n.Pressed() {

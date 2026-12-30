@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package colorfield
+package colors
 
 import (
 	"encoding/hex"
 	"image/color"
+	"strings"
+
+	"github.com/emad-elsaid/rasm/internal/scalar"
 )
 
 // DecodeHex accepts RGB or RGBA digits without a prefix, including shorthand.
@@ -29,4 +32,23 @@ func DecodeHex(s string) (color.NRGBA, bool) {
 	}
 
 	return color.NRGBA{out[0], out[1], out[2], out[3]}, true
+}
+
+// ParseHex parses #rrggbb or #rrggbbaa, using alpha when the input omits it.
+func ParseHex(s string, alpha float32) ([4]float32, bool) {
+	s = strings.TrimLeft(s, " #")
+	if len(s) != 6 && len(s) != 8 {
+		return [4]float32{}, false
+	}
+
+	v, ok := DecodeHex(s)
+	if !ok {
+		return [4]float32{}, false
+	}
+
+	if len(s) == 6 {
+		v.A = byte(scalar.Clamp(alpha, 0, 1)*255 + 0.5)
+	}
+
+	return RGBA(v), true
 }

@@ -7,6 +7,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu/internal/software"
 	"github.com/emad-elsaid/rasm/internal/colorfield"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -118,16 +119,10 @@ func expf(a float32) float32 {
 	return float32(math.Exp(float64(a)))
 }
 
-func packedRGB(r, g, b float32) uint32 {
-	return uint32(scalar.Clamp(r, 0, 1)*255+0.5)<<16 |
-		uint32(scalar.Clamp(g, 0, 1)*255+0.5)<<8 |
-		uint32(scalar.Clamp(b, 0, 1)*255+0.5)
-}
-
 // paintFrom packs a float color for alpha mode: 0xFF000000 when kept.
 func paintFrom(alpha uint32, c [4]float32) paint {
 	return paint{
-		rgb: packedRGB(c[0], c[1], c[2]) | alpha,
+		rgb: colors.PackRGB(c[0], c[1], c[2]) | alpha,
 		a:   int(scalar.Clamp(c[3], 0, 1)*256 + 0.5),
 	}
 }
@@ -912,7 +907,7 @@ func (r *Raster) Points(co [][2]float32, col [][4]float32, size float32) {
 }
 
 func wheelColor(dx, dy, saturation, value float32) [4]float32 {
-	r, g, b := colorfield.RGB(colorfield.Hue(dx, -dy), min(saturation, 1), value)
+	r, g, b := colors.HSVToRGB(colorfield.Hue(dx, -dy), min(saturation, 1), value)
 
 	return [4]float32{r, g, b, 1}
 }
@@ -1102,7 +1097,7 @@ func (r *Raster) DrawText(x, y float32, s string, size float32, rgba [4]float32)
 
 	if r.sink != nil {
 		run := fonts.Layout(r.fontFamily, flags, size, s)
-		if run == nil || run.ColorPixels(packedRGB(rgba[0], rgba[1], rgba[2])) == nil {
+		if run == nil || run.ColorPixels(colors.PackRGB(rgba[0], rgba[1], rgba[2])) == nil {
 			r.streamText(x, y, s, size, rgba)
 		} else {
 			r.DrawTextRun(x, y, run, rgba)
@@ -1135,7 +1130,7 @@ func (r *Raster) DrawTextRun(x, y float32, run *text.Run, rgba [4]float32) {
 	}
 
 	flags := r.textFlags(original)
-	ink := packedRGB(rgba[0], rgba[1], rgba[2])
+	ink := colors.PackRGB(rgba[0], rgba[1], rgba[2])
 
 	if run.Contextual() && flags&int(TextLCD) != 0 && r.drawContextualLCD(x, y, run, rgba, ink) {
 		return
@@ -1536,7 +1531,7 @@ func (r *Raster) widgetKeep(x, y, w, h, radius float32, corners int,
 		if gradient {
 			t := scalar.Clamp((sy-y)/h, 0, 1)
 
-			inks.inner = paintFrom(keepAlpha(keep), lerp4(*top, *bot, t))
+			inks.inner = paintFrom(keepAlpha(keep), colors.Lerp(*top, *bot, t))
 		}
 
 		sa, sb := widgetSpan(row, sy, x, y, w, h, safe, x0, x1, inks.inner, keep)
@@ -1963,12 +1958,8 @@ func (r *Raster) gradientKeep(x, y, w, h float32, tl, tr, br, bl [4]float32, kee
 
 		v := scalar.Clamp((float32(py)+0.5-y)/h, 0, 1)
 
-		var left, right [4]float32
-
-		for k := range 4 {
-			left[k] = tl[k] + (bl[k]-tl[k])*v
-			right[k] = tr[k] + (br[k]-tr[k])*v
-		}
+		left := colors.Lerp(tl, bl, v)
+		right := colors.Lerp(tr, br, v)
 
 		if left == right {
 			p := paintFrom(keepAlpha(keep), left)
@@ -1981,7 +1972,7 @@ func (r *Raster) gradientKeep(x, y, w, h float32, tl, tr, br, bl [4]float32, kee
 			for px := x0; px < x1; px++ {
 				u := scalar.Clamp((float32(px)+0.5-x)/w, 0, 1)
 
-				row[px] = keepAlpha(keep) | packedRGB(
+				row[px] = keepAlpha(keep) | colors.PackRGB(
 					left[0]+(right[0]-left[0])*u,
 					left[1]+(right[1]-left[1])*u,
 					left[2]+(right[2]-left[2])*u,
@@ -1994,13 +1985,7 @@ func (r *Raster) gradientKeep(x, y, w, h float32, tl, tr, br, bl [4]float32, kee
 		for px := x0; px < x1; px++ {
 			u := scalar.Clamp((float32(px)+0.5-x)/w, 0, 1)
 
-			var c [4]float32
-
-			for k := range 4 {
-				c[k] = left[k] + (right[k]-left[k])*u
-			}
-
-			putCov(&row[px], paintFrom(keepAlpha(keep), c), 1, keep)
+			putCov(&row[px], paintFrom(keepAlpha(keep), colors.Lerp(left, right, u)), 1, keep)
 		}
 	}
 }
@@ -2270,7 +2255,7 @@ func (r *Raster) meshTriangle(va, vb, vc *MeshVertex, ox, oy float32,
 
 	A, B, E0, bias := meshEdges(X, Y, x0, y0)
 
-	col := [3][4]float32{colUnpack(v[0].Col), colUnpack(v[1].Col), colUnpack(v[2].Col)}
+	col := [3][4]float32{colors.ABGR(v[0].Col), colors.ABGR(v[1].Col), colors.ABGR(v[2].Col)}
 
 	flatCol := v[0].Col == v[1].Col && v[1].Col == v[2].Col
 	flatUV := t == nil || (v[0].U == v[1].U && v[1].U == v[2].U &&
@@ -2479,7 +2464,7 @@ func (r *Raster) streamWidgetFill(outer []vec2, center vec2, top, bot *[4]float3
 		if gradient {
 			t := scalar.Clamp((p[1]-y)/h, 0, 1)
 
-			cols[i] = lerp4(*top, *bot, t)
+			cols[i] = colors.Lerp(*top, *bot, t)
 		} else {
 			cols[i] = *top
 		}
@@ -2487,7 +2472,7 @@ func (r *Raster) streamWidgetFill(outer []vec2, center vec2, top, bot *[4]float3
 
 	cc := cols[0]
 	if gradient {
-		cc = lerp4(*top, *bot, scalar.Clamp((center[1]-y)/h, 0, 1))
+		cc = colors.Lerp(*top, *bot, scalar.Clamp((center[1]-y)/h, 0, 1))
 	}
 
 	b := r.takeBatch()
@@ -2564,7 +2549,7 @@ func (r *Raster) streamChecker(p *WidgetBase, inner []vec2, px1, radi float32) {
 	x, y, w, h := p.Rect[0], p.Rect[1], p.Rect[2], p.Rect[3]
 	hw, hh := w*0.5, h*0.5
 	hwi, hhi := hw-px1, hh-px1
-	mean := lerp4(colorfield.Checker(false), colorfield.Checker(true), 0.5)
+	mean := colors.Lerp(colorfield.Checker(false), colorfield.Checker(true), 0.5)
 	base := r.takeBatch()
 	base.fan(inner, vec2{x + hw, y + hh}, mean, nil)
 	r.emitBatch(&base)
@@ -2617,7 +2602,7 @@ func (r *Raster) streamBaseFill(p *WidgetBase, inner []vec2, px1 float32) {
 				t = scalar.Clamp((q[1]-(y+px1))/max(1, h-2*px1), 0, 1)
 			}
 
-			return lerp4(p.Inner1, p.Inner2, t)
+			return colors.Lerp(p.Inner1, p.Inner2, t)
 		}
 
 		cc = shade(ctr)
@@ -2644,7 +2629,7 @@ func (r *Raster) streamGradient(x, y, w, h float32, tl, tr, br, bl [4]float32) {
 	vertical := tl == tr && bl == br
 	linear := tl[3] == br[3] && (horizontal || vertical)
 
-	if linear && normalizedColor(tl) && normalizedColor(br) {
+	if linear && colors.Normalized(tl) && colors.Normalized(br) {
 		b.tri(vec2{x, y}, vec2{x + w, y}, vec2{x + w, y + h}, tl, tr, br)
 		b.tri(vec2{x, y}, vec2{x + w, y + h}, vec2{x, y + h}, tl, br, bl)
 		r.emitBatch(&b)
@@ -3000,7 +2985,7 @@ func (r *Raster) streamMeshIdx(vtx []MeshVertex, n int, at func(int) uint32,
 
 			va, vc, vd := vtx[a], vtx[c], vtx[d]
 			b.tri(vec2{va.X + ox, va.Y + oy}, vec2{vc.X + ox, vc.Y + oy},
-				vec2{vd.X + ox, vd.Y + oy}, colUnpack(va.Col), colUnpack(vc.Col), colUnpack(vd.Col))
+				vec2{vd.X + ox, vd.Y + oy}, colors.ABGR(va.Col), colors.ABGR(vc.Col), colors.ABGR(vd.Col))
 		}
 
 		// raw: the per-mesh box scissor set above must survive emitClip
