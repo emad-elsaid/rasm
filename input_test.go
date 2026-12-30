@@ -350,6 +350,61 @@ func TestContext_Motion(t *testing.T) {
 		require.Empty(t, n.moves)
 	})
 
+	for _, action := range []string{"detach", "replace", "move across passive children"} {
+		t.Run("hover provider "+action, func(t *testing.T) {
+			freed := 0
+			stale := &hoverFixture{free: func() { freed++ }}
+			current := &hoverFixture{free: func() {}}
+
+			InitBase(stale)
+			InitBase(current)
+
+			provider := &hoverProviderFixture{layer: stale}
+			other := &hoverProviderFixture{layer: current}
+			root := newTestStack(InitBase(provider))
+			ctx := NewContext(root)
+
+			defer ctx.Free()
+
+			if action == "move across passive children" {
+				root.Meta.Flags = FlagInteractive
+				root.Add(newTestRow())
+			} else {
+				root.Add(InitBase(other))
+
+				provider.Meta.Flags = FlagInteractive
+				other.Meta.Flags = FlagInteractive
+			}
+
+			Arrange(root, 0, 0, 100, 40, ctx.RD)
+			Arrange(provider, 0, 0, 40, 40, ctx.RD)
+			Arrange(root.ChildBase(1), 50, 0, 40, 40, ctx.RD)
+
+			provider.onHover = func() {
+				if action == "detach" {
+					root.Remove(provider)
+				} else {
+					ctx.Motion(60, 20, 0)
+				}
+			}
+
+			ctx.Motion(20, 20, 0)
+			require.Equal(t, 1, freed)
+			require.Nil(t, stale.Parent())
+
+			if action == "move across passive children" {
+				require.Same(t, &root.Base, ctx.Hover)
+			}
+
+			if action != "replace" {
+				require.Nil(t, ctx.HoverLayer())
+			} else {
+				require.Same(t, &current.Base, ctx.HoverLayer())
+				require.Same(t, &other.Base, current.Parent())
+			}
+		})
+	}
+
 	t.Run("closing provider releases returned layer", func(t *testing.T) {
 		freed := 0
 		layer := &hoverFixture{}

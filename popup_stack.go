@@ -136,6 +136,14 @@ func (s *PopupStack) active(yield func(*Base) bool) {
 	}
 }
 
+func (s *PopupStack) frontToBack(yield func(*Base) bool) {
+	for _, p := range slices.Backward(s.items) {
+		if !yield(p) {
+			return
+		}
+	}
+}
+
 func (s *PopupStack) canOpen(popup, owner, body *Base) bool {
 	if s.ctx == nil || popup == nil || popup.ctxRoot != nil || popup.parent != nil {
 		return false

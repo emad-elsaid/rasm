@@ -3,6 +3,7 @@
 package rasm_test
 
 import (
+	"image"
 	"math"
 	"slices"
 	"sync"
@@ -36,6 +37,7 @@ type frameProbe struct {
 	onFrame              func()
 	onOverlay            func()
 	overlay              rasm.Widget
+	hint                 *frameProbe
 }
 
 func (n *frameProbe) TouchOverlay() rasm.Widget {
@@ -44,6 +46,18 @@ func (n *frameProbe) TouchOverlay() rasm.Widget {
 	}
 
 	return n.overlay
+}
+
+func (n *frameProbe) HasHoverOverlay() bool {
+	return n.hint != nil
+}
+
+func (n *frameProbe) HoverOverlay(*rasm.Base, bool) rasm.HoverLayer {
+	return n.hint
+}
+
+func (n *frameProbe) PlaceHover(rd *rasm.Renderer) {
+	rasm.Arrange(n, 10, 10, 40, 20, rd)
 }
 
 func TestContext_UpdateFrames(t *testing.T) {
@@ -524,6 +538,43 @@ func TestContext_NextFrameWake(t *testing.T) {
 }
 
 func TestContext_FrameNodes(t *testing.T) {
+	t.Run("hover receives frames before popups but paints last", func(t *testing.T) {
+		root, header, touch := newFrameProbe(), newFrameProbe(), newFrameProbe()
+		popup, hover := newFrameProbe(), newFrameProbe()
+
+		root.overlay = touch
+		popup.hint = hover
+
+		ctx := rasm.NewContext(root)
+		defer ctx.Free()
+
+		ctx.SetHeader(header)
+
+		ctx.Focus = &root.Base
+		require.True(t, ctx.ShowTouchOverlay())
+		ctx.Popups.Open(popup, touch, nil)
+		rasm.Arrange(popup, 10, 10, 80, 60, ctx.RD)
+
+		ctx.Hover = &popup.Base
+		ctx.StartHover(true)
+
+		var frames, draws []*rasm.Base
+
+		for _, node := range []*frameProbe{root, header, touch, popup, hover} {
+			node.onFrame = func() { frames = append(frames, &node.Base) }
+		}
+
+		ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, _ image.Rectangle) {
+			draws = append(draws, n)
+		}}
+		ctx.Redraw()
+
+		_, err := ctx.Render(gpu.NewRaster(320, 200), 320, 200, false)
+		require.NoError(t, err)
+		require.Equal(t, []*rasm.Base{&root.Base, &header.Base, &touch.Base, &hover.Base, &popup.Base}, frames)
+		require.Equal(t, []*rasm.Base{&root.Base, &header.Base, &touch.Base, &popup.Base, &hover.Base}, draws)
+	})
+
 	t.Run("earlier callback moves listener into input-only modal", func(t *testing.T) {
 		ctx, first, r := frameRig(t)
 		later := newFrameProbe()

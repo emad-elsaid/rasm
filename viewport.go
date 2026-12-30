@@ -71,7 +71,7 @@ func (v *rootViewport) translate(ctx *Context, rd *Renderer) bool {
 		return false
 	}
 
-	if ctx.touchOverlay != nil || ctx.hoverLayer != nil || ctx.overlay.Node != nil || ctx.Popups.Len() != 0 {
+	if ctx.hasOverlays() || ctx.overlay.Node != nil {
 		return false
 	}
 
@@ -142,7 +142,7 @@ func translateLayout(ctx *Context, n *Base, dy int) {
 
 	if n.EventsEnabled() {
 		n.configured = true
-		ctx.configurePending = true
+		ctx.viewsPending = true
 	}
 
 	for _, child := range n.ChildBases() {

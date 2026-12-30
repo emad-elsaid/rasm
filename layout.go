@@ -184,7 +184,7 @@ func assign(n *Base, bounds Rect, rd *Renderer) bool {
 		n.configured = true // reported after layout (Tk's <Configure>)
 
 		if ctx != nil {
-			ctx.configurePending = true
+			ctx.viewsPending = true
 		}
 	}
 

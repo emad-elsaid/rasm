@@ -1237,6 +1237,85 @@ func TestContext_EndEdit(t *testing.T) {
 }
 
 func TestContext_ViewsCheck(t *testing.T) {
+	t.Run("touch child configured before overlay placement", func(t *testing.T) {
+		child := newTestRow()
+		controls := newTestStack(child)
+		editor := &touchTestClass{log: &touchLog{}, overlay: controls}
+		ctx := NewContext(InitBase(editor))
+
+		defer ctx.Free()
+
+		ctx.Focus = &editor.Base
+		require.True(t, ctx.ShowTouchOverlay())
+
+		var changes int
+
+		child.SetEvents(true)
+		On(child, Handlers{Configure: func(Widget, int, int) { changes++ }})
+		Arrange(child, 0, 0, 40, 20, ctx.RD)
+		ctx.viewsCheck()
+		require.Zero(t, changes)
+
+		Arrange(controls, 0, 0, 100, 60, ctx.RD)
+		ctx.viewsCheck()
+		ctx.viewsCheck()
+		require.Equal(t, 1, changes)
+		require.False(t, ctx.viewsPending)
+	})
+
+	t.Run("header removal releases its overlay stack", func(t *testing.T) {
+		root, controls := newTestStack(), newTestStack()
+		editor := &touchTestClass{log: &touchLog{}, overlay: controls}
+		header := newTestStack(InitBase(editor))
+		hover := &hoverFixture{free: func() {}}
+		provider := &hoverProviderFixture{layer: hover}
+		InitBase(hover)
+
+		popup := newTestStack(InitBase(provider))
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		ctx.SetHeader(header)
+
+		ctx.Focus = &editor.Base
+		require.True(t, ctx.ShowTouchOverlay())
+		ctx.Popups.Open(popup, controls, nil)
+
+		ctx.Hover = &provider.Base
+		ctx.StartHover(true)
+
+		layers := []*Base{&root.Base, &header.Base, &controls.Base, &hover.Base, &popup.Base}
+		for _, layer := range layers {
+			layer.SetViewEvents(true)
+		}
+
+		var seen []*Base
+
+		ctx.Tap = func(e Event) {
+			if event, ok := e.(ViewEvent); ok {
+				seen = append(seen, event.N)
+			}
+		}
+		ctx.Configure(320, 200)
+		require.Equal(t, layers, seen)
+		require.Equal(t, 320, controls.W)
+		require.Greater(t, hover.placed, 1)
+
+		ctx.SetHeader(nil)
+		require.Nil(t, ctx.Header())
+		require.Nil(t, ctx.HoverLayer())
+		require.Zero(t, ctx.Popups.Len())
+
+		for _, layer := range layers[1:] {
+			require.Nil(t, layer.Ctx())
+		}
+
+		root.SetViewEvents(false)
+		ctx.viewsCheck()
+		require.False(t, ctx.viewsPending)
+	})
+
 	t.Run("header can dismiss a popup before its notifications", func(t *testing.T) {
 		ctx := NewContext(nil)
 		defer ctx.Free()
@@ -1262,7 +1341,7 @@ func TestContext_ViewsCheck(t *testing.T) {
 		require.Zero(t, ctx.Popups.Len())
 
 		ctx.viewsCheck()
-		require.False(t, ctx.hasViewListeners)
+		require.False(t, ctx.viewsPending)
 	})
 
 	t.Run("borrowed body follows the popup then its owner", func(t *testing.T) {
@@ -1354,11 +1433,11 @@ func TestContext_ViewsCheck(t *testing.T) {
 			ctx.viewsCheck()
 			ctx.viewsCheck()
 			require.Equal(t, []int{EvConfigure, EvView}, events)
-			require.True(t, ctx.hasViewListeners)
+			require.True(t, ctx.viewsPending)
 
 			n.SetViewEvents(false)
 			ctx.viewsCheck()
-			require.False(t, ctx.hasViewListeners)
+			require.False(t, ctx.viewsPending)
 		})
 	}
 }

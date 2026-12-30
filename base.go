@@ -834,7 +834,7 @@ func (n *Base) watchView() {
 
 	if n.viewSeen == nil {
 		if ctx := n.Ctx(); ctx != nil {
-			ctx.hasViewListeners = true
+			ctx.viewsPending = true
 		}
 	}
 }
@@ -998,17 +998,7 @@ func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 	}
 
 	if ctx != nil {
-		dirty := false
-
-		if ctx.Root == n {
-			ctx.Root = nil
-			dirty = true
-		}
-
-		if ctx.Header() == n {
-			ctx.viewport.header = nil
-			dirty = true
-		}
+		dirty := ctx.removeRoot(n)
 
 		ctx.dropLift(n) // a root freed without a detach still drops its float
 
