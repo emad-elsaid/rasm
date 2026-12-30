@@ -425,7 +425,7 @@ func (s *PopupStack) captureKey(e *input.Event, imeCommit bool) (result int, cap
 		return 0, true, true
 	}
 
-	if result = s.key(e); result != 0 {
+	if result = s.key(e, nil); result != 0 {
 		return result, true, false
 	}
 
@@ -440,9 +440,9 @@ func (s *PopupStack) captureKey(e *input.Event, imeCommit bool) (result int, cap
 	return result, captured, s.At(s.Len()-1) != next || next != nil && !slices.Contains(original, next)
 }
 
-func (s *PopupStack) key(e *input.Event) int {
+func (s *PopupStack) key(e *input.Event, alreadyTried *Base) int {
 	top := s.items[len(s.items)-1]
-	if handler, ok := top.widget.(KeyHandler); ok && handler.Key(e) != 0 {
+	if handler, ok := top.widget.(KeyHandler); ok && top != alreadyTried && handler.Key(e) != 0 {
 		return 1
 	}
 

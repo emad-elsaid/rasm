@@ -3664,17 +3664,17 @@ func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
 	}
 
 	if f := ctx.keyTarget(ctx.Focus, skipPopup, focus, focusPopup); f != nil {
-		return ctx.focusedKey(f, &e)
+		return ctx.focusedKey(f, focusPopup, &e)
 	}
 
 	if !skipPopup && ctx.Popups.Len() > 0 {
-		return ctx.Popups.key(&e)
+		return ctx.Popups.key(&e, nil)
 	}
 
 	return ctx.bubbleKey(ctx.keyTarget(start, skipPopup, nil, nil), &e, mods)
 }
 
-func (ctx *Context) focusedKey(f *Base, e *input.Event) int {
+func (ctx *Context) focusedKey(f, popup *Base, e *input.Event) int {
 	mods := e.Mods
 	if f.nodeKey(e) || ctx.closed {
 		return 1
@@ -3690,6 +3690,10 @@ func (ctx *Context) focusedKey(f *Base, e *input.Event) int {
 
 	if _, editing := f.widget.(Editor); editing {
 		return ctx.undoKey(e.Keysym, mods)
+	}
+
+	if popup != nil && input.KeysymIs(e.Keysym, "Escape") && ctx.Popups.At(ctx.Popups.Len()-1) == popup {
+		return ctx.Popups.key(e, f)
 	}
 
 	return ctx.bubbleKey(nil, e, mods)

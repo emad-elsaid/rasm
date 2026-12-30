@@ -1452,6 +1452,22 @@ func TestContext_KeyTarget(t *testing.T) {
 }
 
 func TestContext_FocusedKey(t *testing.T) {
+	t.Run("focused popup sees Escape once", func(t *testing.T) {
+		s := coretest.New(newDot(), 300, 180)
+		defer s.Close()
+
+		popup := &popupProbe{}
+		rasm.InitBase(popup)
+
+		popup.Meta.Flags |= rasm.FlagTabStop
+
+		s.Ctx.Popups.Open(popup, s.Ctx.Root, nil)
+		require.True(t, s.Ctx.TakeFocus(popup))
+		s.Key("", "Escape", 0)
+		require.Equal(t, 1, popup.keys)
+		require.Zero(t, s.Ctx.Popups.Len())
+	})
+
 	t.Run("Tab stop keeps value actions without a key handler", func(t *testing.T) {
 		field := &textfield.TextField{}
 		box := rasm.Init(&checkbox.Checkbox{})
@@ -2531,6 +2547,12 @@ func TestEditNext(t *testing.T) {
 
 		s.Key("", "Tab", 0)
 		require.Same(t, &a.Base, s.Focus())
+
+		s.Key("", "Tab", 0)
+		require.Same(t, &b.Base, s.Focus())
+		s.Key("", "Escape", 0)
+		require.Zero(t, s.Ctx.Popups.Len())
+		require.Nil(t, s.Focus())
 	})
 	t.Run("popup traversal stays in the popup", func(t *testing.T) {
 		root := &textfield.TextField{}
