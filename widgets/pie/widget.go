@@ -91,28 +91,14 @@ func (n *Pie) Init() {
 		panic("pie: missing Context")
 	}
 
-	items := n.Items
-	if len(items) > pieMaxItems {
-		// The last slot opens the remaining entries under More.
-		level := make([]rasm.MenuItem, pieMaxItems)
-		copy(level, items[:pieMaxItems-1])
-
-		level[pieMaxItems-1] = rasm.MenuItem{
-			Text: "More", Icon: icons.Plus(), Checked: -1, Enabled: 1,
-			Sub: items[pieMaxItems-1:],
-		}
-		items = level
-	}
-
 	n.Hot = -1
 	rasm.InitBase(n)
 
 	n.caption.Meta.SetDecorative()
 	n.place.Reset()
 
-	n.Items = rasm.MenuSpecCopy(items)
-
-	pieSetKeyaccels(n)
+	n.Items = rasm.MenuSpecCopy(n.Items)
+	n.InvalidateContent()
 
 	if n.At != nil {
 		n.atX, n.atY = n.At[0], n.At[1]
@@ -126,6 +112,23 @@ func (n *Pie) Init() {
 	n.clickStyle = n.key == ""
 	n.opened = ctx.Now()
 	n.Anim = 0 // items grow out of the center (none with reduced motion)
+}
+
+// InvalidateContent groups overflow items and refreshes keyboard shortcuts.
+func (n *Pie) InvalidateContent() {
+	if len(n.Items) > pieMaxItems {
+		level := make([]rasm.MenuItem, pieMaxItems)
+		copy(level, n.Items[:pieMaxItems-1])
+
+		level[pieMaxItems-1] = rasm.MenuItem{
+			Text: "More", Icon: icons.Plus(), Checked: -1, Enabled: 1,
+			Sub: n.Items[pieMaxItems-1:],
+		}
+		n.Items = level
+	}
+
+	clear(n.accel[:])
+	pieSetKeyaccels(n)
 }
 
 // ChildCount reports the number of inline controls.

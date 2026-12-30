@@ -1374,6 +1374,28 @@ func TestSidetabs_Wheel(t *testing.T) {
 }
 
 func TestSidetabs_Press(t *testing.T) {
+	t.Run("release over chevron without a motion event", func(t *testing.T) {
+		n := rasm.Init(&Sidetabs{Tabs: make([]SideTab, 12)})
+		s := coretest.New(n, 200, 140)
+
+		defer s.Close()
+
+		rasm.Arrange(n, 0, 0, 200, 140, s.Ctx.RD)
+
+		y := n.Y + n.H - sideChevronH(n)
+		s.Press(8, y-1, 0)
+		require.IsType(t, &button.Button{}, s.Ctx.Grab.Widget())
+
+		clicked := false
+
+		s.Ctx.Trace = &rasm.Trace{Event: func(_ *rasm.Base, e rasm.Event) {
+			clicked = clicked || e.EventKind() == rasm.BuiltinKind(rasm.EvClick)
+		}}
+		s.Release(8, y+1, 0)
+		require.Zero(t, n.Current)
+		require.False(t, clicked)
+	})
+
 	t.Run("Release over chevron", func(t *testing.T) {
 		n := rasm.Init(&Sidetabs{Tabs: make([]SideTab, 12)})
 		s := coretest.New(n, 200, 140)
