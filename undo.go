@@ -124,12 +124,6 @@ func recordEdit(u undoEntry) {
 		return
 	}
 
-	for p := n; p != nil; p = p.logicalParent() {
-		if ctx.Popups.Index(p) >= 0 {
-			return // popup internals: the owner records
-		}
-	}
-
 	if ctx.History.pendingKey {
 		ctx.History.beginInteraction()
 	}

@@ -35,6 +35,7 @@ type TextField struct {
 	Placeholder string
 	Mask        rune
 	Live        bool
+	NoUndo      bool // Leave committed changes to the owning control's history.
 	changing    bool
 	dispatched  string
 }
@@ -593,6 +594,10 @@ func (w *TextField) commit(s string, kind int) bool {
 }
 
 func (w *TextField) prepareChange(kind int) bool {
+	if w.NoUndo {
+		return true
+	}
+
 	ctx := w.Ctx()
 	rasm.RecordUndo(w, kind)
 

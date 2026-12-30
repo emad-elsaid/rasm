@@ -321,13 +321,16 @@ func (p *ColorPicker) sample() {
 func (p *ColorPicker) initFields() {
 	p.Tabs.Items = []string{"RGB", "HSV", "HSL"}
 	p.Tabs.Initial = "HSV"
+	p.Tabs.NoUndo = true
 	p.Tabs.BeforeChange = p.sync
 
 	for i := range p.Sliders {
+		p.Sliders[i].NoUndo = true
 		p.Sliders[i].BeforeChange = p.sliderChanged
 	}
 
 	p.Hex.Label = "Hex"
+	p.Hex.NoUndo = true
 	p.Hex.BeforeChange = p.hexChanged
 
 	p.Dropper.Icon = icons.Eyedropper()
@@ -350,6 +353,7 @@ func (p *ColorPicker) updateAlpha() {
 	}
 
 	p.AlphaSlider = rasm.Init(&slider.Slider{Label: text.Text{String: "A"}})
+	p.AlphaSlider.NoUndo = true
 	p.AlphaSlider.Value = float64(p.alpha)
 	p.AlphaSlider.BeforeChange = func() {
 		p.alpha = float32(p.AlphaSlider.Value)

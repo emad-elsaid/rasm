@@ -168,6 +168,23 @@ func TestCaptureEdit(t *testing.T) {
 }
 
 func TestRecordEdit(t *testing.T) {
+	t.Run("independent popup edits last until dismissal", func(t *testing.T) {
+		ctx := NewContext(newTestStack())
+		defer ctx.Free()
+
+		field := newPropFixture()
+		ctx.Popups.Open(newTestStack(field), ctx.Root, nil)
+
+		inputBegin(ctx)
+		field.SetValue(7)
+		inputEnd(ctx)
+		require.True(t, ctx.History.Undo())
+		require.Zero(t, field.Value)
+
+		ctx.Popups.CloseAll()
+		require.False(t, ctx.History.Redo())
+	})
+
 	t.Run("sibling snapshot edits incoming child", func(t *testing.T) {
 		owner := &childCaptureFixture{}
 		InitBase(owner, owner.Component())
