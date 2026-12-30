@@ -97,6 +97,35 @@ func TestLayerStack_Position(t *testing.T) {
 }
 
 func TestLayerStack_Mount(t *testing.T) {
+	t.Run("reentrant header replacement", func(t *testing.T) {
+		ctx := rasm.NewContext(nil)
+		defer ctx.Free()
+
+		old, second, third := newFrameProbe(), newFrameProbe(), newFrameProbe()
+		ctx.SetHeader(old)
+
+		host := &rasm.HostFuncs{}
+
+		host.RequestFunc = func() {
+			host.RequestFunc = nil
+
+			ctx.SetHeader(third)
+		}
+		ctx.Host = host
+		ctx.SetHeader(second)
+
+		require.Same(t, &third.Base, ctx.Header())
+		require.Nil(t, old.Ctx())
+		require.Nil(t, second.Ctx())
+
+		count := 0
+		for range ctx.Layers.All {
+			count++
+		}
+
+		require.Equal(t, 1, count)
+	})
+
 	t.Run("placement registers another layer", func(t *testing.T) {
 		ctx := rasm.NewContext(nil)
 		defer ctx.Free()

@@ -547,16 +547,12 @@ func (ctx *Context) SetHeader(w Widget) {
 		return
 	}
 
-	if header != nil {
-		if !ctx.Layers.Mount(Layer{
-			Widget: header, Position: LayerHeader, Group: &ctx.headerGroup, Place: ctx.viewport.placeHeader,
-		}) {
-			return
-		}
-	}
-
 	if old != nil {
 		ctx.Layers.Remove(old)
+	}
+
+	if header != nil {
+		ctx.MountHeader(header, LayerHeader)
 	}
 }
 
