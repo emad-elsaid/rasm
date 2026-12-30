@@ -15,6 +15,7 @@ type PopupStack struct {
 	ctx           *Context
 	contextTarget *Base
 	contextMenu   *Base
+	group         LayerGroup
 }
 
 // Open adds a detached popup above its parent using an anchor in this context.
@@ -32,12 +33,8 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 
 	s.CloseAfter(parentPopup)
 
-	if !s.canOpen(popup, owner, body) {
-		return
-	}
-
 	pos := LayerPopup
-	for _, existing := range s.ctx.Layers.byGroup(s) {
+	for _, existing := range s.ctx.Layers.byGroup(&s.group) {
 		pos = max(pos, existing)
 	}
 
@@ -47,7 +44,7 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 // AddAt registers a popup at pos without dismissing other popups.
 func (s *PopupStack) AddAt(w Widget, pos LayerPosition, anchor Widget) bool {
 	popup, owner := InitWidget(w), BaseOf(anchor)
-	if owner == nil {
+	if owner == nil || pos < 0 || pos >= positionCount {
 		return false
 	}
 
@@ -78,7 +75,7 @@ func (s *PopupStack) Index(widget Widget) int {
 	root := BaseOf(widget)
 	i := 0
 
-	for item := range s.ctx.Layers.byGroup(s) {
+	for item := range s.ctx.Layers.byGroup(&s.group) {
 		if item.root() == root {
 			return i
 		}
@@ -96,7 +93,7 @@ func (s *PopupStack) Len() int {
 	}
 
 	n := 0
-	for range s.ctx.Layers.byGroup(s) {
+	for range s.ctx.Layers.byGroup(&s.group) {
 		n++
 	}
 
@@ -106,7 +103,7 @@ func (s *PopupStack) Len() int {
 // At returns the popup at index i or nil if out of range.
 func (s *PopupStack) At(i int) *Base {
 	if s.ctx != nil {
-		return s.ctx.Layers.GroupAt(s, i)
+		return s.ctx.Layers.GroupAt(&s.group, i)
 	}
 
 	return nil
@@ -144,7 +141,7 @@ func (s *PopupStack) mountPopup(popup *Base, pos LayerPosition, owner, body *Bas
 	}
 
 	anchor := cmp.Or(owner, s.ctx.Root())
-	for item, existing := range s.ctx.Layers.byGroup(s) {
+	for item, existing := range s.ctx.Layers.byGroup(&s.group) {
 		if existing > pos && anchor.IsWithin(item.root()) {
 			return false
 		}
@@ -153,15 +150,26 @@ func (s *PopupStack) mountPopup(popup *Base, pos LayerPosition, owner, body *Bas
 	s.borrow(popup, owner, body)
 
 	if !s.ctx.Layers.Mount(Layer{
-		Widget: popup, Position: pos, Anchor: anchor, Group: s,
-		BlockInput: true, AfterAnchor: true, FramePriority: 2, KeepAboveAnchor: true,
+		Widget: popup, Position: pos, Anchor: anchor, Group: &s.group,
+		BlockInput: true, FramePriority: 2, KeepAboveAnchor: true,
 		Place: func(n *Base, rd *Renderer) {
 			popupPlaceAuto(n, rd.Ctx.WinW, rd.Ctx.WinH, rd)
 		},
-		OnRemove: func(n *Base) {
-			if i := s.Index(n); i >= 0 {
-				s.closeTo(i, nil)
+		BeforeDetach: func(n *Base) {
+			s.CloseAfter(n)
+			if s.Index(n) >= 0 {
+				if n == s.contextMenu {
+					s.contextMenu = nil
+				}
+				n.Invalidate()
+				if n.parent != nil {
+					n.parent.Invalidate()
+				}
 			}
+		},
+		OnDetach: func(n *Base) {
+			s.restoreBody(n, owner)
+			n.Free()
 		},
 	}) {
 		if popup.parent == nil && body != nil {
@@ -179,7 +187,7 @@ func (s *PopupStack) mountPopup(popup *Base, pos LayerPosition, owner, body *Bas
 		owner.Invalidate()
 	}
 
-	return true
+	return s.Index(popup) >= 0
 }
 
 func (s *PopupStack) opened(popup *Base) {
@@ -328,27 +336,7 @@ func (s *PopupStack) closeTo(keep int, suppressed *Base) {
 			}
 		}
 
-		p := s.At(i)
-
-		ctx.Layers.unlink(p)
-
-		if p == s.contextMenu {
-			s.contextMenu = nil
-		}
-
-		p.Invalidate()
-		ctx.forget(p)
-
-		owner := p.parent
-		if owner != nil {
-			owner.Invalidate()
-		}
-
-		s.restoreBody(p, owner)
-
-		p.parent = nil
-		ctx.stopTreeMotions(p)
-		p.Free()
+		ctx.Layers.Remove(s.At(i))
 	}
 
 	ctx.Request()
