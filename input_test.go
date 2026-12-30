@@ -1410,7 +1410,13 @@ func remountOnHoverDismissal(t *testing.T) (*Context, *pointerProbe) {
 		ctx.Free()
 		t.Cleanup(NewContext(root).Free)
 	}
-	require.True(t, ctx.MountHover(layer, LayerHover, n))
+
+	provider := InitBase(&hoverProviderFixture{layer: layer})
+	require.True(t, n.Add(provider))
+
+	ctx.Hover = provider
+	ctx.StartHover(true)
+	require.Same(t, &layer.Base, ctx.HoverLayer())
 
 	return ctx, n
 }

@@ -113,12 +113,12 @@ func (m *IME) State() (ImeState, bool) {
 
 func (m *IME) deliverResult(value string, composing bool) {
 	ctx := m.ctx
-	layer, hover := ctx.touchRoot(), ctx.HoverLayer()
+	layer, hover := ctx.TouchLayer(), ctx.HoverLayer()
 
 	ctx.inputEntry(func() int { return ctx.inKey(value, "", 0, composing) })
 	ctx.dismissOriginalHover(hover)
 
-	if layer != nil && ctx.touchRoot() == layer {
+	if layer != nil && ctx.TouchLayer() == layer {
 		ctx.dismissTouchForInput()
 	}
 }

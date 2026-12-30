@@ -424,7 +424,7 @@ func (s *PopupStack) forgetOwned(subtree, suppressed *Base) {
 }
 
 func (s *PopupStack) touchOwned() bool {
-	return s.Len() > 0 && s.At(0).IsWithin(s.ctx.touchRoot())
+	return s.Len() > 0 && s.At(0).IsWithin(s.ctx.TouchLayer())
 }
 
 func (s *PopupStack) containing(target *Base) *Base {

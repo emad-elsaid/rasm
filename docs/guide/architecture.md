@@ -221,8 +221,11 @@ Set `Group: &group` when mounting and use `GroupAt(&group, i)` to find members
 in paint order. `Position(w)` returns the position and absolute stack index,
 or index -1 when absent. `All` visits each base and position in paint order.
 
-`MountRoot`, `MountHeader`, `MountTouch`, and `MountHover` supply feature
-policies through the same stack and accept a position. Root and header detach
+Use `MountRoot` to install scrolling content in a window without a root.
+`SetHeader`, `ShowTouchOverlay`, and `StartHover` mount layers at their default
+positions. Use `Header`, `TouchLayer`, or `HoverLayer` to find the mounted widget,
+even when other layers share its position. For example, move the controls with
+`ctx.Layers.SetPosition(ctx.TouchLayer(), rasm.AfterPopups)`. Root and header detach
 for reuse. Dismissing selection controls and hover overlays frees them.
 
 `ctx.Popups.AddAt(w, pos, anchor)` directly registers a popup and can borrow

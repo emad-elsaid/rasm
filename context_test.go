@@ -873,11 +873,17 @@ func TestContext_PauseVirtualFrames(t *testing.T) {
 
 func TestContext_Free(t *testing.T) {
 	t.Run("hover finalizer closes during anchor removal", func(t *testing.T) {
-		root := InitBase(&Base{})
+		root := &hoverProviderFixture{}
+		InitBase(root)
+
 		ctx := NewContext(root)
 		layer := &hoverFixture{free: ctx.Free}
 		InitBase(layer)
-		require.True(t, ctx.MountHover(layer, LayerHover, root))
+
+		root.layer = layer
+		ctx.Hover = &root.Base
+		ctx.StartHover(true)
+		require.Same(t, &layer.Base, ctx.HoverLayer())
 
 		ctx.Layers.Remove(root)
 
@@ -1403,17 +1409,18 @@ func TestContext_ViewsCheck(t *testing.T) {
 
 		defer ctx.Free()
 
-		require.True(t, ctx.MountHeader(header, LayerHeader))
+		ctx.SetHeader(header)
 
 		external := newTestStack()
 		require.True(t, ctx.Layers.Mount(Layer{Widget: external, Anchor: header, Position: AfterHeader}))
 
 		ctx.Focus = &editor.Base
-		require.True(t, ctx.MountTouch(controls, LayerTouch, editor))
+		require.True(t, ctx.ShowTouchOverlay())
 		ctx.Popups.Open(popup, controls, nil)
 
 		ctx.Hover = &provider.Base
-		require.True(t, ctx.MountHover(hover, LayerHover, provider))
+		ctx.StartHover(true)
+		require.Same(t, &hover.Base, ctx.HoverLayer())
 
 		layers := []*Base{&root.Base, &header.Base, &external.Base, &controls.Base, &hover.Base, &popup.Base}
 

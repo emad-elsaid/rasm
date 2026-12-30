@@ -99,10 +99,14 @@ func TestContext_Layout(t *testing.T) {
 		ctx := NewContext(root)
 		t.Cleanup(ctx.Free)
 
-		ctx.Focus = &root.Base
+		editor := InitBase(&touchTestClass{log: &touchLog{}, overlay: touch})
+		require.True(t, root.Add(editor))
+
+		ctx.Focus = editor
 		root.onArrange = func(*Renderer) {
 			root.onArrange = nil
-			require.True(t, ctx.MountTouch(touch, LayerTouch, root))
+
+			require.True(t, ctx.ShowTouchOverlay())
 		}
 
 		ctx.Configure(100, 50)

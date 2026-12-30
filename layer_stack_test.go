@@ -69,7 +69,8 @@ func TestLayerStack_Position(t *testing.T) {
 
 	defer ctx.Free()
 
-	require.True(t, ctx.MountHeader(header, rasm.AfterRoot))
+	ctx.SetHeader(header)
+	require.True(t, ctx.Layers.SetPosition(header, rasm.AfterRoot))
 
 	for _, pos := range positions {
 		for _, mode := range []rasm.LayerInput{rasm.LayerInteractive, rasm.LayerPassive} {
@@ -613,9 +614,17 @@ func TestLayerStack_SetPosition(t *testing.T) {
 		defer ctx.Free()
 
 		ctx.Focus = &root.Base
-		require.True(t, ctx.MountTouch(touch, rasm.LayerTouch, root))
+		root.overlay = touch
+
+		require.True(t, ctx.ShowTouchOverlay())
+		require.Same(t, &touch.Base, ctx.TouchLayer())
+		require.True(t, ctx.Layers.SetPosition(ctx.TouchLayer(), rasm.AfterTouch))
 		ctx.Popups.Open(menu, touch, nil)
-		require.True(t, ctx.MountHover(hint, rasm.LayerHover, menu))
+
+		menu.hint = hint
+		ctx.Hover = &menu.Base
+		ctx.StartHover(true)
+		require.Same(t, &hint.Base, ctx.HoverLayer())
 		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: panel, Position: rasm.AfterRoot, Anchor: root}))
 		require.True(t, ctx.Layers.SetPosition(menu, rasm.AfterTouch))
 
@@ -730,14 +739,20 @@ func TestLayerStack_All(t *testing.T) {
 
 		defer ctx.Free()
 
-		require.True(t, ctx.MountHeader(header, rasm.LayerHeader))
+		ctx.SetHeader(header)
 		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: app, Position: rasm.AfterHeader}))
 		ctx.Configure(160, 90)
 
 		ctx.Focus = &root.Base
-		require.True(t, ctx.MountTouch(touch, rasm.LayerTouch, root))
+		root.overlay = touch
+
+		require.True(t, ctx.ShowTouchOverlay())
 		require.True(t, ctx.Popups.AddAt(popup, rasm.LayerPopup, touch))
-		require.True(t, ctx.MountHover(hover, rasm.LayerHover, popup))
+
+		popup.hint = hover
+		ctx.Hover = &popup.Base
+		ctx.StartHover(true)
+		require.Same(t, &hover.Base, ctx.HoverLayer())
 
 		want := []*rasm.Base{&root.Base, &header.Base, &app.Base, &touch.Base, &popup.Base, &hover.Base}
 
@@ -796,7 +811,10 @@ func TestLayerStack_Remove(t *testing.T) {
 
 		hint := newFrameProbe()
 		popup := &layerProbe{destroy: func() {
-			require.False(t, ctx.MountHover(hint, rasm.LayerHover, root))
+			root.hint = hint
+			ctx.Hover = &root.Base
+			ctx.StartHover(true)
+			require.Nil(t, ctx.HoverLayer())
 		}}
 		ctx.Popups.Open(rasm.InitBase(popup), root, nil)
 		require.True(t, ctx.Layers.Remove(root))

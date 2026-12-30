@@ -36,24 +36,6 @@ func (l *windowLayers) detachRoot(n *Base) {
 	ctx.stopTreeMotions(n)
 }
 
-func (l *windowLayers) detachWindow() {
-	ctx := l.Layers.ctx
-	for root := range l.Layers.All {
-		ctx.pauseVirtualFrames(root)
-		l.Layers.Remove(root)
-	}
-
-	*l = windowLayers{}
-}
-
-func (l *windowLayers) canStartHover() bool {
-	return l.Layers.ctx != nil && !l.Layers.ctx.closed && l.Layers.ctx.HoverLayer() == nil && l.Layers.ctx.Grab == nil
-}
-
-func (l *windowLayers) touchRoot() *Base {
-	return l.Layers.GroupAt(&l.touchGroup, 0)
-}
-
 func (l *windowLayers) releaseLayer(n *Base) {
 	if n == l.Layers.ctx.Modal {
 		l.Layers.ctx.EndModal()
@@ -71,7 +53,7 @@ func (l *windowLayers) forgetOverlays(subtree *Base, suppression bool) {
 		return
 	}
 
-	if layer := l.touchRoot(); layer != nil && layer.parent.IsWithin(subtree) {
+	if layer := l.Layers.GroupAt(&l.touchGroup, 0); layer != nil && layer.parent.IsWithin(subtree) {
 		l.Layers.ctx.HideTouchOverlay()
 	}
 
@@ -130,7 +112,7 @@ func (l *windowLayers) notifications() []notify {
 	var changed []notify
 
 	for root := range l.ordered {
-		ready := root != l.touchRoot() || root.W > 0 && root.H > 0
+		ready := root != l.Layers.GroupAt(&l.touchGroup, 0) || root.W > 0 && root.H > 0
 
 		changed = appendNotifications(changed, root, &l.viewsPending, ready)
 	}
@@ -190,7 +172,7 @@ func (l *windowLayers) arrangeLayers(w, h int, rd *Renderer) {
 
 func (l *windowLayers) arrangeLayer(item *Layer, w, h int, rd *Renderer) {
 	root := item.root()
-	if item.Group == &l.touchGroup && rd.Ctx.touchLayer() != root {
+	if item.Group == &l.touchGroup && rd.Ctx.activeTouch() != root {
 		return
 	}
 
@@ -218,7 +200,7 @@ func (l *windowLayers) drawLayers(frame *renderFrame) {
 		return
 	}
 
-	ctx.touchLayer()
+	ctx.activeTouch()
 
 	for item := range l.Layers.walk {
 		root := item.root()
@@ -258,12 +240,6 @@ func (l *windowLayers) hitAt(x, y int, grab *Base, lift DragOverlay) *Base {
 	return target
 }
 
-func (l *windowLayers) inspectAt(x, y int) *Base {
-	target, _ := l.targetAt(x, y, nil, DragOverlay{}, inspectHit, nil)
-
-	return target
-}
-
 func (l *windowLayers) targetAt(
 	x, y int, grab *Base, lift DragOverlay, mode hitMode, stop *Base,
 ) (target, blocker *Base) {
@@ -280,7 +256,7 @@ func (l *windowLayers) targetAt(
 			break
 		}
 
-		if item.Group == &l.touchGroup && ctx.touchLayer() != root {
+		if item.Group == &l.touchGroup && ctx.activeTouch() != root {
 			continue
 		}
 
