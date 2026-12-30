@@ -25,8 +25,14 @@ type Progress struct {
 
 // Init binds the progress at its final address.
 func (w *Progress) Init() {
+	if w.Widget() != nil {
+		return
+	}
+
 	rasm.InitBase(w)
 	w.Text.Meta.SetDecorative()
+
+	w.Align = rasm.AlignCenter
 }
 
 // ChildCount reports the number of inline controls.
@@ -60,14 +66,25 @@ func (*Progress) Bounds() (lo, hi, step float64, hasMin, hasMax bool) {
 	return 0, 1, 0, true, true
 }
 
-// Layout returns a six-unit width and one-unit height.
-func (w *Progress) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&w.Text)
+// Layout reserves six units of width and at least one caption line of height.
+func (w *Progress) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+	scale := rd.TextScale
+	if w.Text.FontScale > 0 {
+		rd.TextScale = w.Text.FontScale
+	}
 
-	w.Align, w.Padding = rasm.AlignCenter, rd.Pad()
-	rasm.AllowScrollTranslation(w)
+	unit := rd.LayoutUnit()
 
-	return 6 * rd.LayoutUnit(), rd.LayoutUnit()
+	width, height = 6*unit, max(unit, rd.LineHeight())
+	rd.TextScale = scale
+
+	cw, ch := c.Clamp(width, height)
+	pad := rd.LayoutPad()
+
+	rasm.Layout(&w.Text, rd, rasm.Tight(max(0, cw-2*pad), ch))
+	rd.Position(&w.Text, pad, 0)
+
+	return width, height
 }
 
 // Draw fills the bar according to Factor and centers any text over it.
@@ -82,7 +99,7 @@ func (w *Progress) Draw(rd *rasm.Renderer) {
 	col := rd.WidgetState(&rd.Theme.Progress, st)
 	DrawBar(rd, &col, r, w.Corners, float32(w.Factor))
 
-	w.SetThemeColor(col.Text)
+	rd.Foreground, rd.Background = rd.Theme.Progress.Text, col.Inner
 }
 
 // Metadata exposes the bar as a progress indicator.
@@ -99,6 +116,7 @@ func DrawBar(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, corners int
 	rd.Box(rect, corners, w)
 
 	fill := *w
-	copy(fill.Inner[:3], fill.Item[:3])
+
+	fill.Inner.R, fill.Inner.G, fill.Inner.B = fill.Item.R, fill.Item.G, fill.Item.B
 	rd.Box(bar, corners, &fill)
 }

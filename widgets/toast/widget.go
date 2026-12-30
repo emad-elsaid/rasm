@@ -44,7 +44,6 @@ func (w *Toast) Init() {
 	w.label.Spacing = flex.NoGap
 	w.label.InitFixed(2, func(i int) rasm.Widget { return [...]rasm.Widget{&w.mark, &w.Message}[i] })
 	w.label.SetItem(&w.mark, flex.Item{})
-	w.layout.Bind(w, nil)
 
 	w.Duration = cmp.Or(w.Duration, defaultDuration)
 
@@ -52,6 +51,7 @@ func (w *Toast) Init() {
 		w.Icon = icons.Info()
 	}
 
+	w.mark.Icon = w.Icon
 	w.mark.Meta.SetDecorative()
 
 	w.closeButton.Tooltip = tooltip.Text("Dismiss notification")
@@ -59,6 +59,7 @@ func (w *Toast) Init() {
 	w.closeButton.Icon = icons.X()
 	w.closeButton.Flat = true
 	w.closeButton.OnClick = w.Dismiss
+	w.layout.Bind(w, nil)
 
 	w.layout.SetItem(&w.label, flex.Portion(1))
 	w.layout.SetPaddingUnits(0.25)
@@ -88,7 +89,6 @@ func (w *Toast) Draw(rd *rasm.Renderer) {
 
 // Layout returns the preferred size of the controls.
 func (w *Toast) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
-	w.mark.Icon = w.Icon
 	c.MinHeight, c.MaxHeight = 0, rasm.Unbounded
 
 	return w.layout.Layout(rd, c)
@@ -129,6 +129,8 @@ func (w *Toast) Dismiss() {
 
 // InvalidateContent rechecks the lifetime on redraw, even at unchanged bounds.
 func (w *Toast) InvalidateContent() {
+	w.mark.Icon = w.Icon
+
 	if w.Duration < 0 {
 		w.started = time.Time{}
 	}

@@ -3,6 +3,7 @@
 package number
 
 import (
+	"image/color"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -694,6 +695,36 @@ func TestNumber_MultiDrag(t *testing.T) {
 }
 
 func TestNumber_DrawTree(t *testing.T) {
+	t.Run("label color invalidates its painted row", func(t *testing.T) {
+		w := rasm.Init(&Number{Label: text.Text{String: "Count"}, Value: 3})
+		ctx := coretest.Bind(w)
+
+		defer ctx.Free()
+
+		frame := gpu.NewRaster(200, 32)
+		_, err := ctx.Render(frame, 200, 32, true)
+		require.NoError(t, err)
+
+		before := append([]uint32(nil), frame.Pixels()...)
+
+		w.Label.SetColor(color.NRGBA{255, 0, 0, 255})
+
+		_, err = ctx.Render(frame, 200, 32, false)
+		require.NoError(t, err)
+		require.NotEqual(t, before, frame.Pixels())
+
+		w.Label.SetGeometry(rasm.Geom{HasClip: true, Clip: rasm.Pixels(100, 0, 100, 32)})
+
+		_, err = ctx.Render(frame, 200, 32, false)
+		require.NoError(t, err)
+
+		full := gpu.NewRaster(200, 32)
+
+		_, err = ctx.Render(full, 200, 32, true)
+		require.NoError(t, err)
+		require.Equal(t, full.Pixels(), frame.Pixels())
+	})
+
 	t.Run("Label survives editing", func(t *testing.T) {
 		w := rasm.Init(&Number{Label: text.Text{String: "Count"}, Value: 3, Integer: true})
 		s := coretest.New(w, 200, 32)
@@ -705,16 +736,17 @@ func TestNumber_DrawTree(t *testing.T) {
 		s.Frame()
 		require.NotNil(t, w.Edit)
 		require.Equal(t, "Count", w.LabelValue())
+		require.Empty(t, w.ValueCaption.String)
 
 		s.Key("5", "5", 0)
 		s.Key("", "Return", 0)
 		s.Frame()
 		require.Equal(t, "Count", w.Label.String)
-		require.Equal(t, "5", w.valueCaption.String)
+		require.Equal(t, "5", w.ValueCaption.String)
 
 		w.Label.SetVisible(false)
 		s.Frame()
-		require.Equal(t, rasm.AlignCenter, w.valueCaption.Align)
+		require.Equal(t, rasm.AlignCenter, w.ValueCaption.Align)
 	})
 
 	rd := rasm.NewRenderer()

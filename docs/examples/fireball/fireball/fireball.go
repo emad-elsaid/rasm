@@ -5,6 +5,7 @@ package fireball
 
 import (
 	_ "embed"
+	"image/color"
 	"math"
 	"time"
 
@@ -66,8 +67,12 @@ func (*Fireball) Metadata() rasm.Metadata {
 }
 
 // Layout reserves a 320 by 240 pixel preview.
-func (f *Fireball) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&f.message)
+func (f *Fireball) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+	w, h := c.Clamp(320, 240)
+	pad := rd.LayoutPad()
+
+	rasm.Layout(&f.message, rd, rasm.Tight(max(0, w-2*pad), h))
+	rd.Position(&f.message, pad, 0)
 
 	return 320, 240
 }
@@ -76,15 +81,12 @@ func (f *Fireball) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 
 // #region fireball-draw
 
-// Draw renders the flame and schedules the next frame when running.
-func (f *Fireball) Draw(rd *rasm.Renderer) {
-	f.message.String = ""
-
-	if f.W <= 0 || f.H <= 0 {
+// DrawTree renders the flame or the shader error.
+func (f *Fireball) DrawTree(rd *rasm.Renderer) {
+	rect := rasm.NodeRect(f)
+	if !rd.ClipVisible(rect) {
 		return
 	}
-
-	rect := rasm.NodeRect(f)
 
 	err := rd.Shader(rect, fireShader, gpu.Uniforms{
 		"uTime":       f.elapsed.Seconds(),
@@ -93,25 +95,8 @@ func (f *Fireball) Draw(rd *rasm.Renderer) {
 		"uHue":        (f.hue - 30) / 360,
 	}, f.shade)
 	if err != nil {
-		f.message.String, f.message.Padding = err.Error(), rd.Pad()
-		f.message.SetThemeColor([4]uint8{255, 160, 120, 255})
-
-		return
-	}
-
-	if f.speed == 0 {
 		f.stopTimer()
-
-		return
-	}
-
-	ctx := f.Ctx()
-	if ctx != nil && f.timer == nil && ctx.Host.CanSchedule() {
-		if f.last.IsZero() {
-			f.last = ctx.Now()
-		}
-
-		f.timer = ctx.Host.After(16*time.Millisecond, f.tick)
+		f.message.Paint(rd, rasm.NodeRect(&f.message), err.Error(), color.NRGBA{255, 160, 120, 255}, rasm.AlignLeft, 0)
 	}
 }
 
@@ -135,6 +120,7 @@ func (f *Fireball) Controls() *column.Column {
 			OnChange: func(v float64) {
 				*value = v
 
+				f.RequestFrame(0)
 				f.Invalidate()
 			},
 		})
@@ -167,6 +153,28 @@ func (f *Fireball) Controls() *column.Column {
 }
 
 // #endregion fireball-controls
+
+// #region fireball-schedule
+
+// Frame schedules one animation tick while the preview is running.
+func (f *Fireball) Frame() {
+	if f.speed == 0 {
+		f.stopTimer()
+
+		return
+	}
+
+	ctx := f.Ctx()
+	if ctx != nil && f.timer == nil && ctx.Host.CanSchedule() {
+		if f.last.IsZero() {
+			f.last = ctx.Now()
+		}
+
+		f.timer = ctx.Host.After(16*time.Millisecond, f.tick)
+	}
+}
+
+// #endregion fireball-schedule
 
 // #region fireball-free
 
@@ -205,6 +213,7 @@ func (f *Fireball) tick() {
 	f.elapsed += time.Duration(float64(now.Sub(f.last)) * f.speed)
 
 	f.last = now
+	f.RequestFrame(0)
 	f.Invalidate()
 }
 

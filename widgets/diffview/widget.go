@@ -145,9 +145,12 @@ func (w *DiffView) SetMode(mode Mode) {
 
 // Layout requests the preferred row count and room for two columns.
 func (w *DiffView) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&w.caption)
-
 	return 24 * rd.LayoutUnit(), float32(w.Rows) * rd.LayoutUnit()
+}
+
+// Placed keeps the first visible line in range after a resize.
+func (w *DiffView) Placed(rd *rasm.Renderer) {
+	w.first = min(w.first, w.maxScroll(rd))
 }
 
 // Wheel scrolls the patch by display rows.
@@ -182,7 +185,6 @@ func (w *DiffView) Press(e *input.Event) int {
 
 // DrawTree clips each side independently and paints only visible rows.
 func (w *DiffView) DrawTree(rd *rasm.Renderer) {
-	w.first = min(w.first, w.maxScroll(rd))
 	rd.ClipPush(w.X, w.Y, w.W, w.H)
 
 	defer rd.ClipPop()

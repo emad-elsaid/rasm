@@ -88,10 +88,93 @@ func checkDeclarations(files *token.FileSet, file *ast.File, report func(string,
 		}
 
 		lastEnd = files.Position(fn.End()).Line
+		if widgetMethod(file, fn) && !strings.HasSuffix(files.PositionFor(fn.Pos(), false).Filename, "_test.go") {
+			checkWidgetWrites(files, fn, report)
+		}
+
 		if fn.Body != nil && len(fn.Body.List) > 0 && files.Position(fn.Body.Lbrace).Line == lastEnd {
 			report("%s: expand the body of %s", files.Position(fn.Pos()), fn.Name)
 		}
 	}
+}
+
+func widgetMethod(file *ast.File, fn *ast.FuncDecl) bool {
+	if fn.Recv == nil || fn.Body == nil || len(fn.Recv.List[0].Names) == 0 {
+		return false
+	}
+
+	name, count := fn.Name.Name, fn.Type.Params.NumFields()
+	draw := (name == "Draw" || name == "DrawTree") && count == 1
+
+	if !draw && (name != "Layout" || count != 2) {
+		return false
+	}
+
+	param, ok := ast.Unparen(fn.Type.Params.List[0].Type).(*ast.StarExpr)
+	if !ok {
+		return false
+	}
+
+	typ := types.ExprString(ast.Unparen(param.X))
+	if typ == "Renderer" {
+		return importsKernel(file, ".")
+	}
+
+	qualifier, qualified := strings.CutSuffix(typ, ".Renderer")
+
+	return qualified && importsKernel(file, qualifier)
+}
+
+func checkWidgetWrites(files *token.FileSet, fn *ast.FuncDecl, report func(string, ...any)) {
+	receiver := fn.Recv.List[0].Names[0]
+	check := func(target ast.Expr) {
+		if target != nil && receiverTarget(target, receiver) {
+			report("%s: %s must not write %s", files.Position(target.Pos()), fn.Name, types.ExprString(target))
+		}
+	}
+
+	for node := range ast.Preorder(fn.Body) {
+		switch stmt := node.(type) {
+		case *ast.AssignStmt:
+			for _, target := range stmt.Lhs {
+				check(target)
+			}
+		case *ast.IncDecStmt:
+			check(stmt.X)
+		case *ast.RangeStmt:
+			check(stmt.Key)
+			check(stmt.Value)
+		case *ast.CallExpr:
+			id, ok := ast.Unparen(stmt.Fun).(*ast.Ident)
+			if !ok || id.Obj != nil || len(stmt.Args) == 0 {
+				continue
+			}
+
+			switch id.Name {
+			case "clear", "copy", "delete":
+				check(stmt.Args[0])
+			}
+		}
+	}
+}
+
+func receiverTarget(expr ast.Expr, receiver *ast.Ident) bool {
+	switch x := ast.Unparen(expr).(type) {
+	case *ast.Ident:
+		return x.Obj == receiver.Obj
+	case *ast.SelectorExpr:
+		return receiverTarget(x.X, receiver)
+	case *ast.IndexExpr:
+		return receiverTarget(x.X, receiver)
+	case *ast.SliceExpr:
+		return receiverTarget(x.X, receiver)
+	case *ast.TypeAssertExpr:
+		return receiverTarget(x.X, receiver)
+	case *ast.StarExpr:
+		return receiverTarget(x.X, receiver)
+	}
+
+	return false
 }
 
 func basicType(name string) bool {

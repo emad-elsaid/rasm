@@ -2,13 +2,13 @@
 package badge_test
 
 import (
+	"image/color"
 	"testing"
 	"time"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/anim"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/badge"
@@ -19,7 +19,7 @@ import (
 
 func TestBadge_SetBackgroundColor(t *testing.T) {
 	b := rasm.Init(&badge.Badge{})
-	bg := &colors.Color{2, 0, 0, 1}
+	bg := &color.NRGBA{255, 0, 0, 255}
 	b.SetBackgroundColor(bg)
 	require.Equal(t, bg, b.BackgroundColor)
 
@@ -30,7 +30,7 @@ func TestBadge_SetBackgroundColor(t *testing.T) {
 	r := coretest.Frame(rd, b.W, b.H)
 	before := coretest.Pixel(r, 20, 10)
 
-	b.SetBackgroundColor(&colors.Color{})
+	b.SetBackgroundColor(&color.NRGBA{})
 	b.Draw(rd)
 	require.Equal(t, before, coretest.Pixel(r, 20, 10))
 
@@ -39,10 +39,26 @@ func TestBadge_SetBackgroundColor(t *testing.T) {
 	require.Equal(t, rgb(rd.Theme.Progress.Item), coretest.Pixel(r, 20, 10))
 }
 
+func TestBadge_Layout(t *testing.T) {
+	b := rasm.Init(&badge.Badge{String: "Ready"})
+	rd := rasm.NewRenderer()
+	coretest.Frame(rd, 200, 80)
+	b.SetTextAlign(rasm.AlignRight)
+	rasm.NaturalAtWidth(b, rd, 120)
+	require.Equal(t, rasm.AlignRight, b.Align)
+	require.Zero(t, b.Padding)
+
+	rasm.Arrange(b, 10, 5, 120, 32, rd)
+
+	pad := rd.LayoutPad()
+	require.Equal(t, rasm.R(10+pad, 5, 120-2*pad, 32), b.Text.LayoutRect)
+	require.Equal(t, rasm.AlignRight, b.Align)
+}
+
 func TestBadge_Draw(t *testing.T) {
 	t.Run("BadgeRendersThroughUI", func(t *testing.T) {
-		accent := colors.Color{0.18, 0.55, 0.32, 1}
-		textColor := colors.Color{0.9, 0.9, 0.85, 1}
+		accent := color.NRGBA{46, 140, 82, 255}
+		textColor := color.NRGBA{230, 230, 217, 255}
 		b := rasm.Init(&badge.Badge{
 			String: "ready", Color: &textColor,
 			Tooltip:         tooltip.Text("last build"),
@@ -67,12 +83,12 @@ func TestBadge_Draw(t *testing.T) {
 
 		bg := coretest.Pixel(r, 159, 59)
 		got := coretest.Pixel(r, b.X+b.H/4, b.Y+b.H/2)
-		require.Equal(t, rgb(accent.Bytes()), got, "the badge uses the requested color")
+		require.Equal(t, rgb(accent), got, "the badge uses the requested color")
 		require.NotEqual(t, bg, got, "the badge covered the region background")
 
 		before := append([]uint32(nil), r.Pixels()...)
 
-		b.SetColor(colors.Color{1, 0, 0, 1})
+		b.SetColor(color.NRGBA{255, 0, 0, 255})
 
 		_, drawErr = ctx.Render(r, 160, 60, false)
 		require.NoError(t, drawErr)
@@ -93,10 +109,10 @@ func TestBadge_Draw(t *testing.T) {
 	})
 
 	t.Run("BadgeDisabledDimsPill", func(t *testing.T) {
-		accent := colors.Color{0.18, 0.55, 0.32, 1}
+		accent := color.NRGBA{46, 140, 82, 255}
 		render := func(disabled bool) (uint32, uint32, uint32) {
 			b := rasm.Init(&badge.Badge{
-				String: "ready", Color: &colors.Color{1, 0, 0, 1},
+				String: "ready", Color: &color.NRGBA{255, 0, 0, 255},
 				Disabled:        disabled,
 				BackgroundColor: &accent,
 			})
@@ -153,6 +169,6 @@ func TestBadge_Init(t *testing.T) {
 	})
 }
 
-func rgb(c [4]uint8) uint32 {
-	return uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
+func rgb(c color.NRGBA) uint32 {
+	return uint32(c.R)<<16 | uint32(c.G)<<8 | uint32(c.B)
 }

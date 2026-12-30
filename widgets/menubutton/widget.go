@@ -35,6 +35,8 @@ func (n *Menubutton) Init() {
 
 	rasm.InitBase(n)
 	n.Text.Meta.SetDecorative()
+
+	n.Align = rasm.AlignCenter
 	n.SetMenuItems(n.Items)
 }
 
@@ -103,12 +105,33 @@ func (n *Menubutton) Key(e *input.Event) int {
 }
 
 // Layout adds horizontal padding to the icon and text width.
-func (n *Menubutton) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&n.Text)
+func (n *Menubutton) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+	pad := rd.LayoutPad()
 
-	width = n.Width(rd, n.String) + image.IconWidth(rd, n.Icon, n.String) + 2*rd.LayoutPad() + 0.4*rd.LayoutUnit()
+	w, h := n.CaptionSize(rd)
 
-	return width, rd.LayoutUnit()
+	width = w + image.IconWidth(rd, n.Icon, n.String) + 3*pad
+	height = max(rd.LayoutUnit(), h)
+
+	cw, ch := c.Clamp(width, height)
+	left := pad
+
+	if !n.Icon.IsZero() {
+		left += float32(image.LabelInset(rd))
+	}
+
+	rasm.Layout(&n.Text, rd, rasm.Tight(max(0, cw-left-pad), ch))
+	rd.Position(&n.Text, left, 0)
+
+	return width, height
+}
+
+// Placed accounts for the icon extending beyond a narrow control.
+func (n *Menubutton) Placed(rd *rasm.Renderer) {
+	n.Meta.Overhang = 0
+	if !n.Icon.IsZero() {
+		n.Meta.Overhang = image.IconOverhang(rd, n.W, n.H)
+	}
 }
 
 // Draw highlights the label while hovered or open.
@@ -125,18 +148,21 @@ func (n *Menubutton) Draw(rd *rasm.Renderer) {
 	if st != 0 {
 		w.Inner, w.Text = w.InnerSel, w.TextSel
 	} else {
-		w.Inner[3], w.Outline[3] = 0, 0
+		w.Inner.A, w.Outline.A = 0, 0
 	}
 
 	w = rd.ItemState(nil, w, st)
-	if w.Inner[3] != 0 || w.Outline[3] != 0 {
+	if w.Inner.A != 0 || w.Outline.A != 0 {
 		button.DrawBackground(rd, &w, r, st, rasm.CnrAll)
 	}
 
-	r = image.DrawIcon(rd, r, n.Icon, n.String, w.Text, rasm.AlphaOr(n, 1, 0.5))
-	n.Inset = float32(r.Min.X - n.X)
-	n.Align, n.Padding = rasm.AlignCenter, rd.Pad()
-	n.SetThemeColor(w.Text)
+	image.DrawIcon(rd, r, n.Icon, n.String, w.Text, rasm.AlphaOr(n, 1, 0.5))
+
+	if w.Inner.A != 0 {
+		rd.Background = w.Inner
+	}
+
+	rd.Foreground = w.Text
 }
 
 // SetMenuItems replaces the owned menu specification with a copy.

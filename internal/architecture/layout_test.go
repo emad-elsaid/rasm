@@ -197,6 +197,66 @@ func TestIndependentType(t *testing.T) {
 func TestFunctionLayout(t *testing.T) {
 	t.Chdir("../..")
 
+	t.Run("WidgetWrites", func(t *testing.T) {
+		const src = `package widget
+
+import ui "github.com/emad-elsaid/rasm"
+
+func (w *Control) Layout(rd *ui.Renderer, c ui.Constraints) (int, int) {
+	w.Label.Align, c.Width = 1, 2
+	return w.Width, c.Height
+}
+
+func (w *Control) Draw(rd *ui.Renderer) {
+	w.items[0].x++
+	w.data.([]int)[0]++
+	copy(w.items[:], items)
+	clear(w.cache)
+	delete(w.ids, id)
+	if w := local(); w != nil {
+		w.x = 2
+	}
+}
+
+func (w *Control) DrawTree(rd *ui.Renderer) {
+	for _, w.index = range items {
+		(*w).x += 2
+	}
+}
+
+func (w *Control) Init() {
+	w.x = 3
+}`
+
+		want := []any{
+			"w.Label.Align", "w.items[0].x", "w.data.([]int)[0]", "w.items[:]", "w.cache", "w.ids", "w.index", "(*w).x",
+		}
+		for _, tc := range []struct {
+			path, source string
+			want         []any
+		}{
+			{"alias.go", src, want},
+			{"dot.go", strings.NewReplacer("import ui ", "import . ", "ui.", "").Replace(src), want},
+			{"foreign.go", strings.Replace(src, module, "other", 1), nil},
+			{"widget_test.go", src, nil},
+		} {
+			t.Run(tc.path, func(t *testing.T) {
+				files := token.NewFileSet()
+				file, err := parser.ParseFile(files, tc.path, tc.source, 0)
+				require.NoError(t, err)
+
+				var writes []any
+
+				functionLayout(files, file, func(msg string, args ...any) {
+					require.Contains(t, msg, "must not write")
+
+					writes = append(writes, args[2])
+				})
+				require.Equal(t, tc.want, writes)
+			})
+		}
+	})
+
 	t.Run("BaseOwnership", func(t *testing.T) {
 		const (
 			imported = `package other; import ui "github.com/emad-elsaid/rasm"; `

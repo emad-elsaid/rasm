@@ -145,7 +145,7 @@ func (w *Richtext) SelectedText() string {
 func (w *Richtext) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	available := limits.MaxWidth
 
-	if ctx := w.Ctx(); available <= 0 && ctx != nil {
+	if ctx := w.Ctx(); available == rasm.Unbounded && ctx != nil {
 		available = float32(ctx.WinW)
 	}
 

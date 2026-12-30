@@ -12,7 +12,7 @@ func NaturalW(widget Widget, rd *Renderer) float32 {
 	}
 
 	n := BaseOf(widget)
-	if n.basisWidth >= 0 && n.natGen == rd.LayoutEpoch() && n.natScale == rd.ViewScale {
+	if n.basisWidth >= 0 && n.natGen == rd.LayoutEpoch() && n.natScale == rd.ViewScale && n.natFont == n.fontScale(rd) {
 		return n.basisWidth
 	}
 
@@ -39,21 +39,21 @@ func NaturalAtWidth(widget Widget, rd *Renderer, width float32) (w, h float32) {
 
 	n := BaseOf(widget)
 	scale := rd.ViewScale
+	font := n.fontScale(rd)
 	epoch := rd.LayoutEpoch()
 
-	if n.natGen != epoch || n.natScale != scale {
+	if n.natGen != epoch || n.natScale != scale || n.natFont != font {
 		n.basisWidth = -1
 	} else if width == n.natWidth {
 		return n.natW, n.natH
 	}
 
-	probing := rd.probing
-	defer func() { rd.probing = probing }()
+	c := Constraints{MaxWidth: width, MaxHeight: Unbounded}
+	if width <= 0 {
+		c.MaxWidth = Unbounded
+	}
 
-	rd.probing = true
-	w, h = layoutSize(n, rd, Constraints{MaxWidth: width, MaxHeight: Unbounded})
-
-	h *= max(1, n.FontScale)
+	w, h = layoutSize(n, rd, c, font)
 
 	if rd.Ctx != nil && rd.Ctx.closed {
 		return 0, 0
@@ -72,6 +72,7 @@ func NaturalAtWidth(widget Widget, rd *Renderer, width float32) (w, h float32) {
 	n.natW, n.natH = w, h
 	n.natWidth = width
 	n.natScale = scale
+	n.natFont = font
 	n.natGen = epoch
 	n.measurePending = false
 
@@ -84,11 +85,20 @@ func Layout(widget Widget, rd *Renderer, c Constraints) (w, h float32) {
 		return 0, 0
 	}
 
+	if rd.probing {
+		if c.MinWidth == c.MaxWidth && c.MinHeight == c.MaxHeight {
+			return c.MinWidth, c.MinHeight
+		}
+
+		return c.Clamp(NaturalAtWidth(widget, rd, c.MaxWidth))
+	}
+
 	n := BaseOf(widget)
 	epoch := rd.LayoutEpoch()
-	current := !n.arrange && !n.measurePending && n.layoutGen == epoch
+	font := n.fontScale(rd)
+	current := !n.arrange && !n.measurePending && n.layoutGen == epoch && n.layoutFont == font
 
-	if !rd.probing && current && n.layoutScale == rd.ViewScale && n.constraints == c {
+	if current && n.layoutScale == rd.ViewScale && n.constraints == c {
 		return n.localW, n.localH
 	}
 
@@ -106,26 +116,24 @@ func Layout(widget Widget, rd *Renderer, c Constraints) (w, h float32) {
 		}
 	}
 
-	if n.FontScale > 1 && c.MinHeight != c.MaxHeight {
-		_, intrinsic := NaturalAtWidth(n, rd, c.MaxWidth)
+	if c.MinWidth != c.MaxWidth {
+		w, _ = layoutSize(n, rd, c, font)
 		if rd.Ctx != nil && rd.Ctx.closed {
 			return 0, 0
 		}
 
-		_, c.MinHeight = c.Clamp(0, intrinsic)
-	}
-
-	if rd.probing {
-		return c.Clamp(layoutSize(n, rd, c))
+		w, _ = c.Clamp(w, 0)
+		c.MinWidth, c.MaxWidth = w, w
 	}
 
 	n.constraints = request
 	n.layoutGen = epoch
+	n.layoutFont = font
 	n.arrange = true
 	n.measurePending = false
 	n.translatable = false
 
-	w, h = layoutSize(n, rd, c)
+	w, h = layoutSize(n, rd, c, font)
 	if rd.Ctx != nil && rd.Ctx.closed {
 		return 0, 0
 	}
@@ -143,7 +151,7 @@ func Arrange(widget Widget, x, y, w, h float32, rd *Renderer) {
 
 	n := BaseOf(widget)
 
-	n.placement = absoluteBounds
+	n.relative = false
 	Layout(n, rd, Tight(w, h))
 	publish(n, x, y, rd)
 }
@@ -202,42 +210,39 @@ func publish(n *Base, x, y float32, rd *Renderer) {
 		return
 	}
 
-	if p, ok := n.widget.(Placer); ok {
-		p.Placed(rd)
-	} else if n.ChildCount() == 0 {
-		n.translatable = true
+	p, placed := n.widget.(Placer)
+	if placed {
+		scale := rd.TextScale
 
-		return
+		rd.TextScale = n.layoutFont
+		p.Placed(rd)
+
+		rd.TextScale = scale
+	} else {
+		n.translatable = true
 	}
 
 	for _, k := range n.ChildBases() {
-		switch k.placement {
-		case absoluteBounds:
-		case fillBounds:
-			k.FontScale = n.FontScale
-			Layout(k, rd, Tight(float32(n.W), float32(n.H)))
-			publish(k, float32(n.X), float32(n.Y), rd)
-		case relativeBounds:
-			if k.Visible() {
-				publish(k, n.LayoutRect.Xmin+k.localX, n.LayoutRect.Ymin+k.localY, rd)
-			}
+		if !placed && !k.relative && !k.unplacedLeaf() {
+			n.translatable = false
+		}
+
+		if k.relative && k.Visible() {
+			publish(k, n.LayoutRect.Xmin+k.localX, n.LayoutRect.Ymin+k.localY, rd)
 		}
 	}
 }
 
-func layoutSize(n *Base, rd *Renderer, c Constraints) (w, h float32) {
+func layoutSize(n *Base, rd *Renderer, c Constraints, font float32) (w, h float32) {
 	l, ok := n.widget.(Layouter)
 	if !ok {
 		return 4 * rd.LayoutUnit(), rd.LayoutUnit()
 	}
 
-	scale := rd.TextScale
-	defer func() { rd.TextScale = scale }()
+	scale, probing := rd.TextScale, rd.probing
+	defer func() { rd.TextScale, rd.probing = scale, probing }()
 
-	rd.TextScale = 1
-	if n.FontScale > 0 {
-		rd.TextScale = n.FontScale
-	}
+	rd.TextScale, rd.probing = font, c.MinWidth != c.MaxWidth
 
 	return l.Layout(rd, c)
 }

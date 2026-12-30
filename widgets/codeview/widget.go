@@ -4,6 +4,7 @@
 package codeview
 
 import (
+	"image/color"
 	"strconv"
 	"strings"
 
@@ -52,6 +53,8 @@ func (w *Codeview) Init() {
 	rasm.InitBase(w)
 
 	w.caption.Meta.SetDecorative()
+
+	w.caption.Bold = true
 	w.syncSource()
 }
 
@@ -127,14 +130,11 @@ func (w *Codeview) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 
 // Placed anchors the copy button and clamps offsets after resizing.
 func (w *Codeview) Placed(rd *rasm.Renderer) {
-	rd.FillParent(&w.caption)
 	w.measureLines(rd)
 
-	if child := w.ChildBase(0); child != nil && child.Parent() == &w.Base {
-		r := w.LayoutRect
-		width := min(rasm.NaturalW(child, rd), max(0, r.W()))
-		rasm.Arrange(child, r.Xmax-width, r.Ymin, width, min(r.H(), rd.LayoutUnit()), rd)
-	}
+	r := w.LayoutRect
+	width := min(rasm.NaturalW(&w.copyButton, rd), max(0, r.W()))
+	rasm.Arrange(&w.copyButton, r.Xmax-width, r.Ymin, width, min(r.H(), rd.LayoutUnit()), rd)
 
 	w.clamp(rd)
 }
@@ -171,26 +171,19 @@ func (w *Codeview) Wheel(e *input.Event) int {
 
 // DrawTree clips the visible source rows independently of the toolbar and gutter.
 func (w *Codeview) DrawTree(rd *rasm.Renderer) {
-	width := w.W
-	if child := w.ChildBase(0); child != nil && child.Parent() == &w.Base {
-		width -= child.W
-		defer rasm.DrawTree(child, rd)
-	}
+	defer rasm.DrawTree(&w.copyButton, rd)
 
 	w.measureLines(rd)
 	rd.Fill(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), rd.Theme.HeaderBg)
 
-	w.caption.Bold = true
 	w.caption.Paint(
 		rd,
-		rasm.Pixels(w.X, w.Y, width, rd.Unit()),
+		rasm.Pixels(w.X, w.Y, w.W-w.copyButton.W, rd.Unit()),
 		w.Language,
 		rd.Theme.Text,
 		rasm.AlignLeft,
 		rd.Pad(),
 	)
-
-	w.caption.Bold = false
 
 	y := w.Y + rd.Unit()
 	if w.H <= rd.Unit() || w.W <= 0 {
@@ -207,13 +200,13 @@ func (w *Codeview) DrawTree(rd *rasm.Renderer) {
 	end := min(len(w.lines), (rd.Clip.Max.Y-y+w.Scroll+lh-1)/lh)
 
 	if w.LineNumbers {
-		color := rgb(style.Get(chroma.Comment).Colour)
+		ink := rgb(style.Get(chroma.Comment).Colour)
 
 		for i := first; i < end; i++ {
 			base := rd.TextBaseline(rasm.Pixels(w.X, y+i*lh-w.Scroll, w.W, lh))
 			s := strconv.Itoa(i + 1)
 			x := w.LayoutRect.Xmin + w.gutter - rd.LayoutPad() - monoWidth(rd, s)
-			w.caption.PaintAt(rd, x, base, s, color, true)
+			w.caption.PaintAt(rd, x, base, s, ink, true)
 		}
 	}
 
@@ -263,8 +256,8 @@ func (w *Codeview) drawLine(rd *rasm.Renderer, style *chroma.Style, i int, base 
 
 		next := x + w.widths[i][j]
 		if next > float32(rd.Clip.Min.X) {
-			color := rgb(style.Get(tok.Type).Colour)
-			w.caption.PaintAt(rd, x, base, tok.Value, color, true)
+			ink := rgb(style.Get(tok.Type).Colour)
+			w.caption.PaintAt(rd, x, base, tok.Value, ink, true)
 		}
 
 		x = next
@@ -398,6 +391,6 @@ func monoWidth(rd *rasm.Renderer, s string) float32 {
 	return static.FontWidth(rd, "monospace", 0, rd.FontSize(), s)
 }
 
-func rgb(c chroma.Colour) [4]uint8 {
-	return [4]uint8{c.Red(), c.Green(), c.Blue(), 255}
+func rgb(c chroma.Colour) color.NRGBA {
+	return color.NRGBA{c.Red(), c.Green(), c.Blue(), 255}
 }

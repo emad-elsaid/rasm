@@ -4,12 +4,12 @@ package rasm
 
 // DrawTree draws the widget and its descendants for the current frame.
 func DrawTree(widget Widget, rd *Renderer) {
-	drawNode(widget, rd, nil)
+	drawNode(BaseOf(widget), rd, nil)
 }
 
-// DrawFragment paints a single fragment in the widget's normal draw scope without traversing its children.
+// DrawFragment paints in the caller's coordinates and scale with the widget's clip and trace.
 func DrawFragment(widget Widget, rd *Renderer, paint func()) {
-	drawNode(widget, rd, paint)
+	drawNode(BaseOf(widget), rd, paint)
 }
 
 // DrawKids is DrawTree over every child; a lifted node draws last.
@@ -39,21 +39,20 @@ func DrawFilteredKids(n *Base, rd *Renderer, shown func(*Base) bool) {
 			continue
 		}
 
-		DrawTree(k, rd)
+		drawNode(k, rd, nil)
 	}
 
 	if deferred != nil {
-		DrawTree(deferred, rd)
+		drawNode(deferred, rd, nil)
 	}
 }
 
-func drawNode(widget Widget, rd *Renderer, paint func()) {
-	if rd.Ctx != nil && rd.Ctx.closed {
+func drawNode(n *Base, rd *Renderer, paint func()) {
+	if rd.Ctx != nil && rd.Ctx.closed || !n.Visible() {
 		return
 	}
 
-	n := BaseOf(widget)
-	if !n.Visible() || rd.painting != nil && rd.painting != n.parent && n.Borrowed() {
+	if rd.painting != nil && rd.painting != n.parent && n.parent != nil && n.parent.borrowedBody() == n {
 		return
 	}
 
@@ -79,7 +78,9 @@ func drawLift(rd *Renderer) *Base {
 
 func drawTreeIn(n *Base, rd *Renderer, paint func()) {
 	c, tree := n.widget.(TreeDrawer)
-	if !tree && !drawLift(rd).IsWithin(n) {
+	bounded := !tree || n.damageReady && n.Meta.Flags&ClsBoundedTree != 0
+
+	if paint == nil && bounded && !drawLift(rd).IsWithin(n) {
 		margin := max(classMargin(n), n.Reach)
 		rect := Pixels(n.X-margin, n.Y-margin, n.W+2*margin, n.H+2*margin)
 
@@ -90,15 +91,15 @@ func drawTreeIn(n *Base, rd *Renderer, paint func()) {
 
 	parent := rd.painting
 	scale := rd.TextScale
+	foreground, background := rd.Foreground, rd.Background
 
 	rd.painting = n
-	rd.TextScale = 1
-
-	if n.FontScale > 0 {
-		rd.TextScale = n.FontScale
+	if paint == nil && (n.FontScale > 0 || parent != n.parent) {
+		rd.TextScale = n.fontScale(rd)
 	}
 
 	defer func() {
+		rd.Foreground, rd.Background = foreground, background
 		rd.TextScale = scale
 		rd.painting = parent
 

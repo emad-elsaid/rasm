@@ -6,6 +6,7 @@ package pie
 import (
 	"image"
 	"math"
+	"slices"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -91,28 +92,14 @@ func (n *Pie) Init() {
 		panic("pie: missing Context")
 	}
 
-	items := n.Items
-	if len(items) > pieMaxItems {
-		// The last slot opens the remaining entries under More.
-		level := make([]rasm.MenuItem, pieMaxItems)
-		copy(level, items[:pieMaxItems-1])
-
-		level[pieMaxItems-1] = rasm.MenuItem{
-			Text: "More", Icon: icons.Plus(), Checked: -1, Enabled: 1,
-			Sub: items[pieMaxItems-1:],
-		}
-		items = level
-	}
-
 	n.Hot = -1
 	rasm.InitBase(n)
 
 	n.caption.Meta.SetDecorative()
 	n.place.Reset()
 
-	n.Items = rasm.MenuSpecCopy(items)
-
-	pieSetKeyaccels(n)
+	n.Items = rasm.MenuSpecCopy(n.Items)
+	n.InvalidateContent()
 
 	if n.At != nil {
 		n.atX, n.atY = n.At[0], n.At[1]
@@ -126,6 +113,30 @@ func (n *Pie) Init() {
 	n.clickStyle = n.key == ""
 	n.opened = ctx.Now()
 	n.Anim = 0 // items grow out of the center (none with reduced motion)
+}
+
+// InvalidateContent groups overflow items and refreshes keyboard shortcuts.
+func (n *Pie) InvalidateContent() {
+	type overflow struct{}
+
+	if len(n.Items) > pieMaxItems {
+		level := slices.Clone(n.Items[:pieMaxItems])
+		more := &level[pieMaxItems-1]
+
+		if _, grouped := more.Data.(overflow); grouped {
+			more.Sub = append(more.Sub, n.Items[pieMaxItems:]...)
+		} else {
+			*more = rasm.MenuItem{
+				Text: "More", Icon: icons.Plus(), Checked: -1, Enabled: 1, Data: overflow{},
+				Sub: slices.Clip(n.Items[pieMaxItems-1:]),
+			}
+		}
+
+		n.Items = level
+	}
+
+	clear(n.accel[:])
+	pieSetKeyaccels(n)
 }
 
 // ChildCount reports the number of inline controls.
@@ -332,8 +343,6 @@ func (n *Pie) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float
 
 // Placed clamps the menu center to leave room for radial items.
 func (n *Pie) Placed(rd *rasm.Renderer) {
-	rd.FillParent(&n.caption)
-
 	b := n.LayoutRect
 	r := pieRadius(rd)
 	uu := rd.LayoutUnit()
@@ -615,17 +624,17 @@ func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
 		w := rd.Theme.PieMenu
 
 		if i == n.Hot {
-			copy(w.Text[:3], w.TextSel[:3])
-			copy(w.Inner[:], w.Item[:])
+			w.Text.R, w.Text.G, w.Text.B = w.TextSel.R, w.TextSel.G, w.TextSel.B
+			w.Inner = w.Item
 		}
 
 		if n.Anim < 1 { // Fade items during animation.
-			w.Inner[3] = uint8(float32(w.Inner[3]) * n.Anim)
-			w.InnerSel[3] = uint8(float32(w.InnerSel[3]) * n.Anim)
-			w.Item[3] = uint8(float32(w.Item[3]) * n.Anim)
-			w.Text[3] = uint8(float32(w.Text[3]) * n.Anim)
-			w.TextSel[3] = uint8(float32(w.TextSel[3]) * n.Anim)
-			w.Outline[3] = uint8(float32(w.Outline[3]) * n.Anim)
+			w.Inner.A = uint8(float32(w.Inner.A) * n.Anim)
+			w.InnerSel.A = uint8(float32(w.InnerSel.A) * n.Anim)
+			w.Item.A = uint8(float32(w.Item.A) * n.Anim)
+			w.Text.A = uint8(float32(w.Text.A) * n.Anim)
+			w.TextSel.A = uint8(float32(w.TextSel.A) * n.Anim)
+			w.Outline.A = uint8(float32(w.Outline.A) * n.Anim)
 		} else {
 			rd.ShadowRect(r, rasm.WidgetRadius(&w))
 		}

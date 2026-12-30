@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
 	"io"
 	"io/fs"
 	"math"
@@ -902,7 +903,7 @@ func fbScrollerRects(n *Filelist, l *fbLayout) (track, thumb image.Rectangle) {
 // -- drawing -----------------------------------------------------------
 
 // fbDrawName clips long names in the middle.
-func fbDrawName(rd *rasm.Renderer, n *Filelist, rect image.Rectangle, s string, col [4]uint8) {
+func fbDrawName(rd *rasm.Renderer, n *Filelist, rect image.Rectangle, s string, col color.NRGBA) {
 	if text.PlainWidth(rd, s) > float32(rect.Dx()) {
 		if line := rd.TextLayout(s, false); line != nil {
 			s = line.MiddleEllipsis(float32(rect.Dx()) - text.PlainWidth(rd, "…"))
@@ -912,7 +913,7 @@ func fbDrawName(rd *rasm.Renderer, n *Filelist, rect image.Rectangle, s string, 
 	n.caption.Paint(rd, rect, s, col, rasm.AlignLeft, 0)
 }
 
-func fbDrawTileBackground(rd *rasm.Renderer, r image.Rectangle, i int, selected, highlighted bool) [4]uint8 {
+func fbDrawTileBackground(rd *rasm.Renderer, r image.Rectangle, i int, selected, highlighted bool) color.NRGBA {
 	w := rd.Theme.ListItem
 	state := 0
 
@@ -925,7 +926,7 @@ func fbDrawTileBackground(rd *rasm.Renderer, r image.Rectangle, i int, selected,
 	if highlighted { // hover: at least 10%
 		state |= rasm.STHover
 
-		w.Inner[3] = min(229, w.Inner[3]) + 26
+		w.Inner.A = min(229, w.Inner.A) + 26
 	}
 
 	w = rd.ItemState(i, w, state)
@@ -971,7 +972,7 @@ func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 	renaming := n.Edit != nil && i == n.RenameRow
 	padx := int(0.1 * float32(rd.Unit()))
 
-	var col [4]uint8
+	var col color.NRGBA
 
 	if !renaming {
 		col = fbDrawTileBackground(rd, t, i, e.Sel, n.Hovered() && i == n.Hot)
@@ -1049,7 +1050,7 @@ func fbDrawHint(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 	c := rd.Theme.FileText
 
 	if f.search == "" {
-		c[3] /= 2
+		c.A /= 2
 	}
 
 	msg := "No items"
@@ -1097,11 +1098,9 @@ func fbDrawColumnHeader(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 		float32(n.Y+l.headerH)-0.5, 1, divc)
 }
 
-// DrawTree clamps scrolling and paints visible entries beneath a fixed header.
+// DrawTree paints visible entries beneath a fixed header.
 func (w *Filelist) DrawTree(rd *rasm.Renderer) {
 	l := fbListLayout(rd, w)
-
-	w.Scroll = scalar.Clamp(w.Scroll, 0, fbMaxScroll(w, &l))
 
 	first := max(0, (w.Scroll-l.padTop)/l.itemH)
 	rows := fbViewH(w, &l)/l.itemH + 2
@@ -1363,9 +1362,14 @@ func (w *Filelist) CursorAt(x, y int) int {
 
 // Layout returns the pixel size of a 16 by 8 UI unit listing.
 func (w *Filelist) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&w.caption)
-
 	return 16 * rd.LayoutUnit(), 8 * rd.LayoutUnit()
+}
+
+// Placed clamps the scroll offset to the visible listing.
+func (w *Filelist) Placed(rd *rasm.Renderer) {
+	l := fbListLayout(rd, w)
+
+	w.Scroll = scalar.Clamp(w.Scroll, 0, fbMaxScroll(w, &l))
 }
 
 // View returns the first row, visible row count and total row count for axis zero.
@@ -2544,6 +2548,10 @@ func (f *Browser) fbFilterSortKeep(active, anchor string) {
 
 	f.active = f.fbRowOf(active)
 	f.anchor = f.fbRowOf(anchor)
+
+	if f.List != nil {
+		f.List.Relayout()
+	}
 
 	if originalName != "" {
 		f.List.RenameRow = f.fbRowOf(originalName)

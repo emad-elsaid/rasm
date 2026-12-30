@@ -3,6 +3,7 @@
 package menu
 
 import (
+	"image/color"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -1720,22 +1721,22 @@ func TestCountCodePoints(t *testing.T) {
 
 func TestItemColors(t *testing.T) {
 	style := theme.WCol{
-		Inner: [4]uint8{100, 100, 100, 255}, Text: [4]uint8{255, 255, 255, 255},
-		Outline: [4]uint8{0, 0, 0, 255}, OutlineSel: [4]uint8{200, 200, 200, 255},
-		TextSel: [4]uint8{1, 2, 3, 4},
+		Inner: color.NRGBA{100, 100, 100, 255}, Text: color.NRGBA{255, 255, 255, 255},
+		Outline: color.NRGBA{0, 0, 0, 255}, OutlineSel: color.NRGBA{200, 200, 200, 255},
+		TextSel: color.NRGBA{1, 2, 3, 4},
 	}
 	w := itemColors(&style, rasm.STHover)
 	// inner * 0.8 + text * 0.2 = 131
-	require.Equal(t, uint8(131), w.Inner[0])
-	require.Equal(t, uint8(255), w.Inner[3])
+	require.Equal(t, uint8(131), w.Inner.R)
+	require.Equal(t, uint8(255), w.Inner.A)
 	// Equal parts Outline and OutlineSel yield 100.
-	require.Equal(t, uint8(100), w.Outline[0])
-	require.Equal(t, [3]uint8{1, 2, 3}, [3]uint8{w.Text[0], w.Text[1], w.Text[2]})
-	require.Equal(t, uint8(255), w.Text[3])
+	require.Equal(t, uint8(100), w.Outline.R)
+	require.Equal(t, [3]uint8{1, 2, 3}, [3]uint8{w.Text.R, w.Text.G, w.Text.B})
+	require.Equal(t, uint8(255), w.Text.A)
 
 	w = itemColors(&style, rasm.STDisabled|rasm.STHover)
-	require.Equal(t, uint8(128), w.Text[3])
-	require.Equal(t, uint8(64), w.Inner[3])
+	require.Equal(t, uint8(128), w.Text.A)
+	require.Equal(t, uint8(64), w.Inner.A)
 }
 
 func TestValueContextItems(t *testing.T) {

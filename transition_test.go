@@ -3,6 +3,7 @@
 package rasm_test
 
 import (
+	"image/color"
 	"testing"
 	"time"
 
@@ -18,7 +19,7 @@ type motionProbe struct {
 	initial       *float32
 	layouts       int
 	hover         int
-	color         [4]uint8
+	color         color.NRGBA
 }
 
 func (p *motionProbe) Layout(_ *rasm.Renderer, _ rasm.Constraints) (width, height float32) {

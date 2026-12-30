@@ -108,7 +108,7 @@ func (n *Scroll) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, heig
 		h = n.HeightUnits * rd.LayoutUnit()
 	}
 
-	if limits.MinWidth == limits.MaxWidth && !rd.Probing() {
+	if limits.MinWidth == limits.MaxWidth {
 		return available, h
 	}
 

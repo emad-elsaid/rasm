@@ -5,6 +5,7 @@ package graphnode
 
 import (
 	"fmt"
+	"image/color"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,8 +28,7 @@ type GraphNode struct {
 	Content            rasm.Widget
 	OnChange           func(*GraphNode, string, any)
 	Label, SocketLabel text.Text
-	BackgroundColor    colors.Color // Init uses Kind for a zero header fill.
-	Unclamped          bool
+	BackgroundColor    color.NRGBA // Init uses Kind for a zero header fill.
 	Collapsed          bool
 
 	Items    []string
@@ -111,7 +111,11 @@ func (n *GraphNode) Init() {
 	rasm.InitBase(n, &n.controls)
 	n.Label.Meta.SetDecorative()
 	n.SocketLabel.Meta.SetDecorative()
-	n.SetBackgroundColor(graphNodeColor(n))
+
+	if n.BackgroundColor == (color.NRGBA{}) {
+		n.BackgroundColor = nodeClassColor(n.Kind)
+	}
+
 	n.SetPos(n.Location[0], n.Location[1])
 
 	if n.InitialWidth <= 0 {
@@ -165,9 +169,6 @@ func (n *GraphNode) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height
 // Placed positions the body after the output sockets and before the inputs.
 func (n *GraphNode) Placed(rd *rasm.Renderer) {
 	editor := rasm.As[view](n.ParentWidget())
-	rd.FillParent(&n.Label)
-	rd.FillParent(&n.SocketLabel)
-
 	body := n.Body()
 
 	if body == nil || !body.Visible() || n.Collapsed || editor == nil {
@@ -602,22 +603,18 @@ func (n *GraphNode) SetWidth(width float64) {
 
 // ColorValue returns the header background for undo.
 func (n *GraphNode) ColorValue() colors.Color {
-	return n.BackgroundColor
+	return colors.RGBA(n.BackgroundColor)
 }
 
 // SetBackgroundColor updates the header fill without notifying listeners.
-func (n *GraphNode) SetBackgroundColor(c colors.Color) {
-	if !n.Unclamped {
-		c = colors.Clamp(c)
-	}
-
+func (n *GraphNode) SetBackgroundColor(c color.NRGBA) {
 	n.BackgroundColor = c
 	n.Invalidate()
 }
 
-// SetValueColor clamps RGBA and notifies listeners on change.
-func (n *GraphNode) SetValueColor(c colors.Color) {
-	c = colors.Clamp(c)
+// SetValueColor sets the header fill and notifies listeners on change.
+func (n *GraphNode) SetValueColor(value colors.Color) {
+	c := value.NRGBA()
 	if n.BackgroundColor == c {
 		return
 	}
@@ -688,54 +685,41 @@ func (n *GraphNode) geometryChanged() {
 	}
 }
 
-func nodeClassColor(kind string) string {
+func nodeClassColor(kind string) color.NRGBA {
 	switch kind {
 	case "input":
-		return "#83314a"
+		return colors.ARGB(0xff83314a)
 	case "output":
-		return "#3e232a"
+		return colors.ARGB(0xff3e232a)
 	case "shader":
-		return "#2b652b"
+		return colors.ARGB(0xff2b652b)
 	case "texture":
-		return "#79461d"
+		return colors.ARGB(0xff79461d)
 	case "color":
-		return "#6e6e23"
+		return colors.ARGB(0xff6e6e23)
 	case "vector":
-		return "#3c3c83"
+		return colors.ARGB(0xff3c3c83)
 	case "converter":
-		return "#246283"
+		return colors.ARGB(0xff246283)
 	case "geometry":
-		return "#1d725e"
+		return colors.ARGB(0xff1d725e)
 	case "attribute":
-		return "#1d2546"
+		return colors.ARGB(0xff1d2546)
 	case "group":
-		return "#3b5959"
+		return colors.ARGB(0xff3b5959)
 	case "filter":
-		return "#412b51"
+		return colors.ARGB(0xff412b51)
 	case "script":
-		return "#203c3c"
+		return colors.ARGB(0xff203c3c)
 	case "matte":
-		return "#5a3838"
+		return colors.ARGB(0xff5a3838)
 	case "distort":
-		return "#3e5a5b"
+		return colors.ARGB(0xff3e5a5b)
 	case "layout":
-		return "#6c696f"
+		return colors.ARGB(0xff6c696f)
 	}
 
-	return "#4f4f4f"
-}
-
-func graphNodeColor(o *GraphNode) colors.Color {
-	if o.BackgroundColor != (colors.Color{}) {
-		return o.BackgroundColor
-	}
-
-	c, ok := colors.ParseHex(nodeClassColor(o.Kind), 1)
-	if !ok {
-		return colors.Color{0.31, 0.31, 0.31, 1}
-	}
-
-	return c
+	return colors.ARGB(0xff4f4f4f)
 }
 
 // graphNodeItems builds the socket list: outputs then inputs.

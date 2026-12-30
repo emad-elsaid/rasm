@@ -3,6 +3,8 @@
 package toggle
 
 import (
+	"image"
+	"slices"
 	"testing"
 	"time"
 
@@ -10,11 +12,117 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/icons"
+	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/zoomview"
 	"github.com/stretchr/testify/require"
 )
 
-func TestToggle_Draw(t *testing.T) {
+func TestToggle_DrawTree(t *testing.T) {
+	t.Run("a switch fits its scaled label", func(t *testing.T) {
+		w := rasm.Init(&Toggle{Switch: true, Label: text.Text{String: "Enabled"}})
+		w.Label.SetFontScale(2)
+
+		rd := rasm.NewRenderer()
+
+		rd.ViewScale = 1.25
+
+		width, height := rasm.Natural(w, rd)
+
+		rd.TextScale = 2
+		require.GreaterOrEqual(t, width, rd.TextWidth("Enabled", false)+40+2*float32(rd.Pad()))
+		require.GreaterOrEqual(t, height, rd.LineHeight())
+	})
+
+	t.Run("hiding a label clears the entire icon", func(t *testing.T) {
+		w := &Toggle{Icon: icons.Checkmark(), Label: text.Text{String: "Open"}}
+		root := rasm.Init(&frame.Frame{Content: []rasm.Widget{w}})
+		root.SetChildLayout(w, frame.Item{Manager: frame.GeomPlace, Width: 400, Height: 80})
+
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		ctx.SetScale(4)
+
+		r := gpu.NewRaster(420, 100)
+		draw := func(full bool) {
+			_, err := ctx.Render(r, 420, 100, full)
+			require.NoError(t, err)
+		}
+		draw(true)
+		w.Label.SetVisible(false)
+		draw(false)
+
+		partial := slices.Clone(r.Pixels())
+
+		draw(true)
+		require.True(t, slices.Equal(partial, r.Pixels()))
+	})
+
+	t.Run("partial repaint includes a zoomed icon", func(t *testing.T) {
+		w := &Toggle{Flat: true, Icon: icons.Checkmark(), Label: text.Text{String: "Open"}}
+		scene := rasm.Init(&frame.Frame{Content: []rasm.Widget{w}})
+		scene.SetGeometry(rasm.Geom{Reqw: 100, Reqh: 40})
+		scene.SetChildLayout(w, frame.Item{Manager: frame.GeomPlace, Width: 4, Height: 48})
+
+		ctx := rasm.NewContext(rasm.Init(&zoomview.ZoomView{Content: scene, Scale: 2}))
+
+		defer ctx.Free()
+
+		r := gpu.NewRaster(200, 80)
+		_, err := ctx.Render(r, 200, 80, true)
+		require.NoError(t, err)
+
+		full := slices.Clone(r.Pixels())
+
+		ctx.DirtyRect(image.Rect(26, 0, 40, 48))
+
+		_, err = ctx.Render(r, 200, 80, false)
+		require.NoError(t, err)
+		require.True(t, slices.Equal(full, r.Pixels()))
+	})
+
+	t.Run("partial repaint includes a protruding icon", func(t *testing.T) {
+		w := &Toggle{Flat: true, Icon: icons.Checkmark(), Label: text.Text{String: "Open"}}
+		root := rasm.Init(&frame.Frame{Content: []rasm.Widget{w}})
+		root.SetChildLayout(w, frame.Item{Manager: frame.GeomPlace, Width: 4, Height: 24})
+
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		r := gpu.NewRaster(100, 40)
+		_, err := ctx.Render(r, 100, 40, true)
+		require.NoError(t, err)
+
+		full := slices.Clone(r.Pixels())
+
+		ctx.DirtyRect(image.Rect(12, 0, 24, 24))
+
+		_, err = ctx.Render(r, 100, 40, false)
+		require.NoError(t, err)
+		require.Equal(t, full, r.Pixels())
+	})
+
+	t.Run("changing switch mode matches a fresh toggle", func(t *testing.T) {
+		w := rasm.Init(&Toggle{Label: text.Text{String: "Label"}})
+		s := coretest.New(w, 200, 30)
+
+		defer s.Close()
+
+		s.Frame()
+
+		for _, mode := range []bool{true, false} {
+			w.Switch = mode
+			w.Redraw()
+
+			fresh := coretest.New(&Toggle{Switch: mode, Label: text.Text{String: "Label"}}, 200, 30)
+			require.Equal(t, fresh.Frame().Pixels(), s.Frame().Pixels())
+			fresh.Close()
+		}
+	})
+
 	t.Run("flat toggle selects the active icon", func(t *testing.T) {
 		draw := func(on bool, w Toggle) []uint32 {
 			if on {

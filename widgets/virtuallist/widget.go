@@ -26,6 +26,7 @@ type VirtualList struct {
 	width         float32
 	epoch         *rasm.LayoutEpoch
 	scale         float32
+	fontScale     float32
 	heights       heights
 	pending       map[int]bool
 	mounted       rasm.ChildList
@@ -187,8 +188,8 @@ func (v *VirtualList) ScrollToEnd() {
 	v.requestLayout()
 }
 
-// Layout fits the viewport and lays out just the rows around its anchor.
-func (v *VirtualList) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+// Layout returns the viewport's preferred size without building rows.
+func (v *VirtualList) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	unit := rd.LayoutUnit()
 
 	width, height = 12*unit, 8*unit
@@ -196,13 +197,6 @@ func (v *VirtualList) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, heig
 	if rd.Ctx != nil && rd.Ctx.Root == &v.Base {
 		height = 0
 	}
-
-	if rd.Probing() {
-		return width, height
-	}
-
-	width, height = c.Clamp(width, height)
-	v.arrange(rd, width, height)
 
 	return width, height
 }
@@ -212,14 +206,16 @@ func (v *VirtualList) Destroy() {
 	v.discard = true
 }
 
-// arrange fills the viewport around the current row anchor, reserving a stable scrollbar lane.
-func (v *VirtualList) arrange(rd *rasm.Renderer, w, h float32) {
+// Placed mounts only the rows needed for the final viewport.
+func (v *VirtualList) Placed(rd *rasm.Renderer) {
 	if v.arranging {
 		return
 	}
 
 	v.arranging = true
 	defer func() { v.arranging = false }()
+
+	w, h := v.LayoutRect.W(), v.LayoutRect.H()
 
 	v.changed, v.discard = false, false
 	v.anchor(h)
@@ -231,8 +227,9 @@ func (v *VirtualList) arrange(rd *rasm.Renderer, w, h float32) {
 		estimate = max(1, rd.LayoutUnit())
 	}
 
-	if width != v.width || v.scale != rd.ViewScale || v.epoch != rd.LayoutEpoch() || estimate != v.heights.estimate {
-		v.width, v.scale, v.epoch = width, rd.ViewScale, rd.LayoutEpoch()
+	rescaled := v.scale != rd.ViewScale || v.fontScale != rd.TextScale
+	if width != v.width || rescaled || v.epoch != rd.LayoutEpoch() || estimate != v.heights.estimate {
+		v.width, v.scale, v.fontScale, v.epoch = width, rd.ViewScale, rd.TextScale, rd.LayoutEpoch()
 		v.heights.reset(estimate)
 	}
 
@@ -525,7 +522,7 @@ func (v *VirtualList) trim(first, last int, refresh map[int]bool) {
 
 		if v.mounted.Remove(row) {
 			row.Free()
-		} else if row.Borrowed() {
+		} else if row.Parent() != &v.Base {
 			// A closing popup still owns this slot, even if the model refills.
 			v.queueRefresh(i)
 		}

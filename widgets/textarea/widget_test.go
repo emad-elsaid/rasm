@@ -5,13 +5,13 @@ package textarea
 import (
 	"crypto/sha256"
 	"fmt"
+	"image/color"
 	"strings"
 	"testing"
 	"time"
 	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
@@ -309,6 +309,21 @@ func TestTextarea_SetGrow(t *testing.T) {
 }
 
 func TestTextarea_Layout(t *testing.T) {
+	t.Run("a growing field measures the proposed scale before placement", func(t *testing.T) {
+		field := rasm.Init(&Textarea{Text: "first\nsecond"})
+		field.SetGrow(true)
+		field.SetCSSPadding(2, 0, 3, 0)
+
+		rd := rasm.NewRenderer()
+		rasm.Arrange(field, 0, 0, 300, 100, rd)
+
+		rd.TextScale = 2
+		rd.ViewScale = 1.5
+
+		_, h := rasm.NaturalAtWidth(field, rd, 300)
+		require.InDelta(t, 2*int(rd.FontSize()*1.2+0.5)+3+5, h, 0)
+	})
+
 	ta := textareaRig(t, 200, 100)
 	ta.SetGrow(true)
 	SetText(ta, strings.Repeat("word ", 12))
@@ -319,7 +334,7 @@ func TestTextarea_Layout(t *testing.T) {
 		require.Equal(t, px+1, ta.W)
 
 		_, h := rasm.Natural(ta, rd)
-		require.InDelta(t, ta.nlines*taLineH(ta)+taIns(ta, 0)+taIns(ta, 2), h, 0, "width %d", px)
+		require.InDelta(t, ta.nlines*taLineH(rd)+taIns(rd, ta, 0)+taIns(rd, ta, 2), h, 0, "width %d", px)
 	}
 }
 
@@ -381,7 +396,7 @@ func TestTextarea_Ime(t *testing.T) {
 		require.True(t, n.ime.CandValid)
 		require.True(t, n.ime.CaretValid)
 		require.GreaterOrEqual(t, n.ime.CaretX, n.X)
-		require.Equal(t, taLineH(n), n.ime.CaretH)
+		require.Equal(t, taLineH(ctx.RD), n.ime.CaretH)
 
 		require.Equal(t, 1, ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{
 			Result: "世界", CursorPos: -1, SelStart: -1, SelEnd: -1,
@@ -489,7 +504,7 @@ func TestSetCaret(t *testing.T) {
 
 	ctx.Layout()
 
-	vis := visibleLines(ta)
+	vis := visibleLines(ctx.RD, ta)
 	require.Less(t, vis, 8)
 	SetCaret(ta, 0)
 	See(ta, 0)
@@ -532,7 +547,7 @@ func TestSetSpans(t *testing.T) {
 		ta := textareaRig(t, 200, 100)
 		SetText(ta, "سلام")
 		SetSpans(ta, []TextSpan{{
-			Start: 0, End: len("س"), BackgroundColor: colors.Color{1, 0, 0, 1}, HasBackgroundColor: true,
+			Start: 0, End: len("س"), BackgroundColor: color.NRGBA{255, 0, 0, 255}, HasBackgroundColor: true,
 		}})
 
 		ctx := ta.Ctx()
@@ -554,8 +569,8 @@ func TestSetSpans(t *testing.T) {
 			ctx.Layout()
 			rasm.DrawTree(ta, rd)
 
-			x := ta.X + taIns(ta, 3) + int(rd.TextLayout("سلام"+extra, false).Width()) - 2
-			y := ta.Y + taIns(ta, 0) + 1
+			x := ta.X + taIns(rd, ta, 3) + int(rd.TextLayout("سلام"+extra, false).Width()) - 2
+			y := ta.Y + taIns(rd, ta, 0) + 1
 			require.Equal(t, uint32(0xff0000), coretest.Pixel(rd.R, x, y)&0xffffff, extra)
 		}
 	})
@@ -580,7 +595,7 @@ func TestSetSpans(t *testing.T) {
 	// a background span paints an opaque block behind the text
 	SetText(ta, "   ")
 	SetSpans(ta, []TextSpan{{
-		Start: 0, End: 3, BackgroundColor: colors.Color{1, 0, 0, 1}, HasBackgroundColor: true,
+		Start: 0, End: 3, BackgroundColor: color.NRGBA{255, 0, 0, 255}, HasBackgroundColor: true,
 	}})
 
 	ctx := ta.Ctx()
@@ -589,7 +604,7 @@ func TestSetSpans(t *testing.T) {
 	rasm.DrawTree(ta, rd)
 
 	sx := ta.X + rd.Pad() + 2
-	sy := ta.Y + rd.Pad()/2 + taLineH(ta)/2
+	sy := ta.Y + rd.Pad()/2 + taLineH(rd)/2
 	require.Equal(t, uint32(0xFF0000), coretest.Pixel(rd.R, sx, sy)&0xFFFFFF)
 }
 
@@ -694,8 +709,8 @@ func TestTextarea_CaretRect(t *testing.T) {
 }
 
 func TestTaDrawLineSpans(t *testing.T) {
-	red := colors.Color{1, 0.1, 0.2, 0.75}
-	blue := colors.Color{0.1, 0.3, 1, 1}
+	red := color.NRGBA{255, 26, 51, 191}
+	blue := color.NRGBA{26, 77, 255, 255}
 
 	for _, tc := range []struct {
 		name   string
@@ -832,13 +847,13 @@ func TestTextarea_Draw(t *testing.T) {
 	rasm.DrawTree(ta, rd)
 
 	sx := ta.X + rd.Pad() + int(rd.TextWidth("  ", false))
-	sy := ta.Y + rd.Pad()/2 + taLineH(ta)/2
+	sy := ta.Y + rd.Pad()/2 + taLineH(rd)/2
 	sel := coretest.Pixel(rd.R, sx, sy)
-	want := blendBytes([4]uint8{24, 24, 24}, rd.ThemeSnapshot().Selection)
+	want := blendBytes(color.NRGBA{24, 24, 24, 255}, rd.ThemeSnapshot().Selection)
 
-	require.InDelta(t, int(want[0]), sel>>16&0xff, 1)
-	require.InDelta(t, int(want[1]), sel>>8&0xff, 1)
-	require.InDelta(t, int(want[2]), sel&0xff, 1)
+	require.InDelta(t, int(want.R), sel>>16&0xff, 1)
+	require.InDelta(t, int(want.G), sel>>8&0xff, 1)
+	require.InDelta(t, int(want.B), sel&0xff, 1)
 
 	// text ink is brighter than the field it sits on
 	SetSelection(ta, 0, 0)
@@ -848,7 +863,7 @@ func TestTextarea_Draw(t *testing.T) {
 
 	bright := 0
 
-	for y := ta.Y + rd.Pad()/2; y < ta.Y+rd.Pad()/2+taLineH(ta); y++ {
+	for y := ta.Y + rd.Pad()/2; y < ta.Y+rd.Pad()/2+taLineH(rd); y++ {
 		for x := ta.X + rd.Pad(); x < ta.X+rd.Pad()+int(rd.TextWidth("MMMM", false)); x++ {
 			if coretest.Pixel(rd.R, x, y)&0xFF > 200 {
 				bright++
@@ -878,9 +893,11 @@ func TestTextarea_IndexAt(t *testing.T) {
 
 	s.Frame()
 
+	rd := s.Ctx.RD
 	x := w.X + w.W/2
+
 	for line, end := range []int{1, 4, 6, 10, 12} {
-		y := w.Y + taIns(w, 0) + line*taLineH(w) + taLineH(w)/2
+		y := w.Y + taIns(rd, w, 0) + line*taLineH(rd) + taLineH(rd)/2
 		s.Click(x, y, 0)
 		require.Equal(t, end, Caret(w))
 		require.Equal(t, end, w.IndexAt(x, y))
@@ -903,12 +920,12 @@ func TestTextarea_Press(t *testing.T) {
 		ctx.Layout()
 		require.Equal(t, []int{0, len(prefix), len(prefix+tail) + 1}, n.lines)
 
-		x := taIns(n, 3)
-		y := taIns(n, 0) + taLineH(n)*3/2
+		x := taIns(ctx.RD, n, 3)
+		y := taIns(ctx.RD, n, 0) + taLineH(ctx.RD)*3/2
 		ctx.Press(x, y, 0)
 		ctx.Release(x, y, 0)
 		require.Equal(t, len(prefix+tail), Caret(n))
-		ctx.Press(x, y+taLineH(n), 0)
+		ctx.Press(x, y+taLineH(ctx.RD), 0)
 		require.Equal(t, len(prefix+tail)+1, Caret(n))
 	})
 
@@ -920,9 +937,9 @@ func TestTextarea_Press(t *testing.T) {
 
 		s.Frame()
 
-		x := float32(w.X + taIns(w, 3))
-		y := float32(w.Y + taIns(w, 0))
-		h := float32(taLineH(w))
+		x := float32(w.X + taIns(s.Ctx.RD, w, 3))
+		y := float32(w.Y + taIns(s.Ctx.RD, w, 0))
+		h := float32(taLineH(s.Ctx.RD))
 		s.Touch(1, input.TouchDown, x+10, y+h/2, 0)
 		s.Advance(600 * time.Millisecond)
 		s.Frame()
@@ -954,7 +971,7 @@ func TestTextarea_Press(t *testing.T) {
 	SetText(ta, "abc\ndef")
 
 	// a click on the second line starts editing there
-	lineH := taLineH(ta)
+	lineH := taLineH(ctx.RD)
 	ctx.Press(ctx.Pad(), ctx.Pad()/2+lineH+lineH/2, 0)
 	require.Same(t, ta.BaseWidget(), ctx.Focus)
 	require.Equal(t, 4, Caret(ta), "the offset at the start of line 2")
@@ -1158,7 +1175,7 @@ func TestTextarea_Key(t *testing.T) {
 		require.Greater(t, last.Min.X, first.Min.X)
 		ctx.Key("", "Right", 0)
 		require.Equal(t, end, Caret(n))
-		require.Equal(t, first.Min.Y+taLineH(n), n.CaretRect().Min.Y)
+		require.Equal(t, first.Min.Y+taLineH(ctx.RD), n.CaretRect().Min.Y)
 		ctx.Key("", "Left", 0)
 		require.Equal(t, last, n.CaretRect())
 
@@ -1412,19 +1429,15 @@ func textareaRig(t *testing.T, w, h int) *Textarea {
 }
 
 // blendBytes is the raster's blend(s, d, 256 * alpha).
-func blendBytes(d, s [4]uint8) [4]uint8 {
-	f := int(float32(s[3])/255*256 + 0.5)
+func blendBytes(d, s color.NRGBA) color.NRGBA {
+	f := int(float32(s.A)/255*256 + 0.5)
 	nf := 256 - f
 
-	var o [4]uint8
-
-	for i := range 3 {
-		o[i] = uint8((int(s[i])*f + int(d[i])*nf + 128) >> 8 & 0xff)
+	mix := func(x, y uint8) uint8 {
+		return uint8((int(x)*f + int(y)*nf + 128) >> 8 & 0xff)
 	}
 
-	o[3] = 255
-
-	return o
+	return color.NRGBA{mix(s.R, d.R), mix(s.G, d.G), mix(s.B, d.B), 255}
 }
 
 func textCommands(buf *gpu.CommandBuffer) []string {

@@ -6,6 +6,7 @@ package codeeditor
 import (
 	"go/scanner"
 	"go/token"
+	"image/color"
 	"slices"
 	"strings"
 	"unicode"
@@ -72,6 +73,8 @@ func (w *CodeEditor) Metadata() rasm.Metadata {
 	info := w.Textarea.Metadata()
 
 	info.Name = "codeeditor"
+
+	info.Flags |= rasm.ClsBoundedTree
 
 	return info
 }
@@ -250,19 +253,12 @@ func (w *CodeEditor) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, 
 func (w *CodeEditor) Placed(rd *rasm.Renderer) {
 	w.Textarea.Placed(rd)
 
-	if w.hint.Borrowed() {
-		return
-	}
-
-	w.hint.FontScale = w.FontScale
 	rasm.Arrange(&w.hint, float32(w.X), float32(w.Y+w.H-rd.Unit()), float32(w.W), float32(rd.Unit()), rd)
 }
 
-// Draw overlays the selected completion or the diagnostic under the caret.
-func (w *CodeEditor) Draw(rd *rasm.Renderer) {
-	w.Textarea.Draw(rd)
-
-	w.hint.String = ""
+// DrawTree overlays the selected completion or the diagnostic under the caret.
+func (w *CodeEditor) DrawTree(rd *rasm.Renderer) {
+	w.Draw(rd)
 
 	if w.Ctx() == nil || w.Ctx().Focus != &w.Base || w.end > 0 {
 		return
@@ -276,12 +272,10 @@ func (w *CodeEditor) Draw(rd *rasm.Renderer) {
 	h := rd.Unit()
 	line := rasm.Pixels(w.X, w.Y+w.H-h, w.W, h)
 	rd.ClipPush(w.X, w.Y, w.W, w.H)
-	rd.Fill(float32(w.X), float32(line.Min.Y), float32(w.W), float32(h), [4]uint8{32, 36, 48, 255})
-
-	w.hint.String, w.hint.Padding = msg, 4
-	w.hint.SetThemeColor([4]uint8{255, 255, 255, 255})
+	rd.Fill(float32(w.X), float32(line.Min.Y), float32(w.W), float32(h), color.NRGBA{32, 36, 48, 255})
 
 	rd.ClipPop()
+	w.hint.Paint(rd, rasm.NodeRect(&w.hint), msg, color.NRGBA{255, 255, 255, 255}, w.hint.Align, 4)
 }
 
 func (w *CodeEditor) sourceOffset(i int) int {
@@ -402,7 +396,7 @@ func (w *CodeEditor) style() {
 	for _, d := range w.diagnostics {
 		spans = append(spans, textarea.TextSpan{
 			Start: d.Start, End: d.End,
-			HasBackgroundColor: true, BackgroundColor: [4]float32{1, 0.1, 0.1, 0.4},
+			HasBackgroundColor: true, BackgroundColor: color.NRGBA{255, 26, 26, 102},
 		})
 	}
 
@@ -463,11 +457,11 @@ func goSpans(s string) []textarea.TextSpan {
 		case tok == token.EOF:
 			return spans
 		case tok.IsKeyword():
-			span.Color = [4]float32{0.55, 0.6, 1, 1}
+			span.Color = color.NRGBA{140, 153, 255, 255}
 		case tok == token.COMMENT:
-			span.Color = [4]float32{0.4, 0.7, 0.45, 1}
+			span.Color = color.NRGBA{102, 179, 115, 255}
 		case tok.IsLiteral() && tok != token.IDENT:
-			span.Color = [4]float32{1, 0.65, 0.35, 1}
+			span.Color = color.NRGBA{255, 166, 89, 255}
 		default:
 			continue
 		}

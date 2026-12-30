@@ -4,6 +4,7 @@ package rasm
 
 import (
 	"image"
+	"image/color"
 	"time"
 
 	"github.com/emad-elsaid/rasm/theme"
@@ -112,12 +113,11 @@ func lerpPaint(a, b, f float32) float32 {
 }
 
 func lerpPalette(a, b theme.WCol, f float32) theme.WCol {
-	mix := func(x, y [4]uint8) [4]uint8 {
-		for i := range x {
-			x[i] = uint8(lerpPaint(float32(x[i]), float32(y[i]), f) + 0.5)
-		}
-
-		return x
+	channel := func(x, y uint8) uint8 {
+		return uint8(lerpPaint(float32(x), float32(y), f) + 0.5)
+	}
+	mix := func(x, y color.NRGBA) color.NRGBA {
+		return color.NRGBA{channel(x.R, y.R), channel(x.G, y.G), channel(x.B, y.B), channel(x.A, y.A)}
 	}
 
 	b.Inner = mix(a.Inner, b.Inner)

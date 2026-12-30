@@ -6,9 +6,25 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
+
+func TestRadio_Layout(t *testing.T) {
+	r := rasm.Init(&Radio{})
+	r.Label.SetText("Pick")
+
+	rd := rasm.NewRenderer()
+	coretest.Frame(rd, 200, 80)
+
+	rd.ViewScale = 1.5
+
+	w, h := rasm.Natural(r, rd)
+	rasm.Arrange(r, 0, 0, w, h, rd)
+
+	require.GreaterOrEqual(t, float32(r.Label.W), rd.TextWidth("Pick", false))
+}
 
 func TestRadio_Press(t *testing.T) {
 	rd := rasm.NewRenderer()

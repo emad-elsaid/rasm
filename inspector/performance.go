@@ -6,11 +6,11 @@ import (
 	"cmp"
 	"fmt"
 	"image"
+	"image/color"
 	"strconv"
 	"time"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
@@ -42,10 +42,10 @@ type performance struct {
 	summary            *text.Text
 }
 
-func legend(title string, color colors.Color) rasm.Widget {
+func legend(title string, ink color.NRGBA) rasm.Widget {
 	return picture.IconLabel(icons.Dot(), &text.Text{
 		String: title,
-		Color:  &color,
+		Color:  &ink,
 		Bold:   true,
 	})
 }

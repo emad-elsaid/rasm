@@ -247,7 +247,7 @@ func panelIsSub(n *Panel) bool {
 }
 
 func panelHeaderH(n *Panel) int {
-	if n.Body.Parent() == &n.Base && n.Body.LayoutRect != (rasm.Rect{}) {
+	if n.Body.LayoutRect != (rasm.Rect{}) {
 		return n.Body.Y - n.Y
 	}
 
@@ -264,12 +264,7 @@ func panelGripW(n *Panel) int {
 
 // Layout combines the header with the visible body height.
 func (n *Panel) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
-	var bw, bh float32
-
-	if n.Body.Parent() == &n.Base {
-		bw, bh = rasm.NaturalAtWidth(&n.Body, rd, limits.MaxWidth)
-	}
-
+	bw, bh := rasm.NaturalAtWidth(&n.Body, rd, limits.MaxWidth)
 	controls := panelHeaderWidgetsW(rd, n)
 	hw := n.Title.Width(
 		rd,
@@ -294,8 +289,6 @@ func (n *Panel) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, heigh
 
 // Placed positions the header controls and body within the panel.
 func (n *Panel) Placed(rd *rasm.Renderer) {
-	rd.FillParent(&n.Title)
-
 	r := n.LayoutRect
 	u := rd.LayoutUnit()
 	hh := 1.25 * u
@@ -308,11 +301,6 @@ func (n *Panel) Placed(rd *rasm.Renderer) {
 	header := rasm.R(hx, r.Ymin+(hh-u)/2, max(0, r.Xmax-hx), u)
 	flex.Arrange(rd, header, flex.Layouter{GapUnits: 0.4}, n.headerChildren()...)
 
-	body := &n.Body.Base
-	if body.Parent() != &n.Base {
-		return
-	}
-
 	animating := false
 
 	if ctx := n.Ctx(); ctx != nil {
@@ -322,14 +310,10 @@ func (n *Panel) Placed(rd *rasm.Renderer) {
 		}
 	}
 
-	if n.Collapsed && !animating {
-		body.SetLayoutVisible(false)
-	} else {
-		body.SetLayoutVisible(true)
-	}
+	n.Body.SetLayoutVisible(!n.Collapsed || animating)
 
-	_, bh := rasm.NaturalAtWidth(body, rd, r.W())
-	rasm.Arrange(body, r.Xmin, r.Ymin+hh, r.W(), bh, rd) // clipped while animating
+	_, bh := rasm.NaturalAtWidth(&n.Body, rd, r.W())
+	rasm.Arrange(&n.Body, r.Xmin, r.Ymin+hh, r.W(), bh, rd) // clipped while animating
 }
 
 func panelHeaderWidgetsW(rd *rasm.Renderer, n *Panel) float32 {
@@ -351,9 +335,9 @@ func panelTitleX(rd *rasm.Renderer, n *Panel) float32 {
 // Hit routes pointer hits between header controls and visible content.
 func (n *Panel) Hit(x, y int) *rasm.Base {
 	if y < n.Y+panelHeaderH(n) {
-		for i := n.ChildCount() - 1; i >= 0; i-- {
-			v := n.ChildBase(i)
-			if v.Parent() != &n.Base || v == &n.Body.Base || v == &n.Title.Base {
+		for i := n.headers.ChildCount() - 1; i >= 0; i-- {
+			v := n.headers.ChildBase(i)
+			if v.Parent() != &n.Base {
 				continue
 			}
 
@@ -365,7 +349,7 @@ func (n *Panel) Hit(x, y int) *rasm.Base {
 		return &n.Base
 	}
 
-	if n.Collapsed || n.Body.Parent() != &n.Base {
+	if n.Collapsed {
 		return nil
 	}
 
@@ -660,13 +644,13 @@ func (n *Panel) Draw(rd *rasm.Renderer) {
 			pad = 0.1 * uu // sub-panels: inset by 0.1 units
 		}
 
-		col := rd.Theme.PanelBack
+		rd.Background = rd.Theme.PanelBack
 		if sub {
-			col = rd.Theme.PanelSubBack
+			rd.Background = rd.Theme.PanelSubBack
 		}
 
 		rd.RoundBox(float32(n.X)+pad, float32(n.Y+hh), float32(n.W)-2*pad, float32(n.H-hh)-pad, rad,
-			rasm.CnrBL|rasm.CnrBR, colors.RGBA(col))
+			rasm.CnrBL|rasm.CnrBR, colors.RGBA(rd.Background))
 	}
 
 	if !sub {
@@ -900,8 +884,8 @@ func (n *Panel) moveTo(index, order int) bool {
 func (n *Panel) headerChildren() []*rasm.Base {
 	var controls []*rasm.Base
 
-	for _, c := range n.ChildBases() {
-		if c != &n.Body.Base && c != &n.Title.Base {
+	for i := range n.headers.ChildCount() {
+		if c := n.headers.ChildBase(i); c.Parent() == &n.Base {
 			controls = append(controls, c)
 		}
 	}

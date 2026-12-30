@@ -5,6 +5,7 @@ package logview
 
 import (
 	"image"
+	"image/color"
 	"strconv"
 	"strings"
 
@@ -36,7 +37,7 @@ type line struct {
 
 type span struct {
 	start int
-	color [4]uint8
+	color color.NRGBA
 	bold  bool
 }
 
@@ -146,8 +147,6 @@ func (w *LogView) Line(i int) (string, bool) {
 
 // Layout requests the configured row count.
 func (w *LogView) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&w.caption)
-
 	return 20 * rd.LayoutUnit(), float32(w.Rows) * rd.LayoutUnit()
 }
 
@@ -261,7 +260,7 @@ func (s *span) apply(params string) {
 		case code == 1 || code == 22:
 			s.bold = code == 1
 		case code == 39:
-			s.color = [4]uint8{}
+			s.color = color.NRGBA{}
 		case code == 38 || code == 48:
 			return
 		case code >= 30 && code <= 37, code >= 90 && code <= 97:
@@ -272,7 +271,7 @@ func (s *span) apply(params string) {
 
 			rgb := palette[index]
 
-			s.color = [4]uint8{uint8(rgb >> 16 & 0xff), uint8(rgb >> 8 & 0xff), uint8(rgb & 0xff), 255}
+			s.color = color.NRGBA{uint8(rgb >> 16 & 0xff), uint8(rgb >> 8 & 0xff), uint8(rgb & 0xff), 255}
 		}
 	}
 }
@@ -286,15 +285,15 @@ func (l line) draw(rd *rasm.Renderer, caption *text.Text, r image.Rectangle) {
 			end = l.spans[i].start
 		}
 
-		color := style.color
-		if color[3] == 0 {
-			color = rd.Theme.Text
+		ink := style.color
+		if ink.A == 0 {
+			ink = rd.Foreground
 		}
 
 		span := l.text[style.start:end]
 
 		caption.Bold = style.bold
-		caption.Paint(rd, r, span, color, rasm.AlignLeft, 0)
+		caption.Paint(rd, r, span, ink, rasm.AlignLeft, 0)
 
 		if i < len(l.spans) {
 			r.Min.X += scalar.IRound(caption.Width(rd, span))

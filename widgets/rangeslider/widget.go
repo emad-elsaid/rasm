@@ -109,6 +109,7 @@ func (w *RangeSlider) SetValues(low, high float64) {
 	}
 
 	if !w.dragging {
+		w.tracking = false
 		rasm.RecordUndo(w, rasm.UndoNumbers)
 	}
 
@@ -280,9 +281,6 @@ func (w *RangeSlider) ForgetDrag(subtree *rasm.Base) {
 
 // Layout reserves a caption row above the track.
 func (w *RangeSlider) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&w.Label)
-	rd.FillParent(&w.valueCaption)
-
 	return 10 * rd.LayoutUnit(), 2 * rd.LayoutUnit()
 }
 
@@ -306,7 +304,6 @@ func (w *RangeSlider) DrawTree(rd *rasm.Renderer) {
 
 	if w.tracking {
 		timing = theme.Transition{}
-		w.tracking = w.dragging
 	}
 
 	a := x + width*rd.Tween("low", float32((w.Low-w.Min)/(w.Max-w.Min)), timing)

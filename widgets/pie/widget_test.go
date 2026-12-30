@@ -67,6 +67,22 @@ func TestOpenPie(t *testing.T) {
 }
 
 func TestPie_Key(t *testing.T) {
+	t.Run("redraw updates shortcuts after editing items", func(t *testing.T) {
+		s := coretest.New(rasm.Init(&column.Column{}), 640, 480)
+		defer s.Close()
+
+		OpenPie(s.Ctx, []rasm.MenuItem{{Text: "West", Enabled: 1}}, "", 320, 240)
+
+		n := rasm.As[*Pie](s.Ctx.Popups.At(0))
+
+		n.Items[0].Text = "North"
+		n.Items = append(n.Items, rasm.MenuItem{Text: "East", Enabled: 1})
+		n.Redraw()
+		s.Frame()
+		require.Equal(t, 'n', n.accel[0])
+		require.Equal(t, 'e', n.accel[1])
+	})
+
 	t.Run("release selects after a palette command opens the pie", func(t *testing.T) {
 		s := coretest.New(rasm.Init(&column.Column{}), 640, 480)
 
@@ -144,6 +160,45 @@ func TestPie_Key(t *testing.T) {
 	require.True(t, pie.clickStyle)
 	require.Equal(t, 1, ctx.Popups.Len())
 	ctx.Popups.CloseAll()
+}
+
+func TestPie_InvalidateContent(t *testing.T) {
+	s := coretest.New(rasm.Init(&column.Column{}), 640, 480)
+	defer s.Close()
+
+	items := make([]rasm.MenuItem, pieMaxItems)
+
+	items[pieMaxItems-1].Text = "Eighth"
+	OpenPie(s.Ctx, items, "", 320, 240)
+
+	n := rasm.As[*Pie](s.Ctx.Popups.At(0))
+
+	n.Items = append(n.Items, rasm.MenuItem{Text: "Ninth", Enabled: 1})
+
+	entries := n.Items
+
+	n.Redraw()
+	s.Frame()
+	require.Len(t, n.Items, pieMaxItems)
+	require.Equal(t, "Eighth", entries[pieMaxItems-1].Text)
+	require.Equal(t, "Ninth", entries[pieMaxItems].Text)
+
+	more := n.Items[pieMaxItems-1]
+	require.Equal(t, "More", more.Text)
+	require.Len(t, more.Sub, 2)
+	require.Equal(t, "Eighth", more.Sub[0].Text)
+	require.Equal(t, "Ninth", more.Sub[1].Text)
+
+	n.Items = append(n.Items, rasm.MenuItem{Text: "Tenth", Enabled: 1})
+	n.Redraw()
+	s.Frame()
+	require.Len(t, n.Items, pieMaxItems)
+
+	sub := n.Items[pieMaxItems-1].Sub
+	require.Len(t, sub, 3)
+	require.Equal(t, "Eighth", sub[0].Text)
+	require.Equal(t, "Ninth", sub[1].Text)
+	require.Equal(t, "Tenth", sub[2].Text)
 }
 
 func TestPieAccelRange(t *testing.T) {

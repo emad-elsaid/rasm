@@ -350,6 +350,23 @@ func TestModel_ResetMarks(t *testing.T) {
 }
 
 func TestModel_Text(t *testing.T) {
+	t.Run("inline rename keeps a long caret visible", func(t *testing.T) {
+		w := rasm.Init(&List{Items: []string{"Alpha"}})
+		s := coretest.New(w, 120, 100)
+
+		defer s.Close()
+
+		s.Ctx.Motion(60, 20, 0)
+		s.Key("", "F2", 0)
+		s.Key("A name much wider than this list", "", 0)
+		s.Frame()
+		require.NotNil(t, w.Edit)
+		require.True(t, w.Edit.Ime.CaretValid)
+		require.Positive(t, w.Edit.Scroll)
+		require.Less(t, w.Edit.Ime.CaretX, w.X+w.W)
+		require.Equal(t, w.RowY(0), w.Edit.Ime.CaretY)
+	})
+
 	ctx, l := listRig(t, rasm.Init(&List{}), []string{"Alpha", "Beta"}, 200, 100)
 
 	var renamed []float64

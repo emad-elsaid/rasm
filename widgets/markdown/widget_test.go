@@ -145,7 +145,7 @@ func TestMarkdown_SetSource(t *testing.T) {
 		link := w.ChildBase(0)
 		s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: link}, w, nil)
 		s.Frame()
-		require.True(t, link.Borrowed())
+		require.Same(t, s.Ctx.Popups.At(0), link.Parent())
 		s.Click(link.X+4, link.Y+link.H/2, 0)
 		require.Equal(t, []string{"a"}, calls)
 		s.Ctx.Popups.CloseAll()
@@ -262,7 +262,7 @@ func TestMarkdown_Layout(t *testing.T) {
 		w.MaxCodeLines = 1
 		w.Redraw()
 		s.Frame()
-		require.True(t, code.Borrowed())
+		require.Same(t, s.Ctx.Popups.At(0), code.Parent())
 		require.Equal(t, rd.Unit()+int(rd.LineHeight()), code.H)
 	})
 

@@ -5,6 +5,7 @@ package main
 
 import (
 	"fmt"
+	"image/color"
 	"log"
 	"os"
 	"path/filepath"
@@ -14,7 +15,6 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/area"
@@ -72,7 +72,7 @@ func newEditor() *editor {
 		},
 		Areas: []*area.Area{first},
 	})
-	e.message = rasm.Init(&text.Text{Color: &colors.Color{1, .65, .3, 1}})
+	e.message = rasm.Init(&text.Text{Color: &color.NRGBA{255, 166, 77, 255}})
 	e.discard = rasm.Init(
 		&button.Button{String: "Discard all and quit", OnClick: func() { e.app.Close() }},
 	)
@@ -184,8 +184,8 @@ func (e *editor) addPane(a *area.Area) {
 
 	header := e.paneHeader(p)
 
-	p.status = rasm.Init(&text.Text{Color: &colors.Color{.5, .76, 1, 1}, Bold: true})
-	p.info = rasm.Init(&text.Text{Color: &colors.Color{.72, .74, .79, 1}})
+	p.status = rasm.Init(&text.Text{Color: &color.NRGBA{128, 194, 255, 255}, Bold: true})
+	p.info = rasm.Init(&text.Text{Color: &color.NRGBA{184, 189, 201, 255}})
 
 	footer := rasm.Init(
 		&areaheader.Areaheader{Content: []rasm.Widget{p.status, rasm.Init(&separator.Separator{Factor: 1.0}), p.info}},

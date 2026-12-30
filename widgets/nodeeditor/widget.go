@@ -6,6 +6,7 @@ package nodeeditor
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"math"
 	"strconv"
 
@@ -1012,7 +1013,7 @@ func bezierPoints(x0, y0, x3, y3 float32) [][2]float32 {
 }
 
 // drawNoodle draws a single link.
-func drawNoodle(rd *rasm.Renderer, x0, y0, x3, y3 float32, color [4]float32, hi bool, zoom float32) {
+func drawNoodle(rd *rasm.Renderer, x0, y0, x3, y3 float32, ink [4]float32, hi bool, zoom float32) {
 	const n = nodeLinkResol * 2
 
 	pts := bezierPoints(x0, y0, x3, y3)
@@ -1020,7 +1021,7 @@ func drawNoodle(rd *rasm.Renderer, x0, y0, x3, y3 float32, color [4]float32, hi 
 	th := 2 * linkW * 0.65
 	outlineW := 2 * linkW
 	wire := colors.RGBA(rd.Theme.NodeWire)
-	inner := color
+	inner := ink
 
 	if hi { // Links of selected nodes brighten.
 		for k := range 3 {
@@ -1095,10 +1096,8 @@ func drawNode(rd *rasm.Renderer, editor *NodeEditor, node *graphnode.GraphNode, 
 	prev := rd.TextScale
 
 	rd.TextScale = editor.data.zoom
-	node.Label.FontScale = rd.TextScale
-	node.SocketLabel.FontScale = rd.TextScale
 	// Draw the collapse arrow before the title.
-	tc := [4]uint8{230, 230, 230, 255}
+	tc := color.NRGBA{230, 230, 230, 255}
 	arrowX, arrowY, size := nodeChevron(node, x, y, s)
 	rd.DisclosureArrow(node, !node.Collapsed, arrowX, arrowY, tc, 1, size)
 
@@ -1602,7 +1601,7 @@ func drawNodeFrame(rd *rasm.Renderer, node *graphnode.GraphNode, x, y, w, h, hh,
 
 	// The header uses the node class color.
 	body := colors.RGBA(rd.Theme.NodeBody)
-	head := node.BackgroundColor
+	head := colors.RGBA(node.BackgroundColor)
 
 	head[3] = 1
 

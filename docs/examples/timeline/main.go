@@ -5,9 +5,9 @@ package main
 
 import (
 	"fmt"
+	"image/color"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -22,9 +22,9 @@ func main() {
 	}
 
 	// #region timeline
-	blue := colors.RGBA([4]uint8{44, 103, 169, 255})
-	green := colors.RGBA([4]uint8{27, 125, 107, 255})
-	red := colors.RGBA([4]uint8{177, 65, 60, 255})
+	blue := color.NRGBA{44, 103, 169, 255}
+	green := color.NRGBA{27, 125, 107, 255}
+	red := color.NRGBA{177, 65, 60, 255}
 	requests := []timeline.Event{
 		{Label: "GET /index.html", Duration: 165, BackgroundColor: blue},
 		{Label: "GET /app.css", Track: 1, Start: 110, Duration: 145, BackgroundColor: green},
@@ -60,10 +60,10 @@ func animation() {
 	})
 	track.SetView(0, 120)
 
-	gold := colors.RGBA([4]uint8{255, 185, 63, 255})
-	purple := colors.RGBA([4]uint8{103, 77, 163, 255})
-	blue := colors.RGBA([4]uint8{46, 102, 171, 255})
-	green := colors.RGBA([4]uint8{26, 123, 103, 255})
+	gold := color.NRGBA{255, 185, 63, 255}
+	purple := color.NRGBA{103, 77, 163, 255}
+	blue := color.NRGBA{46, 102, 171, 255}
+	green := color.NRGBA{26, 123, 103, 255}
 	track.SetEvents([]timeline.Event{
 		{Start: 8, BackgroundColor: gold},
 		{Start: 40, BackgroundColor: gold},

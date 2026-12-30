@@ -640,12 +640,12 @@ func TestVirtualList_Mount(t *testing.T) {
 			case "popup cleanup", "nested popup cleanup":
 				popup := &popoverpanel.PopoverPanel{Owner: &v.Base, Body: &row.Base}
 				s.Ctx.Popups.Open(popup, v, nil)
-				require.True(t, row.Borrowed())
+				require.Same(t, &popup.Base, row.Parent())
 
 				if phase == "nested popup cleanup" {
 					row = rasm.As[*trackedRow](fourth)
 					s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &v.Base, Body: &row.Base}, v, popup)
-					require.True(t, row.Borrowed())
+					require.Same(t, s.Ctx.Popups.At(1), row.Parent())
 				}
 
 				fallthrough

@@ -12,8 +12,8 @@ import (
 type Metadata struct {
 	Name       string
 	Overhang   float32 // widget units drawn outside the rect
-	Flags      int     // Cls*
 	Caps       Capability
+	Flags      int // Cls*
 	A11yRole   int // a11y.Role*
 	Cursor     int // hover cursor
 	DragCursor int // while dragged (CursorNone = continuous grab)

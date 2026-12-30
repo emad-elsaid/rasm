@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"fmt"
 	"image"
+	"image/color"
 	"math"
 	"os"
 	"slices"
@@ -16,7 +17,6 @@ import (
 
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/anim"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -1772,11 +1772,9 @@ func (ctx *Context) FontSizePoints() float32 {
 	return 11
 }
 
-// ThemeColor returns an active theme color as RGBA components in [0, 1].
-func (ctx *Context) ThemeColor(key string) ([4]float32, bool) {
-	c, ok := theme.Color(ctx.ThemeSnapshot(), ctx.themeText(), key)
-
-	return colors.RGBA(c), ok
+// ThemeColor returns an active theme color as straight-alpha RGBA.
+func (ctx *Context) ThemeColor(key string) (color.NRGBA, bool) {
+	return theme.Color(ctx.ThemeSnapshot(), ctx.themeText(), key)
 }
 
 // ThemeNum looks up a numeric setting, including custom keys, in the active theme.
@@ -1785,9 +1783,9 @@ func (ctx *Context) ThemeNum(key string) (float64, bool) {
 }
 
 // ThemeSetColor sets an active theme color and reports whether the key was accepted.
-func (ctx *Context) ThemeSetColor(key string, c [4]float32) bool {
+func (ctx *Context) ThemeSetColor(key string, c color.NRGBA) bool {
 	t := *ctx.ThemeSnapshot()
-	if !theme.SetColor(&t, key, colors.Color(c).Bytes()) {
+	if !theme.SetColor(&t, key, c) {
 		return false
 	}
 
@@ -2369,7 +2367,7 @@ func walkFrames(n *Base, snapshot *Context, visit func(*Base)) {
 
 	for i := range n.ChildCount() {
 		child := n.ChildBase(i)
-		if child != nil && (child.parent == n || snapshot != nil && child.Borrowed()) {
+		if child != nil && (child.parent == n || snapshot != nil && child.logicalParent() == n) {
 			walkFrames(child, snapshot, visit)
 		}
 	}
@@ -3958,7 +3956,7 @@ func (ctx *Context) damageMoved(n *Base, shown, inPopup bool, previous, clip ima
 			return 0
 		}
 
-		if shown && k.Visible() && !viewport {
+		if shown && k.Visible() && !viewport && !k.unplacedLeaf() {
 			b := k.Geom.clip(NodeRect(k).Inset(-r))
 			if !b.Empty() {
 				reach = max(reach, n.X-b.Min.X, b.Max.X-(n.X+n.W), n.Y-b.Min.Y, b.Max.Y-(n.Y+n.H))
@@ -4228,6 +4226,8 @@ func (ctx *Context) drawRegion(frame *renderFrame, rect image.Rectangle) {
 
 	w, h := frame.width, frame.height
 	rd := frame.renderer
+
+	rd.Foreground, rd.Background = rd.Theme.Text, rd.Theme.RegionBg
 	rd.ClipReset(w, h)
 	rd.ClipPush(rect.Min.X, rect.Min.Y, rect.Dx(), rect.Dy())
 
@@ -4922,7 +4922,18 @@ func invalidateReach(w Widget) {
 	}
 }
 
+// Unplaced fragments paint in their owner's bounds.
+func (ctx *Context) paintOwner(n *Base) *Base {
+	if n.parent != nil && n.unplacedLeaf() && !ctx.layerRoot(n) {
+		return n.parent
+	}
+
+	return n
+}
+
 func (ctx *Context) drawingReach(n *Base) image.Rectangle {
+	n = ctx.paintOwner(n)
+
 	r := NodeRect(n)
 	if _, ok := n.widget.(clippedViewport); !ok {
 		r = r.Inset(-max(damageMargin(n, nodeInPopup(n)), n.Reach))

@@ -27,7 +27,7 @@ func ColorOf(c color.Color) Color {
 		return Color{}
 	}
 
-	return RGBA([4]uint8{n.R, n.G, n.B, n.A})
+	return RGBA(n)
 }
 
 // RGBA implements color.Color (alpha-premultiplied, 0..0xffff).
@@ -44,20 +44,12 @@ func (c Color) RGBA() (r, g, b, a uint32) {
 
 // NRGBA is the straight-alpha 8-bit form.
 func (c Color) NRGBA() color.NRGBA {
-	v := c.Bytes()
+	c = Clamp(c)
 
-	return color.NRGBA{R: v[0], G: v[1], B: v[2], A: v[3]}
-}
-
-// Bytes rounds each straight-alpha RGBA component to a byte.
-func (c Color) Bytes() [4]uint8 {
-	var out [4]uint8
-
-	for i, f := range Clamp(c) {
-		out[i] = uint8(f*255 + 0.5)
+	return color.NRGBA{
+		R: uint8(c[0]*255 + 0.5), G: uint8(c[1]*255 + 0.5),
+		B: uint8(c[2]*255 + 0.5), A: uint8(c[3]*255 + 0.5),
 	}
-
-	return out
 }
 
 // WithAlpha returns c with a new alpha.

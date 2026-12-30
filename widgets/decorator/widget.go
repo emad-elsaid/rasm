@@ -42,7 +42,7 @@ func (b *Decorator) Draw(rd *rasm.Renderer) {
 	x, y := float32(b.X)+float32(b.W)*.5, float32(b.Y)+float32(b.H)*.5
 	c := rd.Theme.Text
 
-	c[3] = uint8(102 + 51*hover)
+	c.A = uint8(102 + 51*hover)
 
 	if on < 1 {
 		rd.Icon(icons.Decorate(), x, y, &c, alpha*(1-on), 0)

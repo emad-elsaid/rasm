@@ -6,6 +6,7 @@ package rasm
 
 import (
 	"image"
+	"image/color"
 	"testing"
 
 	"github.com/emad-elsaid/rasm/gpu"
@@ -132,7 +133,7 @@ func TestRenderer_Icon(t *testing.T) {
 
 			palette.IconBorder = border
 			rd.Theme = &palette
-			rd.Fill(0, 0, 24, 24, [4]uint8{153, 153, 153, 255})
+			rd.Fill(0, 0, 24, 24, color.NRGBA{153, 153, 153, 255})
 			rd.Icon(icons.FileFolder(), 12, 12, nil, 1, 16)
 
 			return frame.Pixels()
@@ -331,14 +332,14 @@ func TestRenderer_ClipPush(t *testing.T) {
 	rd := testFrame(r)
 	rd.ClipPush(10, 10, 5, 5) // intersects [10..15]
 	rd.ClipPush(20, 20, 5, 5) // empty: everything is clipped now
-	rd.Fill(0, 0, 50, 20, [4]uint8{255, 255, 255, 255})
+	rd.Fill(0, 0, 50, 20, color.NRGBA{255, 255, 255, 255})
 
 	for _, p := range r.Pixels() {
 		require.Zero(t, p)
 	}
 
 	rd.ClipPop() // back to [10..15]
-	rd.Fill(0, 0, 50, 20, [4]uint8{255, 255, 255, 255})
+	rd.Fill(0, 0, 50, 20, color.NRGBA{255, 255, 255, 255})
 	require.NotZero(t, pxAt(r, 12, 12))
 	require.Zero(t, pxAt(r, 0, 0))
 }

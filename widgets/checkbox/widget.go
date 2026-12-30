@@ -71,32 +71,29 @@ func (b *Checkbox) Child(i int) rasm.Widget {
 
 // Layout reserves 0.7 units for an unlabeled box.
 func (b *Checkbox) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	w := 0.7 * rd.LayoutUnit() // the box alone
-	if b.Label.Visible() && b.Label.String != "" {
-		w = rd.LayoutUnit() + b.Label.Width(rd, b.Label.String) + rd.LayoutPad()
+	if !b.Label.Visible() || b.Label.String == "" {
+		return 0.7 * rd.LayoutUnit(), rd.LayoutUnit()
 	}
 
-	return w, rd.LayoutUnit()
+	width, height = rasm.NaturalAtWidth(&b.Label, rd, 0)
+	height = max(rd.LayoutUnit(), height)
+
+	return height + width + rd.LayoutPad(), height
 }
 
 // Placed reserves the square and its trailing gap before the label.
 func (b *Checkbox) Placed(rd *rasm.Renderer) {
-	PlaceLabel(rd, &b.Label, 0)
+	PlaceLabel(rd, &b.Base, &b.Label, 0)
 }
 
 // PlaceLabel positions the label after a checkbox or radio indicator.
-func PlaceLabel(rd *rasm.Renderer, label *text.Text, pad int) {
-	p := label.Parent()
-	if p == nil || label.Borrowed() {
-		return
-	}
-
+func PlaceLabel(rd *rasm.Renderer, p *rasm.Base, label *text.Text, pad int) {
 	_, x := optionRect(rd, rasm.NodeRect(p))
+	width := max(0, p.X+p.W-x-pad)
 
-	x -= pad / 2
+	x += pad - pad/2
 
-	label.Align, label.Padding, label.FontScale = rasm.AlignLeft, pad, p.FontScale
-	rasm.Arrange(label, float32(x), float32(p.Y), float32(max(0, p.X+p.W-x)), float32(p.H), rd)
+	rasm.Arrange(label, float32(x), float32(p.Y), float32(width), float32(p.H), rd)
 }
 
 // Draw checks the box for nonzero values and dims disabled text.
@@ -112,7 +109,10 @@ func (b *Checkbox) Draw(rd *rasm.Renderer) {
 	check := rd.Tween("check", float32(scalar.Btof(b.Value != 0)), rd.Theme.Motion.Selection)
 	DrawOption(rd, &w, &r, st, check)
 
-	b.Label.SetThemeColor(w.Text)
+	rd.Foreground = w.Text
+	if st&rasm.STDisabled != 0 {
+		rd.Foreground.A = rd.Theme.Option.Text.A
+	}
 }
 
 // Metadata places the checkbox in the shared toggle drag group.

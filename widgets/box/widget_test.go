@@ -3,6 +3,7 @@
 package box
 
 import (
+	"image/color"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -38,8 +39,8 @@ func TestBox_Draw(t *testing.T) {
 		palette := *rasm.DefaultTheme()
 
 		palette.Box = theme.WCol{
-			Inner:       [4]uint8{10, 20, 30, 255},
-			Outline:     [4]uint8{200, 0, 0, 255},
+			Inner:       color.NRGBA{10, 20, 30, 255},
+			Outline:     color.NRGBA{200, 0, 0, 255},
 			Roundness:   0.5,
 			BorderExtra: 1,
 			NoEmboss:    1,

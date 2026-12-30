@@ -302,7 +302,7 @@ func (*Flex) Metadata() rasm.Metadata {
 
 // Layout defers origin-dependent rules until the window bounds are known.
 func (f *Flex) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
-	return f.layoutLines(rd, c, f.Resolve == nil && !rd.Probing())
+	return f.layoutLines(rd, c, f.Resolve == nil)
 }
 
 // Placed runs custom rules that read the final window coordinates.
@@ -314,7 +314,7 @@ func (f *Flex) Placed(rd *rasm.Renderer) {
 
 // Layout resolves flexible lines and positions children relative to this container.
 func (f *Layouter) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
-	return f.layoutLines(rd, c, !rd.Probing())
+	return f.layoutLines(rd, c, true)
 }
 
 func rowSize(rd *rasm.Renderer, boxes []box, tight bool) (extra, height float32) {
@@ -473,7 +473,8 @@ func (f *Layouter) preferredSize(rd *rasm.Renderer, width float32, kids []*rasm.
 }
 
 func (f *Layouter) layoutLines(rd *rasm.Renderer, c rasm.Constraints, relative bool) (width, height float32) {
-	if !relative && c.MaxWidth <= 0 {
+	relative = relative && c.MinWidth == c.MaxWidth
+	if c.MaxWidth == rasm.Unbounded && c.MaxHeight == rasm.Unbounded {
 		return f.Measure(rd, 0)
 	}
 
@@ -768,7 +769,7 @@ func (l limits) clamp(v float32) float32 {
 
 func (f *Layouter) active(c *rasm.Base) bool {
 	if f.owner == nil {
-		return c != nil && !c.Borrowed()
+		return c != nil
 	}
 
 	return c != nil && c.Parent() == f.owner && c.Visible()

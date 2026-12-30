@@ -17,7 +17,7 @@ Use `SetTextAlign` and `SetColor` to update its appearance. After you change `Bo
 | `Wrap` | `bool` | Break long lines to fit the available width. |
 | `Padding` | `int` | Space on each side of the text in pixels. |
 | `Align` | `int` | `rasm.AlignLeft`, `rasm.AlignCenter`, `rasm.AlignRight`, `rasm.AlignStart`, or `rasm.AlignEnd`. |
-| `Color` | `*colors.Color` | Use `nil` for the theme color or `&colors.Color{}` for transparent text. |
+| `Color` | `*color.NRGBA` | Use `nil` to inherit the foreground or `&color.NRGBA{}` for transparent text. |
 | `Muted` | `bool` | Use the current theme's text at 75% opacity for supporting labels. An explicit `Color` takes precedence. |
 | `Bold` | `bool` | Draw text in bold. |
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |

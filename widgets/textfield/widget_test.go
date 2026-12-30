@@ -3,6 +3,7 @@
 package textfield
 
 import (
+	"image/color"
 	"strings"
 	"testing"
 	"time"
@@ -182,7 +183,7 @@ func TestHandleKey(t *testing.T) {
 
 func TestTextField_Metadata(t *testing.T) {
 	field := rasm.Init(&TextField{})
-	require.Equal(t, rasm.ClsInteractive|rasm.ClsValue|rasm.ClsDrags, field.Meta.Flags)
+	require.Equal(t, rasm.ClsInteractive|rasm.ClsValue|rasm.ClsDrags|rasm.ClsBoundedTree, field.Meta.Flags)
 	require.Equal(t, input.CursorText, field.Meta.Cursor)
 	require.True(t, func() bool {
 		_, ok := field.Widget().(rasm.Editor)
@@ -655,6 +656,32 @@ func TestTextField_Key(t *testing.T) {
 func TestTextField_Drag(t *testing.T) {
 	rd := rasm.NewRenderer()
 
+	t.Run("inherited font scale places both ends of a selection", func(t *testing.T) {
+		field := &TextField{Text: "MMMMMMMM"}
+		parent := rasm.Init(&column.Column{Content: []rasm.Widget{field}})
+		parent.SetFontScale(2)
+
+		s := coretest.New(parent, 360, 100)
+		defer s.Close()
+
+		s.Frame()
+
+		scaled := rasm.NewRenderer()
+
+		scaled.TextScale = 2
+
+		x, y := field.X+scaled.Pad(), field.Y+field.H/2
+		end := x + int(scaled.TextWidth("MMMM", false))
+
+		s.Press(x+int(scaled.TextWidth("MM", false)), y, 0)
+		s.Motion(end, y, 0)
+		s.Release(end, y, 0)
+		require.NotNil(t, field.Edit)
+		require.Equal(t, 2, field.Edit.Anchor)
+		require.Equal(t, 4, field.Edit.Caret)
+		require.InDelta(t, 1, s.Ctx.RD.TextScale, 0)
+	})
+
 	t.Run("masked field still selects on hold", func(t *testing.T) {
 		field := rasm.Init(&TextField{Text: "one two"})
 		field.SetMask("•")
@@ -773,7 +800,7 @@ func TestTextField_Drag(t *testing.T) {
 	require.Greater(t, n.Edit.Caret, 3)
 }
 
-func TestTextField_Draw(t *testing.T) {
+func TestTextField_DrawTree(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	t.Run("TextFieldDrawsInnerAndCaret", func(t *testing.T) {
@@ -799,12 +826,12 @@ func TestTextField_Draw(t *testing.T) {
 	})
 
 	t.Run("TeDrawSelectionAndMask", func(t *testing.T) {
-		color := [4]uint8{230, 230, 230, 255}
+		ink := color.NRGBA{230, 230, 230, 255}
 		rect := rasm.Pixels(10, 10, 100, 20)
 		r := coretest.Frame(rd, 120, 40)
 		te := text.NewEditor("abc", false)
 		te.Key(nil, nil, "", "a", input.Ctrl)
-		DrawEdit(te, rd, &rect, color)
+		DrawEdit(te, rd, &rect, ink)
 
 		p := coretest.Pixel(r, 20, 14)
 		require.Greater(t, int(p&0xFF), int((p>>16)&0xFF)+20, "the selection is blue")
@@ -812,13 +839,13 @@ func TestTextField_Draw(t *testing.T) {
 		r = coretest.Frame(rd, 120, 40)
 		te = text.NewEditor("abc", false)
 		te.Mask = '*'
-		DrawEdit(te, rd, &rect, color)
+		DrawEdit(te, rd, &rect, ink)
 
 		masked := append([]uint32(nil), r.Pixels()...)
 
 		r = coretest.Frame(rd, 120, 40)
 		te = text.NewEditor("abc", false)
-		DrawEdit(te, rd, &rect, color)
+		DrawEdit(te, rd, &rect, ink)
 		require.NotEqual(t, masked, r.Pixels(), "masked glyphs differ from plain text")
 	})
 
@@ -827,7 +854,7 @@ func TestTextField_Draw(t *testing.T) {
 
 		rect := rasm.Pixels(10, 10, 60, 20)
 		te := text.NewEditor(strings.Repeat("x", 100), false)
-		DrawEdit(te, rd, &rect, [4]uint8{230, 230, 230, 255})
+		DrawEdit(te, rd, &rect, color.NRGBA{230, 230, 230, 255})
 		require.Greater(t, te.Scroll, float32(0))
 	})
 

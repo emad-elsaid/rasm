@@ -17,7 +17,7 @@ func TestSearch_Init(t *testing.T) {
 
 	t.Run("SearchInitAndLiveEdit", func(t *testing.T) {
 		s := rasm.Init(&Search{Placeholder: "Search"})
-		require.Equal(t, rasm.ClsInteractive|rasm.ClsValue|rasm.ClsDrags, s.Meta.Flags)
+		require.Equal(t, rasm.ClsInteractive|rasm.ClsValue|rasm.ClsDrags|rasm.ClsBoundedTree, s.Meta.Flags)
 		require.Equal(t, "Search", s.Placeholder)
 		require.True(t, s.Live)
 		require.Equal(t, "SEARCH", s.Icon.Name())

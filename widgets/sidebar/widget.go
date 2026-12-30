@@ -5,6 +5,7 @@ package sidebar
 
 import (
 	"image"
+	"image/color"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
@@ -132,12 +133,8 @@ func (n *Sidebar) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height f
 	return flex.Measure(rd, c.MaxWidth, n.panelLayout(rd), n.panels(false)...)
 }
 
-// Placed fits the caption and panels to the sidebar.
+// Placed fits the panels to the sidebar.
 func (n *Sidebar) Placed(rd *rasm.Renderer) {
-	if n.caption.Parent() == &n.Base {
-		rd.FillParent(&n.caption)
-	}
-
 	flex.Arrange(rd, n.LayoutRect, n.panelLayout(rd), n.panels(true)...)
 }
 
@@ -239,7 +236,8 @@ func (n *Sidebar) Wheel(e *input.Event) int {
 // Draw paints the sidebar and its category tabs.
 func (n *Sidebar) Draw(rd *rasm.Renderer) {
 	if !regionOverlaps(&n.Base) { // region overlap: no background over the main region
-		rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Theme.RegionBg)
+		rd.Background = rd.Theme.RegionBg
+		rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(n.H), rd.Background)
 	}
 
 	rects, cats := sidebarTabRects(rd, n)
@@ -281,7 +279,7 @@ func (n *Sidebar) Draw(rd *rasm.Renderer) {
 		vOfs := int(scalar.FloorF(float32(r.Max.X-r.Min.X)*0.5 + 0.5))
 		sizeOfs := int(scalar.FloorF(rd.FontSize()*0.35 + 0.5))
 		padText := int(scalar.FloorF(6*rd.Scale()+0.5)) + 2*px
-		black := [4]uint8{0, 0, 0, 128}
+		black := color.NRGBA{0, 0, 0, 128}
 		bx := float32(x + vOfs - sizeOfs)
 		by := float32(y + padText)
 		n.caption.PaintRotated(rd, bx-1, by, cats[i], black)

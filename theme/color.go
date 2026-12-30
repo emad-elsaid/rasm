@@ -2,12 +2,16 @@
 
 package theme
 
-import "github.com/emad-elsaid/rasm/internal/colorfield"
+import (
+	"image/color"
+
+	"github.com/emad-elsaid/rasm/internal/colorfield"
+)
 
 // ParseColor accepts #rgb, #rgba, #rrggbb and #rrggbbaa.
-func ParseColor(s string) ([4]uint8, bool) {
+func ParseColor(s string) (color.NRGBA, bool) {
 	if len(s) == 0 || s[0] != '#' {
-		return [4]byte{}, false
+		return color.NRGBA{}, false
 	}
 
 	return colorfield.DecodeHex(s[1:])

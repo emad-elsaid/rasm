@@ -7,13 +7,13 @@ import (
 	"flag"
 	"fmt"
 	"image"
+	"image/color"
 	"log"
 	"os"
 	"time"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/cmd/internal/demoutil"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/host"
 	"github.com/emad-elsaid/rasm/icons"
@@ -153,10 +153,10 @@ func buildViews() (*rasm.Context, *tree.Tree, *list.List, *gridview.Gridview) {
 
 	grid.Value = 3
 
-	palette := make([]colors.Color, len(grid.Items))
+	palette := make([]color.NRGBA, len(grid.Items))
 
-	palette[0] = colors.Color3(0.85, 0.25, 0.20)
-	palette[1] = colors.Color3(0.25, 0.65, 0.35)
+	palette[0] = color.NRGBA{217, 64, 51, 255}
+	palette[1] = color.NRGBA{64, 166, 89, 255}
 	grid.SetColors(palette)
 	root.Add(grid)
 
@@ -196,7 +196,7 @@ func checkList(r *gpu.Raster, listWidget *list.List, top int) bool {
 	selPass := demoutil.Near(selPx, theme.ListItem.InnerSel, 1)
 	fmt.Printf("check %-18s (%3d,%3d) got=#%06x want=#%02x%02x%02x pass=%v\n",
 		"list selected", selX, selY, selPx&0xFFFFFF,
-		theme.ListItem.InnerSel[0], theme.ListItem.InnerSel[1], theme.ListItem.InnerSel[2], selPass)
+		theme.ListItem.InnerSel.R, theme.ListItem.InnerSel.G, theme.ListItem.InnerSel.B, selPass)
 
 	// 2. the hovered list row (4) differs from the plain row below it
 	hotPx := demoutil.Px(r, selX, listWidget.Y+top+4*20+10)
@@ -234,12 +234,12 @@ func checkGrid(r *gpu.Raster, grid *gridview.Gridview) bool {
 	gridPass := demoutil.Near(gridPx, theme.ListItem.InnerSel, 1)
 	fmt.Printf("check %-18s (%3d,%3d) got=#%06x want=#%02x%02x%02x pass=%v\n",
 		"grid selected", gx, gy, gridPx&0xFFFFFF,
-		theme.ListItem.InnerSel[0], theme.ListItem.InnerSel[1], theme.ListItem.InnerSel[2], gridPass)
+		theme.ListItem.InnerSel.R, theme.ListItem.InnerSel.G, theme.ListItem.InnerSel.B, gridPass)
 
 	// 5. the first grid tile keeps its preview color
 	red := gridTile(grid, 0)
 	redPx := demoutil.Px(r, red.Min.X+red.Dx()/2, red.Min.Y+30)
-	redPass := demoutil.Near(redPx, [4]uint8{217, 64, 51}, 2)
+	redPass := demoutil.Near(redPx, color.NRGBA{217, 64, 51, 255}, 2)
 	fmt.Printf("check %-18s got=#%06x want=#d94033 pass=%v\n",
 		"grid preview", redPx&0xFFFFFF, redPass)
 

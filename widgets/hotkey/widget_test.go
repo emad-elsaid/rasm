@@ -97,7 +97,7 @@ func TestHotkey_Activate(t *testing.T) {
 	require.Same(t, hk.BaseWidget(), ctx.Focus)
 }
 
-func TestHotkey_Draw(t *testing.T) {
+func TestHotkey_DrawTree(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	t.Run("HotkeyDrawStates", func(t *testing.T) {
@@ -140,7 +140,7 @@ func TestHotkey_Layout(t *testing.T) {
 	rd := rasm.NewRenderer()
 
 	hk := rasm.Init(&Hotkey{})
-	require.Equal(t, rasm.ClsInteractive|rasm.ClsValue, hk.Meta.Flags)
+	require.Equal(t, rasm.ClsInteractive|rasm.ClsValue|rasm.ClsBoundedTree, hk.Meta.Flags)
 
 	w, h := hk.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	require.InDelta(t, 6*rd.Unit(), w, 0)

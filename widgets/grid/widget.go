@@ -58,8 +58,7 @@ func (n *Grid) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height
 	available := limits.MaxWidth
 
 	if available == rasm.Unbounded {
-		available, _ = rasm.NaturalAtWidth(n, rd, 0)
-		available = max(available, limits.MinWidth)
+		available = 0
 	}
 
 	start, end := p, available-p
@@ -95,7 +94,7 @@ func (n *Grid) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height
 
 		var w, hh float32
 
-		if rd.Probing() {
+		if limits.MinWidth != limits.MaxWidth {
 			w, hh = rasm.NaturalAtWidth(c, rd, cell)
 		} else {
 			w, hh = rasm.Layout(c, rd, rasm.Constraints{MinWidth: cell, MaxWidth: cell, MaxHeight: rasm.Unbounded})

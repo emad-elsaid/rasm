@@ -154,9 +154,5 @@ func TestMenubar_Layout(t *testing.T) {
 	bar.Draw(rd)
 
 	px := coretest.Pixel(r, bar.W/2, bar.H/2)
-	require.Equal(
-		t,
-		colors.RGBA(rasm.DefaultTheme().HeaderBg),
-		colors.RGBA([4]uint8{uint8(px >> 16 & 0xff), uint8(px >> 8 & 0xff), uint8(px & 0xff), 255}),
-	)
+	require.Equal(t, rasm.DefaultTheme().HeaderBg, colors.ARGB(px|0xff000000))
 }

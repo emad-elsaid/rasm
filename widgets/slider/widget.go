@@ -22,8 +22,6 @@ type Slider struct {
 	rasm.Base
 	tooltip.Support
 	number.Field
-
-	valueCaption text.Text
 }
 
 // Init binds the slider at its final address.
@@ -33,8 +31,6 @@ func (w *Slider) Init() {
 	}
 
 	rasm.InitBase(w, &w.Field)
-	w.Label.Meta.SetDecorative()
-	w.valueCaption.Meta.SetDecorative()
 
 	if !w.HasMax && w.Vmax == 0 {
 		w.Vmax = 1
@@ -55,7 +51,7 @@ func (w *Slider) Child(i int) rasm.Widget {
 	case 0:
 		return &w.Label
 	case 1:
-		return &w.valueCaption
+		return &w.ValueCaption
 	}
 
 	return nil
@@ -112,18 +108,14 @@ func (w *Slider) Drag(e *input.Event) int {
 	return 1
 }
 
-// Layout fits the captions to the control.
+// Layout measures the label and formatted value.
 func (w *Slider) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&w.Label)
-	rd.FillParent(&w.valueCaption)
-
 	return w.Measure(rd)
 }
 
 // DrawTree paints the current value as a filled track or an inline editor.
 func (w *Slider) DrawTree(rd *rasm.Renderer) {
 	if w.Edit != nil {
-		w.valueCaption.String = ""
 		w.DrawEditing(rd)
 
 		return
@@ -141,7 +133,7 @@ func (w *Slider) DrawTree(rd *rasm.Renderer) {
 	factor := rd.Tween("fill", w.fraction(w.Value), timing)
 	drawSlider(rd, &colors, r, st, w.Corners, factor)
 	number.Inset(&r)
-	text.Pair(rd, r, &w.Label, &w.valueCaption, w.Display(), colors.Text)
+	text.Pair(rd, r, &w.Label, &w.ValueCaption, w.Display(), colors.Text)
 }
 
 // The slider tracks pointer motion across its width at 1/20 speed with Shift.
@@ -187,7 +179,8 @@ func drawSlider(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, state, c
 	rd.R.WidgetBase(&track)
 
 	fill := *w
-	copy(fill.Inner[:3], w.Item[:3])
+
+	fill.Inner.R, fill.Inner.G, fill.Inner.B = w.Item.R, w.Item.G, w.Item.B
 
 	if state&rasm.STSelect == 0 {
 		fill.Shadetop, fill.Shadedown = fill.Shadedown, fill.Shadetop

@@ -4,8 +4,9 @@
 package main
 
 import (
+	"image/color"
+
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/gridview"
@@ -22,9 +23,9 @@ func main() {
 	grid := rasm.Init(&gridview.Gridview{
 		Tiles: []gridview.GridItem{
 			{Label: "Material", Icon: icons.Material()},
-			{Label: "Red", Color: &colors.Color{0.9, 0.2, 0.2, 1}},
-			{Label: "Green", Color: &colors.Color{0.2, 0.9, 0.2, 1}},
-			{Label: "Blue", Color: &colors.Color{0.2, 0.3, 0.9, 1}},
+			{Label: "Red", Color: &color.NRGBA{230, 51, 51, 255}},
+			{Label: "Green", Color: &color.NRGBA{51, 230, 51, 255}},
+			{Label: "Blue", Color: &color.NRGBA{51, 77, 230, 255}},
 		},
 		Tile:        3,
 		HeightUnits: 2,
@@ -38,9 +39,9 @@ func alternate() {
 	grid := rasm.Init(&gridview.Gridview{
 		Tiles: []gridview.GridItem{
 			{Label: "Wood", Icon: icons.Material()},
-			{Label: "Gold", Color: &colors.Color{0.9, 0.65, 0.1, 1}},
-			{Label: "Ocean", Color: &colors.Color{0.1, 0.35, 0.8, 1}},
-			{Label: "Leaf", Color: &colors.Color{0.2, 0.65, 0.25, 1}},
+			{Label: "Gold", Color: &color.NRGBA{230, 166, 26, 255}},
+			{Label: "Ocean", Color: &color.NRGBA{26, 89, 204, 255}},
+			{Label: "Leaf", Color: &color.NRGBA{51, 166, 64, 255}},
 		},
 		Value:       2,
 		Tile:        3.5,

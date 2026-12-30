@@ -5,6 +5,7 @@ package rows
 
 import (
 	"image"
+	"image/color"
 	"math"
 
 	"github.com/emad-elsaid/rasm"
@@ -40,7 +41,7 @@ type rowModel interface {
 	SelectRow(row int)
 	PressRow(row int, e *input.Event) bool
 	RowH() int
-	DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]uint8)
+	DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, ink color.NRGBA)
 }
 
 // Bind connects the viewport and its recycled captions to the owning widget.
@@ -85,6 +86,9 @@ func (w *Viewport) View(axis int) (first, vis, total int) {
 func (w *Viewport) SetView(axis, first int) {
 	if axis == 0 {
 		w.Scroll = first
+		if first < 0 || first > w.maxScroll() {
+			w.base.Relayout()
+		}
 	}
 }
 
@@ -104,10 +108,12 @@ func (w *Viewport) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 }
 
 // Placed recycles labels for the visible rows.
-func (w *Viewport) Placed(rd *rasm.Renderer) {
+func (w *Viewport) Placed(*rasm.Renderer) {
+	w.Scroll = scalar.Clamp(w.Scroll, 0, w.maxScroll())
+
 	count := 2 + max(0, w.base.H)/w.RowHeight()
 
-	text.Recycle(rd, &w.labels, count)
+	text.Recycle(&w.labels, count)
 }
 
 // Columns computes boundaries for up to 16 columns, giving the first extra width.
@@ -285,7 +291,7 @@ func (w *Viewport) Key(e *input.Event) int {
 	return 0
 }
 
-// DrawTree clamps the scroll offset and paints the visible rows.
+// DrawTree paints the visible rows.
 func (w *Viewport) DrawTree(rd *rasm.Renderer) {
 	box := rd.Theme.Box
 
@@ -294,14 +300,12 @@ func (w *Viewport) DrawTree(rd *rasm.Renderer) {
 	}
 
 	if !w.base.Enabled() {
-		box.Inner[3] /= 2
+		box.Inner.A /= 2
 	}
 
 	rd.Box(rasm.NodeRect(w.base), w.base.Corners, &box)
 
 	p, rh, sb, count := w.RowPad(), w.RowHeight(), w.BarWidth(), w.model.Count()
-
-	w.Scroll = scalar.Clamp(w.Scroll, 0, w.maxScroll())
 
 	sel := w.model.Selected()
 
@@ -556,7 +560,7 @@ func (w *Viewport) drawHeaders(rd *rasm.Renderer, x0, width int) {
 
 	tc := rd.Theme.Text
 
-	tc[3] = 170
+	tc.A = 170
 
 	for k := range ncols {
 		r := rasm.Pixels(xs[k], y, xs[k+1]-xs[k], hh)
@@ -636,16 +640,16 @@ func (w *Viewport) clickSelect(row int, e *input.Event) {
 
 // Alternating row colors continue below the last item.
 func (w *Viewport) drawTreeStripes(rd *rasm.Renderer, rh int) {
-	color := colors.RGBA(rd.Theme.FileRowAlternate)
+	bg := colors.RGBA(rd.Theme.FileRowAlternate)
 
 	start := w.RowY(w.Scroll | 1)
 	for y := start; y < w.base.Y+w.base.H; y += 2 * rh {
-		rd.FillF(float32(w.base.X), float32(y), float32(w.base.W), float32(rh), color)
+		rd.FillF(float32(w.base.X), float32(y), float32(w.base.W), float32(rh), bg)
 	}
 }
 
 // DrawItem paints a transitioning row and returns its current text color.
-func DrawItem(rd *rasm.Renderer, key any, rect image.Rectangle, state int) [4]uint8 {
+func DrawItem(rd *rasm.Renderer, key any, rect image.Rectangle, state int) color.NRGBA {
 	w := rasm.WidgetState(&rd.Theme.ListItem, state&rasm.STSelect)
 	listHover(&w, state)
 
@@ -654,7 +658,7 @@ func DrawItem(rd *rasm.Renderer, key any, rect image.Rectangle, state int) [4]ui
 	}
 
 	if state&rasm.STDisabled != 0 {
-		w.Text[3] /= 2
+		w.Text.A /= 2
 	}
 
 	w = rd.ItemState(key, w, state)
@@ -665,12 +669,12 @@ func DrawItem(rd *rasm.Renderer, key any, rect image.Rectangle, state int) [4]ui
 
 func listHover(w *theme.WCol, state int) {
 	if state&rasm.STHover != 0 {
-		colors.BlendRGB((*[3]uint8)(w.Inner[:3]), (*[3]uint8)(w.Text[:3]), 0.2)
+		colors.BlendRGB(&w.Inner, &w.Text, 0.2)
 
 		if state&rasm.STSelect != 0 {
-			w.Inner[3] = 255
+			w.Inner.A = 255
 		} else {
-			w.Inner[3] = 20
+			w.Inner.A = 20
 		}
 	}
 }

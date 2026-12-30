@@ -5,6 +5,7 @@ package waveformmonitor
 
 import (
 	"image"
+	"image/color"
 	"strconv"
 
 	"github.com/emad-elsaid/rasm"
@@ -87,8 +88,6 @@ func (w *WaveformMonitor) SetImage(frame image.Image) {
 
 // Layout reserves sixteen by nine layout units.
 func (w *WaveformMonitor) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&w.caption)
-
 	return 16 * rd.LayoutUnit(), 9 * rd.LayoutUnit()
 }
 
@@ -102,7 +101,7 @@ func (w *WaveformMonitor) DrawTree(rd *rasm.Renderer) {
 
 	defer rd.ClipPop()
 
-	rd.Fill(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), [4]uint8{13, 20, 28, 255})
+	rd.Fill(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), color.NRGBA{13, 20, 28, 255})
 
 	plot := w.graticule(rd)
 
@@ -123,7 +122,7 @@ func (w *WaveformMonitor) DrawTree(rd *rasm.Renderer) {
 				alpha = 95
 			}
 
-			rd.Fill(float32(x), float32(plot.Min.Y), 1, float32(plot.Dy()), [4]uint8{181, 208, 224, alpha})
+			rd.Fill(float32(x), float32(plot.Min.Y), 1, float32(plot.Dy()), color.NRGBA{181, 208, 224, alpha})
 		}
 
 		w.traces[i].Draw(rd, rasm.Pixels(left, plot.Min.Y, right-left, plot.Dy()), tint)
@@ -141,17 +140,24 @@ func (w *WaveformMonitor) graticule(rd *rasm.Renderer) image.Rectangle {
 	area := rasm.Pixels(w.X+margin, w.Y+pad, w.W-margin, w.H-2*pad)
 	for i := range 11 {
 		y := area.Min.Y + (area.Dy()-1)*i/10
-		col := [4]uint8{53, 69, 81, 255}
+		col := color.NRGBA{53, 69, 81, 255}
 
 		if i%5 == 0 {
-			col = [4]uint8{97, 119, 130, 255}
+			col = color.NRGBA{97, 119, 130, 255}
 		}
 
 		rd.Fill(float32(area.Min.X), float32(y), float32(area.Dx()), 1, col)
 
 		if margin > 0 && (i%2 == 0 || area.Dy() >= 10*u) {
 			label := rasm.Pixels(w.X, y-u/2, margin, u)
-			w.caption.Paint(rd, label, strconv.Itoa(100-10*i), [4]uint8{170, 192, 203, 255}, rasm.AlignCenter, rd.Pad())
+			w.caption.Paint(
+				rd,
+				label,
+				strconv.Itoa(100-10*i),
+				color.NRGBA{170, 192, 203, 255},
+				rasm.AlignCenter,
+				rd.Pad(),
+			)
 		}
 	}
 

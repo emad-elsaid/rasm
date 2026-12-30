@@ -3,6 +3,7 @@
 package rasm_test
 
 import (
+	"image/color"
 	"runtime"
 	"sync"
 	"testing"
@@ -173,7 +174,7 @@ func TestInit(t *testing.T) {
 	})
 
 	t.Run("TextAndTextFieldMapping", func(t *testing.T) {
-		col := colors.Color{1, 0.5, 0.25, 1}
+		col := color.NRGBA{255, 128, 64, 255}
 		n := rasm.Init(&text.Text{
 			String: "Hi",
 			Align:  rasm.AlignCenter,

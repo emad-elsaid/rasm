@@ -4,6 +4,8 @@
 package meter
 
 import (
+	"image/color"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -189,9 +191,9 @@ func (w *Meter) Draw(rd *rasm.Renderer) {
 
 	switch meterRegion(w) {
 	case 1:
-		palette.Item = [4]uint8{230, 160, 40, 255}
+		palette.Item = color.NRGBA{230, 160, 40, 255}
 	case 2:
-		palette.Item = [4]uint8{210, 65, 55, 255}
+		palette.Item = color.NRGBA{210, 65, 55, 255}
 	}
 
 	col := rd.WidgetState(&palette, st)

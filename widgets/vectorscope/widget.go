@@ -5,6 +5,7 @@ package vectorscope
 
 import (
 	"image"
+	"image/color"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
@@ -67,8 +68,6 @@ func (w *Vectorscope) SetImage(frame image.Image) {
 
 // Layout reserves a square of twelve layout units.
 func (w *Vectorscope) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&w.caption)
-
 	return 12 * rd.LayoutUnit(), 12 * rd.LayoutUnit()
 }
 
@@ -83,7 +82,7 @@ func (w *Vectorscope) DrawTree(rd *rasm.Renderer) {
 
 	defer rd.ClipPop()
 
-	rd.Fill(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), [4]uint8{13, 20, 28, 255})
+	rd.Fill(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), color.NRGBA{13, 20, 28, 255})
 
 	left, top := w.X+(w.W-d)/2, w.Y+(w.H-d)/2
 	r := float32(d) / 2
@@ -111,7 +110,7 @@ func (w *Vectorscope) targets(rd *rasm.Renderer, x, y, r float32) {
 	for i, name := range []string{"R", "Yl", "G", "Cy", "B", "Mg"} {
 		rgb := [6][3]uint8{{1, 0, 0}, {1, 1, 0}, {0, 1, 0}, {0, 1, 1}, {0, 0, 1}, {1, 0, 1}}[i]
 		a, b, c := rgb[0], rgb[1], rgb[2]
-		col := [4]uint8{85 + 170*a, 85 + 170*b, 85 + 170*c, 255}
+		col := color.NRGBA{85 + 170*a, 85 + 170*b, 85 + 170*c, 255}
 		cx, cy := chroma(float64(a), float64(b), float64(c))
 		dx, dy := float32(float32(2*cx-1)*r), float32(float32(2*cy-1)*r)
 		rd.R.Circle(x+0.75*dx, y+0.75*dy, max(2, r*0.035), 1, colors.RGBA(col))

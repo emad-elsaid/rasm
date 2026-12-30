@@ -5,12 +5,12 @@ package text
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -21,7 +21,7 @@ func TestText_Init(t *testing.T) {
 	ui := struct {
 		Root  column.Column
 		Title Text
-	}{Title: Text{String: "Settings", Bold: true, Color: &colors.Color{}}}
+	}{Title: Text{String: "Settings", Bold: true, Color: &color.NRGBA{}}}
 	title := &ui.Title
 	ui.Root.Init()
 	title.Init()
@@ -31,7 +31,7 @@ func TestText_Init(t *testing.T) {
 
 	require.Equal(t, "Settings", title.String)
 	require.True(t, title.Bold)
-	require.Equal(t, &colors.Color{}, title.Color)
+	require.Equal(t, &color.NRGBA{}, title.Color)
 
 	title.SetEnabled(false)
 	title.Init()
@@ -146,7 +146,8 @@ func TestText_Draw(t *testing.T) {
 		rd := rasm.NewRenderer()
 		frame := coretest.Frame(rd, 80, 24)
 		rasm.Arrange(w, 0, 0, 80, 24, rd)
-		w.SetThemeColor([4]uint8{})
+
+		rd.Foreground = color.NRGBA{}
 		rasm.DrawTree(w, rd)
 		require.Zero(t, painted(frame))
 	})
@@ -350,12 +351,12 @@ func TestText_Draw(t *testing.T) {
 		w := rasm.Init(&Text{String: "First\nNext", Wrap: true, Align: rasm.AlignStart})
 
 		w.Direction = gpu.FontRTL
-		w.ParagraphStyle = func(rd *rasm.Renderer, index int) ([4]uint8, float32) {
+		w.ParagraphStyle = func(rd *rasm.Renderer, index int) (color.NRGBA, float32) {
 			if index == 0 {
-				return [4]uint8{255, 0, 0, 255}, 0
+				return color.NRGBA{255, 0, 0, 255}, 0
 			}
 
-			return [4]uint8{0, 255, 0, 255}, rd.LineHeight()
+			return color.NRGBA{0, 255, 0, 255}, rd.LineHeight()
 		}
 
 		_, height := w.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
@@ -385,6 +386,49 @@ func TestText_Draw(t *testing.T) {
 }
 
 func TestText_Paint(t *testing.T) {
+	t.Run("offscreen fragment skips text preparation", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		coretest.Frame(rd, 120, 32)
+
+		w := rasm.Init(&Text{})
+		calls := 0
+
+		w.ParagraphStyle = func(*rasm.Renderer, int) (color.NRGBA, float32) {
+			calls++
+
+			return rd.Theme.Text, 0
+		}
+
+		w.Paint(rd, image.Rect(120, 0, 240, 32), "Offscreen", rd.Theme.Text, rasm.AlignLeft, 0)
+		require.Zero(t, calls)
+		w.DrawIn(rd, image.Rect(0, 0, 120, 32), rd.Theme.Text, rasm.AlignLeft, 0)
+		require.Equal(t, 1, calls)
+	})
+
+	t.Run("fragment uses the caller's scale and clip without placement", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		frame := coretest.Frame(rd, 220, 80)
+		box := image.Rect(60, 20, 200, 60)
+
+		rd.ClipPush(60, 20, 140, 40)
+
+		defer rd.ClipPop()
+
+		w := rasm.Init(&Text{String: "Label"})
+
+		rd.TextScale = 1.5
+		w.Paint(rd, box, w.String, rd.Theme.Text, rasm.AlignLeft, 0)
+		require.Positive(t, painted(frame))
+
+		got := append([]uint32(nil), frame.Pixels()...)
+		clear(frame.Pixels())
+
+		w.FontScale = 1.5
+		rasm.Arrange(w, 60, 20, 140, 40, rd)
+		rasm.DrawTree(w, rd)
+		require.Equal(t, got, frame.Pixels())
+	})
+
 	w := rasm.Init(&Text{})
 	ctx := coretest.Bind(w)
 
@@ -423,7 +467,7 @@ func TestText_PaintRotated(t *testing.T) {
 			n := rasm.Init(&Text{})
 			ctx := rasm.NewContextWithResources(n, nil, &owner)
 			coretest.Frame(ctx.RD, 120, 200)
-			n.PaintRotated(ctx.RD, 20, 10, "Item", [4]uint8{255, 255, 255, 255})
+			n.PaintRotated(ctx.RD, 20, 10, "Item", color.NRGBA{255, 255, 255, 255})
 
 			entries := *rasm.Cache[rotationCache](ctx)
 			require.Len(t, entries, 1)
@@ -443,7 +487,7 @@ func TestText_PaintRotated(t *testing.T) {
 	rd := rasm.NewRenderer()
 	r := coretest.Frame(rd, 120, 200)
 	// a bare draw of the rotated text helper: some white ink lands
-	rasm.Init(&Text{}).PaintRotated(rd, 20, 10, "Item", [4]uint8{255, 255, 255, 255})
+	rasm.Init(&Text{}).PaintRotated(rd, 20, 10, "Item", color.NRGBA{255, 255, 255, 255})
 
 	var lit int
 
@@ -473,7 +517,7 @@ func TestText_PaintRotated(t *testing.T) {
 			rd.ClipReset(120, 200)
 
 			for i := range 150 {
-				bars[g].PaintRotated(rd, 20, 10, fmt.Sprintf("tab %d-%d", g, i%90), [4]uint8{255, 255, 255, 255})
+				bars[g].PaintRotated(rd, 20, 10, fmt.Sprintf("tab %d-%d", g, i%90), color.NRGBA{255, 255, 255, 255})
 			}
 		})
 	}
@@ -492,12 +536,12 @@ func TestText_PaintRotated(t *testing.T) {
 }
 
 func TestText_UnderlineText(t *testing.T) {
-	col := [4]uint8{255, 255, 255, 255}
+	col := color.NRGBA{255, 255, 255, 255}
 	r := gpu.NewRaster(80, 24)
 	rd := labelFrame(r)
 
 	line := rasm.Init(&Text{String: "File"})
-	line.drawPadded(rd, image.Rect(0, 0, 80, 24), col, rd.Pad())
+	line.drawPadded(rd, image.Rect(0, 0, 80, 24), col, line.Align, rd.Pad())
 
 	plain := painted(r)
 
@@ -506,7 +550,7 @@ func TestText_UnderlineText(t *testing.T) {
 	ru := gpu.NewRaster(80, 24)
 	rd.BeginFrame(ru, ru.Width(), ru.Height())
 
-	line.drawPadded(rd, image.Rect(0, 0, 80, 24), col, rd.Pad())
+	line.drawPadded(rd, image.Rect(0, 0, 80, 24), col, line.Align, rd.Pad())
 	require.Greater(t, painted(ru), plain, "the menu key underline paints")
 }
 
@@ -518,7 +562,7 @@ func TestText_DrawPadded(t *testing.T) {
 		rasm.Arrange(caption, 0, 0, 160, 100, rd)
 
 		row := image.Rect(10, 40, 150, 60)
-		caption.drawPadded(rd, row, rasm.DefaultTheme().Text, 0)
+		caption.drawPadded(rd, row, rasm.DefaultTheme().Text, caption.Align, 0)
 
 		count := 0
 
@@ -550,7 +594,7 @@ func TestText_DrawPadded(t *testing.T) {
 			r.Clear(0, 0, 200, 40)
 
 			caption := rasm.Init(&Text{String: tc.s, Align: tc.align})
-			caption.drawPadded(rd, rasm.Pixels(0, 0, 200, 40), rasm.DefaultTheme().Text, rd.Pad())
+			caption.drawPadded(rd, rasm.Pixels(0, 0, 200, 40), rasm.DefaultTheme().Text, caption.Align, rd.Pad())
 
 			count := 0
 
@@ -571,7 +615,7 @@ func TestText_DrawPadded(t *testing.T) {
 
 		line := strings.Repeat("i", 510) + "éXYZ"
 		caption := rasm.Init(&Text{String: line + "\ni"})
-		got := caption.drawPadded(rd, rasm.Pixels(0, 0, 8192, 60), rasm.DefaultTheme().Text, rd.Pad())
+		got := caption.drawPadded(rd, rasm.Pixels(0, 0, 8192, 60), rasm.DefaultTheme().Text, caption.Align, rd.Pad())
 		require.InDelta(t, rd.TextWidth(line, false), got, 0)
 	})
 
@@ -583,7 +627,7 @@ func TestText_DrawPadded(t *testing.T) {
 		full := "the quick brown fox jumps over the lazy dog"
 		rect := rasm.Pixels(0, 0, 80, 24)
 		caption := rasm.Init(&Text{String: full})
-		drawn := caption.drawPadded(rd, rect, rasm.DefaultTheme().Text, rd.Pad())
+		drawn := caption.drawPadded(rd, rect, rasm.DefaultTheme().Text, caption.Align, rd.Pad())
 		require.Less(t, drawn, rd.TextWidth(full, false))
 		require.Greater(t, drawn, float32(10))
 	})
@@ -593,7 +637,7 @@ func TestText_DrawPadded(t *testing.T) {
 		rd := labelFrame(r)
 
 		caption := rasm.Init(&Text{String: "some long text"})
-		w := caption.drawPadded(rd, rasm.Pixels(0, 0, 6, 20), rasm.DefaultTheme().Text, rd.Pad())
+		w := caption.drawPadded(rd, rasm.Pixels(0, 0, 6, 20), rasm.DefaultTheme().Text, caption.Align, rd.Pad())
 		require.Greater(t, w, float32(0)) // at least the ellipsis
 	})
 }

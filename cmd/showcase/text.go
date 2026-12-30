@@ -159,6 +159,13 @@ func (c *textComparison) Layout(_ *rasm.Renderer, _ rasm.Constraints) (width, he
 	return 940, 90
 }
 
+func (c *textComparison) Placed(*rasm.Renderer) {
+	width := min(420, (c.W-250)/2)
+	if width >= 170 && (c.samples[0] == nil || c.samples[0].W != width) {
+		c.err = measureParagraphs(c, width)
+	}
+}
+
 func measureParagraphs(c *textComparison, width int) error {
 	var timings [2][11]time.Duration
 
@@ -212,10 +219,6 @@ func (c *textComparison) Draw(rd *rasm.Renderer) {
 		r.DrawText(x+8, y+35, "Widen the window to compare text.", 14, [4]float32{0.8, 0.8, 0.8, 1})
 
 		return
-	}
-
-	if c.samples[0] == nil || c.samples[0].W != width {
-		c.err = measureParagraphs(c, width)
 	}
 
 	ink := [4]float32{0.95, 0.95, 0.95, 1}

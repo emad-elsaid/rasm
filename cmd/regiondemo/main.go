@@ -6,6 +6,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"image/color"
 	"log"
 	"os"
 	"time"
@@ -131,20 +132,20 @@ func (s *scene) addFrame(body *row.Row) {
 	s.frame.SetChildLayout(radioRow, frame.Item{Manager: frame.GeomPack, Anchor: rasm.AnchorW, Pady: [2]int{0, 4}})
 
 	s.canvas = rasm.Init(&canvas.Canvas{})
-	s.canvas.SetBackgroundColor([4]float32{0x17 / 255.0, 0x19 / 255.0, 0x1d / 255.0, 1})
+	s.canvas.SetBackgroundColor(color.NRGBA{0x17, 0x19, 0x1d, 255})
 	s.canvas.SetHitItems(true)
 	s.frame.Add(s.canvas)
 	s.frame.SetChildLayout(s.canvas, frame.Item{Manager: frame.GeomPack, Expand: 1, Fill: 3})
 }
 
 func (s *scene) addShapes() {
-	blue := [4]float32{0.28, 0.45, 0.70, 1}
-	ink := [4]float32{0.94, 0.94, 0.97, 1}
+	blue := color.NRGBA{71, 115, 179, 255}
+	ink := color.NRGBA{240, 240, 247, 255}
 
 	s.canvas.SetItem(&canvas.Item{
 		ID: 1, Type: canvas.ItemRoundrect, Coords: []float32{20, 20, 500, 115},
 		Radius: 8, Fill: blue,
-		Outline: [4]float32{1, 1, 1, 0.25}, Width: 1,
+		Outline: color.NRGBA{255, 255, 255, 64}, Width: 1,
 	})
 	s.canvas.SetItem(&canvas.Item{
 		ID: 2, Type: canvas.ItemText, Coords: []float32{40, 50},
@@ -152,27 +153,27 @@ func (s *scene) addShapes() {
 	})
 	s.canvas.SetItem(&canvas.Item{
 		ID: 3, Type: canvas.ItemOval, Coords: []float32{40, 145, 150, 215},
-		Fill:    [4]float32{0.10, 0.60, 0.40, 1},
-		Outline: [4]float32{0.85, 0.95, 0.90, 1}, Width: 2,
+		Fill:    color.NRGBA{26, 153, 102, 255},
+		Outline: color.NRGBA{217, 242, 230, 255}, Width: 2,
 	})
 	s.canvas.SetItem(&canvas.Item{
 		ID: 4, Type: canvas.ItemLine, Coords: []float32{180, 150, 240, 210, 300, 150, 360, 210},
-		Width: 3, Fill: [4]float32{0.90, 0.55, 0.10, 1},
+		Width: 3, Fill: color.NRGBA{230, 140, 26, 255},
 	})
 	s.canvas.SetItem(&canvas.Item{
 		ID: 5, Type: canvas.ItemPolygon, Coords: []float32{400, 145, 480, 145, 440, 215},
-		Fill:    [4]float32{0.85, 0.75, 0.15, 1},
-		Outline: [4]float32{1, 1, 1, 0.5}, Width: 1,
+		Fill:    color.NRGBA{217, 191, 38, 255},
+		Outline: color.NRGBA{255, 255, 255, 128}, Width: 1,
 	})
 	s.canvas.SetItem(&canvas.Item{
 		ID: 6, Type: canvas.ItemArc, Coords: []float32{420, 255, 500, 335},
-		Start: 30, Extent: 250, Fill: [4]float32{0.70, 0.35, 0.80, 1},
-		Outline: [4]float32{1, 1, 1, 0.6}, Width: 1,
+		Start: 30, Extent: 250, Fill: color.NRGBA{179, 89, 204, 255},
+		Outline: color.NRGBA{255, 255, 255, 153}, Width: 1,
 	})
 }
 
 func (s *scene) addImage() {
-	ink := [4]float32{0.94, 0.94, 0.97, 1}
+	ink := color.NRGBA{240, 240, 247, 255}
 
 	const iw, ih = 32, 24
 
@@ -268,7 +269,7 @@ func (s *scene) checkPixels(win rasm.HostWindow) bool {
 	checks := []struct {
 		name string
 		x, y int
-		want [4]uint8
+		want color.NRGBA
 		tol  int
 	}{
 		{"header bg", 5, 5, theme.AreaHeader, 2},
@@ -277,7 +278,7 @@ func (s *scene) checkPixels(win rasm.HostWindow) bool {
 		{"radio dot", dotX, dotY, theme.Option.Item, 16},
 		{
 			"canvas blue rect", s.canvas.X + 30, s.canvas.Y + 30,
-			[4]uint8{71, 115, 179, 255},
+			color.NRGBA{71, 115, 179, 255},
 			5,
 		},
 	}
@@ -295,7 +296,7 @@ func (s *scene) checkPixels(win rasm.HostWindow) bool {
 
 		ok = ok && pass
 		fmt.Printf("check %-18s (%3d,%3d) got=#%06x want=#%02x%02x%02x pass=%v\n",
-			c.name, c.x, c.y, px&0xFFFFFF, c.want[0], c.want[1], c.want[2], pass)
+			c.name, c.x, c.y, px&0xFFFFFF, c.want.R, c.want.G, c.want.B, pass)
 	}
 
 	return ok

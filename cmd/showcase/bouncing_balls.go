@@ -3,6 +3,7 @@
 package main
 
 import (
+	"image/color"
 	"time"
 
 	"github.com/emad-elsaid/rasm"
@@ -145,12 +146,12 @@ func canvasSection() rasm.Widget {
 	canvasWidget := rasm.Init(&canvas.Canvas{})
 	canvasWidget.SetHeight(10)
 
-	blue := [4]float32{0.28, 0.45, 0.70, 1}
-	text := [4]float32{0.94, 0.94, 0.97, 1}
+	blue := color.NRGBA{71, 115, 179, 255}
+	text := color.NRGBA{240, 240, 247, 255}
 
 	canvasWidget.AddItem(&canvas.Item{
 		ID: 1, Type: canvas.ItemRoundrect, Coords: []float32{16, 8, 520, 82},
-		Radius: 10, Fill: blue, Outline: [4]float32{1, 1, 1, 0.25}, Width: 1,
+		Radius: 10, Fill: blue, Outline: color.NRGBA{255, 255, 255, 64}, Width: 1,
 	})
 	canvasWidget.AddItem(&canvas.Item{
 		ID: 2, Type: canvas.ItemText, Coords: []float32{34, 30},
@@ -158,11 +159,11 @@ func canvasSection() rasm.Widget {
 	})
 	canvasWidget.AddItem(&canvas.Item{
 		ID: 3, Type: canvas.ItemOval, Coords: []float32{34, 52, 100, 80},
-		Fill: [4]float32{0.10, 0.60, 0.40, 1}, Outline: [4]float32{0.85, 0.95, 0.90, 1}, Width: 2,
+		Fill: color.NRGBA{26, 153, 102, 255}, Outline: color.NRGBA{217, 242, 230, 255}, Width: 2,
 	})
 	canvasWidget.AddItem(&canvas.Item{
 		ID: 4, Type: canvas.ItemPolygon, Coords: []float32{560, 20, 620, 20, 590, 78},
-		Fill: [4]float32{0.85, 0.75, 0.15, 1}, Outline: [4]float32{1, 1, 1, 0.5}, Width: 1,
+		Fill: color.NRGBA{217, 191, 38, 255}, Outline: color.NRGBA{255, 255, 255, 128}, Width: 1,
 	})
 
 	drawPanel := section("Canvas", "The display list is a retained list of shapes, text and images drawn in one go.",

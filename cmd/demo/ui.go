@@ -9,6 +9,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"image/color"
 	"log"
 	"time"
 
@@ -205,12 +206,12 @@ func checkUI(win rasm.HostWindow, scene demoscene.Scene, height int) error {
 	th := win.Renderer().ThemeSnapshot()
 	r := win.Raster()
 	failed := 0
-	check := func(name string, x, y int, want [4]uint8) {
+	check := func(name string, x, y int, want color.NRGBA) {
 		got := demoutil.Px(r, x, y)
 		ok := demoutil.Near(got, want, 2)
 		gr, gg, gb := demoutil.RGB(got)
 		fmt.Printf("check %-18s at %d,%d: %d,%d,%d want %d,%d,%d %v\n",
-			name, x, y, gr, gg, gb, want[0], want[1], want[2], ok)
+			name, x, y, gr, gg, gb, want.R, want.G, want.B, ok)
 
 		if !ok {
 			failed++
@@ -236,7 +237,7 @@ func checkUI(win rasm.HostWindow, scene demoscene.Scene, height int) error {
 	lw := int(rasm.NewRenderer().TextWidth("Color", false)) + 2*rasm.Pad()
 	swX := scene.Swatch.X + lw + (scene.Swatch.W-lw)/4
 	c := [4]float32{0.2, 0.5, 0.9, 1}
-	wantSwatch := [4]uint8{
+	wantSwatch := color.NRGBA{
 		uint8(c[0]*255 + 0.5), uint8(c[1]*255 + 0.5), uint8(c[2]*255 + 0.5), 255,
 	}
 	check("swatch color", swX, scene.Swatch.Y+scene.Swatch.H/2, wantSwatch)

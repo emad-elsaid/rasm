@@ -5,6 +5,7 @@ package list
 
 import (
 	"image"
+	"image/color"
 	"math"
 	"slices"
 
@@ -159,7 +160,7 @@ func Columns(n, x0, w int) [17]int {
 }
 
 // DrawItem paints a transitioning row and returns its current text color.
-func DrawItem(rd *rasm.Renderer, key any, rect image.Rectangle, state int) [4]uint8 {
+func DrawItem(rd *rasm.Renderer, key any, rect image.Rectangle, state int) color.NRGBA {
 	return rows.DrawItem(rd, key, rect, state)
 }
 
@@ -199,12 +200,12 @@ func (m model) Rename(row int, name string) bool {
 	return true
 }
 
-func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, color [4]uint8) {
+func (m model) DrawRow(rd *rasm.Renderer, row int, r image.Rectangle, ink color.NRGBA) {
 	w := m.List
 	caption := w.RowLabel(row)
 
-	r = picture.DrawIcon(rd, r, w.ItemIconAt(row), w.Items[row], color, rasm.AlphaOr(w, 1, 0.5))
-	caption.Paint(rd, r, w.Items[row], color, rasm.AlignLeft, rd.Pad())
+	r = picture.DrawIcon(rd, r, w.ItemIconAt(row), w.Items[row], ink, rasm.AlphaOr(w, 1, 0.5))
+	caption.Paint(rd, r, w.Items[row], ink, rasm.AlignLeft, rd.Pad())
 }
 
 func (m model) RowMarked(row int) bool {

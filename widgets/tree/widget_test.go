@@ -623,7 +623,7 @@ func TestTree_SetRowIcon(t *testing.T) {
 	require.Equal(t, 1, marks[1].Selected)
 	require.Equal(t, itemIcon, marks[1].Item.Icon)
 	require.Greater(t, marks[1].CX, marks[0].CX, "the item icon follows the disclosure")
-	require.Equal(t, []float32{1, 1, 1}, marks[1].Color[:3])
+	require.Equal(t, rd.Theme.ListItem.TextSel, marks[1].Color)
 
 	treeOpen(tr, root, false, false)
 
@@ -1189,6 +1189,22 @@ func TestTree_Select(t *testing.T) {
 	require.InDelta(t, 1, tree.ScalarValue(), 0)
 	require.Equal(t, -1, tree.Select(nil))
 	require.Nil(t, tree.Selected())
+}
+
+func TestNode_SetExpanded(t *testing.T) {
+	root := &Node{Label: "root", Children: []*Node{{Label: "a"}, {Label: "b"}, {Label: "c"}}}
+	w := rasm.Init(&Tree{Roots: []*Node{root}, Rows: 2})
+	s := coretest.New(w, 200, 60)
+
+	defer s.Close()
+
+	w.SetScroll(2)
+	s.Frame()
+	require.Positive(t, w.Scroll)
+
+	root.SetExpanded(false)
+	s.Frame()
+	require.Zero(t, w.Scroll)
 }
 
 func TestTree_Reveal(t *testing.T) {

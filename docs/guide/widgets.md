@@ -69,7 +69,8 @@ Use `textfield.TextField` to create a `*textfield.TextField` for single-line edi
 - [ColorSwatch](/components/color-swatch)
 - [ColorPicker](/components/color-picker)
 
-`colors.Color` stores four `float32` values from 0 to 1. `colors.Color3(r, g, b)` builds an opaque color.
+Use `color.NRGBA` for widget styles. Color editors use `colors.Color` with
+four `float32` values from 0 to 1. See [Colors](./theming#colors).
 
 ## Feedback
 

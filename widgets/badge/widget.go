@@ -4,6 +4,8 @@
 package badge
 
 import (
+	"image/color"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
@@ -17,13 +19,19 @@ type Badge struct {
 	tooltip.Support
 	text.Text
 
-	BackgroundColor *colors.Color // Nil uses the theme fill.
+	BackgroundColor *color.NRGBA // Nil uses the theme fill.
 }
 
 // Init binds the badge at its final address.
 func (n *Badge) Init() {
+	if n.Widget() != nil {
+		return
+	}
+
 	rasm.InitBase(n)
 	n.Text.Meta.SetDecorative()
+
+	n.Align = rasm.AlignCenter
 }
 
 // ChildCount reports the number of inline controls.
@@ -41,7 +49,7 @@ func (n *Badge) Child(i int) rasm.Widget {
 }
 
 // SetBackgroundColor overrides the pill fill or restores the theme with nil.
-func (n *Badge) SetBackgroundColor(c *colors.Color) {
+func (n *Badge) SetBackgroundColor(c *color.NRGBA) {
 	n.BackgroundColor = c
 	n.Invalidate()
 }
@@ -52,17 +60,19 @@ func (*Badge) Metadata() rasm.Metadata {
 }
 
 // Layout reserves space for the text and both rounded ends.
-func (n *Badge) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&n.Text)
-
-	n.Align, n.Padding = rasm.AlignCenter, rd.Pad()
-	rasm.AllowScrollTranslation(n)
-
-	h := max(rd.LayoutUnit(), rd.LineHeight())
+func (n *Badge) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
 	pad := rd.LayoutPad()
-	w := n.Width(rd, n.TextValue()) + 2*pad
 
-	return max(w, h), h
+	width, height = n.CaptionSize(rd)
+	height = max(rd.LayoutUnit(), height)
+	width = max(width+2*pad, height)
+
+	cw, ch := c.Clamp(width, height)
+
+	rasm.Layout(&n.Text, rd, rasm.Tight(max(0, cw-2*pad), ch))
+	rd.Position(&n.Text, pad, 0)
+
+	return width, height
 }
 
 // Draw paints the pill and its centered text, dimming both when disabled.
@@ -76,11 +86,12 @@ func (n *Badge) Draw(rd *rasm.Renderer) {
 		return
 	}
 
-	bg := colors.RGBA(rd.Theme.Progress.Item)
+	rd.Background = rd.Theme.Progress.Item
 	if n.BackgroundColor != nil {
-		bg = *n.BackgroundColor
+		rd.Background = *n.BackgroundColor
 	}
 
+	bg := colors.RGBA(rd.Background)
 	if !n.Enabled() {
 		bg[3] *= 0.5
 	}

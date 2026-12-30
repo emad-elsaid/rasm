@@ -12,6 +12,7 @@ import (
 // PopupStack owns the open popups of one context in stacking order.
 type PopupStack struct {
 	items         []*Base
+	unplaced      []*Base
 	ctx           *Context
 	contextTarget *Base
 	contextMenu   *Base
@@ -27,25 +28,25 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 		return
 	}
 
-	if parentPopup == nil { // opened from inside a popup: nest under it
-		for nd := owner; nd != nil && parentPopup == nil; nd = nd.parent {
-			if s.Index(nd) >= 0 {
-				parentPopup = nd
-			}
-		}
+	if parentPopup == nil {
+		parentPopup = s.containing(owner)
 	}
 
 	s.CloseAfter(parentPopup)
 
-	if current, valid := s.validateOpen(popup, owner); !valid || current != body {
+	if !s.canOpen(popup, owner, body) {
 		return
 	}
 
 	if body != nil {
 		// A borrowed slot is read-only and preserves the owner's layout rules.
 		popup.list = &ChildList{nodes: []*Base{body}}
+		if body.unplacedLeaf() {
+			s.unplaced = append(s.unplaced, body)
+		}
+
 		body.parent = popup
-		body.placement = absoluteBounds
+		body.relative = false
 
 		owner.Relayout()
 		popup.ResetMeasurement()
@@ -135,13 +136,31 @@ func (s *PopupStack) active(yield func(*Base) bool) {
 	}
 }
 
-func (s *PopupStack) validateOpen(popup, owner *Base) (*Base, bool) {
+func (s *PopupStack) canOpen(popup, owner, body *Base) bool {
 	if s.ctx == nil || popup == nil || popup.ctxRoot != nil || popup.parent != nil {
-		return nil, false
+		return false
 	}
 
 	anchor := cmp.Or(owner, s.ctx.Root)
+
 	if s.ctx.closed || popup.freed || anchor == nil || anchor.Ctx() != s.ctx {
+		return false
+	}
+
+	if body == nil {
+		return true
+	}
+
+	if body.parent != owner || body.Detaching() || body.freed || owner.borrowedBody() != nil {
+		return false
+	}
+
+	return !popup.managed && popup.children == ordinaryChildren &&
+		popup.ChildCount() == 0 && owner.ChildIndex(body) >= 0
+}
+
+func (s *PopupStack) validateOpen(popup, owner *Base) (*Base, bool) {
+	if !s.canOpen(popup, owner, nil) {
 		return nil, false
 	}
 
@@ -158,24 +177,31 @@ func (s *PopupStack) validateOpen(popup, owner *Base) (*Base, bool) {
 		return nil, false
 	}
 
-	ctx := s.ctx
-	body := provider.BorrowedBody(owner)
+	var body *Base
 
-	if ctx.closed || owner.Ctx() != ctx {
-		return nil, false
+	// Both callbacks must agree on a stable body before dismissing the current stack.
+	for range 2 {
+		next := provider.BorrowedBody(owner)
+		if next == nil || body != nil && next != body || !s.canOpen(popup, owner, next) {
+			return nil, false
+		}
+
+		body = next
+		if body.fixed {
+			lender, ok := owner.widget.(interface{ PopupBody() *Base })
+			if !ok || lender.PopupBody() != body || !s.canOpen(popup, owner, body) {
+				return nil, false
+			}
+		}
 	}
 
-	if body == nil || body.parent != owner || body.Detaching() || body.freed {
-		return nil, false
-	}
-
-	return body, popup.ChildCount() == 0 && owner.ChildIndex(body) >= 0
+	return body, true
 }
 
 // Dismiss before detaching so only the original owner runs its hooks.
 func returnBody(child *Base) bool {
 	popup := child.parent
-	if !child.Borrowed() {
+	if popup == nil || popup.borrowedBody() != child {
 		return true
 	}
 
@@ -234,9 +260,16 @@ func (s *PopupStack) closeTo(keep int, suppressed *Base) {
 
 		if body := p.borrowedBody(); body != nil {
 			p.list = nil
+
+			if i := slices.Index(s.unplaced, body); i >= 0 {
+				s.unplaced = slices.Delete(s.unplaced, i, i+1)
+				body.LayoutRect = Rect{}
+				body.X, body.Y, body.W, body.H = 0, 0, 0, 0
+			}
+
 			if body.parent == p {
 				body.parent = owner
-				body.placement = absoluteBounds
+				body.relative = false
 				body.Relayout()
 			}
 

@@ -121,8 +121,6 @@ func (v *ZoomView) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 
 // Placed scales both child bounds and renderer-local widget metrics.
 func (v *ZoomView) Placed(rd *rasm.Renderer) {
-	rd.FillParent(&v.caption)
-
 	v.viewport = v.LayoutRect
 	if v.Rulers {
 		v.viewport.Xmin += min(v.viewport.W(), 2*rd.LayoutUnit())

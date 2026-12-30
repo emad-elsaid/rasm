@@ -83,9 +83,12 @@ func (w *TagInput) Child(i int) rasm.Widget {
 
 // Layout returns the preferred size of the controls.
 func (w *TagInput) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
-	w.field.Placeholder = w.Placeholder
-
 	return w.layout.Layout(rd, limits)
+}
+
+// InvalidateContent updates the editor prompt after a property change.
+func (w *TagInput) InvalidateContent() {
+	w.field.Placeholder = w.Placeholder
 }
 
 // Detached drops a removed chip's value and layout rules.

@@ -8,6 +8,7 @@ import (
 	"cmp"
 	"errors"
 	"image"
+	"image/color"
 	"io"
 	"maps"
 	"math"
@@ -504,8 +505,6 @@ func (n *Menu) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height floa
 
 // Placed updates scrolling and reveals the highlighted item.
 func (n *Menu) Placed(rd *rasm.Renderer) {
-	rd.FillParent(&n.caption)
-
 	n.unit = rd.LayoutUnit()
 	n.offsets = n.offsets[:0]
 	n.scroll = min(n.scroll, n.scrollLimit())
@@ -910,7 +909,7 @@ func menuFitPath(rd *rasm.Renderer, s string, width int) string {
 }
 
 // Draw path separators as triangles because the UI font lacks U+25B8.
-func menuTextPath(rd *rasm.Renderer, caption *text.Text, r image.Rectangle, s string, c [4]uint8) {
+func menuTextPath(rd *rasm.Renderer, caption *text.Text, r image.Rectangle, s string, c color.NRGBA) {
 	s = menuFitPath(rd, s, r.Dx())
 	for r.Dx() > 0 {
 		part, rest, more := strings.Cut(s, pathSeparator)
@@ -946,11 +945,9 @@ func (n *Menu) DrawTree(rd *rasm.Renderer) {
 	mi := &rd.Theme.MenuItem
 
 	if th > 0 && n.query != "" {
-		var ic [4]uint8
+		ic := mi.Text
 
-		copy(ic[:], mi.Text[:])
-
-		ic[3] = 180
+		ic.A = 180
 		rd.Icon(icons.Search(), float32(n.X+p)+0.2*uu+float32(rasm.RendererOf(n).IconSize())*0.5,
 			float32(n.Y+p)+float32(th)*0.5, &ic, 1, 0)
 
@@ -973,7 +970,7 @@ func (n *Menu) DrawTree(rd *rasm.Renderer) {
 		nr := rasm.Pixels(n.X+p, n.Y+p+th, n.W-2*p, rasm.RendererOf(n).Unit())
 		tc := mi.Text
 
-		tc[3] = 128
+		tc.A = 128
 		n.caption.Paint(rd, nr, "No results found", tc, rasm.AlignLeft, rd.Pad())
 	}
 
@@ -994,7 +991,7 @@ func drawSurface(rd *rasm.Renderer, r image.Rectangle, f float32) {
 	style := rd.Theme.MenuBack
 
 	style.NoEmboss = 1
-	style.Inner[3] = uint8(float32(style.Inner[3]) * (.75 + .25*f))
+	style.Inner.A = uint8(float32(style.Inner.A) * (.75 + .25*f))
 	rd.ShadowRect(r, rd.WidgetRadius(&style))
 	rd.Box(r, rasm.CnrAll, &style)
 }
@@ -1039,12 +1036,12 @@ func menuDrawRows(rd *rasm.Renderer, n *Menu, items []Item, current string) {
 
 		w := itemColors(mi, st)
 		if st&(rasm.STHover|rasm.STActiveDefault) == 0 {
-			w.Inner[3], w.Outline[3] = 0, 0
+			w.Inner.A, w.Outline.A = 0, 0
 		}
 
 		w = rd.ItemState(i, w, st)
 
-		if w.Inner[3] != 0 || w.Outline[3] != 0 {
+		if w.Inner.A != 0 || w.Outline.A != 0 {
 			pad := rd.Unit() / 8
 			wr := row
 
@@ -1067,7 +1064,7 @@ func menuDrawContent(
 	n *Menu,
 	row image.Rectangle,
 	it *Item,
-	ink [4]uint8,
+	ink color.NRGBA,
 	showIcons bool,
 ) {
 	uu := float32(rasm.RendererOf(n).Unit())
@@ -1096,7 +1093,7 @@ func menuDrawContent(
 	if it.Shortcut != "" {
 		sc := ink
 
-		sc[3] = uint8(float32(sc[3]) * 0.75)
+		sc.A = uint8(float32(sc.A) * 0.75)
 
 		sw := min(scalar.IRound(text.PlainWidth(rd, it.Shortcut)), lr.Dx()/2)
 
@@ -1114,7 +1111,7 @@ func menuDrawContent(
 	if len(it.Sub) > 0 {
 		ac := ink
 
-		ac[3] = uint8(float32(ac[3]) * 0.8)
+		ac.A = uint8(float32(ac.A) * 0.8)
 		rd.Icon(icons.RightArrow(), float32(row.Max.X)-0.5*uu,
 			float32(ry)+float32(rh)*0.5, &ac, 1, 0.6*uu)
 	}
@@ -2400,7 +2397,7 @@ func (n *Menu) search() ([]Item, []*Item) {
 	return results, sources
 }
 
-func drawChevron(rd *rasm.Renderer, rect image.Rectangle, ink [4]uint8) {
+func drawChevron(rd *rasm.Renderer, rect image.Rectangle, ink color.NRGBA) {
 	width, height := float32(rect.Dx()), float32(rect.Dy())
 	if width/height < 0.5 {
 		return
@@ -2422,23 +2419,23 @@ func itemColors(palette *theme.WCol, state int) theme.WCol {
 
 	switch {
 	case state&rasm.STDisabled != 0:
-		w.Text[3] = 128
+		w.Text.A = 128
 		if state&rasm.STHover != 0 {
-			colors.BlendRGB((*[3]uint8)(w.Inner[:3]), (*[3]uint8)(w.Text[:3]), 0.5)
+			colors.BlendRGB(&w.Inner, &w.Text, 0.5)
 
-			w.Inner[3] = 64
+			w.Inner.A = 64
 		}
 	case state&(rasm.STActiveDefault|rasm.STSelect) != 0:
 		w.Inner = w.InnerSel
 		w.Outline = w.OutlineSel
 		w.Text = w.TextSel
 	case state&rasm.STHover != 0:
-		colors.BlendRGB((*[3]uint8)(w.Inner[:3]), (*[3]uint8)(w.Text[:3]), 0.2)
-		colors.BlendRGB((*[3]uint8)(w.Outline[:3]), (*[3]uint8)(w.OutlineSel[:3]), 0.5)
+		colors.BlendRGB(&w.Inner, &w.Text, 0.2)
+		colors.BlendRGB(&w.Outline, &w.OutlineSel, 0.5)
 
-		w.Text[0], w.Text[1], w.Text[2] = w.TextSel[0], w.TextSel[1], w.TextSel[2]
-		w.Inner[3] = 255
-		w.Text[3] = 255
+		w.Text.R, w.Text.G, w.Text.B = w.TextSel.R, w.TextSel.G, w.TextSel.B
+		w.Inner.A = 255
+		w.Text.A = 255
 	}
 
 	return w

@@ -87,8 +87,6 @@ func (n *Dropdown) Press(e *input.Event) int {
 
 // Layout reserves space for the widest choice unless only icons are shown.
 func (n *Dropdown) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&n.caption)
-
 	if n.IconOnly {
 		return 1.6 * rd.LayoutUnit(), rd.LayoutUnit()
 	}
@@ -103,7 +101,9 @@ func (n *Dropdown) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 		lw = text.PlainWidth(rd, n.Label) + text.PlainWidth(rd, ": ")
 	}
 
-	return widest + lw + 2.5*rd.LayoutUnit(), rd.LayoutUnit()
+	height = max(rd.LayoutUnit(), rd.LineHeight())
+
+	return widest + lw + 2.5*height, height
 }
 
 // DrawTree shows the current choice and highlights an open dropdown.
@@ -120,8 +120,6 @@ func (n *Dropdown) DrawTree(rd *rasm.Renderer) {
 
 	i := int(n.Value)
 	if n.IconOnly {
-		n.caption.String = ""
-
 		icon := n.ItemIcon(i)
 		if i < 0 || i >= len(n.Items) {
 			icon = n.FallbackIcon

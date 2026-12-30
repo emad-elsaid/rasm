@@ -5,6 +5,7 @@ package button
 
 import (
 	"image"
+	"image/color"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
@@ -27,7 +28,6 @@ type Button struct {
 	Label         string
 	OnClick       rasm.ClickAction
 	art           rasm.ChildList
-	tint          [4]uint8
 	Flat          bool
 	PassEnter     bool
 	activeDefault bool
@@ -37,6 +37,19 @@ type Button struct {
 func (b *Button) Init() {
 	rasm.InitBase(b, &b.ImageData, &b.OnClick, &b.art)
 	b.Text.Meta.SetDecorative()
+
+	b.Align = rasm.AlignCenter
+	b.InvalidateContent()
+}
+
+// InvalidateContent adds a leading image when the button first receives an icon.
+func (b *Button) InvalidateContent() {
+	if !b.Icon.IsZero() && b.art.ChildCount() == 0 {
+		icon := &picture.Image{}
+		if b.art.Add(icon) {
+			icon.Meta.SetDecorative()
+		}
+	}
 }
 
 // ChildCount includes the caption even when an image covers it.
@@ -66,6 +79,12 @@ func (b *Button) SetEmboss(on bool) {
 // LabelValue returns the accessible label separate from the caption.
 func (b *Button) LabelValue() string {
 	return b.Label
+}
+
+// SetColor sets the shared foreground of the caption and leading icon.
+func (b *Button) SetColor(c color.NRGBA) {
+	b.Text.SetColor(c)
+	b.art.ChildBase(0).Invalidate()
 }
 
 // SetLabel sets the accessible label without changing the displayed caption.
@@ -122,19 +141,17 @@ func (b *Button) Key(e *input.Event) int {
 }
 
 // DrawRow paints the caption on a list row supplied by the parent.
-func (b *Button) DrawRow(rd *rasm.Renderer, ink [4]uint8) {
+func (b *Button) DrawRow(rd *rasm.Renderer, ink color.NRGBA) {
 	r := picture.DrawIcon(rd, rasm.NodeRect(b), b.Icon, b.String, ink, rasm.AlphaOr(b, 1, 0.5))
-	b.Paint(rd, r, b.String, ink, rasm.AlignLeft, rd.Pad())
+	b.DrawIn(rd, r, ink, rasm.AlignLeft, rd.Pad())
 }
 
 // DrawCaption paints the button's centered caption on a shared toolbar background.
-func (b *Button) DrawCaption(rd *rasm.Renderer, ink [4]uint8) {
-	b.Align, b.Padding = rasm.AlignCenter, 0
-	b.SetThemeColor(ink)
-	rasm.DrawTree(&b.Text, rd)
+func (b *Button) DrawCaption(rd *rasm.Renderer, ink color.NRGBA) {
+	b.DrawIn(rd, rasm.NodeRect(&b.Text), ink, rasm.AlignCenter, 0)
 }
 
-// Draw paints the button with an image in preference to text.
+// Draw paints the button surface and selects the caption and icon color.
 func (b *Button) Draw(rd *rasm.Renderer) {
 	r := rasm.NodeRect(b)
 	st := rasm.StateOf(b)
@@ -145,19 +162,25 @@ func (b *Button) Draw(rd *rasm.Renderer) {
 
 	w := rd.WidgetState(&rd.Theme.Regular, st)
 	if b.Embossed() {
+		rd.Background = w.Inner
 		DrawBackground(rd, &w, r, st, b.Corners)
 	}
 
 	if b.HasImage() {
 		rd.DrawNodeImage(&b.ImageData, r, rasm.AlphaOr(b, 1, 0.5))
+
+		return
 	}
 
-	b.Align, b.Padding = rasm.AlignCenter, rd.Pad()
-	b.SetThemeColor(w.Text)
+	rd.Foreground = w.Text
 
-	b.tint = w.Text
-	if b.Color != nil {
-		b.tint = b.Color.Bytes()
+	switch {
+	case b.Color != nil:
+		rd.Foreground = *b.Color
+	case st&rasm.STDisabled != 0 && b.Flat:
+		rd.Foreground = rd.Theme.Text
+	case st&rasm.STDisabled != 0:
+		rd.Foreground = rasm.WidgetState(&rd.Theme.Regular, st&^rasm.STDisabled).Text
 	}
 }
 
@@ -168,13 +191,6 @@ func (*Button) Metadata() rasm.Metadata {
 
 // Layout sizes to the image if present, otherwise to the button text.
 func (b *Button) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	if !b.Icon.IsZero() && b.art.ChildCount() == 0 && !rd.Probing() {
-		icon := &picture.Image{Tint: &b.tint}
-		if b.art.Add(icon) {
-			icon.Meta.SetDecorative()
-		}
-	}
-
 	if iw, ih, ok := b.ImageSize(); ok { // The image replaces the text.
 		return float32(iw) + rd.LayoutPad(), max(rd.LayoutUnit(), float32(ih)+rd.LayoutPad()/2)
 	}
@@ -189,7 +205,7 @@ func (b *Button) Placed(rd *rasm.Renderer) {
 		r = image.Rectangle{}
 	}
 
-	if icon := rasm.As[*picture.Image](b.art.Child(0)); icon != nil && !icon.Borrowed() {
+	if icon := rasm.As[*picture.Image](b.art.Child(0)); icon != nil && icon.Parent() == &b.Base {
 		icon.Icon = b.Icon
 
 		x := picture.IconCX(rd, r, b.String)
@@ -202,14 +218,12 @@ func (b *Button) Placed(rd *rasm.Renderer) {
 		rasm.Arrange(icon, x-size/2, float32(r.Min.Y), size, float32(r.Dy()), rd)
 
 		if size > 0 && b.String != "" {
-			r.Min.X = picture.LabelX(rd, r)
+			r.Min.X += picture.LabelInset(rd)
 		}
 	}
 
-	if !b.Text.Borrowed() {
-		b.Text.FontScale = b.FontScale
-		rasm.Arrange(&b.Text, float32(r.Min.X), float32(r.Min.Y), float32(max(0, r.Dx())), float32(r.Dy()), rd)
-	}
+	b.Padding = rd.Pad()
+	rasm.Arrange(&b.Text, float32(r.Min.X), float32(r.Min.Y), float32(max(0, r.Dx())), float32(r.Dy()), rd)
 }
 
 func (b *Button) click() {
@@ -226,15 +240,16 @@ func (b *Button) click() {
 
 // Measure sizes a button or toggle to its label and icon.
 func Measure(rd *rasm.Renderer, caption *text.Text, icon icons.Icon) (width, height float32) {
-	w := rd.LayoutUnit()
-	if caption.Visible() && caption.String != "" {
-		w = max(
-			caption.Width(rd, caption.String)+picture.IconWidth(rd, icon, caption.String)+2*rd.LayoutUnit(),
-			3*rd.LayoutUnit(),
-		)
+	unit := rd.LayoutUnit()
+	if !caption.Visible() || caption.String == "" {
+		return unit, unit
 	}
 
-	return w, rd.LayoutUnit()
+	w, h := caption.CaptionSize(rd)
+
+	w += picture.IconWidth(rd, icon, caption.String) + 2*unit
+
+	return max(w, 3*unit), max(h, unit)
 }
 
 // DrawBackground paints the button surface and omits idle flat buttons.

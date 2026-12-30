@@ -4,8 +4,6 @@
 package disclosure
 
 import (
-	"image"
-
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
@@ -39,6 +37,8 @@ func (w *Disclosure) Init() {
 
 	rasm.InitBase(w)
 	w.Title.Meta.SetDecorative()
+
+	w.Title.Meta.Overhang = 0.1 // Leave room for the filtered text shadow.
 	w.SetCollapsed(w.Collapsed)
 	rasm.On(w, rasm.Handlers{Toggle: func(open bool) {
 		if w.OnToggle != nil {
@@ -87,36 +87,50 @@ func (w *Disclosure) SetCollapsed(on bool) {
 
 // Layout reserves one heading row plus the visible body.
 func (w *Disclosure) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
-	rd.FillParent(&w.Title)
+	u := rd.LayoutUnit()
 
-	headerWidth := rd.LayoutUnit() + 2*rd.LayoutPad() + w.Title.Width(rd, w.Title.String)
-	if !w.showsBody() {
-		return headerWidth, rd.LayoutUnit()
+	var tw, th float32
+
+	if w.Title.Visible() {
+		tw, th = rasm.NaturalAtWidth(&w.Title, rd, max(0, c.MaxWidth-u))
 	}
 
-	if rd.Probing() {
-		bw, bh := rasm.NaturalAtWidth(&w.Body, rd, c.MaxWidth)
+	header := max(u, th)
 
-		return max(headerWidth, bw), rd.LayoutUnit() + bh
+	width, height = u+2*rd.LayoutPad()+tw, header
+
+	if !w.Collapsed {
+		if c.MinWidth != c.MaxWidth {
+			bw, bh := rasm.NaturalAtWidth(&w.Body, rd, c.MaxWidth)
+
+			return max(width, bw), header + bh
+		}
+
+		body := c
+
+		body.MinHeight = max(0, c.MinHeight-header)
+		body.MaxHeight = max(0, c.MaxHeight-header)
+		width, height = rasm.Layout(&w.Body, rd, body)
+		rd.Position(&w.Body, 0, header)
+
+		height += header
 	}
 
-	c.MinHeight = max(0, c.MinHeight-rd.LayoutUnit())
-	c.MaxHeight = max(0, c.MaxHeight-rd.LayoutUnit())
-	c.MinWidth = max(c.MinWidth, min(c.MaxWidth, headerWidth))
+	cw, ch := c.Clamp(width, height)
 
-	bw, bh := rasm.Layout(&w.Body, rd, c)
-	rd.Position(&w.Body, 0, rd.LayoutUnit())
+	rasm.Layout(&w.Title, rd, rasm.Tight(max(0, cw-u), min(header, ch)))
+	rd.Position(&w.Title, u, 0)
 
-	return bw, rd.LayoutUnit() + bh
+	return width, height
 }
 
 // Hit routes only heading clicks to the disclosure.
 func (w *Disclosure) Hit(x, y int) *rasm.Base {
-	if y < w.Y+rasm.RendererOf(w).Unit() {
+	if y < w.Y+w.headingHeight() {
 		return &w.Base
 	}
 
-	if !w.showsBody() {
+	if w.Collapsed {
 		return nil
 	}
 
@@ -130,7 +144,7 @@ func (w *Disclosure) Press(*input.Event) int {
 
 // Key toggles with Enter or Space and closes or opens with the horizontal arrows.
 func (w *Disclosure) Key(e *input.Event) int {
-	if e.Ly >= rasm.RendererOf(w).Unit() {
+	if e.Ly >= w.headingHeight() {
 		return 0
 	}
 
@@ -172,7 +186,7 @@ func (w *Disclosure) DrawTree(rd *rasm.Renderer) {
 	col := rd.Theme.Text
 
 	if !w.Enabled() {
-		col[3] /= 2
+		col.A /= 2
 	}
 
 	x, y, u := float32(w.X), float32(w.Y), float32(rd.Unit())
@@ -180,27 +194,31 @@ func (w *Disclosure) DrawTree(rd *rasm.Renderer) {
 
 	f := rd.Tween("heading", float32(scalar.Btoi(!w.IsCollapsed())), rd.Theme.Motion.Expansion)
 	arrow := x + u/2
+	center := y + float32(w.headingHeight())/2
 
 	if f > 0 && f < 1 {
-		rd.TurningTriangle(f, arrow, y+u/2, colors.RGBAAlpha(col, .8), 0)
+		rd.TurningTriangle(f, arrow, center, colors.RGBAAlpha(col, .8), 0)
 	} else if arrow > 0 {
 		icon := icons.DisclosureTriRight()
 		if f == 1 {
 			icon = icons.DisclosureTriDown()
 		}
 
-		rd.Icon(icon, arrow, y+u/2, &col, .8, 0)
+		rd.Icon(icon, arrow, center, &col, .8, 0)
 	}
 
-	r := image.Rect(w.X, w.Y, w.X+w.W, w.Y+rd.Unit())
-	w.Title.PaintAt(rd, x+u, rd.TextBaseline(r), w.Title.String, col, false)
+	rasm.DrawTree(&w.Title, rd)
 	rd.ClipPop()
 
-	if w.showsBody() {
+	if !w.Collapsed {
 		rasm.DrawTree(&w.Body, rd)
 	}
 }
 
-func (w *Disclosure) showsBody() bool {
-	return !w.Collapsed && w.Body.Parent() == &w.Base
+func (w *Disclosure) headingHeight() int {
+	if w.Title.Visible() {
+		return w.Title.H
+	}
+
+	return rasm.RendererOf(w).Unit()
 }

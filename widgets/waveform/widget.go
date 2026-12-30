@@ -5,6 +5,7 @@ package waveform
 
 import (
 	"cmp"
+	"image/color"
 	"math"
 	"slices"
 
@@ -20,7 +21,7 @@ type Waveform struct {
 	rasm.Base
 
 	Samples []float32 // Init copies and clears this input. Use SetSamples to replace the channel.
-	Color   colors.Color
+	Color   color.NRGBA
 	OnSeek  func(float64)
 
 	channel      []float32
@@ -117,12 +118,12 @@ func (w *Waveform) Draw(rd *rasm.Renderer) {
 	defer rd.ClipPop()
 
 	x, y, width, height := float32(w.X), float32(w.Y), float32(w.W), float32(w.H)
-	rd.Fill(x, y, width, height, [4]uint8{16, 26, 37, 255})
-	rd.Fill(x, y+float32(w.H/2), width, 1, [4]uint8{61, 82, 96, 255})
+	rd.Fill(x, y, width, height, color.NRGBA{16, 26, 37, 255})
+	rd.Fill(x, y+float32(w.H/2), width, 1, color.NRGBA{61, 82, 96, 255})
 
 	if w.H >= 32 {
 		for _, i := range []int{1, 3} {
-			rd.Fill(x, y+float32(w.H*i/4), width, 1, [4]uint8{31, 47, 60, 255})
+			rd.Fill(x, y+float32(w.H*i/4), width, 1, color.NRGBA{31, 47, 60, 255})
 		}
 	}
 
@@ -133,8 +134,8 @@ func (w *Waveform) Draw(rd *rasm.Renderer) {
 	if !math.IsNaN(w.cursor) {
 		pos := w.LayoutRect.Xmin + float32(w.cursor*float64(w.LayoutRect.W()))
 		at := float32(min(w.X+w.W-1, scalar.IRound(pos)))
-		rd.Fill(x, y, at-x, height, [4]uint8{104, 195, 250, 25})
-		rd.Fill(at, y, 1, height, [4]uint8{255, 200, 99, 255})
+		rd.Fill(x, y, at-x, height, color.NRGBA{104, 195, 250, 25})
+		rd.Fill(at, y, 1, height, color.NRGBA{255, 200, 99, 255})
 	}
 }
 
@@ -152,7 +153,7 @@ func (w *Waveform) trace(rd *rasm.Renderer) {
 		return float32(w.Y + int((1-v)*float32(w.H-1)/2+0.5))
 	}
 
-	tint := cmp.Or(w.Color, colors.ARGB(0xff51d0ca))
+	tint := colors.RGBA(cmp.Or(w.Color, colors.ARGB(0xff51d0ca)))
 
 	var prev float32
 

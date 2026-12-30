@@ -12,6 +12,7 @@ import (
 	"flag"
 	"fmt"
 	stdimage "image"
+	"image/color"
 	"image/png"
 	"log"
 	"math"
@@ -328,7 +329,7 @@ func (d *demo) buildHeader() rasm.Widget {
 	})
 	d.fps = rasm.Init(&badge.Badge{
 		String:          "— FPS",
-		BackgroundColor: &colors.Color{},
+		BackgroundColor: &color.NRGBA{},
 		Tooltip:         tooltip.Text("Frames presented per second · idle when no continuous redraw is needed"),
 	})
 
@@ -356,7 +357,7 @@ func (d *demo) buildFooter() rasm.Widget {
 
 	keys := rasm.Init(&text.Text{String: "drag splits · wheel scrolls · drag curves and ramp stops", Muted: true})
 
-	d.render = &badge.Badge{BackgroundColor: &colors.Color{}}
+	d.render = &badge.Badge{BackgroundColor: &color.NRGBA{}}
 
 	return rasm.Init(&row.Row{
 		Items:   []flex.Item{flex.Portion(1), {}, {}},
@@ -628,7 +629,7 @@ func (d *demo) clipTrack() *timeline.Timeline {
 		{Start: 8},
 		{Start: 48},
 		{Start: 108},
-		{Track: 1, Start: 8, Duration: 40, Label: "Dolly", BackgroundColor: colors.RGBA([4]uint8{101, 76, 156, 255})},
+		{Track: 1, Start: 8, Duration: 40, Label: "Dolly", BackgroundColor: color.NRGBA{101, 76, 156, 255}},
 		{Track: 1, Start: 48, Duration: 60, Label: "Pan"},
 	})
 	track.SetCursor(cursor)
@@ -1365,10 +1366,10 @@ func (d *demo) dataPage() rasm.Widget {
 	gridWidget := rasm.Init(&gridview.Gridview{
 		Tiles: []gridview.GridItem{
 			{Label: "Material", Icon: icons.Material()},
-			{Label: "Red", Color: new(colors.Color3(0.9, 0.2, 0.2))},
-			{Label: "Green", Color: new(colors.Color3(0.2, 0.9, 0.3))},
-			{Label: "Blue", Color: new(colors.Color3(0.2, 0.35, 0.95))},
-			{Label: "Orange", Color: new(colors.Color3(0.95, 0.55, 0.1))},
+			{Label: "Red", Color: &color.NRGBA{230, 51, 51, 255}},
+			{Label: "Green", Color: &color.NRGBA{51, 230, 77, 255}},
+			{Label: "Blue", Color: &color.NRGBA{51, 89, 242, 255}},
+			{Label: "Orange", Color: &color.NRGBA{242, 140, 26, 255}},
 			{Label: "Image", Icon: icons.ImageData()},
 		},
 		Tile:        3,
@@ -2234,8 +2235,8 @@ func (d *demo) customPage() rasm.Widget {
 		rasm.Init(&grid.Grid{Spacing: 6, Columns: 4, Content: chips}),
 	)
 
-	green := colors.Color3(0.18, 0.55, 0.32)
-	amber := colors.Color3(0.85, 0.55, 0.15)
+	green := color.NRGBA{46, 140, 82, 255}
+	amber := color.NRGBA{217, 140, 38, 255}
 	plugin := section("Widget plugin", "widgets/badge is a separate package; Rasm does not import it.",
 		fixedRow(
 			&badge.Badge{String: "ready", BackgroundColor: &green},

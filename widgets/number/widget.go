@@ -5,6 +5,7 @@ package number
 
 import (
 	"image"
+	"image/color"
 	"maps"
 	"math"
 	"math/bits"
@@ -29,11 +30,10 @@ type Number struct {
 	tooltip.Support
 	Field
 
-	valueCaption text.Text
-	Hot          int
-	Selected     bool
-	multi        []dragField
-	multiX0      int
+	Hot      int
+	Selected bool
+	multi    []dragField
+	multiX0  int
 }
 
 // Field holds numeric text editing, range and linked drag state.
@@ -44,6 +44,7 @@ type Field struct {
 	OnChange       func(value float64)
 	Edit           *editing.Editor
 	Label          text.Text
+	ValueCaption   text.Text
 	Suffix         string
 	Value, Defval  float64
 	Vmin, Vmax     float64
@@ -104,8 +105,6 @@ func (w *Number) Init() {
 	}
 
 	rasm.InitBase(w, &w.Field)
-	w.Label.Meta.SetDecorative()
-	w.valueCaption.Meta.SetDecorative()
 
 	w.Hot = -1
 	w.Configure(0.1)
@@ -122,7 +121,7 @@ func (w *Number) Child(i int) rasm.Widget {
 	case 0:
 		return &w.Label
 	case 1:
-		return &w.valueCaption
+		return &w.ValueCaption
 	}
 
 	return nil
@@ -130,6 +129,9 @@ func (w *Number) Child(i int) rasm.Widget {
 
 // Configure initializes the editing range, reset target and format.
 func (w *Field) Configure(step float64) {
+	w.Label.Meta.SetDecorative()
+	w.ValueCaption.Meta.SetDecorative()
+
 	if w.Vmin != 0 {
 		w.HasMin = true
 	}
@@ -396,6 +398,7 @@ func (w *Field) Activate() {
 	}
 
 	if edit := textfield.BeginEdit(w.OwnerBase(), value, true); edit != nil {
+		w.ValueCaption.String = ""
 		w.Edit = edit
 	}
 }
@@ -746,21 +749,19 @@ func (w *Field) Measure(rd *rasm.Renderer) (width, height float32) {
 		tw += w.Label.Width(rd, w.Label.String) + text.PlainWidth(rd, ": ")
 	}
 
-	return max(tw+2*rd.LayoutUnit(), 5*rd.LayoutUnit()), rd.LayoutUnit()
+	height = max(rd.LayoutUnit(), rd.LineHeight())
+
+	return max(tw+2*height, 5*rd.LayoutUnit()), height
 }
 
-// Layout fits the captions to the control.
+// Layout measures the label and formatted value.
 func (w *Number) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&w.Label)
-	rd.FillParent(&w.valueCaption)
-
 	return w.Measure(rd)
 }
 
 // DrawTree paints the numeric field and its editing or display text.
 func (w *Number) DrawTree(rd *rasm.Renderer) {
 	if w.Edit != nil {
-		w.valueCaption.String = ""
 		w.DrawEditing(rd)
 
 		return
@@ -771,7 +772,7 @@ func (w *Number) DrawTree(rd *rasm.Renderer) {
 
 	ink := drawBackground(rd, r, w.Hot, w.Corners, st)
 	Inset(&r)
-	text.Pair(rd, r, &w.Label, &w.valueCaption, w.Display(), ink)
+	text.Pair(rd, r, &w.Label, &w.ValueCaption, w.Display(), ink)
 }
 
 // SetMin sets the lower bound when the field exists.
@@ -1172,7 +1173,7 @@ func calcFloatPrecision(prec int, value float64) int {
 	return scalar.Clamp(prec, first+extra, maxPrecision)
 }
 
-func drawArrow(rd *rasm.Renderer, rect image.Rectangle, side byte, ink [4]uint8) {
+func drawArrow(rd *rasm.Renderer, rect image.Rectangle, side byte, ink color.NRGBA) {
 	h := float32(rect.Dy())
 	cx := float32(rect.Min.X) + 0.4*h
 	size := -0.3 * h
@@ -1185,7 +1186,7 @@ func drawArrow(rd *rasm.Renderer, rect image.Rectangle, side byte, ink [4]uint8)
 	rd.Chevron(cx, float32(rect.Min.Y)+0.5*h, size, false, ink)
 }
 
-func drawBackground(rd *rasm.Renderer, rect image.Rectangle, hot, corners, state int) [4]uint8 {
+func drawBackground(rd *rasm.Renderer, rect image.Rectangle, hot, corners, state int) color.NRGBA {
 	w := rd.WidgetState(&rd.Theme.Num, state)
 	if state&rasm.STSelect != 0 {
 		w.Shadetop, w.Shadedown = w.Shadedown, w.Shadetop
@@ -1204,21 +1205,21 @@ func drawBackground(rd *rasm.Renderer, rect image.Rectangle, hot, corners, state
 		return w.Text
 	}
 
-	copy(w.Item[:3], w.Text[:3])
+	w.Item.R, w.Item.G, w.Item.B = w.Text.R, w.Text.G, w.Text.B
 
 	draw := func(r image.Rectangle, mask int, radius float32, side byte, hover bool) {
-		color := w
+		palette := w
 		if hover {
-			rasm.WidgetActiveColor(&color)
+			rasm.WidgetActiveColor(&palette)
 		}
 
-		zone := rd.Shape(r, mask, radius, &color)
+		zone := rd.Shape(r, mask, radius, &palette)
 
 		zone.Outline, zone.Emboss = [4]float32{}, [4]float32{}
 		rd.R.WidgetBase(&zone)
 
 		if side != 0 {
-			drawArrow(rd, r, side, color.Item)
+			drawArrow(rd, r, side, palette.Item)
 		}
 	}
 

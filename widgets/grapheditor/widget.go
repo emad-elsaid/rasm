@@ -92,8 +92,6 @@ func (*GraphEditor) Metadata() rasm.Metadata {
 
 // Layout reserves the configured height in theme units.
 func (w *GraphEditor) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&w.caption)
-
 	return 16 * rd.LayoutUnit(), w.HeightUnits * rd.LayoutUnit()
 }
 

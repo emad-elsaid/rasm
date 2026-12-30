@@ -263,9 +263,6 @@ func (w *XYPad) ForgetDrag(subtree *rasm.Base) {
 
 // Layout reserves a square plot and a readout row.
 func (w *XYPad) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&w.Label)
-	rd.FillParent(&w.valueCaption)
-
 	return 9 * rd.LayoutUnit(), 10 * rd.LayoutUnit()
 }
 

@@ -4,6 +4,8 @@
 package main
 
 import (
+	"image/color"
+
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/docs/examples/example"
 	"github.com/emad-elsaid/rasm/widgets/canvas"
@@ -22,12 +24,12 @@ func main() {
 	drawing.AddItem(&canvas.Item{
 		ID: 1, Type: canvas.ItemRoundrect,
 		Coords: []float32{12, 10, 300, 78},
-		Radius: 8, Fill: [4]float32{0.22, 0.36, 0.56, 1},
+		Radius: 8, Fill: color.NRGBA{56, 92, 143, 255},
 	})
 	drawing.AddItem(&canvas.Item{
 		ID: 2, Type: canvas.ItemText, Text: "Canvas display list",
 		Coords: []float32{28, 34}, Size: 18,
-		Fill:   [4]float32{1, 1, 1, 1},
+		Fill:   color.NRGBA{255, 255, 255, 255},
 		Anchor: rasm.AnchorN | rasm.AnchorW,
 	})
 
@@ -43,12 +45,12 @@ func alternate() {
 	drawing.AddItem(&canvas.Item{
 		ID: 1, Type: canvas.ItemRoundrect,
 		Coords: []float32{12, 10, 360, 92},
-		Radius: 20, Fill: [4]float32{0.12, 0.48, 0.32, 1},
+		Radius: 20, Fill: color.NRGBA{31, 122, 82, 255},
 	})
 	drawing.AddItem(&canvas.Item{
 		ID: 2, Type: canvas.ItemText, Text: "Configured canvas",
 		Coords: []float32{32, 40}, Size: 24,
-		Fill:   [4]float32{1, 0.92, 0.65, 1},
+		Fill:   color.NRGBA{255, 235, 166, 255},
 		Anchor: rasm.AnchorN | rasm.AnchorW,
 	})
 

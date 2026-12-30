@@ -4,6 +4,7 @@ package frame
 
 import (
 	"image"
+	"image/color"
 	"math"
 	"slices"
 	"testing"
@@ -26,6 +27,41 @@ func TestFrame_DrawTree(t *testing.T) {
 
 		return root, child
 	}
+
+	t.Run("inherited colors invalidate cached children", func(t *testing.T) {
+		root, child := build(true)
+
+		child.ParagraphStyle = func(rd *rasm.Renderer, _ int) (color.NRGBA, float32) {
+			return color.NRGBA{rd.Foreground.R, rd.Background.G, rd.Foreground.B, 255}, 0
+		}
+
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		ctx.Configure(180, 40)
+
+		rd := ctx.RD
+		r := gpu.NewRaster(180, 40)
+		rd.BeginFrame(r, 180, 40)
+
+		defer rd.EndFrame()
+
+		paint := func(fg, bg color.NRGBA) []uint32 {
+			rd.Foreground, rd.Background = fg, bg
+
+			clear(r.Pixels())
+			rasm.DrawTree(root, rd)
+
+			return slices.Clone(r.Pixels())
+		}
+
+		red := color.NRGBA{R: 255, A: 255}
+		green := color.NRGBA{G: 255, A: 255}
+		blue := color.NRGBA{B: 255, A: 255}
+		require.NotEqual(t, paint(red, red), paint(blue, red))
+		require.NotEqual(t, paint(blue, red), paint(blue, green))
+	})
 
 	var want [][]uint32
 
@@ -78,6 +114,29 @@ func TestFrame_DrawTree(t *testing.T) {
 }
 
 func TestFrame_Layout(t *testing.T) {
+	t.Run("hiding the heading repaints the frame", func(t *testing.T) {
+		f := rasm.Init(&Frame{String: "Title"})
+		ctx := rasm.NewContext(f)
+
+		defer ctx.Free()
+
+		frame := gpu.NewRaster(160, 80)
+		_, err := ctx.Render(frame, 160, 80, true)
+		require.NoError(t, err)
+
+		f.Text.SetLayoutVisible(false)
+		f.Relayout()
+
+		_, err = ctx.Render(frame, 160, 80, false)
+		require.NoError(t, err)
+
+		full := gpu.NewRaster(160, 80)
+
+		_, err = ctx.Render(full, 160, 80, true)
+		require.NoError(t, err)
+		require.Equal(t, full.Pixels(), frame.Pixels())
+	})
+
 	t.Run("loose grid uses its chosen width for wrapping", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		label := &text.Text{String: "one two three four five six", Wrap: true}

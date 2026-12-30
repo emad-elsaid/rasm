@@ -4,6 +4,7 @@ package rasm_test
 
 import (
 	"errors"
+	"image/color"
 	"slices"
 	"sync"
 	"testing"
@@ -125,10 +126,10 @@ func TestPopupStack_CloseAfter(t *testing.T) {
 			ctx.Popups.Open(outer, ctx.Root, nil)
 			ctx.Popups.Open(inner, outer, outer)
 
-			corner := [4]uint8{0, 255, 0, 255}
+			corner := color.NRGBA{0, 255, 0, 255}
 
 			inner.draw = func() {
-				rasm.RendererOf(inner).Fill(0, 0, 64, 48, [4]uint8{0, 255, 0, 255})
+				rasm.RendererOf(inner).Fill(0, 0, 64, 48, color.NRGBA{0, 255, 0, 255})
 				rasm.RendererOf(inner).Fill(0, 0, 1, 1, corner)
 			}
 
@@ -140,7 +141,7 @@ func TestPopupStack_CloseAfter(t *testing.T) {
 			before := slices.Clone(r.Pixels())
 			childPixel := before[outside]
 
-			corner = [4]uint8{0, 0, 255, 255}
+			corner = color.NRGBA{0, 0, 255, 255}
 
 			outer.draw = func() {
 				if phase == "diagnostic redraw" && rasm.RendererOf(outer).Clip.Dx() != 64 {
@@ -258,7 +259,7 @@ func TestContext_CheckDamage(t *testing.T) {
 	popup.draw = func() {
 		rd := rasm.RendererOf(popup)
 		if rd.Clip.Dx() == 64 {
-			rd.Fill(0, 0, 64, 48, [4]uint8{0, 255, 0, 255})
+			rd.Fill(0, 0, 64, 48, color.NRGBA{0, 255, 0, 255})
 			ctx.Free()
 		}
 	}

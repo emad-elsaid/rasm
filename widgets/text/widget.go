@@ -5,6 +5,7 @@ package text
 
 import (
 	"image"
+	"image/color"
 	"iter"
 	"strings"
 	"unicode/utf8"
@@ -38,15 +39,13 @@ type Text struct {
 	rasm.Base
 
 	String                  string
-	Color                   *colors.Color // Overrides the theme color.
+	Color                   *color.NRGBA // Overrides the inherited foreground.
 	Align, Direction        int
 	Underline, UnderlineEnd int // Half-open UTF-8 byte range.
-	ParagraphStyle          func(rd *rasm.Renderer, index int) (ink [4]uint8, gap float32)
+	ParagraphStyle          func(rd *rasm.Renderer, index int) (ink color.NRGBA, gap float32)
 	Padding                 int // Horizontal padding in pixels.
 	Inset                   float32
 	Bold, Muted, Wrap       bool
-	themed                  bool
-	themeColor              [4]uint8
 }
 
 // Init binds the text at its final address.
@@ -54,8 +53,8 @@ func (w *Text) Init() {
 	rasm.InitBase(w)
 }
 
-// Recycle fits a bounded set of caption children to the current viewport.
-func Recycle(rd *rasm.Renderer, labels *rasm.ChildList, count int) {
+// Recycle keeps one text child per visible slot.
+func Recycle(labels *rasm.ChildList, count int) {
 	for i := labels.ChildCount() - 1; i >= max(0, count); i-- {
 		child := labels.ChildBase(i)
 		if labels.Remove(child) {
@@ -63,18 +62,13 @@ func Recycle(rd *rasm.Renderer, labels *rasm.ChildList, count int) {
 		}
 	}
 
-	for i := range count {
-		label := rasm.As[*Text](labels.Child(i))
-		if label == nil {
-			label = &Text{}
-			if !labels.Add(label) {
-				return
-			}
-
-			label.Meta.SetDecorative()
+	for labels.ChildCount() < count {
+		label := &Text{}
+		if !labels.Add(label) {
+			return
 		}
 
-		rd.FillParent(label)
+		label.Meta.SetDecorative()
 	}
 }
 
@@ -93,7 +87,7 @@ func PlainWidth(rd *rasm.Renderer, s string) float32 {
 }
 
 // Pair aligns a caption and value on opposite sides, centering a lone string.
-func Pair(rd *rasm.Renderer, r image.Rectangle, name, value *Text, s string, ink [4]uint8) {
+func Pair(rd *rasm.Renderer, r image.Rectangle, name, value *Text, s string, ink color.NRGBA) {
 	if !name.Visible() || name.String == "" {
 		value.Paint(rd, r, s, ink, rasm.AlignCenter, rd.Pad())
 
@@ -115,19 +109,19 @@ func Pair(rd *rasm.Renderer, r image.Rectangle, name, value *Text, s string, ink
 }
 
 // Underline marks the visual intervals of a preedit range in its full line.
-func Underline(c *text.Composition, rd *rasm.Renderer, line string, at int, x, bottom float32, color [4]uint8) {
+func Underline(c *text.Composition, rd *rasm.Renderer, line string, at int, x, bottom float32, ink color.NRGBA) {
 	layout := rd.TextLayout(line, false)
 	if layout == nil {
 		return
 	}
 
 	for left, right := range layout.Selection(at, at+len(c.Text)) {
-		rd.Fill(scalar.FloorF(x+left), bottom-7, right-left, 1, color)
+		rd.Fill(scalar.FloorF(x+left), bottom-7, right-left, 1, ink)
 	}
 
 	if c.SelStart >= 0 && c.SelEnd > c.SelStart && c.SelEnd <= len(c.Text) {
 		for left, right := range layout.Selection(at+c.SelStart, at+c.SelEnd) {
-			rd.Fill(scalar.FloorF(x+left), bottom-8, right-left, 2, color)
+			rd.Fill(scalar.FloorF(x+left), bottom-8, right-left, 2, ink)
 		}
 	}
 }
@@ -147,28 +141,20 @@ func (w *Text) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height
 
 	inset := w.Inset + 2*float32(w.Padding)
 
-	width, height = w.layoutText(rd, image.Rectangle{}, 0, available-inset, [4]uint8{}, false, available > 0)
+	width, height = w.layoutText(rd, image.Rectangle{}, 0, available-inset, color.NRGBA{},
+		w.Align, false, available > 0 && available != rasm.Unbounded)
 
-	// Natural scales the height again for enlarged fonts.
-	return inset + width, height / max(1, w.FontScale)
+	return inset + width, height
 }
 
 // Draw paints the content at reduced opacity when disabled.
 func (w *Text) Draw(rd *rasm.Renderer) {
-	ink := w.themeColor
-	if !w.themed {
-		ink = rd.Theme.Text
-		if !w.Enabled() {
-			ink[3] /= 2
-		}
+	ink := rd.Foreground
+	if !w.Enabled() {
+		ink.A /= 2
 	}
 
-	w.drawPadded(rd, rasm.NodeRect(w), ink, w.Padding)
-}
-
-// SetThemeColor supplies the owning control's current state color during drawing.
-func (w *Text) SetThemeColor(ink [4]uint8) {
-	w.themeColor, w.themed = ink, true
+	w.drawPadded(rd, rasm.NodeRect(w), ink, w.Align, w.Padding)
 }
 
 // TextValue returns the visible caption.
@@ -183,8 +169,8 @@ func (w *Text) SetText(s string) {
 	w.Invalidate()
 }
 
-// SetColor overrides the theme's text color.
-func (w *Text) SetColor(c colors.Color) {
+// SetColor overrides the inherited foreground.
+func (w *Text) SetColor(c color.NRGBA) {
 	w.Color = &c
 	w.Invalidate()
 }
@@ -196,13 +182,13 @@ func (w *Text) SetTextAlign(a int) {
 }
 
 // PaintRotated draws text a quarter turn clockwise.
-func (w *Text) PaintRotated(rd *rasm.Renderer, bx, by float32, s string, color [4]uint8) {
+func (w *Text) PaintRotated(rd *rasm.Renderer, bx, by float32, s string, ink color.NRGBA) {
 	key := rotKey{
 		text:   s,
 		family: rd.FontFamily(),
 		size:   rd.FontSize(),
 		flags:  int(rd.TextMode() &^ gpu.TextLCD),
-		rgb:    uint32(color[0])<<16 | uint32(color[1])<<8 | uint32(color[2]),
+		rgb:    uint32(ink.R)<<16 | uint32(ink.G)<<8 | uint32(ink.B),
 	}
 	gen := rd.TextResources().TextGeneration()
 
@@ -254,7 +240,7 @@ func (w *Text) PaintRotated(rd *rasm.Renderer, bx, by float32, s string, color [
 	width, height := float32(e.img.W), float32(e.img.H)
 	x0 := scalar.FloorF(bx+0.5) + float32(e.ascent) - width
 	y0 := scalar.FloorF(by+0.5) - float32(e.ox)
-	rd.R.DrawImage(x0, y0, width, height, e.img, nil, float32(color[3])/255, 0)
+	rd.R.DrawImage(x0, y0, width, height, e.img, nil, float32(ink.A)/255, 0)
 }
 
 func (c *rotationCache) store(key rotKey, entry *rotEntry) {
@@ -265,16 +251,25 @@ func (c *rotationCache) store(key rotKey, entry *rotEntry) {
 	(*c)[key] = entry
 }
 
-// Paint draws a row or fragment during a custom tree traversal.
-func (w *Text) Paint(rd *rasm.Renderer, box image.Rectangle, s string, ink [4]uint8, align, pad int) {
+// Paint updates a recycled caption and draws it in the supplied box.
+func (w *Text) Paint(rd *rasm.Renderer, box image.Rectangle, s string, ink color.NRGBA, align, pad int) {
 	w.String, w.Align = s, align
+	w.DrawIn(rd, box, ink, align, pad)
+}
+
+// DrawIn paints the current caption without changing its alignment or padding.
+func (w *Text) DrawIn(rd *rasm.Renderer, box image.Rectangle, ink color.NRGBA, align, pad int) {
 	rasm.DrawFragment(w, rd, func() {
-		w.drawPadded(rd, box, ink, pad)
+		if !rd.ClipVisible(w.paintBounds(rd, box)) {
+			return
+		}
+
+		w.drawPadded(rd, box, ink, align, pad)
 	})
 }
 
 // PaintAt draws a baseline-aligned fragment in the caller's clip.
-func (w *Text) PaintAt(rd *rasm.Renderer, x, baseline float32, s string, ink [4]uint8, mono bool) {
+func (w *Text) PaintAt(rd *rasm.Renderer, x, baseline float32, s string, ink color.NRGBA, mono bool) {
 	w.String = s
 	rasm.DrawFragment(w, rd, func() {
 		ink = w.foreground(ink)
@@ -300,6 +295,19 @@ func (w *Text) PaintRun(rd *rasm.Renderer, x, y float32, run *text.Run, ink [4]f
 	rasm.DrawFragment(w, rd, func() { rd.R.DrawTextRun(x, y, run, ink) })
 }
 
+// CaptionSize measures one line at the caption's font scale without padding.
+func (w *Text) CaptionSize(rd *rasm.Renderer) (width, height float32) {
+	scale := rd.TextScale
+	if w.FontScale > 0 {
+		rd.TextScale = w.FontScale
+	}
+
+	width, height = w.Width(rd, w.String), rd.LineHeight()
+	rd.TextScale = scale
+
+	return width, height
+}
+
 // Width measures text in this label's style.
 func (w *Text) Width(rd *rasm.Renderer, s string) float32 {
 	if !w.Visible() {
@@ -309,20 +317,20 @@ func (w *Text) Width(rd *rasm.Renderer, s string) float32 {
 	return rd.TextWidth(s, w.Bold)
 }
 
-func (w *Text) foreground(ink [4]uint8) [4]uint8 {
+func (w *Text) foreground(ink color.NRGBA) color.NRGBA {
 	if w.Color != nil {
-		ink = w.Color.Bytes()
+		ink = *w.Color
 		if !w.Enabled() {
-			ink[3] /= 2
+			ink.A /= 2
 		}
 	} else if w.Muted {
-		ink[3] = uint8(float32(ink[3]) * 0.75)
+		ink.A = uint8(float32(ink.A) * 0.75)
 	}
 
 	return ink
 }
 
-func (w *Text) drawPadded(rd *rasm.Renderer, r image.Rectangle, ink [4]uint8, pad int) float32 {
+func (w *Text) drawPadded(rd *rasm.Renderer, r image.Rectangle, ink color.NRGBA, align, pad int) float32 {
 	if r.Empty() || w.String == "" {
 		return 0
 	}
@@ -339,13 +347,13 @@ func (w *Text) drawPadded(rd *rasm.Renderer, r image.Rectangle, ink [4]uint8, pa
 		x, avail = w.LayoutRect.Xmin, w.LayoutRect.W()
 	}
 
-	width, _ := w.layoutText(rd, r, x+float32(pad)+w.Inset, avail-2*float32(pad)-w.Inset, ink, true, true)
+	width, _ := w.layoutText(rd, r, x+float32(pad)+w.Inset, avail-2*float32(pad)-w.Inset, ink, align, true, true)
 
 	return width
 }
 
 func (w *Text) layoutText(
-	rd *rasm.Renderer, r image.Rectangle, x, avail float32, ink [4]uint8, paint, constrained bool,
+	rd *rasm.Renderer, r image.Rectangle, x, avail float32, ink color.NRGBA, align int, paint, constrained bool,
 ) (naturalWidth, naturalHeight float32) {
 	original := rd.TextDirection
 	defer func() { rd.TextDirection = original }()
@@ -362,12 +370,12 @@ func (w *Text) layoutText(
 
 	for p := range strings.SplitSeq(w.String, "\n") {
 		paragraph := w.paragraph(rd, p, direction)
-		color, gap := ink, float32(0)
+		lineInk, gap := ink, float32(0)
 
 		if w.ParagraphStyle != nil {
-			color, gap = w.ParagraphStyle(rd, index)
+			lineInk, gap = w.ParagraphStyle(rd, index)
 			if !w.Enabled() {
-				color[3] /= 2
+				lineInk.A /= 2
 			}
 		}
 
@@ -389,7 +397,9 @@ func (w *Text) layoutText(
 					run = paragraph.Line(start, end)
 				}
 
-				width = max(width, w.drawLine(rd, row.Snap(), x, avail, p[start:end], color, offset+start, run))
+				drawn := w.drawLine(rd, row.Snap(), x, avail, p[start:end], lineInk, align, offset+start, run)
+
+				width = max(width, drawn)
 			}
 
 			height += h
@@ -469,8 +479,16 @@ func (w *Text) lines(
 	}
 }
 
+func (w *Text) paintBounds(rd *rasm.Renderer, r image.Rectangle) image.Rectangle {
+	if w.Meta.Overhang > 0 {
+		return r.Inset(-int(scalar.Ceil(w.Meta.Overhang * rd.LayoutUnit())))
+	}
+
+	return r
+}
+
 func (w *Text) drawLine(
-	rd *rasm.Renderer, r image.Rectangle, x, avail float32, s string, color [4]uint8, start int, run *text.Run,
+	rd *rasm.Renderer, r image.Rectangle, x, avail float32, s string, fg color.NRGBA, align, start int, run *text.Run,
 ) float32 {
 	if s == "" {
 		return 0
@@ -489,7 +507,7 @@ func (w *Text) drawLine(
 		tw = w.Width(rd, drawn)
 	}
 
-	switch lineAlignment(rd, s, w.Bold, w.Align) {
+	switch lineAlignment(rd, s, w.Bold, align) {
 	case rasm.AlignRight:
 		x += avail - tw
 	case rasm.AlignCenter:
@@ -497,11 +515,14 @@ func (w *Text) drawLine(
 	}
 
 	base := rd.TextBaseline(r)
+
+	r = w.paintBounds(rd, r)
+
 	rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
 
 	if run.Contextual() {
 		px, py := scalar.FloorF(x+0.5), scalar.FloorF(base+0.5)
-		ink := colors.RGBA(color)
+		ink := colors.RGBA(fg)
 
 		if rd.TextShadow() && (rd.Shadow == 1 || rd.Shadow == 3) {
 			rd.R.DrawTextRun(px, py+1, run.Shadow(), [4]float32{0, 0, 0, 0.5 * ink[3]})
@@ -509,11 +530,11 @@ func (w *Text) drawLine(
 
 		rd.R.DrawTextRun(px, py, run, ink)
 	} else {
-		rasm.DrawTextAt(rd, x, base, drawn, color, w.Bold)
+		rasm.DrawTextAt(rd, x, base, drawn, fg, w.Bold)
 	}
 
 	if w.Underline >= start && w.Underline < w.UnderlineEnd && w.UnderlineEnd <= start+prefix {
-		w.underlineText(rd, x, base, drawn, color, start, run)
+		w.underlineText(rd, x, base, drawn, fg, start, run)
 	}
 
 	rd.ClipPop()
@@ -536,7 +557,7 @@ func lineAlignment(rd *rasm.Renderer, s string, bold bool, align int) int {
 	return rasm.AlignLeft
 }
 
-func (w *Text) underlineText(rd *rasm.Renderer, x, base float32, s string, color [4]uint8, start int, line *text.Run) {
+func (w *Text) underlineText(rd *rasm.Renderer, x, base float32, s string, ink color.NRGBA, start int, line *text.Run) {
 	first, last := w.Underline-start, w.UnderlineEnd-start
 	uw := rd.TextWidth("_", w.Bold)
 
@@ -546,12 +567,12 @@ func (w *Text) underlineText(rd *rasm.Renderer, x, base float32, s string, color
 
 	if line != nil {
 		for l, r := range line.Selection(first, last) {
-			rasm.DrawTextAt(rd, x+(l+r-uw)*0.5, base+rd.Px(), "_", color, w.Bold)
+			rasm.DrawTextAt(rd, x+(l+r-uw)*0.5, base+rd.Px(), "_", ink, w.Bold)
 		}
 
 		return
 	}
 
 	l, r := rd.TextWidth(s[:first], w.Bold), rd.TextWidth(s[:last], w.Bold)
-	rasm.DrawTextAt(rd, x+(l+r-uw)*0.5, base+rd.Px(), "_", color, w.Bold)
+	rasm.DrawTextAt(rd, x+(l+r-uw)*0.5, base+rd.Px(), "_", ink, w.Bold)
 }

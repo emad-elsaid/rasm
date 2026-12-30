@@ -5,6 +5,7 @@ package orientationcube
 
 import (
 	"image"
+	"image/color"
 	"math"
 	"math/cmplx"
 
@@ -87,8 +88,6 @@ func (*OrientationCube) Metadata() rasm.Metadata {
 
 // Layout requests a square seven units across by default.
 func (w *OrientationCube) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&w.caption)
-
 	s := w.HeightUnits * rd.LayoutUnit()
 
 	return s, s
@@ -216,9 +215,9 @@ func (w *OrientationCube) DrawTree(rd *rasm.Renderer) {
 	labels := [...]string{"", "+X", "+Y", "+Z", "-X", "-Y", "-Z"}
 
 	w.faces(func(f int, c, u, v complex128) {
-		color := colors[(f-1)%3]
+		face := colors[(f-1)%3]
 		if f == w.hot {
-			color = [4]float32{.95, .62, .12, 1}
+			face = [4]float32{.95, .62, .12, 1}
 		}
 
 		var corners [4][2]float32
@@ -227,7 +226,7 @@ func (w *OrientationCube) DrawTree(rd *rasm.Renderer) {
 			corners[i] = [2]float32{float32(real(p)), float32(imag(p))}
 		}
 
-		rd.R.Polygon(corners[:], color)
+		rd.R.Polygon(corners[:], face)
 
 		for i, a := range corners {
 			b := corners[(i+1)%4]
@@ -237,7 +236,7 @@ func (w *OrientationCube) DrawTree(rd *rasm.Renderer) {
 		x, y, r := int(real(c)), int(imag(c)), rd.Unit()
 		if math.Abs(imag(u*cmplx.Conj(v))) > float64(r)*.65*max(cmplx.Abs(u), cmplx.Abs(v)) {
 			rect := image.Rectangle{Min: image.Pt(x-r, y-r), Max: image.Pt(x+r, y+r)}
-			w.caption.Paint(rd, rect, labels[f], [4]uint8{255, 255, 255, 255}, rasm.AlignCenter, rd.Pad())
+			w.caption.Paint(rd, rect, labels[f], color.NRGBA{255, 255, 255, 255}, rasm.AlignCenter, rd.Pad())
 		}
 	})
 }

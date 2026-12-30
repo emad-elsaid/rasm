@@ -58,14 +58,20 @@ func (b *Radio) SetValue(value float64) {
 	rasm.StoreScalar(&b.Base, &b.Value, value, true, b.NoUndo)
 }
 
-// Layout adds a unit for the indicator plus padding to the label width.
+// Layout reserves a square indicator and padding before the label.
 func (b *Radio) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	return rd.LayoutUnit() + b.Label.Width(rd, b.Label.String) + rd.LayoutPad(), rd.LayoutUnit()
+	if b.Label.Visible() {
+		width, height = rasm.NaturalAtWidth(&b.Label, rd, 0)
+	}
+
+	height = max(rd.LayoutUnit(), height)
+
+	return height + width + rd.LayoutPad(), height
 }
 
 // Placed reserves room for the radio indicator.
 func (b *Radio) Placed(rd *rasm.Renderer) {
-	checkbox.PlaceLabel(rd, &b.Label, rd.Pad())
+	checkbox.PlaceLabel(rd, &b.Base, &b.Label, rd.Pad())
 }
 
 // Draw uses a dot instead of a checkmark for the selected option.
@@ -98,12 +104,7 @@ func (b *Radio) Draw(rd *rasm.Renderer) {
 		rd.R.Circle(cx, cy, s*0.14*dotSize, 0, dot)
 	}
 
-	tc := rd.Theme.Option.Text
-	if !b.Enabled() {
-		tc[3] /= 2
-	}
-
-	b.Label.SetThemeColor(tc)
+	rd.Foreground = rd.Theme.Option.Text
 }
 
 // Metadata identifies an interactive radio option.

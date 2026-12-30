@@ -63,6 +63,11 @@ func Body(popover *Popover) *column.Column {
 	return &popover.body
 }
 
+// PopupBody identifies the only fixed child a panel can borrow.
+func (n *Popover) PopupBody() *rasm.Base {
+	return &n.body.Base
+}
+
 // Metadata marks the button as a popup owner.
 func (*Popover) Metadata() rasm.Metadata {
 	return rasm.Metadata{
@@ -75,8 +80,6 @@ func (*Popover) Metadata() rasm.Metadata {
 
 // Layout reserves at least two units of width for the button.
 func (n *Popover) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&n.Text)
-
 	unit := rd.LayoutUnit()
 
 	return max(n.Width(rd, n.String)+image.IconWidth(rd, n.Icon, n.String)+2*unit, 2*unit), unit

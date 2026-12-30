@@ -18,11 +18,11 @@ the placement. Canvas rejects pack and grid rules.
 
 | Attribute | Type | Description |
 | --- | --- | --- |
-| `canvas.Canvas.BackgroundColor` | `colors.Color` | Fill behind the items. Zero alpha leaves the canvas transparent. |
+| `canvas.Canvas.BackgroundColor` | `color.NRGBA` | Fill behind the items. Zero alpha leaves the canvas transparent. |
 | `canvas.Item.ID` | `int` | Item identifier used to update or remove the item. |
 | `canvas.Item.Type` | `int` | Item kind, such as `canvas.ItemRect`, `canvas.ItemText`, or `canvas.ItemRoundrect`. |
 | `canvas.Item.Coords` | `[]float32` | Item coordinates in canvas units. |
-| `canvas.Item.Fill` | `colors.Color` | Red, green, blue, and alpha values for the fill, each from 0 to 1. |
+| `canvas.Item.Fill` | `color.NRGBA` | Red, green, blue, and alpha values for the fill, each from 0 to 255. |
 | `canvas.Item.Text` | `string` | Text for `canvas.ItemText`. |
 | `canvas.Item.Size` | `float32` | Text size for `canvas.ItemText`. |
 | `canvas.Item.Radius` | `float32` | Corner radius for rounded rectangles. |

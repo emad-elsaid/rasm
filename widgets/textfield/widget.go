@@ -5,6 +5,7 @@ package textfield
 
 import (
 	"image"
+	"image/color"
 	"unicode/utf8"
 
 	"github.com/emad-elsaid/rasm"
@@ -14,6 +15,7 @@ import (
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/text"
 	"github.com/emad-elsaid/rasm/theme"
+	picture "github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/selectionhandles"
 	static "github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
@@ -149,6 +151,7 @@ func (w *TextField) Reset() {
 // Activate opens the editor with the whole value selected.
 func (w *TextField) Activate() {
 	if edit := BeginEdit(w, w.Text, true); edit != nil {
+		w.caption.String = ""
 		w.Edit = edit
 	}
 }
@@ -285,6 +288,7 @@ func (w *TextField) Press(e *input.Event) int {
 			return 0
 		}
 
+		w.caption.String = ""
 		w.Edit = edit
 	}
 
@@ -365,14 +369,28 @@ func (w *TextField) CursorAt(x, y int) int {
 }
 
 // Layout reserves seven widget units by one.
-func (w *TextField) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&w.caption)
+func (w *TextField) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
+	width, height = 7*rd.LayoutUnit(), max(rd.LayoutUnit(), rd.LineHeight())
 
-	return 7 * rd.LayoutUnit(), rd.LayoutUnit()
+	cw, ch := c.Clamp(width, height)
+	left := float32(w.inset(rd))
+
+	rasm.Layout(&w.caption, rd, rasm.Tight(max(0, cw-left), ch))
+	rd.Position(&w.caption, left, 0)
+
+	return width, height
+}
+
+// Placed reserves damage for the leading icon when the field is squeezed.
+func (w *TextField) Placed(rd *rasm.Renderer) {
+	w.Meta.Overhang = 0
+	if !w.Icon.IsZero() {
+		w.Meta.Overhang = picture.IconOverhang(rd, w.W, w.H)
+	}
 }
 
 // DrawEdit draws the field's visible text, selection, IME composition and caret.
-func DrawEdit(te *text.Editor, rd *rasm.Renderer, rect *image.Rectangle, color [4]uint8) {
+func DrawEdit(te *text.Editor, rd *rasm.Renderer, rect *image.Rectangle, ink color.NRGBA) {
 	p := rd.Pad()
 	inner := max(1, float32(rect.Dx()-2*p))
 	mask := te.MaskString()
@@ -410,10 +428,10 @@ func DrawEdit(te *text.Editor, rd *rasm.Renderer, rect *image.Rectangle, color [
 
 	drawSelection(te, rd, rect, tx, textPx, mask)
 
-	rasm.DrawTextAt(rd, tx, rd.TextBaseline(*rect), content, color, false)
+	rasm.DrawTextAt(rd, tx, rd.TextBaseline(*rect), content, ink, false)
 
 	if ime.Text != "" {
-		static.Underline(ime, rd, content, caret, tx, float32(rect.Max.Y), color)
+		static.Underline(ime, rd, content, caret, tx, float32(rect.Max.Y), ink)
 	}
 
 	m := 0.2 * h
@@ -448,10 +466,9 @@ func nodeMaskString(m rune) string {
 	return string(m)
 }
 
-// Draw paints the field and its optionally masked text.
-func (w *TextField) Draw(rd *rasm.Renderer) {
+// DrawTree paints the field and its optionally masked text.
+func (w *TextField) DrawTree(rd *rasm.Renderer) {
 	r := rasm.NodeRect(w)
-	inset := w.inset(rd)
 	editing := w.Edit != nil
 	st := rasm.StateOf(w)
 
@@ -465,18 +482,15 @@ func (w *TextField) Draw(rd *rasm.Renderer) {
 	if !w.Icon.IsZero() {
 		ic := colors.Text
 
-		ic[3] = uint8(float32(ic[3]) * 0.7)
+		ic.A = uint8(float32(ic.A) * 0.7)
 		rd.Icon(w.Icon, float32(r.Min.X)+0.2*float32(rd.Unit())+float32(rd.IconSize())*0.5,
 			float32(r.Min.Y)+float32(r.Dy())*0.5, &ic, 1.0, 0)
 	}
 
-	tr := r
-
-	tr.Min.X += inset
-
 	if editing {
-		w.caption.String = ""
-		DrawEdit(w.Edit, rd, &tr, colors.Text)
+		r.Min.X += w.inset(rd)
+
+		DrawEdit(w.Edit, rd, &r, colors.Text)
 
 		return
 	}
@@ -486,7 +500,7 @@ func (w *TextField) Draw(rd *rasm.Renderer) {
 
 	if shown == "" {
 		shown = w.Placeholder
-		tc[3] = uint8(float32(tc[3]) * 0.65)
+		tc.A = uint8(float32(tc.A) * 0.65)
 	}
 
 	if w.Mask != 0 && w.Text != "" {
@@ -497,9 +511,7 @@ func (w *TextField) Draw(rd *rasm.Renderer) {
 		shown = w.Label + ": " + shown
 	}
 
-	w.caption.Inset = float32(inset)
-	w.caption.String, w.caption.Padding = shown, rd.Pad()
-	w.caption.SetThemeColor(tc)
+	w.caption.Paint(rd, rasm.NodeRect(&w.caption), shown, tc, w.caption.Align, rd.Pad())
 }
 
 // TouchOverlay supplies touch controls while selecting unmasked text.
@@ -516,7 +528,7 @@ func (*TextField) Metadata() rasm.Metadata {
 	return rasm.Metadata{
 		Name:     "textfield",
 		A11yRole: a11y.RoleTextInput,
-		Flags:    rasm.ClsInteractive | rasm.ClsValue | rasm.ClsDrags,
+		Flags:    rasm.ClsInteractive | rasm.ClsValue | rasm.ClsDrags | rasm.ClsBoundedTree,
 		Caps:     rasm.CapTextInput,
 		Cursor:   input.CursorText,
 	}

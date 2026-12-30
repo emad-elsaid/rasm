@@ -6,6 +6,7 @@ package rasm_test
 
 import (
 	"image"
+	"image/color"
 	"slices"
 	"testing"
 
@@ -13,7 +14,6 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
@@ -69,9 +69,10 @@ type overlappingButtons struct {
 type fixedSidebar struct {
 	column.Column
 
-	title inlineButton
-	pair  overlappingButtons
-	inits int
+	title       inlineButton
+	pair        overlappingButtons
+	inits       int
+	onPopupBody func()
 }
 
 type missingInit struct{ column.Column }
@@ -115,10 +116,37 @@ func (d *dot) Layout(_ *rasm.Renderer, _ rasm.Constraints) (width, height float3
 }
 
 func (d *dot) Draw(rd *rasm.Renderer) {
-	rd.FillF(float32(d.X), float32(d.Y), float32(d.W), float32(d.H), colors.RGBA([4]uint8{255, 0, 0, 255}))
+	rd.Fill(float32(d.X), float32(d.Y), float32(d.W), float32(d.H), color.NRGBA{255, 0, 0, 255})
 }
 
 func TestBase_Children(t *testing.T) {
+	t.Run("a panel mounted during body lookup cannot take the child", func(t *testing.T) {
+		w := &fixedSidebar{}
+		root := &column.Column{Content: []rasm.Widget{w}}
+		s := coretest.New(root, 480, 320)
+
+		defer s.Close()
+
+		existing := rasm.Init(&column.Column{})
+		s.Ctx.Popups.Open(existing, root, nil)
+
+		panel := &popoverpanel.PopoverPanel{Owner: &w.Base, Body: &w.title.Base}
+		calls := 0
+
+		w.onPopupBody = func() {
+			calls++
+			if calls == 2 {
+				require.True(t, root.Add(panel))
+			}
+		}
+
+		s.Ctx.Popups.Open(panel, w, nil)
+		require.Equal(t, 1, s.Ctx.Popups.Len())
+		require.Same(t, &existing.Base, s.Ctx.Popups.At(0))
+		require.Same(t, root, panel.ParentWidget())
+		require.Same(t, w, w.title.ParentWidget())
+	})
+
 	for _, kind := range []string{"fixed", "dynamic"} {
 		t.Run("borrowed "+kind, func(t *testing.T) {
 			w := &fixedSidebar{}
@@ -2437,12 +2465,12 @@ func (b *inlineButton) Frame() {
 }
 
 func (b *inlineButton) Draw(rd *rasm.Renderer) {
-	color := [4]uint8{255, 0, 0, 255}
+	ink := color.NRGBA{255, 0, 0, 255}
 	if b.name == "Top" {
-		color = [4]uint8{0, 255, 0, 255}
+		ink = color.NRGBA{0, 255, 0, 255}
 	}
 
-	rd.FillF(float32(b.X), float32(b.Y), float32(b.W), float32(b.H), colors.RGBA(color))
+	rd.Fill(float32(b.X), float32(b.Y), float32(b.W), float32(b.H), ink)
 }
 
 func (b *inlineButton) Destroy() {
@@ -2481,6 +2509,14 @@ func (p *overlappingButtons) Placed(rd *rasm.Renderer) {
 func (s *fixedSidebar) Init() {
 	s.inits++
 	s.InitFor(s)
+}
+
+func (s *fixedSidebar) PopupBody() *rasm.Base {
+	if s.onPopupBody != nil {
+		s.onPopupBody()
+	}
+
+	return &s.title.Base
 }
 
 func (*fixedSidebar) ChildCount() int {

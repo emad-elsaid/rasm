@@ -5,10 +5,10 @@ package main
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"strings"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/logview"
 	"github.com/emad-elsaid/rasm/widgets/markdown"
@@ -57,14 +57,14 @@ func previewPage() rasm.Widget {
 	preview := rasm.Init(&text.Text{
 		String: "Software preview",
 		Align:  rasm.AlignCenter,
-		Color:  &colors.Color{1, 1, 1, 1},
+		Color:  &color.NRGBA{255, 255, 255, 255},
 	})
 
 	scene := rasm.Init(&viewport.Viewport{
 		Fallback: func(rd *rasm.Renderer, r image.Rectangle, _ error) {
-			tint := [4]uint8{46, 102, 171, 255}
+			tint := color.NRGBA{46, 102, 171, 255}
 			if amber.Value != 0 {
-				tint = [4]uint8{188, 115, 32, 255}
+				tint = color.NRGBA{188, 115, 32, 255}
 			}
 
 			rd.Fill(float32(r.Min.X), float32(r.Min.Y), float32(r.Dx()), float32(r.Dy()), tint)

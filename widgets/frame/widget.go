@@ -4,6 +4,7 @@
 package frame
 
 import (
+	"image/color"
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
@@ -63,7 +64,7 @@ type Frame struct {
 	CachePaint      bool // Only for static content whose draw callbacks may be skipped.
 	NoPropagate     bool
 	layout          Layout
-	BackgroundColor colors.Color
+	BackgroundColor color.NRGBA
 	Padding         int
 
 	columns, rows map[uint]track
@@ -71,14 +72,15 @@ type Frame struct {
 }
 
 type panelPaint struct {
-	cache             gpu.PaintCache
-	revision          uint64
-	rect              rasm.Rect
-	epoch             *rasm.LayoutEpoch
-	theme             *theme.Theme
-	scale, fontScale  float32
-	shadow, direction int
-	textShadow        bool
+	foreground, background color.NRGBA
+	cache                  gpu.PaintCache
+	revision               uint64
+	rect                   rasm.Rect
+	epoch                  *rasm.LayoutEpoch
+	theme                  *theme.Theme
+	scale, fontScale       float32
+	shadow, direction      int
+	textShadow             bool
 }
 
 // Geometry managers.
@@ -153,7 +155,7 @@ func (p *panelPaint) valid(w *Frame, rd *rasm.Renderer) bool {
 	}
 
 	return p.scale == rd.Scale() && p.fontScale == rd.TextScale && p.shadow == rd.Shadow &&
-		p.direction == rd.TextDirection
+		p.direction == rd.TextDirection && p.foreground == rd.Foreground && p.background == rd.Background
 }
 
 // Init binds the frame at its final address.
@@ -187,7 +189,7 @@ func (w *Frame) Child(i int) rasm.Widget {
 }
 
 // SetBackgroundColor sets the frame fill, clearing it for zero alpha.
-func (w *Frame) SetBackgroundColor(c colors.Color) {
+func (w *Frame) SetBackgroundColor(c color.NRGBA) {
 	w.BackgroundColor = c
 	w.Invalidate()
 }
@@ -657,16 +659,8 @@ func (w *Frame) IndependentSize(child *rasm.Base) bool {
 
 // Layout accounts for the header, padding, and propagated child sizes.
 func (w *Frame) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
-	if !rd.Probing() && c.MinWidth != c.MaxWidth {
-		c.MaxWidth, _ = c.Clamp(rasm.NaturalW(w, rd), 0)
-	}
-
 	l, t, r, b := frameInsets(rd, w)
 	available := max(0, c.MaxWidth-l-r)
-
-	if c.MaxWidth == 0 && rd.Probing() {
-		available = rasm.Unbounded
-	}
 
 	var pw, ph, gw, gh float32
 
@@ -690,6 +684,12 @@ func (w *Frame) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height flo
 
 // Placed applies each child's geometry manager inside the frame insets.
 func (w *Frame) Placed(rd *rasm.Renderer) {
+	if !w.CachePaint || w.Widget() != w {
+		w.paint = nil
+	} else if w.paint == nil {
+		w.paint = &panelPaint{}
+	}
+
 	l, t, r, b := frameInsets(rd, w)
 	bounds := w.LayoutRect
 	x0, y0 := bounds.Xmin+l, bounds.Ymin+t
@@ -708,8 +708,6 @@ func (w *Frame) Placed(rd *rasm.Renderer) {
 
 	for _, c := range w.ChildBases() {
 		if c == &w.Text.Base {
-			rd.FillParent(&w.Text)
-
 			continue
 		}
 
@@ -732,6 +730,8 @@ func (w *Frame) Placed(rd *rasm.Renderer) {
 func (w *Frame) Draw(rd *rasm.Renderer) {
 	hh := scalar.IRound(w.LayoutRect.Ymin+frameHeaderH(rd, w)) - w.Y
 	if hh != 0 {
+		rd.Background = rd.Theme.PanelBack
+
 		rad := rd.ThemeSnapshot().PanelRoundness * 0.5 * float32(rd.Unit())
 		rd.RoundBox(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), rad, rasm.CnrAll,
 			colors.RGBA(rd.Theme.PanelBack))
@@ -740,8 +740,9 @@ func (w *Frame) Draw(rd *rasm.Renderer) {
 
 		tr := rasm.Pixels(w.X+int(0.4*float32(rd.Unit())), w.Y, w.W, hh)
 		w.Paint(rd, tr, w.TextValue(), rd.Theme.Text, rasm.AlignLeft, rd.Pad())
-	} else if w.BackgroundColor[3] > 0 {
-		rd.FillF(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), w.BackgroundColor)
+	} else if w.BackgroundColor.A > 0 {
+		rd.Background = w.BackgroundColor
+		rd.Fill(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), w.BackgroundColor)
 	}
 }
 
@@ -761,8 +762,8 @@ func (w *Frame) Hit(x, y int) *rasm.Base {
 
 // DrawTree paints the frame and clips managed children to its bounds.
 func (w *Frame) DrawTree(rd *rasm.Renderer) {
-	if !w.CachePaint || w.Widget() != w || rd.Ctx == nil || rd.Ctx.Trace != nil {
-		w.paint = nil
+	if w.paint == nil || !w.CachePaint || rd.Ctx == nil || rd.Ctx.Trace != nil {
+		w.paint.reset()
 		w.layout.DrawManaged(rd)
 
 		return
@@ -778,15 +779,7 @@ func (w *Frame) DrawTree(rd *rasm.Renderer) {
 		return
 	}
 
-	if !w.paint.valid(w, rd) {
-		w.paint = &panelPaint{
-			revision: w.PaintRevision(), rect: w.LayoutRect, epoch: rd.LayoutEpoch(), theme: rd.ThemeSnapshot(),
-			scale: rd.Scale(), fontScale: rd.TextScale,
-			shadow: rd.Shadow, direction: rd.TextDirection, textShadow: rd.TextShadow(),
-		}
-	}
-
-	w.paint.cache.Draw(rd.R, func() { rasm.DrawFilteredKids(&w.Base, rd, w.layout.geomShown) })
+	w.paint.draw(w, rd)
 }
 
 // SetPadding sets the inset between the frame and its children in pixels.
@@ -800,6 +793,25 @@ func (w *Frame) SetPadding(px int) {
 // SetNoPropagate prevents child sizes from determining the frame's natural size.
 func (w *Frame) SetNoPropagate(on bool) {
 	w.UpdateStyle(&w.NoPropagate, on, true)
+}
+
+func (p *panelPaint) reset() {
+	if p != nil {
+		*p = panelPaint{}
+	}
+}
+
+func (p *panelPaint) draw(w *Frame, rd *rasm.Renderer) {
+	if !p.valid(w, rd) {
+		*p = panelPaint{
+			foreground: rd.Foreground, background: rd.Background,
+			revision: w.PaintRevision(), rect: w.LayoutRect, epoch: rd.LayoutEpoch(), theme: rd.ThemeSnapshot(),
+			scale: rd.Scale(), fontScale: rd.TextScale,
+			shadow: rd.Shadow, direction: rd.TextDirection, textShadow: rd.TextShadow(),
+		}
+	}
+
+	p.cache.Draw(rd.R, func() { rasm.DrawFilteredKids(&w.Base, rd, w.layout.geomShown) })
 }
 
 // Managed reports whether a visible child uses the manager.

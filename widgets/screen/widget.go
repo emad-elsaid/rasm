@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
+	"image/color"
 	"math"
 	"slices"
 	"strings"
@@ -462,10 +463,6 @@ func (screen *Screen) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, heig
 // Placed fits the area layout to the current window rectangle.
 func (screen *Screen) Placed(rd *rasm.Renderer) {
 	rasm.Arrange(screen.dragTip, float32(screen.X), float32(screen.Y), float32(screen.W), float32(screen.H), rd)
-
-	for _, child := range screen.dragTip.ChildBases() {
-		rd.FillParent(child)
-	}
 
 	if screen.ChildCount() == 0 || screen.W < 2 || screen.H < 2 {
 		return
@@ -1221,7 +1218,7 @@ func cornerOffsets(rad float32) [4][2]float32 {
 }
 
 // roundedCorners fills the space outside the rounded corners.
-func roundedCorners(rd *rasm.Renderer, space image.Rectangle, rect *rasm.Rect, color [4]float32, corners int) {
+func roundedCorners(rd *rasm.Renderer, space image.Rectangle, rect *rasm.Rect, ink [4]float32, corners int) {
 	rad := area.EditorRadius(rd)
 	vec := cornerOffsets(rad)
 
@@ -1232,7 +1229,7 @@ func roundedCorners(rd *rasm.Renderer, space image.Rectangle, rect *rasm.Rect, c
 		pts[i][1] = wy(space, y)
 	}
 	poly := func() {
-		rd.R.Polygon(append([][2]float32(nil), pts[:]...), color)
+		rd.R.Polygon(append([][2]float32(nil), pts[:]...), ink)
 	}
 
 	if corners&rasm.CnrTL != 0 {
@@ -1284,7 +1281,7 @@ func roundedCorners(rd *rasm.Renderer, space image.Rectangle, rect *rasm.Rect, c
 	}
 }
 
-func themeColor(c [4]uint8, alphaFac float32) [4]float32 {
+func themeColor(c color.NRGBA, alphaFac float32) [4]float32 {
 	out := colors.RGBA(c)
 
 	out[3] *= alphaFac

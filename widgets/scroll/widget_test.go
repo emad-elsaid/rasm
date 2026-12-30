@@ -4,12 +4,12 @@ package scroll
 
 import (
 	"image"
+	"image/color"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -189,7 +189,7 @@ func TestScroll_Placed(t *testing.T) {
 			damage := traceDamage(ctx)
 
 			title.String = strings.Repeat("Line\n", tc.lines-1) + "End"
-			title.Color = &colors.Color{1, 0, 0, 1}
+			title.Color = &color.NRGBA{255, 0, 0, 255}
 
 			title.Redraw()
 
@@ -521,6 +521,9 @@ func scrollFrames(t *testing.T, root rasm.Widget) (*rasm.Context, func(bool) []u
 
 func (w *wrapProbe) Layout(_ *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	available := limits.MaxWidth
+	if available == rasm.Unbounded {
+		return float32(w.fullW), float32(w.fitH)
+	}
 
 	h := w.fitH
 	if available < float32(w.fullW) {

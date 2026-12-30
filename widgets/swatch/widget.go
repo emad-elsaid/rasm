@@ -114,7 +114,9 @@ func (*Swatch) Metadata() rasm.Metadata {
 
 // ToText formats the four channels as lowercase #rrggbbaa.
 func (w *Swatch) ToText() (string, bool) {
-	return fmt.Sprintf("#%x", w.Color.Bytes()), true
+	c := w.Color.NRGBA()
+
+	return fmt.Sprintf("#%02x%02x%02x%02x", c.R, c.G, c.B, c.A), true
 }
 
 // FromText accepts hex colors and uses the current alpha when omitted.
@@ -169,8 +171,6 @@ func (w *Swatch) Press(e *input.Event) int {
 
 // Layout reserves three units for the well plus any padded label.
 func (w *Swatch) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	rd.FillParent(&w.Label)
-
 	var lw float32
 
 	if w.Label.Visible() && w.Label.String != "" {

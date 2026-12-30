@@ -4,6 +4,7 @@ package button
 
 import (
 	"image"
+	"image/color"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -386,6 +387,59 @@ func TestButton_Layout(t *testing.T) {
 }
 
 func TestButton_Draw(t *testing.T) {
+	t.Run("a color change repaints the leading icon", func(t *testing.T) {
+		b := rasm.Init(&Button{Flat: true, Icon: icons.Checkmark(), String: "Open"})
+		ctx := rasm.NewContext(b)
+
+		defer ctx.Free()
+
+		frame := gpu.NewRaster(120, 24)
+		_, err := ctx.Render(frame, 120, 24, true)
+		require.NoError(t, err)
+		b.SetColor(color.NRGBA{R: 255, A: 255})
+
+		_, err = ctx.Render(frame, 120, 24, false)
+		require.NoError(t, err)
+
+		full := gpu.NewRaster(120, 24)
+
+		_, err = ctx.Render(full, 120, 24, true)
+		require.NoError(t, err)
+		require.Equal(t, full.Pixels(), frame.Pixels())
+	})
+
+	t.Run("disabled caption and icon dim once", func(t *testing.T) {
+		b := rasm.Init(&Button{Flat: true, Icon: icons.Checkmark(), String: "Open"})
+		rd := rasm.NewRenderer()
+		paint := func() []uint32 {
+			frame := coretest.Frame(rd, 120, 24)
+			rasm.Arrange(b, 0, 0, 120, 24, rd)
+			rasm.DrawTree(b, rd)
+
+			return frame.Pixels()
+		}
+		enabled := paint()
+
+		b.SetEnabled(false)
+
+		disabled := paint()
+		require.NotEqual(t, enabled, disabled)
+		b.SetColor(rd.Theme.Text)
+		require.Equal(t, disabled, paint())
+		b.SetColor(color.NRGBA{})
+		require.Equal(t, make([]uint32, 120*24), paint())
+	})
+
+	t.Run("drawing a list row preserves button alignment", func(t *testing.T) {
+		b := rasm.Init(&Button{String: "Open"})
+		rd := rasm.NewRenderer()
+		coretest.Frame(rd, 140, 28)
+		rasm.Arrange(b, 0, 0, 140, 28, rd)
+		b.SetTextAlign(rasm.AlignRight)
+		b.DrawRow(rd, rd.Theme.Text)
+		require.Equal(t, rasm.AlignRight, b.Align)
+	})
+
 	t.Run("leading icon and label are separate children", func(t *testing.T) {
 		b := rasm.Init(&Button{Flat: true, Icon: icons.Checkmark(), String: "Open"})
 		rd := rasm.NewRenderer()
@@ -439,7 +493,7 @@ func TestButton_Draw(t *testing.T) {
 
 func TestDrawBackground(t *testing.T) {
 	r := gpu.NewRaster(60, 40)
-	w := theme.WCol{Inner: [4]uint8{10, 20, 30, 255}, Outline: [4]uint8{50, 60, 70, 255}}
+	w := theme.WCol{Inner: color.NRGBA{10, 20, 30, 255}, Outline: color.NRGBA{50, 60, 70, 255}}
 	rd := rasm.NewRenderer()
 	rd.BeginFrame(r, r.Width(), r.Height())
 	DrawBackground(rd, &w, image.Rect(10, 10, 50, 30), 0, rasm.CnrAll)

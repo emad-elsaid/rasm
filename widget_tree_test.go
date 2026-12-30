@@ -3,22 +3,29 @@ package rasm_test
 
 import (
 	"image"
+	"image/color"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/widgets/badge"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/disclosure"
+	"github.com/emad-elsaid/rasm/widgets/dropdown"
 	"github.com/emad-elsaid/rasm/widgets/flex"
+	"github.com/emad-elsaid/rasm/widgets/menubutton"
+	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/radio"
 	"github.com/emad-elsaid/rasm/widgets/reorderable"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
+	"github.com/emad-elsaid/rasm/widgets/toggle"
 	"github.com/emad-elsaid/rasm/widgets/virtuallist"
 	"github.com/stretchr/testify/require"
 )
@@ -48,6 +55,110 @@ func (w *scaleTree) DrawTree(rd *rasm.Renderer) {
 }
 
 func TestNaturalAtWidth(t *testing.T) {
+	for _, control := range []rasm.Widget{
+		&badge.Badge{}, &button.Button{}, &menubutton.Menubutton{}, &toggle.Toggle{}, &toggle.Toggle{Switch: true},
+	} {
+		n := rasm.InitWidget(control)
+		t.Run(n.Type()+" caption scale overrides parent", func(t *testing.T) {
+			rd := rasm.NewRenderer()
+			caption := rasm.As[*text.Text](n.Child(0))
+			caption.SetText("Open recent files")
+
+			w, h := rasm.Natural(n, rd)
+
+			caption.SetFontScale(2)
+
+			wide, tall := rasm.Natural(n, rd)
+			require.Greater(t, wide, w)
+			require.Greater(t, tall, h)
+
+			n.SetFontScale(2)
+			caption.SetFontScale(1)
+
+			gotW, gotH := rasm.Natural(n, rd)
+			require.InDelta(t, w, gotW, 0)
+			require.InDelta(t, h, gotH, 0)
+		})
+	}
+
+	t.Run("labeled controls fit the inherited line height", func(t *testing.T) {
+		controls := []rasm.Widget{
+			&button.Button{String: "Open"},
+			&checkbox.Checkbox{Label: text.Text{String: "Enabled"}},
+			&radio.Radio{Label: text.Text{String: "Enabled"}},
+			&dropdown.Dropdown{Items: []string{"Enabled"}},
+			&number.Number{},
+			&textfield.TextField{Text: "File"},
+		}
+		parent := rasm.Init(&column.Column{Content: controls})
+		parent.SetFontScale(2)
+
+		rd := rasm.NewRenderer()
+		scaled := rasm.NewRenderer()
+
+		scaled.TextScale = 2
+
+		for _, control := range controls {
+			_, h := rasm.Natural(control, rd)
+			require.GreaterOrEqual(t, h, scaled.LineHeight(), "%T", control)
+		}
+	})
+
+	t.Run("inherited scale changes cached text metrics once", func(t *testing.T) {
+		label := &text.Text{String: "Open"}
+		parent := rasm.Init(&column.Column{Content: []rasm.Widget{label}})
+		rd := rasm.NewRenderer()
+		w, h := rasm.Natural(label, rd)
+		rasm.Arrange(parent, 0, 0, 240, 100, rd)
+		parent.SetFontScale(2)
+
+		scaled := rasm.NewRenderer()
+
+		scaled.TextScale = 2
+		require.InDelta(t, scaled.TextWidth("Open", false), rasm.NaturalW(label, rd), 0)
+
+		_, height := rasm.Natural(parent, rd)
+		require.InDelta(t, scaled.LineHeight(), height, 0)
+		rasm.Arrange(parent, 0, 0, 240, 100, rd)
+		require.InDelta(t, height, label.LayoutRect.H(), 0)
+		require.Zero(t, label.FontScale)
+
+		label.SetFontScale(1)
+		require.InDelta(t, w, rasm.NaturalW(label, rd), 0)
+
+		_, height = rasm.Natural(parent, rd)
+		require.InDelta(t, h, height, 0)
+	})
+
+	t.Run("measuring a virtual viewport builds no rows", func(t *testing.T) {
+		built := 0
+		list := rasm.Init(&virtuallist.VirtualList{Count: 100, Build: func(int) rasm.Widget {
+			built++
+
+			return &text.Text{String: "Row"}
+		}})
+		rd := rasm.NewRenderer()
+
+		rasm.NaturalAtWidth(list, rd, 200)
+		require.Zero(t, built)
+		rasm.Layout(list, rd, rasm.Tight(200, 80))
+		require.Zero(t, built)
+
+		list.SetFontScale(2)
+		rasm.Arrange(list, 0, 0, 200, 80, rd)
+
+		before := built
+		require.Positive(t, before)
+
+		scaled := rasm.NewRenderer()
+
+		scaled.TextScale = 2
+		require.InDelta(t, scaled.LineHeight(), list.ChildBase(0).LayoutRect.H(), 0)
+
+		rasm.NaturalAtWidth(list, rd, 90)
+		require.Equal(t, before, built)
+	})
+
 	t.Run("discarded width cannot move the next row", func(t *testing.T) {
 		for _, name := range []string{"column", "grid"} {
 			t.Run(name, func(t *testing.T) {
@@ -80,10 +191,10 @@ func TestNaturalAtWidth(t *testing.T) {
 			calls := 0
 			label := &text.Text{String: "Open recent files", Wrap: true}
 
-			label.ParagraphStyle = func(*rasm.Renderer, int) ([4]uint8, float32) {
+			label.ParagraphStyle = func(*rasm.Renderer, int) (color.NRGBA, float32) {
 				calls++
 
-				return [4]uint8{}, 0
+				return color.NRGBA{}, 0
 			}
 
 			var root rasm.Widget = label
@@ -147,6 +258,61 @@ func TestNaturalAtWidth(t *testing.T) {
 }
 
 func TestDrawTreeIn(t *testing.T) {
+	t.Run("button palette applies only to its contents", func(t *testing.T) {
+		b := &button.Button{String: "Open"}
+		label := &text.Text{String: "Next"}
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{b, label}})
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		ctx.SetAnimations(false)
+		ctx.SetTheme("light")
+		b.SetActiveDefault(true)
+
+		var seen []color.NRGBA
+
+		ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, _ image.Rectangle) {
+			if n == &b.Text.Base || n == &label.Base {
+				rd := rasm.RendererOf(n)
+
+				seen = append(seen, rd.Foreground, rd.Background)
+			}
+		}}
+
+		_, err := ctx.Render(gpu.NewRaster(200, 80), 200, 80, true)
+		require.NoError(t, err)
+
+		p := ctx.ThemeSnapshot()
+		require.Equal(t, []color.NRGBA{p.Regular.TextSel, p.Regular.InnerSel, p.Text, p.RegionBg}, seen)
+	})
+
+	t.Run("partial repaint skips distant controls", func(t *testing.T) {
+		first := &button.Button{String: "Open"}
+		last := &textfield.TextField{Label: "Name", Text: "Cube"}
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{first, &text.Text{String: "Gap"}, last}})
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		frame := gpu.NewRaster(200, 100)
+		_, err := ctx.Render(frame, 200, 100, true)
+		require.NoError(t, err)
+
+		var drawn []*rasm.Base
+
+		ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, _ image.Rectangle) {
+			drawn = append(drawn, n)
+		}}
+
+		first.Invalidate()
+
+		_, err = ctx.Render(frame, 200, 100, false)
+		require.NoError(t, err)
+		require.True(t, slices.Contains(drawn, &first.Base))
+		require.False(t, slices.Contains(drawn, &last.Base))
+	})
+
 	parent, child := &scaleTree{}, &scaleTree{}
 	rasm.InitBase(parent, parent.Component())
 	rasm.InitBase(child)
@@ -160,6 +326,13 @@ func TestDrawTreeIn(t *testing.T) {
 	rd.TextScale = 3
 	rasm.DrawTree(parent, rd)
 	require.InDelta(t, 2, parent.before, 0)
+	require.InDelta(t, 2, child.before, 0)
+	rasm.DrawTree(child, rd)
+	require.InDelta(t, 2, child.before, 0)
+
+	child.FontScale = 1
+
+	rasm.DrawTree(parent, rd)
 	require.InDelta(t, 1, child.before, 0)
 	require.InDelta(t, 2, parent.after, 0)
 	require.InDelta(t, 3, rd.TextScale, 0)
@@ -195,7 +368,7 @@ func TestBase_Redraw(t *testing.T) {
 		r := s.Frame()
 		require.Same(t, &stack.Base, s.Ctx.Grab)
 
-		first.Color = &colors.Color{1, 0, 0, 1}
+		first.Color = &color.NRGBA{255, 0, 0, 255}
 		first.Redraw()
 
 		_, err := s.Ctx.Render(r, 200, 200, false)
@@ -296,7 +469,7 @@ func TestBase_Redraw(t *testing.T) {
 				title.Bold = true
 				sidebar.Padding = tc.padding
 			} else {
-				title.Color = &colors.Color{1, 0, 0, 1}
+				title.Color = &color.NRGBA{255, 0, 0, 255}
 			}
 
 			require.False(t, ctx.NeedsRender())
@@ -404,7 +577,7 @@ func TestBase_Redraw(t *testing.T) {
 		require.Zero(t, sidebar.H)
 		require.Positive(t, title.H)
 
-		title.Color = &colors.Color{1, 0, 0, 1}
+		title.Color = &color.NRGBA{255, 0, 0, 255}
 
 		sidebar.Redraw()
 
