@@ -237,14 +237,6 @@ func (s *PopupStack) snapshot(start, end int) []*Base {
 	return roots
 }
 
-func (s *PopupStack) frontToBack(yield func(*Base) bool) {
-	for i := s.Len() - 1; i >= 0; i-- {
-		if !yield(s.At(i)) {
-			return
-		}
-	}
-}
-
 func (s *PopupStack) canAnchor(anchor *Base) bool {
 	return anchor != nil && !anchor.IsWithin(s.ctx.HoverLayer())
 }

@@ -3449,7 +3449,7 @@ func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 
 func (ctx *Context) releasePopupItem(grab *Base, x, y, mods int) {
 	p := ctx.popupAt(x, y, grab)
-	if p == nil || !p.IsWithin(grab) || ctx.targetAt(x, y, nil, ctx.overlay, pointerHit, p) != nil {
+	if p == nil || !p.IsWithin(grab) || ctx.targetAt(x, y, nil, ctx.overlay, releaseHit, p) != nil {
 		return
 	}
 

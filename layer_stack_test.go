@@ -223,6 +223,18 @@ func TestLayerStack_Mount(t *testing.T) {
 			ctx.Release(90, 10, 0)
 			require.Equal(t, i, menu.releases)
 		}
+
+		blocker := rasm.InitBase(&layerProbe{})
+		require.True(t, ctx.Layers.Mount(rasm.Layer{
+			Widget: blocker, Position: rasm.AfterHover, Input: rasm.LayerBlock,
+			Bounds: rasm.R(80, 0, 70, 60),
+		}))
+		ctx.Layout()
+		ctx.Press(10, b.Y+5, 0)
+		require.Same(t, &b.Base, ctx.Grab)
+		ctx.Motion(90, 10, 0)
+		ctx.Release(90, 10, 0)
+		require.Equal(t, 1, menu.releases)
 	})
 
 	t.Run("external input policies", func(t *testing.T) {
@@ -495,6 +507,7 @@ func TestLayerStack_Lower(t *testing.T) {
 	require.Same(t, &a.Base, ctx.HitAt(30, 20))
 	require.True(t, ctx.Layers.Lower(a))
 	require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: hint, Position: rasm.AfterHeader, Input: rasm.LayerPassive}))
+
 	ctx.Press(30, 20, 0)
 	ctx.Release(30, 20, 0)
 	require.Equal(t, 1, clicks)

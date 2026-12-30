@@ -23,6 +23,7 @@ const (
 	pointerHit hitMode = iota
 	inspectHit
 	wheelHit
+	releaseHit
 )
 
 func (l *windowLayers) detachRoot(n *Base) {
@@ -237,7 +238,12 @@ func (l *windowLayers) drawLayers(frame *renderFrame) {
 }
 
 func (l *windowLayers) popupAt(x, y int, except *Base) *Base {
-	for p := range l.Popups.frontToBack {
+	for _, item := range slices.Backward(l.Layers.items) {
+		if item == nil || item.Group != &l.Popups.group {
+			continue
+		}
+
+		p := item.root()
 		if p != except && p.Contains(x, y) {
 			return p
 		}
@@ -260,8 +266,6 @@ func (l *windowLayers) targetAt(x, y int, grab *Base, lift DragOverlay, mode hit
 		return nil
 	}
 
-	ctx.touchLayer()
-
 	for _, item := range slices.Backward(l.Layers.items) {
 		if item == nil || item.Input == LayerPassive {
 			continue
@@ -280,6 +284,10 @@ func (l *windowLayers) targetAt(x, y int, grab *Base, lift DragOverlay, mode hit
 			continue
 		}
 
+		if item.Group == &l.touchGroup && grab.IsWithin(root) && ctx.touchLayer() != root {
+			continue
+		}
+
 		if item.Group == &l.rootGroup && !image.Pt(x, y).In(l.viewport.clip(ctx)) {
 			continue
 		}
@@ -291,6 +299,10 @@ func (l *windowLayers) targetAt(x, y int, grab *Base, lift DragOverlay, mode hit
 
 		blocked := mode != inspectHit && item.Input == LayerBlock && root.Visible() &&
 			!root.clipExcludes(x, y) && root.Contains(x, y)
+		if blocked && target == nil && mode == releaseHit {
+			return root
+		}
+
 		if target != nil || item.Input == LayerGrab || blocked {
 			return target
 		}
