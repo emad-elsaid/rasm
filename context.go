@@ -1130,8 +1130,7 @@ func (ctx *Context) EndModal() {
 	ctx.Modal = nil
 
 	if m != nil {
-		ctx.forgetOverlays(m, false)
-		ctx.Popups.forget(m)
+		ctx.forget(m)
 
 		m.parent = nil
 		ctx.stopTreeMotions(m)
@@ -2147,14 +2146,17 @@ func (ctx *Context) forgetInput(subtree *Base, suppression bool) {
 	}
 }
 
-// forget clears interaction state for a departing subtree.
 func (ctx *Context) forget(subtree *Base) {
+	ctx.forgetInteraction(subtree)
+	ctx.contextAnimation.forget(subtree)
+}
+
+func (ctx *Context) forgetInteraction(subtree *Base) {
 	if hooks := ctx.a11yHooks.Load(); hooks != nil {
 		hooks.Forget(ctx, subtree)
 	}
 
 	ctx.forgetInput(subtree, false)
-	ctx.contextAnimation.forget(subtree)
 	ctx.History.forget(subtree)
 }
 

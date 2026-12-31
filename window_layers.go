@@ -27,12 +27,21 @@ const (
 
 func (l *windowLayers) detachRoot(n *Base) {
 	ctx := l.Layers.ctx
+	if ctx.Modal.IsWithin(n) {
+		ctx.EndModal()
+	}
+
 	ctx.dropLift(n)
-	ctx.forget(n)
+	ctx.forgetInteraction(n)
 	ctx.forgetShown(n, false, Pixels(0, 0, ctx.WinW, ctx.WinH))
+
+	// A borrowed body leaves popup input but keeps its owner's clock.
+	ctx.Popups.restoreBody(n, n.parent)
+	ctx.contextAnimation.forget(n)
 
 	n.ctxRoot = nil
 	n.parent = nil
+	n.detachA11yLinks(n)
 	ctx.stopTreeMotions(n)
 }
 

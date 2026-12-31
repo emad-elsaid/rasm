@@ -2169,6 +2169,51 @@ func TestContext_Now(t *testing.T) {
 }
 
 func TestContext_RefreshFrameWake(t *testing.T) {
+	t.Run("closing borrowed popup preserves body deadline and animation", func(t *testing.T) {
+		probe := new(wakeProbe)
+		child := InitBase(probe, probe.Component())
+		transition := newPropFixture()
+		probe.Add(transition)
+
+		owner := newTestStack(child).BaseWidget()
+		ctx := NewContext(owner)
+
+		defer ctx.Free()
+
+		host := &virtualTimerHost{now: time.Unix(0, 0)}
+		ctx.SetHost(host)
+		ctx.Popups.Open(newBorrowedPanel(), owner, nil)
+		require.Same(t, ctx.Popups.At(0), child.Parent())
+		child.RequestFrame(time.Hour)
+
+		due := host.now.Add(time.Hour)
+
+		var value float32
+
+		motion := anim.Value(&value).To(1).Duration(time.Hour).Play(child.AnimationPlayer())
+
+		defer motion.Release()
+
+		ctx.SetAnimations(true)
+		ctx.AnimBegin(transition)
+
+		ctx.painting = map[*Base]image.Rectangle{child: image.Rect(0, 0, 1, 1)}
+
+		require.True(t, motion.Active())
+		require.True(t, ctx.AnimRunning(transition))
+
+		host.now = host.now.Add(time.Minute)
+
+		ctx.Popups.CloseAll()
+
+		require.Same(t, owner, child.Parent())
+		require.Equal(t, due, child.frame.wakeAt)
+		require.Equal(t, due, ctx.nextFrameWake())
+		require.True(t, motion.Active())
+		require.True(t, ctx.AnimRunning(transition))
+		require.Contains(t, ctx.painting, child)
+	})
+
 	t.Run("input-only modal child moves between clocks", func(t *testing.T) {
 		src := NewContext(newTestStack())
 		defer src.Free()

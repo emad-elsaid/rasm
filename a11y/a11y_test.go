@@ -587,6 +587,45 @@ func TestTree(t *testing.T) {
 }
 
 func TestSetSubtree(t *testing.T) {
+	t.Run("moving anchored layer clears crossing links", func(t *testing.T) {
+		old, root := a11yRig(t)
+		defer old.Free()
+
+		next, dst := a11yRig(t)
+
+		defer next.Free()
+
+		holder := rasm.Init(&box.Box{}).BaseWidget()
+		outside := rasm.Init(&button.Button{String: "Outside"}).BaseWidget()
+		widget := rasm.Init(&button.Button{String: "Real"}).BaseWidget()
+		inside := rasm.Init(&button.Button{String: "Inside"}).BaseWidget()
+		internal := rasm.Init(&box.Box{}).BaseWidget()
+		layer := rasm.Init(&column.Column{Content: []rasm.Widget{widget, internal, inside}})
+
+		root.Add(holder)
+		root.Add(outside)
+		require.True(t, old.Layers.Mount(rasm.Layer{Widget: layer, Anchor: root, Position: rasm.AfterRoot}))
+		require.True(t, a11y.SetSubtree(holder, []a11y.Node{
+			{ID: a11y.ID{Key: 1}, Parent: -1, Widget: widget},
+		}))
+		require.True(t, a11y.SetSubtree(internal, []a11y.Node{
+			{ID: a11y.ID{Key: 1}, Parent: -1, Name: "Internal", Widget: inside},
+			{ID: a11y.ID{Key: 2}, Parent: -1, Widget: outside},
+		}))
+
+		require.True(t, old.Layers.Remove(layer))
+		require.Nil(t, widget.Accessibility.Holder)
+		require.Nil(t, holder.Accessibility.Nodes[0].Widget)
+		require.Nil(t, outside.Accessibility.Holder)
+		require.Nil(t, internal.Accessibility.Nodes[1].Widget)
+		require.Same(t, internal, inside.Accessibility.Holder)
+		require.True(t, next.Layers.Mount(rasm.Layer{Widget: layer, Anchor: dst, Position: rasm.AfterRoot}))
+
+		nodes, _ := a11y.Tree(next, "")
+		require.Equal(t, 1, a11yCountID(nodes, widget.Accessibility.ID(-1)))
+		require.Equal(t, inside.Accessibility.ID(-1), coretest.A11yByName(t, nodes, "Internal").ID)
+	})
+
 	for _, action := range []bool{false, true} {
 		name := map[bool]string{false: "nested Tree during host subtree", true: "nested Action during host subtree"}[action]
 

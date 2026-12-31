@@ -178,10 +178,7 @@ func (s *PopupStack) mountPopup(popup *Base, pos LayerPosition, owner, body *Bas
 			n.Invalidate()
 			n.parent.Invalidate()
 		},
-		OnDetach: func(n *Base) {
-			s.restoreBody(n, owner)
-			n.Free()
-		},
+		OnDetach: (*Base).Free,
 	}) {
 		if popup.parent == nil && body != nil {
 			s.restoreBody(popup, owner)

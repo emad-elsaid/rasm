@@ -749,6 +749,33 @@ func TestLayerStack_All(t *testing.T) {
 }
 
 func TestLayerStack_Remove(t *testing.T) {
+	t.Run("removing root frees its modal once even during reentry", func(t *testing.T) {
+		root := newFrameProbe()
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		frees := 0
+		tool := &layerProbe{destroy: func() {
+			frees++
+
+			ctx.EndModal()
+			ctx.Layers.Remove(root)
+		}}
+		ctx.BeginModal(rasm.InitBase(tool))
+		require.Same(t, &tool.Base, ctx.Modal)
+		ctx.TakeFocus(tool)
+
+		ctx.Grab = &tool.Base
+		require.Same(t, &tool.Base, ctx.Focus)
+		require.True(t, ctx.Layers.Remove(root))
+		require.Nil(t, ctx.Modal)
+		require.Nil(t, ctx.Focus)
+		require.Nil(t, ctx.Grab)
+		require.Nil(t, tool.Parent())
+		require.Equal(t, 1, frees)
+	})
+
 	t.Run("anchored layers detach for reuse when the anchor leaves", func(t *testing.T) {
 		root := newFrameProbe()
 
