@@ -429,29 +429,50 @@ func TestSupport_HoverOverlay(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, full.Pixels(), frame.Pixels())
 	})
-	t.Run("Damage includes shadow except when opening popup", func(t *testing.T) {
-		b := rasm.Init(&button.Button{String: "Save", Tooltip: tooltip.Text("Save changes")})
-		s := coretest.New(b, 400, 300)
 
-		defer s.Close()
+	for _, action := range []string{"dismiss", "open popup", "dismiss over popup"} {
+		t.Run("repaint shadow on "+action, func(t *testing.T) {
+			b := rasm.Init(&button.Button{String: "Save", Tooltip: tooltip.Text("Save changes")})
+			root := rasm.Init(&column.Column{})
+			s := coretest.New(root, 400, 300)
 
-		s.Motion(10, 10, 0)
-		s.Frame()
-		tooltip.Show(s.Ctx)
+			defer s.Close()
 
-		r := tooltip.Rect(s.Ctx)
-		require.NotEmpty(t, r)
+			if action == "dismiss over popup" {
+				popup := rasm.Init(&column.Column{Content: []rasm.Widget{b}})
+				s.Ctx.Popups.Open(popup, root, nil)
+				rasm.Arrange(popup, 40, 40, 150, 40, s.Ctx.RD)
+			} else {
+				root.Add(b)
+			}
 
-		s.Ctx.Dirty = nil
-		require.Equal(t, 1, s.Ctx.DismissHover())
-		require.Equal(t, []image.Rectangle{r.Inset(-12)}, s.Ctx.Dirty)
-		tooltip.Show(s.Ctx)
+			s.Frame()
+			s.Motion(b.X+2, b.Y+2, 0)
+			s.Advance(time.Second)
 
-		s.Ctx.Dirty = nil
-		s.Ctx.Popups.Open(rasm.Init(&column.Column{}), nil, nil)
-		require.False(t, tooltip.Visible(s.Ctx))
-		require.Contains(t, s.Ctx.Dirty, r)
-	})
+			frame := s.Frame()
+			r := tooltip.Rect(s.Ctx)
+			require.NotEmpty(t, r)
+
+			if action == "open popup" {
+				s.Ctx.Popups.Open(&column.Column{}, nil, nil)
+			} else {
+				require.Equal(t, 1, s.Ctx.DismissHover())
+			}
+
+			require.False(t, tooltip.Visible(s.Ctx))
+
+			if action != "dismiss" {
+				require.Equal(t, 1, s.Ctx.Popups.Len())
+			}
+
+			require.Contains(t, s.Ctx.Dirty, r.Inset(-12))
+
+			_, err := s.Ctx.Render(frame, 400, 300, false)
+			require.NoError(t, err)
+			require.Equal(t, s.Frame().Pixels(), frame.Pixels())
+		})
+	}
 }
 
 func TestSupport_AccessibleDescription(t *testing.T) {

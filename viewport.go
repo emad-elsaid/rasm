@@ -10,7 +10,6 @@ import (
 
 // rootViewport keeps a fixed header above vertically scrolling content.
 type rootViewport struct {
-	header   *Base
 	headerH  float32
 	contentH float32
 	scrollY  int
@@ -20,10 +19,14 @@ type rootViewport struct {
 }
 
 func (v *rootViewport) limit(h int) int {
+	if v.contentH == 0 {
+		return 0
+	}
+
 	return max(0, scalar.IRound(v.headerH+v.contentH)-h)
 }
 
-func (v *rootViewport) measure(root *Base, h int, rd *Renderer) bool {
+func (v *rootViewport) measure(h int, rd *Renderer) bool {
 	oldContent, oldScroll, oldHeader := v.contentH, v.scrollY, v.headerH
 
 	var hh, ch float32
@@ -31,13 +34,13 @@ func (v *rootViewport) measure(root *Base, h int, rd *Renderer) bool {
 	width := float32(rd.Ctx.WinW)
 	c := Constraints{MinWidth: width, MaxWidth: width, MaxHeight: Unbounded}
 
-	if v.header != nil {
-		_, hh = Layout(v.header, rd, c)
+	if header := rd.Ctx.Layers.automatic(&rd.Ctx.headerGroup); header != nil {
+		_, hh = Layout(header, rd, c)
 	}
 
 	v.headerH = hh
 
-	if root != nil {
+	if root := rd.Ctx.Layers.automatic(&rd.Ctx.rootGroup); root != nil {
 		c.MinHeight = max(0, float32(h)-hh)
 		_, ch = Layout(root, rd, c)
 	}
@@ -48,14 +51,31 @@ func (v *rootViewport) measure(root *Base, h int, rd *Renderer) bool {
 	return oldContent != v.contentH || oldScroll != v.scrollY || oldHeader != v.headerH
 }
 
-func (v *rootViewport) arrange(root *Base, rd *Renderer) {
-	if root != nil {
-		publish(root, 0, v.headerH-float32(v.scrollY), rd)
+func (v *rootViewport) placeHeader(root *Base, rd *Renderer) {
+	publish(root, 0, 0, rd)
+}
+
+func (v *rootViewport) placeRoot(root *Base, rd *Renderer) {
+	publish(root, 0, v.headerH-float32(v.scrollY), rd)
+}
+
+func (v *rootViewport) clip(ctx *Context) image.Rectangle {
+	top := scalar.IRound(v.headerH)
+	if ctx.Layers.automatic(&ctx.rootGroup) == nil {
+		top = 0
 	}
 
-	if v.header != nil {
-		publish(v.header, 0, 0, rd)
+	if ctx.WinW <= 0 || ctx.WinH <= 0 {
+		if root := ctx.Root(); root != nil {
+			bounds := NodeRect(root)
+
+			bounds.Min.Y = max(bounds.Min.Y, top)
+
+			return bounds
+		}
 	}
+
+	return Pixels(0, top, ctx.WinW, ctx.WinH-top)
 }
 
 func (v *rootViewport) translate(ctx *Context, rd *Renderer) bool {
@@ -63,7 +83,12 @@ func (v *rootViewport) translate(ctx *Context, rd *Renderer) bool {
 
 	v.pendingY = 0
 
-	if dy == 0 || ctx.Root == nil || ctx.reflow || ctx.arrangeEpoch != ctx.measureEpoch {
+	if dy == 0 {
+		return false
+	}
+
+	root := ctx.Layers.automatic(&ctx.rootGroup)
+	if root == nil || ctx.reflow || ctx.arrangeEpoch != ctx.measureEpoch {
 		return false
 	}
 
@@ -71,34 +96,40 @@ func (v *rootViewport) translate(ctx *Context, rd *Renderer) bool {
 		return false
 	}
 
-	if ctx.touch.layer != nil || ctx.hoverLayer != nil || ctx.overlay.Node != nil || ctx.Popups.Len() != 0 {
+	if ctx.overlay.Node != nil {
 		return false
 	}
 
-	if n := v.header; n != nil {
-		if n.arrange || n.layoutScale != rd.ViewScale || n.LayoutRect != R(0, 0, float32(ctx.WinW), v.headerH) {
+	for n := range ctx.Layers.All {
+		if n.parent != nil || n.arrange || n.measurePending || n.layoutScale != rd.ViewScale {
+			return false
+		}
+	}
+
+	if n := ctx.Layers.automatic(&ctx.headerGroup); n != nil {
+		if n.LayoutRect != R(0, 0, float32(ctx.WinW), v.headerH) {
 			return false
 		}
 
-		if n.layoutGen != ctx.measureEpoch || n.measurePending || n.localH != v.headerH {
+		if n.layoutGen != ctx.measureEpoch || n.localH != v.headerH {
 			return false
 		}
 	} else if v.headerH != 0 {
 		return false
 	}
 
-	next := ctx.Root.LayoutRect
+	next := root.LayoutRect
 	next.Translate(0, float32(dy))
 
 	if next != R(0, v.headerH-float32(v.scrollY), float32(ctx.WinW), v.contentH) {
 		return false
 	}
 
-	if !canTranslate(ctx.Root, rd.ViewScale) {
+	if !canTranslate(root, rd.ViewScale) {
 		return false
 	}
 
-	translateLayout(ctx, ctx.Root, dy)
+	translateLayout(ctx, root, dy)
 
 	ctx.LayoutDirty = false
 
@@ -142,7 +173,7 @@ func translateLayout(ctx *Context, n *Base, dy int) {
 
 	if n.EventsEnabled() {
 		n.configured = true
-		ctx.configurePending = true
+		ctx.viewsPending = true
 	}
 
 	for _, child := range n.ChildBases() {
@@ -150,26 +181,6 @@ func translateLayout(ctx *Context, n *Base, dy int) {
 			translateLayout(ctx, child, dy)
 		}
 	}
-}
-
-func (v *rootViewport) hit(root *Base, x, y int) *Base {
-	if v.header != nil && v.header.Contains(x, y) {
-		return Hit(v.header, x, y)
-	}
-
-	if root == nil || y < scalar.IRound(v.headerH) {
-		return nil
-	}
-
-	return Hit(root, x, y)
-}
-
-func (v *rootViewport) deepest(root *Base, x, y int) *Base {
-	if root == nil || y < scalar.IRound(v.headerH) {
-		return nil
-	}
-
-	return deepest(root, x, y)
 }
 
 func (v *rootViewport) wheel(h, delta, unit int, px float32) (moved, consumed bool) {
@@ -198,20 +209,7 @@ func (v *rootViewport) wheel(h, delta, unit int, px float32) (moved, consumed bo
 	return moved, moved || (px != 0 && !atEnd)
 }
 
-func (v *rootViewport) draw(root *Base, w, h int, rd *Renderer) {
-	top := scalar.IRound(v.headerH)
-	rd.ClipPush(0, top, w, h-top)
-
-	if root != nil {
-		DrawTree(root, rd)
-	}
-
-	rd.ClipPop()
-
-	if v.header != nil {
-		DrawTree(v.header, rd)
-	}
-
+func (v *rootViewport) drawScrollbar(w, h int, rd *Renderer) {
 	if v.limit(h) > 0 {
 		track, thumb := v.scrollRects(rd.Ctx, w, h)
 		rd.ScrollerDraw(track, thumb, v.alpha, false)

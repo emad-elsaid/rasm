@@ -26,6 +26,57 @@ func (p *placedPopupWidget) Placement() *rasm.PopupPlacement {
 }
 
 func TestPopupPlace(t *testing.T) {
+	t.Run("automatic popup before root follows moved anchor", func(t *testing.T) {
+		root := rasm.Init(&column.Column{})
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		popup := &placedPopupWidget{}
+		popup.Init()
+		popup.pl.Reset()
+		popup.Add(rasm.Init(&text.Text{String: "popup"}))
+
+		require.True(t, ctx.Layers.SetBounds(root, rasm.R(4, 0, 60, 16)))
+		require.True(t, ctx.Popups.AddAt(popup, rasm.LayerPopup, root))
+		require.True(t, ctx.Layers.SetPosition(popup, rasm.BeforeRoot))
+		ctx.Configure(500, 500)
+		ctx.Layout()
+		require.Equal(t, 4, popup.X)
+
+		require.True(t, ctx.Layers.SetBounds(root, rasm.R(100, 0, 60, 16)))
+		ctx.Layout()
+		require.Equal(t, 100, popup.X)
+		require.False(t, ctx.LayoutDirty)
+	})
+
+	t.Run("registered bounds override", func(t *testing.T) {
+		root := rasm.Init(&column.Column{})
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		var pl rasm.PopupPlacement
+
+		pl.Reset()
+
+		pl.AtX, pl.AtY = 10, 20
+
+		popup := &placedPopupWidget{pl: pl}
+		popup.Init()
+		popup.Add(rasm.Init(&text.Text{String: "popup"}))
+
+		require.True(t, ctx.Popups.AddAt(popup, rasm.LayerPopup, root))
+		require.True(t, ctx.Layers.SetBounds(popup, rasm.R(40, 50, 80, 60)))
+		rasm.PopupPlace(popup, 500, 500)
+		require.Equal(t, [4]int{40, 50, 80, 60}, [4]int{popup.X, popup.Y, popup.W, popup.H})
+
+		require.True(t, ctx.Layers.SetBounds(popup, rasm.Rect{}))
+		rasm.PopupPlace(popup, 500, 500)
+		require.Equal(t, 10, popup.X)
+		require.Equal(t, 20, popup.Y)
+	})
+
 	t.Run("PopupPlaceAtPoint", func(t *testing.T) {
 		var base rasm.PopupPlacement
 

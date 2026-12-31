@@ -322,7 +322,10 @@ func TestNewContext(t *testing.T) {
 	var ctx Context
 
 	ctx.PointerX, ctx.PointerY = 12, 34
-	ctx.Popups.items = append(ctx.Popups.items, &Base{})
+	ctx.Layers.items = append(
+		ctx.Layers.items,
+		&Layer{Widget: &Base{}, Position: LayerPopup},
+	)
 	ctx.transitions = append(ctx.transitions, &Base{})
 	ctx.Dirty = append(ctx.Dirty, image.Rect(1, 2, 3, 4))
 	ctx.History.applying = true
@@ -331,7 +334,8 @@ func TestNewContext(t *testing.T) {
 		t.Fatal("zero-value context should expose promoted input state")
 	}
 
-	if len(ctx.Popups.items) != 1 || len(ctx.transitions) != 1 || len(ctx.Dirty) != 1 || !ctx.History.applying {
+	if len(ctx.Layers.items) != 1 || len(ctx.transitions) != 1 || len(ctx.Dirty) != 1 ||
+		!ctx.History.applying {
 		t.Fatal("zero-value context should support its lifecycle state")
 	}
 }
@@ -510,6 +514,32 @@ func TestContext_Forget(t *testing.T) {
 		require.Zero(t, ctx.Popups.Len())
 		require.Nil(t, ctx.lastClickNode)
 	})
+
+	t.Run("forget removes dependents moved during popup destruction", func(t *testing.T) {
+		owner := newTestStack().BaseWidget()
+		root := newTestStack(owner)
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		first, later := newTestStack().BaseWidget(), newTestStack().BaseWidget()
+		require.True(t, ctx.Layers.Mount(Layer{Widget: first, Position: AfterHeader, Anchor: owner}))
+		require.True(t, ctx.Layers.Mount(Layer{Widget: later, Position: AfterHeader, Anchor: owner}))
+
+		popup := InitBase(&freeFixture{free: func() {
+			require.True(t, ctx.Layers.SetPosition(later, AfterRoot))
+		}})
+		ctx.Popups.Open(popup, first, nil)
+		require.Equal(t, 1, ctx.Popups.Len())
+
+		root.Remove(owner)
+
+		_, index := ctx.Layers.Position(later)
+		require.Equal(t, -1, index)
+		require.Nil(t, later.Parent())
+		require.Nil(t, later.Ctx())
+		require.True(t, ctx.Layers.Mount(Layer{Widget: later, Position: AfterHeader}))
+	})
 }
 
 func TestNodeInPopup(t *testing.T) {
@@ -519,7 +549,7 @@ func TestNodeInPopup(t *testing.T) {
 	ctx := NewContext(newTestStack())
 	defer ctx.Free()
 
-	ctx.Popups.Open(menu, ctx.Root, nil)
+	ctx.Popups.Open(menu, ctx.Root(), nil)
 
 	require.True(t, nodeInPopup(item))       // an item inside the popup
 	require.True(t, nodeInPopup(&menu.Base)) // the popup itself
@@ -527,6 +557,53 @@ func TestNodeInPopup(t *testing.T) {
 }
 
 func TestContext_HitAt(t *testing.T) {
+	t.Run("remounted passive layer is not a hit", func(t *testing.T) {
+		root := InitBase(&pressFixture{Meta: Metadata{Flags: FlagInteractive}})
+		ctx := NewContext(root)
+		t.Cleanup(ctx.Free)
+
+		layer := &remountHit{}
+		InitBase(layer)
+		require.True(t, ctx.Layers.Mount(Layer{Widget: layer, Position: AfterRoot}))
+		ctx.Configure(100, 100)
+
+		layer.remount = func() {
+			require.True(t, ctx.Layers.Remove(layer))
+			require.True(t, ctx.Layers.Mount(Layer{Widget: layer, Position: AfterRoot, Input: LayerPassive}))
+		}
+
+		require.Same(t, root, ctx.HitAt(10, 10))
+	})
+
+	t.Run("hidden blocking layer falls through", func(t *testing.T) {
+		root := InitBase(&pressFixture{Meta: Metadata{Flags: FlagInteractive}})
+		ctx := NewContext(root)
+		t.Cleanup(ctx.Free)
+
+		layer := InitBase(&Base{})
+		require.True(t, ctx.Layers.Mount(Layer{Widget: layer, Position: AfterRoot, Input: LayerBlock}))
+		ctx.Configure(100, 100)
+		require.NotSame(t, root, ctx.HitAt(10, 10))
+		layer.SetVisible(false)
+		require.Same(t, root, ctx.HitAt(10, 10))
+	})
+
+	t.Run("custom clip survives bounds override", func(t *testing.T) {
+		root := InitBase(&pressFixture{Meta: Metadata{Flags: FlagInteractive}})
+		ctx := NewContext(root)
+		t.Cleanup(ctx.Free)
+
+		layer := InitBase(&pressFixture{Meta: Metadata{Flags: FlagInteractive}})
+		layer.SetGeometry(Geom{HasClip: true, Clip: image.Rect(0, 0, 20, 20)})
+		require.True(t, ctx.Layers.Mount(Layer{Widget: layer, Position: AfterRoot}))
+		ctx.Configure(100, 100)
+		require.True(t, ctx.Layers.SetBounds(layer, R(0, 0, 80, 80)))
+		ctx.Layout()
+
+		require.Same(t, layer, ctx.HitAt(10, 10))
+		require.Same(t, root, ctx.HitAt(30, 30))
+	})
+
 	root := newTestStack()
 	ctx := NewContext(root)
 
@@ -795,6 +872,26 @@ func TestContext_PauseVirtualFrames(t *testing.T) {
 }
 
 func TestContext_Free(t *testing.T) {
+	t.Run("hover finalizer closes during anchor removal", func(t *testing.T) {
+		root := &hoverProviderFixture{}
+		InitBase(root)
+
+		ctx := NewContext(root)
+		layer := &hoverFixture{free: ctx.Free}
+		InitBase(layer)
+
+		root.layer = layer
+		ctx.Hover = &root.Base
+		ctx.StartHover(true)
+		require.Same(t, &layer.Base, ctx.HoverLayer())
+
+		ctx.Layers.Remove(root)
+
+		require.True(t, ctx.closed)
+		require.Nil(t, ctx.HoverLayer())
+		require.Nil(t, root.Ctx())
+	})
+
 	t.Run("font callback closes during frame setup", func(t *testing.T) {
 		ctx := NewContext(newTestStack())
 		r := gpu.NewRaster(100, 40)
@@ -829,6 +926,20 @@ func TestContext_Free(t *testing.T) {
 		ctx.Free()
 		require.False(t, ctx.RD.UsesBackendMetrics())
 		require.Nil(t, ctx.RD.TextMetricsID())
+	})
+
+	t.Run("popup viewport", func(t *testing.T) {
+		root := newTestStack()
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		view := &closingViewport{}
+		InitBase(view, view.Component())
+		ctx.Popups.Open(view, root, nil)
+		require.True(t, ctx.Layers.SetBounds(view, R(0, 0, 100, 100)))
+		ctx.Layout()
+		require.True(t, ctx.closed)
 	})
 
 	t.Run("viewport damage closes before clipped child", func(t *testing.T) {
@@ -894,7 +1005,7 @@ func TestContext_Free(t *testing.T) {
 
 		var unbind func()
 
-		ctx.OnFree(func() { unbind = ctx.Bind("ctrl+k", ctx.Root) })
+		ctx.OnFree(func() { unbind = ctx.Bind("ctrl+k", ctx.Root()) })
 		ctx.Free()
 		require.Empty(t, ctx.keys)
 		unbind()
@@ -1068,7 +1179,7 @@ func TestContext_Free(t *testing.T) {
 		require.Empty(t, ctx.keys)
 		require.Zero(t, ctx.Popups.Len())
 		require.Nil(t, root.ctxRoot)
-		require.Nil(t, ctx.Root)
+		require.Nil(t, ctx.Root())
 	})
 }
 
@@ -1109,6 +1220,28 @@ func TestContext_QueueImageDamage(t *testing.T) {
 }
 
 func TestContext_DirtyRect(t *testing.T) {
+	t.Run("removed anchored layer damages outside anchor clip", func(t *testing.T) {
+		root, layer := newTestStack(), newTestStack()
+		root.SetGeometry(Geom{HasClip: true, Clip: Pixels(0, 0, 20, 20)})
+
+		ctx := NewContext(root)
+		t.Cleanup(ctx.Free)
+		require.True(t, ctx.Layers.Mount(Layer{
+			Widget: layer, Anchor: root, Position: AfterRoot, Bounds: R(60, 60, 20, 20),
+		}))
+
+		_, err := ctx.Render(gpu.NewRaster(100, 100), 100, 100, true)
+		require.NoError(t, err)
+		require.Equal(t, Pixels(60, 60, 20, 20), layer.shown)
+
+		ctx.FullDirty = false
+		ctx.Dirty = nil
+
+		require.True(t, ctx.Layers.Remove(layer))
+		require.NotEmpty(t, ctx.Dirty)
+		require.True(t, image.Pt(60, 60).In(ctx.Dirty[0]))
+	})
+
 	ctx := NewContext(nil)
 
 	ctx.FullDirty = false
@@ -1234,6 +1367,168 @@ func TestContext_EndEdit(t *testing.T) {
 	ctx.EndEdit(false)
 	require.Nil(t, ctx.Focus)
 	require.Nil(t, n.Edit)
+}
+
+func TestContext_ViewsCheck(t *testing.T) {
+	t.Run("touch child configured before overlay placement", func(t *testing.T) {
+		child := newTestRow()
+		controls := newTestStack(child)
+		editor := &touchTestClass{log: &touchLog{}, overlay: controls}
+		ctx := NewContext(InitBase(editor))
+
+		defer ctx.Free()
+
+		ctx.Focus = &editor.Base
+		require.True(t, ctx.ShowTouchOverlay())
+
+		var changes int
+
+		child.SetEvents(true)
+		On(child, Handlers{Configure: func(Widget, int, int) { changes++ }})
+		Arrange(child, 0, 0, 40, 20, ctx.RD)
+		ctx.viewsCheck()
+		require.Zero(t, changes)
+
+		Arrange(controls, 0, 0, 100, 60, ctx.RD)
+		ctx.viewsCheck()
+		ctx.viewsCheck()
+		require.Equal(t, 1, changes)
+		require.False(t, ctx.viewsPending)
+	})
+
+	t.Run("header removal releases its overlay stack", func(t *testing.T) {
+		root, controls := newTestStack(), newTestStack()
+		editor := &touchTestClass{log: &touchLog{}, overlay: controls}
+		header := newTestStack(InitBase(editor))
+		hover := &hoverFixture{free: func() {}}
+		provider := &hoverProviderFixture{layer: hover}
+		InitBase(hover)
+
+		popup := newTestStack(InitBase(provider))
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		ctx.SetHeader(header)
+
+		external := newTestStack()
+		require.True(t, ctx.Layers.Mount(Layer{Widget: external, Anchor: header, Position: AfterHeader}))
+
+		ctx.Focus = &editor.Base
+		require.True(t, ctx.ShowTouchOverlay())
+		ctx.Popups.Open(popup, controls, nil)
+
+		ctx.Hover = &provider.Base
+		ctx.StartHover(true)
+		require.Same(t, &hover.Base, ctx.HoverLayer())
+
+		layers := []*Base{&root.Base, &header.Base, &external.Base, &controls.Base, &hover.Base, &popup.Base}
+
+		ctx.Configure(320, 200)
+		require.Equal(t, 320, controls.W)
+		require.Greater(t, hover.placed, 1)
+
+		var seen []notify
+
+		ctx.Tap = func(e Event) {
+			node, kind, _, _, _ := rawOf(e)
+			for _, layer := range layers {
+				if node == layer && (kind == EvConfigure || kind == EvView) {
+					seen = append(seen, notify{node, kind})
+				}
+			}
+		}
+
+		for _, layer := range layers {
+			layer.SetEvents(true)
+			layer.SetViewEvents(true)
+			Arrange(layer, 0, 0, float32(layer.W+1), float32(layer.H+1), ctx.RD)
+		}
+
+		ctx.viewsCheck()
+		ctx.viewsCheck()
+
+		expected := make([]notify, 0, 2*len(layers))
+
+		for _, layer := range layers {
+			expected = append(expected, notify{layer, EvConfigure}, notify{layer, EvView})
+		}
+
+		require.Equal(t, expected, seen)
+		require.True(t, ctx.viewsPending)
+
+		ctx.SetHeader(nil)
+		require.Nil(t, ctx.Header())
+		require.Nil(t, ctx.HoverLayer())
+		require.Zero(t, ctx.Popups.Len())
+
+		for _, layer := range layers[1:] {
+			require.Nil(t, layer.Ctx())
+		}
+
+		root.SetViewEvents(false)
+		ctx.viewsCheck()
+		require.False(t, ctx.viewsPending)
+	})
+
+	t.Run("header can dismiss a popup before its notifications", func(t *testing.T) {
+		ctx := NewContext(nil)
+		defer ctx.Free()
+
+		header, popup := newTestStack(), newTestStack()
+		ctx.SetHeader(header)
+		ctx.Popups.Open(popup, header, nil)
+		require.Equal(t, 1, ctx.Popups.Len())
+
+		header.SetEvents(true)
+		popup.SetViewEvents(true)
+		Arrange(header, 0, 0, 120, 40, ctx.RD)
+
+		ctx.Tap = func(e Event) {
+			switch e.(type) {
+			case ConfigureEvent:
+				ctx.Popups.CloseAll()
+			case ViewEvent:
+				t.Fatal("delivered a view event after dismissal")
+			}
+		}
+		ctx.viewsCheck()
+		require.Zero(t, ctx.Popups.Len())
+
+		ctx.viewsCheck()
+		require.False(t, ctx.viewsPending)
+	})
+
+	t.Run("borrowed body follows the popup then its owner", func(t *testing.T) {
+		view := newScrollTestWidget()
+		owner := newTestStack(view)
+		ctx := NewContext(owner)
+
+		defer ctx.Free()
+
+		popup := newBorrowedPanel()
+		ctx.Popups.Open(popup, owner, nil)
+		require.Same(t, popup, view.Parent())
+
+		view.SetViewEvents(true)
+
+		var changes int
+
+		ctx.Tap = func(e Event) {
+			if event, ok := e.(ViewEvent); ok && event.N == &view.Base {
+				changes++
+			}
+		}
+		ctx.viewsCheck()
+		require.Equal(t, 1, changes)
+
+		ctx.Popups.CloseAll()
+
+		view.Scroll++
+
+		ctx.viewsCheck()
+		require.Equal(t, 2, changes)
+	})
 }
 
 func TestContext_RenderFrame(t *testing.T) {
@@ -1514,7 +1809,7 @@ func TestContext_Animating(t *testing.T) {
 		v.Events = anim.EvMotionUpdate
 		v.On = func(*anim.Motion, int) { calls++ }
 
-		m := anim.Setter(a.Root.SetHeight).To(1).Options(v).Play(a.Root.AnimationPlayer())
+		m := anim.Setter(a.Root().SetHeight).To(1).Options(v).Play(a.Root().AnimationPlayer())
 
 		defer m.Release()
 
@@ -1535,7 +1830,7 @@ func TestContext_Animating(t *testing.T) {
 			r := gpu.NewRaster(100, 100)
 
 			for range 8 {
-				m := anim.Setter(ctx.Root.SetHeight).To(1).Play(ctx.Root.AnimationPlayer())
+				m := anim.Setter(ctx.Root().SetHeight).To(1).Play(ctx.Root().AnimationPlayer())
 				_, drawErr := ctx.Render(r, 100, 100, true)
 				require.NoError(t, drawErr)
 				m.Cancel()
@@ -1654,7 +1949,7 @@ func TestContext_SetA11yHooks(t *testing.T) {
 		other := NewContext(newTestStack())
 		defer other.Free()
 
-		other.Root.Free()
+		other.Root().Free()
 		root.Free()
 		require.Len(t, freed, 2)
 		require.Same(t, root.BaseWidget(), freed[0])
@@ -1874,6 +2169,51 @@ func TestContext_Now(t *testing.T) {
 }
 
 func TestContext_RefreshFrameWake(t *testing.T) {
+	t.Run("closing borrowed popup preserves body deadline and animation", func(t *testing.T) {
+		probe := new(wakeProbe)
+		child := InitBase(probe, probe.Component())
+		transition := newPropFixture()
+		probe.Add(transition)
+
+		owner := newTestStack(child).BaseWidget()
+		ctx := NewContext(owner)
+
+		defer ctx.Free()
+
+		host := &virtualTimerHost{now: time.Unix(0, 0)}
+		ctx.SetHost(host)
+		ctx.Popups.Open(newBorrowedPanel(), owner, nil)
+		require.Same(t, ctx.Popups.At(0), child.Parent())
+		child.RequestFrame(time.Hour)
+
+		due := host.now.Add(time.Hour)
+
+		var value float32
+
+		motion := anim.Value(&value).To(1).Duration(time.Hour).Play(child.AnimationPlayer())
+
+		defer motion.Release()
+
+		ctx.SetAnimations(true)
+		ctx.AnimBegin(transition)
+
+		ctx.painting = map[*Base]image.Rectangle{child: image.Rect(0, 0, 1, 1)}
+
+		require.True(t, motion.Active())
+		require.True(t, ctx.AnimRunning(transition))
+
+		host.now = host.now.Add(time.Minute)
+
+		ctx.Popups.CloseAll()
+
+		require.Same(t, owner, child.Parent())
+		require.Equal(t, due, child.frame.wakeAt)
+		require.Equal(t, due, ctx.nextFrameWake())
+		require.True(t, motion.Active())
+		require.True(t, ctx.AnimRunning(transition))
+		require.Contains(t, ctx.painting, child)
+	})
+
 	t.Run("input-only modal child moves between clocks", func(t *testing.T) {
 		src := NewContext(newTestStack())
 		defer src.Free()
@@ -1893,7 +2233,7 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 		require.Empty(t, src.frameNodes())
 		require.Empty(t, first.timers)
 
-		require.True(t, As[*stackFixture](dst.Root).Add(child))
+		require.True(t, As[*stackFixture](dst.Root()).Add(child))
 		require.Len(t, second.timers, 1)
 		require.Equal(t, time.Hour, second.timers[0].delay)
 	})
@@ -1972,9 +2312,9 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 			require.Equal(t, 1, probe.frames)
 
 			child.RequestFrame(time.Hour)
-			As[*stackFixture](ctx.Root).Remove(child)
+			As[*stackFixture](ctx.Root()).Remove(child)
 			child.RequestFrame(delay)
-			require.True(t, As[*stackFixture](ctx.Root).Add(child))
+			require.True(t, As[*stackFixture](ctx.Root()).Add(child))
 			ctx.updateFrames()
 			require.Equal(t, 2, probe.frames)
 			require.Equal(t, time.Hour, ctx.nextFrameWake().Sub(ctx.Now()))
@@ -1992,7 +2332,7 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 		ctx.SetHost(&virtualTimerHost{now: time.Unix(0, 0)})
 		child.RequestFrame(time.Hour)
 
-		ctx.Popups.Open(newBorrowedPanel(), ctx.Root, nil)
+		ctx.Popups.Open(newBorrowedPanel(), ctx.Root(), nil)
 		require.Same(t, ctx.Popups.At(0), body.Parent())
 		require.True(t, other.Add(body))
 		require.Same(t, other.BaseWidget(), body.Parent())
@@ -2005,7 +2345,7 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 
 		host := &virtualTimerHost{now: time.Unix(7200, 0)}
 		dst.SetHost(host)
-		require.True(t, As[*stackFixture](dst.Root).Add(body))
+		require.True(t, As[*stackFixture](dst.Root()).Add(body))
 		require.Zero(t, ctx.nextFrameWake())
 		require.Len(t, host.timers, 1)
 		require.Equal(t, time.Hour, host.timers[0].delay)
@@ -2038,14 +2378,14 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 		child.RequestFrame(time.Hour)
 
 		first.now = first.now.Add(time.Minute)
-		require.True(t, As[*stackFixture](dst.Root).Add(parent))
+		require.True(t, As[*stackFixture](dst.Root()).Add(parent))
 		require.Equal(t, 1, first.timers[0].stops)
 		require.Len(t, second.timers, 1)
 		require.Equal(t, 59*time.Minute, second.timers[0].delay)
 
-		As[*stackFixture](dst.Root).Remove(parent)
+		As[*stackFixture](dst.Root()).Remove(parent)
 		child.RequestFrame(time.Minute)
-		require.True(t, As[*stackFixture](src.Root).Add(parent))
+		require.True(t, As[*stackFixture](src.Root()).Add(parent))
 		require.Len(t, first.timers, 2)
 		require.Equal(t, time.Minute, first.timers[1].delay)
 	})
@@ -2057,7 +2397,7 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 		parent := &detachFixture{
 			detach: func(*Base) {},
 			detached: func(child *Base) {
-				require.True(t, As[*stackFixture](other.Root).Add(child))
+				require.True(t, As[*stackFixture](other.Root()).Add(child))
 			},
 		}
 		InitBase(parent, parent.Component())
@@ -2070,7 +2410,7 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 
 		child.RequestFrame(time.Hour)
 		sibling.RequestFrame(2 * time.Hour)
-		require.False(t, As[*stackFixture](ctx.Root).Add(child))
+		require.False(t, As[*stackFixture](ctx.Root()).Add(child))
 		require.Equal(t, child.frame.wakeAt, other.nextFrameWake())
 
 		child.Free()
@@ -2107,7 +2447,7 @@ func TestContext_RefreshFrameWake(t *testing.T) {
 			sibling.RequestFrame(2 * time.Hour)
 			require.Equal(t, child.frame.wakeAt, ctx.nextFrameWake())
 
-			As[*stackFixture](ctx.Root).Remove(parent)
+			As[*stackFixture](ctx.Root()).Remove(parent)
 			require.Equal(t, sibling.frame.wakeAt, ctx.nextFrameWake())
 		})
 	}

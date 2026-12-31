@@ -517,7 +517,7 @@ func click(w *Window, p point) {
 func typeX(w *Window) bool {
 	var released bool
 
-	w.ctx.Root.SetEvents(true)
+	w.ctx.Root().SetEvents(true)
 
 	w.ctx.Tap = func(e rasm.Event) {
 		if up, ok := e.(rasm.KeyReleaseEvent); ok && up.Keysym == "x" {

@@ -72,6 +72,7 @@ type remountHit struct {
 	pointerProbe
 
 	remount func()
+	miss    bool
 }
 
 type closingKey struct{ Base }
@@ -247,6 +248,63 @@ func TestContext_Press(t *testing.T) {
 		require.Zero(t, ctx.Popups.Len())
 	})
 
+	for _, scenario := range []string{"repeated reorder", "replace popup", "open submenu", "self removal"} {
+		t.Run(scenario, func(t *testing.T) {
+			ctx, _, w := inputRig(t)
+			defer ctx.Free()
+
+			pop, next := newTestStack().BaseWidget(), newTestStack().BaseWidget()
+			mover := &remountHit{miss: true}
+
+			pop.X, pop.Y, pop.W, pop.H = 100, 100, 60, 40
+			next.X, next.Y, next.W, next.H = 100, 100, 60, 40
+
+			ctx.Popups.Open(pop, w.Base, nil)
+			require.True(t, ctx.Layers.Mount(Layer{Widget: InitBase(mover), Position: AfterPopups, Input: LayerBlock}))
+
+			mover.W, mover.H = 100, 100
+
+			calls := 0
+
+			mover.remount = func() {
+				calls++
+
+				switch scenario {
+				case "repeated reorder":
+					pos := AfterHover
+					if calls == 2 {
+						pos = AfterPopups
+					}
+
+					require.True(t, ctx.Layers.SetPosition(mover, pos))
+				case "replace popup":
+					ctx.Popups.CloseAll()
+					ctx.Popups.Open(next, w.Base, nil)
+				case "open submenu":
+					ctx.Popups.Open(next, pop, pop)
+					require.True(t, ctx.Layers.SetPosition(mover, BeforeRoot))
+				case "self removal":
+					require.True(t, ctx.Layers.Remove(mover))
+				}
+			}
+
+			ctx.Press(20, 20, 0)
+			require.Nil(t, ctx.Grab)
+
+			switch scenario {
+			case "repeated reorder":
+				require.Equal(t, 2, calls)
+				require.Same(t, pop, ctx.Popups.At(0))
+			case "replace popup":
+				require.Same(t, next, ctx.Popups.At(0))
+			case "open submenu":
+				require.Same(t, next, ctx.Popups.At(1))
+			case "self removal":
+				require.Zero(t, ctx.Popups.Len())
+			}
+		})
+	}
+
 	t.Run("ButtonsNodeTakesRightPress", func(t *testing.T) {
 		ctx, root, _ := inputRig(t)
 		presses := 0
@@ -338,7 +396,7 @@ func TestContext_Motion(t *testing.T) {
 
 	t.Run("enter remount stops motion", func(t *testing.T) {
 		ctx, n := pointerRig(t)
-		root := ctx.Root
+		root := ctx.Root()
 
 		n.SetEvents(true)
 		On(n, Handlers{Enter: func(Widget, int) {
@@ -349,6 +407,61 @@ func TestContext_Motion(t *testing.T) {
 		require.NotSame(t, ctx, n.Ctx())
 		require.Empty(t, n.moves)
 	})
+
+	for _, action := range []string{"detach", "replace", "move across passive children"} {
+		t.Run("hover provider "+action, func(t *testing.T) {
+			freed := 0
+			stale := &hoverFixture{free: func() { freed++ }}
+			current := &hoverFixture{free: func() {}}
+
+			InitBase(stale)
+			InitBase(current)
+
+			provider := &hoverProviderFixture{layer: stale}
+			other := &hoverProviderFixture{layer: current}
+			root := newTestStack(InitBase(provider))
+			ctx := NewContext(root)
+
+			defer ctx.Free()
+
+			if action == "move across passive children" {
+				root.Meta.Flags = FlagInteractive
+				root.Add(newTestRow())
+			} else {
+				root.Add(InitBase(other))
+
+				provider.Meta.Flags = FlagInteractive
+				other.Meta.Flags = FlagInteractive
+			}
+
+			Arrange(root, 0, 0, 100, 40, ctx.RD)
+			Arrange(provider, 0, 0, 40, 40, ctx.RD)
+			Arrange(root.ChildBase(1), 50, 0, 40, 40, ctx.RD)
+
+			provider.onHover = func() {
+				if action == "detach" {
+					root.Remove(provider)
+				} else {
+					ctx.Motion(60, 20, 0)
+				}
+			}
+
+			ctx.Motion(20, 20, 0)
+			require.Equal(t, 1, freed)
+			require.Nil(t, stale.Parent())
+
+			if action == "move across passive children" {
+				require.Same(t, &root.Base, ctx.Hover)
+			}
+
+			if action != "replace" {
+				require.Nil(t, ctx.HoverLayer())
+			} else {
+				require.Same(t, &current.Base, ctx.HoverLayer())
+				require.Same(t, &other.Base, current.Parent())
+			}
+		})
+	}
 
 	t.Run("closing provider releases returned layer", func(t *testing.T) {
 		freed := 0
@@ -369,7 +482,7 @@ func TestContext_Motion(t *testing.T) {
 		ctx.Motion(20, 20, 0)
 		require.Nil(t, root.Ctx())
 		require.Nil(t, layer.Parent())
-		require.Nil(t, ctx.hoverLayer)
+		require.Nil(t, ctx.HoverLayer())
 		require.Equal(t, 1, freed)
 	})
 
@@ -592,7 +705,7 @@ func TestContext_InGesture(t *testing.T) {
 	for _, closer := range []string{"raw", "handler", "pinch"} {
 		t.Run("remount from "+closer, func(t *testing.T) {
 			ctx, parent := pointerRig(t)
-			root := ctx.Root
+			root := ctx.Root()
 			remount := func() {
 				ctx.Free()
 				t.Cleanup(NewContext(root).Free)
@@ -909,12 +1022,12 @@ func TestContext_ContextMenu(t *testing.T) {
 
 		for _, ctx := range []*Context{first, second} {
 			ctx.WinW, ctx.WinH = 100, 100
-			ctx.Root.X, ctx.Root.Y, ctx.Root.W, ctx.Root.H = 0, 0, 100, 100
+			ctx.Root().X, ctx.Root().Y, ctx.Root().W, ctx.Root().H = 0, 0, 100, 100
 
 			node := InitBase(&menuItemTestClass{Meta: Metadata{Name: "menu-items", Flags: FlagInteractive}})
 
 			node.X, node.Y, node.W, node.H = 0, 0, 100, 100
-			As[*stackFixture](ctx.Root).Add(node)
+			As[*stackFixture](ctx.Root()).Add(node)
 			ctx.ContextMenu(10, 10, 0)
 		}
 
@@ -1240,6 +1353,66 @@ func TestContext_TouchPresses(t *testing.T) {
 	require.NotEmpty(t, n.releases)
 }
 
+func TestContext_GrabHitAt(t *testing.T) {
+	t.Run("touch cleanup closes context", func(t *testing.T) {
+		root := &touchTestClass{}
+		ctx := NewContext(InitBase(root))
+
+		defer ctx.Free()
+
+		root.overlay = InitBase(&freeFixture{free: ctx.Free})
+		require.True(t, ctx.TakeFocus(root))
+		require.True(t, ctx.ShowTouchOverlay())
+		require.True(t, ctx.Layers.Mount(Layer{
+			Widget: InitBase(&pointerProbe{}), Position: AfterTouch, Input: LayerPassive,
+		}))
+		ctx.Configure(100, 100)
+
+		ctx.Grab = ctx.TouchLayer()
+		ctx.Focus = nil
+
+		require.Nil(t, ctx.GrabHitAt(10, 10))
+		require.True(t, ctx.closed)
+	})
+
+	for _, scenario := range []string{"peer", "self", "remount"} {
+		t.Run(scenario, func(t *testing.T) {
+			root, peer, mover := &pointerProbe{}, &pointerProbe{}, &remountHit{}
+
+			root.Meta.Flags, peer.Meta.Flags = FlagInteractive, FlagInteractive
+
+			ctx := NewContext(InitBase(root))
+			defer ctx.Free()
+
+			pos := AfterRoot
+			if scenario == "self" {
+				pos = BeforeRoot
+			}
+
+			require.True(t, ctx.Layers.Mount(Layer{Widget: InitBase(peer), Position: pos}))
+			require.True(t, ctx.Layers.Mount(Layer{Widget: InitBase(mover), Position: AfterRoot}))
+			ctx.Configure(100, 100)
+
+			mover.miss = scenario != "self"
+			mover.remount = func() {
+				mover.remount = func() {}
+
+				switch scenario {
+				case "peer":
+					require.True(t, ctx.Layers.SetPosition(peer, BeforeRoot))
+				case "self":
+					require.True(t, ctx.Layers.SetPosition(mover, BeforeRoot))
+				case "remount":
+					require.True(t, ctx.Layers.Remove(peer))
+					require.True(t, ctx.Layers.Mount(Layer{Widget: peer, Position: AfterRoot}))
+				}
+			}
+
+			require.Same(t, &root.Base, ctx.GrabHitAt(10, 10))
+		})
+	}
+}
+
 func newHotChild(name string, x, y, w, h int) *hotWidget {
 	log := &eventLog{}
 	n := InitBase(&eventClass{
@@ -1304,6 +1477,10 @@ func (n *remountProbe) Leave() int {
 func (n *remountHit) Hit(int, int) *Base {
 	n.remount()
 
+	if n.miss {
+		return nil
+	}
+
 	return &n.Base
 }
 
@@ -1347,16 +1524,21 @@ func remountOnHoverDismissal(t *testing.T) (*Context, *pointerProbe) {
 	t.Helper()
 
 	ctx, n := pointerRig(t)
-	root := ctx.Root
+	root := ctx.Root()
 	layer := &hoverFixture{}
 	InitBase(layer)
 
-	layer.parent = &n.Base
 	layer.free = func() {
 		ctx.Free()
 		t.Cleanup(NewContext(root).Free)
 	}
-	ctx.hoverLayer = layer
+
+	provider := InitBase(&hoverProviderFixture{layer: layer})
+	require.True(t, n.Add(provider))
+
+	ctx.Hover = provider
+	ctx.StartHover(true)
+	require.Same(t, &layer.Base, ctx.HoverLayer())
 
 	return ctx, n
 }

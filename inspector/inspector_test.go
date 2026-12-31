@@ -16,9 +16,28 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/list"
+	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
 	"github.com/stretchr/testify/require"
 )
+
+type dismissLabel struct {
+	rasm.Base
+
+	dismiss func()
+}
+
+func (w *dismissLabel) Init() {
+	rasm.InitBase(w)
+}
+
+func (w *dismissLabel) LabelValue() string {
+	if w.dismiss != nil {
+		w.dismiss()
+	}
+
+	return "Dismiss"
+}
 
 func TestAttach(t *testing.T) {
 	t.Run("initial frame metrics", func(t *testing.T) {
@@ -32,7 +51,7 @@ func TestAttach(t *testing.T) {
 	t.Run("undo follows edited target", func(t *testing.T) {
 		i, b, _ := attachTarget(t, nil)
 		ctx := i.ctx
-		root := rasm.As[*column.Column](i.ctx.Root)
+		root := rasm.As[*column.Column](i.ctx.Root())
 		panel, dst := bindPanel(t, i)
 
 		root.SetItem(b, flex.Item{Grow: 2})
@@ -59,10 +78,10 @@ func TestAttach(t *testing.T) {
 		edited := root.Item(b).Grow
 		require.Greater(t, edited, float32(2))
 		selectRow(0)
-		require.Same(t, ctx.Root, i.Selected)
+		require.Same(t, ctx.Root(), i.Selected)
 		panel.Key("", "z", input.Ctrl)
 
-		require.InDelta(t, float32(5), ctx.Root.HeightUnits, 0)
+		require.InDelta(t, float32(5), ctx.Root().HeightUnits, 0)
 		require.InDelta(t, float32(2), root.Item(b).Grow, 0)
 		panel.Key("", "y", input.Ctrl)
 		require.InDelta(t, edited, root.Item(b).Grow, 0)
@@ -90,6 +109,119 @@ func TestAttach(t *testing.T) {
 		require.NotContains(t, i.pathText(), "[-1]")
 	})
 
+	t.Run("anchored layer is a visual root", func(t *testing.T) {
+		i, b, _ := attachTarget(t, nil)
+		layer := rasm.Init(&button.Button{String: "Layer"})
+		require.True(t, i.ctx.Layers.Mount(rasm.Layer{Widget: layer, Position: rasm.AfterPopups, Anchor: b}))
+
+		b.X, b.Y, b.W, b.H = 0, 0, 10, 10
+		layer.X, layer.Y, layer.W, layer.H = 20, 30, 40, 20
+
+		i.setPath(&layer.Base)
+		require.NotContains(t, i.pathText(), "[-1]")
+		require.Len(t, i.path, 1)
+		require.Equal(t, rasm.NodeRect(&layer.Base), i.visibleBounds(&layer.Base))
+	})
+
+	t.Run("hidden anchor does not hide layer highlight", func(t *testing.T) {
+		i, b, dst := attachTarget(t, nil)
+		layer := rasm.Init(&button.Button{String: "Layer"})
+		require.True(t, i.ctx.Layers.Mount(rasm.Layer{Widget: layer, Position: rasm.AfterPopups, Anchor: b}))
+		require.True(t, i.ctx.Layers.SetBounds(layer, rasm.R(20, 30, 40, 20)))
+		b.SetLayoutVisible(false)
+
+		_, err := i.ctx.Render(dst, 200, 100, true)
+		require.NoError(t, err)
+		require.Contains(t, i.clips, &layer.Base)
+		i.selectNode(&layer.Base)
+		require.Equal(t, rasm.NodeRect(&layer.Base), i.visibleBounds(&layer.Base))
+		require.Equal(t, rasm.NodeRect(&layer.Base), i.lastBox)
+	})
+
+	t.Run("borrowed popup dismissed during traversal", func(t *testing.T) {
+		for _, rebuild := range []bool{false, true} {
+			t.Run(map[bool]string{false: "scan", true: "rebuild"}[rebuild], func(t *testing.T) {
+				body := rasm.Init(&button.Button{String: "Body"})
+				owner := rasm.Init(&column.Column{Content: []rasm.Widget{body}})
+				sibling := rasm.Init(&dismissLabel{})
+				ctx := coretest.Bind(rasm.Init(&column.Column{Content: []rasm.Widget{sibling, owner}}))
+
+				defer ctx.Free()
+
+				i := Attach(ctx)
+
+				defer i.Close()
+
+				popup := rasm.Init(&popoverpanel.PopoverPanel{Owner: &owner.Base, Body: &body.Base})
+				ctx.Popups.Open(popup, owner, nil)
+				require.Equal(t, 1, ctx.Popups.Len())
+				require.True(t, ctx.Layers.SetPosition(popup, rasm.BeforeRoot))
+				i.syncTree()
+
+				i.rebuild = rebuild
+
+				sibling.dismiss = func() {
+					sibling.dismiss = nil
+
+					ctx.Popups.CloseAll()
+				}
+
+				i.syncTree()
+				require.Zero(t, ctx.Popups.Len())
+
+				count := 0
+
+				for _, n := range i.nodes {
+					if n == &body.Base {
+						count++
+					}
+				}
+
+				require.Equal(t, 1, count)
+				require.Same(t, &owner.Base, body.Parent())
+				require.NotContains(t, i.nodes, &popup.Base)
+				require.Len(t, i.tree.Roots, 1)
+				require.Same(t, ctx.Root(), i.tree.Roots[0].Data)
+				require.Contains(t, i.items[&owner.Base].Children, i.items[&body.Base])
+			})
+		}
+	})
+
+	t.Run("bounded root is not clipped behind header", func(t *testing.T) {
+		i, _, dst := attachTarget(t, nil)
+		header := rasm.Init(&button.Button{String: "Header"})
+		i.ctx.SetHeader(header)
+		require.True(t, i.ctx.Layers.SetBounds(i.ctx.Root(), rasm.R(0, 0, 100, 40)))
+
+		_, err := i.ctx.Render(dst, 200, 100, true)
+		require.NoError(t, err)
+		require.Positive(t, i.ctx.HeaderHeight())
+		require.Equal(t, rasm.NodeRect(i.ctx.Root()), i.visibleBounds(i.ctx.Root()))
+	})
+
+	t.Run("layers follow paint order", func(t *testing.T) {
+		i, b, _ := attachTarget(t, nil)
+		ctx := i.ctx
+		before := rasm.Init(&button.Button{String: "Before"})
+		after := rasm.Init(&button.Button{String: "After"})
+		popup := rasm.Init(&button.Button{String: "Popup"})
+
+		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: before, Position: rasm.BeforeRoot}))
+		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: after, Position: rasm.AfterPopups}))
+		ctx.Popups.Open(popup, b, nil)
+		i.syncTree()
+
+		var layers []*rasm.Base
+
+		for _, node := range i.nodes {
+			if _, index := ctx.Layers.Position(node); index >= 0 {
+				layers = append(layers, node)
+			}
+		}
+
+		require.True(t, slices.Equal([]*rasm.Base{&before.Base, ctx.Root(), &popup.Base, &after.Base}, layers))
+	})
+
 	t.Run("breadcrumb reveals parent and keeps the full copy path", func(t *testing.T) {
 		i, b, _ := attachTarget(t, nil)
 		ctx := i.ctx
@@ -106,10 +238,10 @@ func TestAttach(t *testing.T) {
 		panel.Press(x, y, 0)
 		panel.Release(x, y, 0)
 
-		require.Same(t, ctx.Root, i.Selected)
+		require.Same(t, ctx.Root(), i.Selected)
 		require.NotContains(t, i.pathText(), " › ")
 		require.True(t, i.padding.FromText("12 px"))
-		require.Equal(t, 12, guttersOf(ctx.Root).Padding)
+		require.Equal(t, 12, guttersOf(ctx.Root()).Padding)
 		i.undoEdit()
 	})
 
@@ -120,7 +252,7 @@ func TestAttach(t *testing.T) {
 
 		i.tabs.Select(2)
 
-		i.event(ctx.Root, rasm.PointerEvent{Kind: rasm.EvPress})
+		i.event(ctx.Root(), rasm.PointerEvent{Kind: rasm.EvPress})
 		i.event(&b.Base, rasm.PointerEvent{Kind: rasm.EvRelease})
 		i.Refresh()
 
@@ -134,7 +266,7 @@ func TestAttach(t *testing.T) {
 		require.Equal(t, 2, i.tabs.Current)
 		require.Contains(t, l.Items[0], "Release")
 		panel.Press(l.X+10, l.RowY(0)+5, 0)
-		i.event(ctx.Root, rasm.PointerEvent{Kind: rasm.EvEnter})
+		i.event(ctx.Root(), rasm.PointerEvent{Kind: rasm.EvEnter})
 		i.Refresh()
 		panel.Release(l.X+10, l.RowY(0)+5, 0)
 		require.Same(t, &b.Base, i.Selected)
@@ -153,7 +285,7 @@ func TestAttach(t *testing.T) {
 
 	t.Run("one undo per drag and none for cancellation", func(t *testing.T) {
 		i, b, _ := attachTarget(t, nil)
-		root := rasm.As[*column.Column](i.ctx.Root)
+		root := rasm.As[*column.Column](i.ctx.Root())
 		panel, dst := bindPanel(t, i)
 
 		i.selectNode(&b.Base)
@@ -192,7 +324,7 @@ func TestAttach(t *testing.T) {
 		ctx := i.ctx
 		panel, dst := bindPanel(t, i)
 
-		i.selectNode(ctx.Root)
+		i.selectNode(ctx.Root())
 
 		_, drawErr := panel.Render(dst, 1040, 720, true)
 		require.NoError(t, drawErr)
@@ -201,7 +333,7 @@ func TestAttach(t *testing.T) {
 		x, y := w.X+w.W/2, w.Y+w.H/2
 		y2 := i.spacing.Y + i.spacing.H/2
 
-		height, spacing := ctx.Root.HeightUnits, guttersOf(ctx.Root).Spacing
+		height, spacing := ctx.Root().HeightUnits, guttersOf(ctx.Root()).Spacing
 
 		panel.Press(x, y, 0)
 		panel.Motion(x, y+8, 0)
@@ -209,12 +341,12 @@ func TestAttach(t *testing.T) {
 		panel.Motion(x+12, y2, 0)
 		panel.Motion(x+44, y2, 0)
 		panel.Release(x+44, y2, 0)
-		require.NotEqual(t, height, ctx.Root.HeightUnits)
-		require.NotEqual(t, spacing, guttersOf(ctx.Root).Spacing)
+		require.NotEqual(t, height, ctx.Root().HeightUnits)
+		require.NotEqual(t, spacing, guttersOf(ctx.Root()).Spacing)
 
 		i.undoEdit()
-		require.InDelta(t, height, ctx.Root.HeightUnits, 0)
-		require.Equal(t, spacing, guttersOf(ctx.Root).Spacing)
+		require.InDelta(t, height, ctx.Root().HeightUnits, 0)
+		require.Equal(t, spacing, guttersOf(ctx.Root()).Spacing)
 	})
 
 	t.Run("drag divider and double click to reset", func(t *testing.T) {
@@ -334,11 +466,11 @@ func TestAttach(t *testing.T) {
 		ctx := i.ctx
 		bindPanel(t, i)
 
-		i.selectNode(ctx.Root)
+		i.selectNode(ctx.Root())
 		i.padding.SetValue(12)
-		require.Equal(t, 12, guttersOf(ctx.Root).Padding)
+		require.Equal(t, 12, guttersOf(ctx.Root()).Padding)
 		i.undoEdit()
-		require.Zero(t, guttersOf(ctx.Root).Padding)
+		require.Zero(t, guttersOf(ctx.Root()).Padding)
 	})
 
 	t.Run("filter follows tooltip and expansion", func(t *testing.T) {
@@ -348,9 +480,9 @@ func TestAttach(t *testing.T) {
 		i.filter("missing")
 		require.Zero(t, i.tree.RowCount())
 
-		root := i.items[ctx.Root]
+		root := i.items[ctx.Root()]
 		i.Refresh()
-		require.Same(t, root, i.items[ctx.Root])
+		require.Same(t, root, i.items[ctx.Root()])
 
 		b.SetTooltip(tooltip.Text("missing"))
 

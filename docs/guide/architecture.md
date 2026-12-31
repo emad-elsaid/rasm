@@ -11,9 +11,9 @@ a11y      → input, text
 
 ## Frame order and state ownership
 
-An app owns its windows. Each `rasm.Context` owns one widget tree, input
+An app owns its windows. Each `rasm.Context` owns the window's widget trees, input
 state, animation player, frame callbacks, and damage list. Keep a context,
-its tree, and its raster on one goroutine. `Context.Free` detaches subscriptions
+its trees, and its raster on one goroutine. `Context.Free` detaches subscriptions
 and runs cleanup hooks.
 `App.Close` releases all windows and their shared GPU resources.
 
@@ -27,8 +27,8 @@ in the driving function. A close request during dispatch asks the loop to quit.
 The deferred call releases the window and context once dispatch has stopped.
 
 1. **Input.** The host sends window coordinates to the context. Hit testing checks
-   popups before the header and root. Capture can redirect the gesture. Callbacks
-   can change state and request layout or damage a rectangle.
+   layers from front to back and skips passive widgets. Capture can redirect
+   the gesture. Callbacks can change state and request layout or damage a rectangle.
 2. **Frame.** `Render` adopts the theme and processes media, transitions, and
    scrolling. A resize can trigger layout immediately, even outside `Render`.
 3. **Layout.** Parents pass size limits to children and use the returned sizes
@@ -36,7 +36,8 @@ The deferred call releases the window and context once dispatch has stopped.
    and marks old and new bounds for repainting. View changes and frame callbacks
    can require another layout before painting.
 4. **Paint.** With no damage, return zero. Otherwise clip and paint each region:
-   viewport, popups, then tooltip. Keep tree mutations out of drawing code.
+   layers paint from back to front in stack order.
+   Keep tree mutations out of drawing code.
 5. **Submit.** The raster ends the full or partial frame. The host owns display
    presentation. The context clears consumed damage and publishes accessibility
    changes. Media notifications queue damage for the owning context's next frame.
@@ -166,8 +167,89 @@ mounted widgets and clears capture, focus, and popups from the previous header
 when replacing it.
 
 Ordinary containers can move children between them. `Add` and `AddAt` initialize
-unbound children and return false for live roots and headers. Use `Move` to
-reorder children and `Remove` to detach one.
+unbound children and return false for live layer roots.
+Use `Move` to reorder children and `Remove` to detach one.
+
+### Window layers
+
+All window trees share `ctx.Layers`. Built-in and app layers use the
+same `Mount` API. A `rasm.Layer` combines a widget, position, optional anchor
+and group, input policy, bounds, placement, and lifecycle callbacks.
+An anchor must belong to a live tree. Removing it detaches its dependent layer.
+Without custom placement or bounds, a layer fills the window.
+
+For custom placement and cleanup, mount a `Layer` directly. This example uses
+`text` from `github.com/emad-elsaid/rasm/widgets/text`. `body` is a widget
+already mounted in `ctx`:
+
+```go
+notice := &text.Text{String: "Saved"}
+mounted := ctx.Layers.Mount(rasm.Layer{
+    Widget: notice,
+    Position: rasm.AfterHover,
+    Anchor: body,
+    Input: rasm.LayerPassive,
+    Place: func(n *rasm.Base, rd *rasm.Renderer) {
+        rasm.Arrange(n, float32(rd.Ctx.WinW)-140, 12, 120, 30, rd)
+    },
+    OnDetach: (*rasm.Base).Free,
+})
+if mounted {
+    defer ctx.Layers.Remove(notice)
+}
+```
+
+`Mount` returns whether registration succeeded and copies the supplied layer.
+`Place` arranges the widget after its anchor, even when the layer paints behind it.
+`BeforeDetach` runs once while the stack still links the layer. `OnDetach` runs after detachment.
+`Remove` detaches the widget for reuse unless its callback releases it.
+`SetBounds` overrides placement in window pixels, and `Bounds` reports the
+override. Pass `rasm.Rect{}` to restore automatic placement.
+
+`LayerInteractive` is the zero-value input policy. `LayerPassive` passes pointer
+input through. `LayerBlock` blocks input behind its bounds even without a hit.
+`LayerGrab` receives input only through capture.
+Position controls paint order, not behavior. Any layer can use any position:
+`BeforeRoot`, `LayerRoot`, `AfterRoot`, `LayerHeader`, `AfterHeader`,
+`LayerTouch`, `AfterTouch`, `LayerPopup`, `AfterPopups`, `LayerHover`, and
+`AfterHover`, listed from back to front. An opaque root can obscure a layer
+at `BeforeRoot`.
+
+Use `SetPosition` to move a layer to another position. Setting its current
+position preserves peer order. Use `Raise` and `Lower` to reorder peers.
+Anchored members of the same non-nil `LayerGroup` paint in front of their
+ancestors, even across positions.
+Set `Group: &group` when mounting and use `GroupAt(&group, i)` to find members
+in paint order. `Position(w)` returns the position and absolute stack index,
+or index -1 when absent. `All` visits each base and position in paint order.
+
+Use `MountRoot` to install scrolling content in a window without a root.
+`SetHeader`, `ShowTouchOverlay`, and `StartHover` mount layers at their default
+positions. Use `Header`, `TouchLayer`, or `HoverLayer` to find the mounted widget,
+even when other layers share its position. For example, move the controls with
+`ctx.Layers.SetPosition(ctx.TouchLayer(), rasm.AfterPopups)`. Root and header detach
+for reuse. Removing the root ends its active modal tool. Dismissing selection
+controls and hover overlays frees them.
+
+`ctx.Popups.AddAt(w, pos, anchor)` directly registers a popup and can borrow
+content. Use `ctx.Popups.Open` to close menus in front of its parent, or all
+menus when it has no parent. It chooses the default popup position or higher
+to keep a submenu in front of its moved parent. Dismissal returns borrowed
+content to its owner before freeing the popup. The content keeps its animations
+and pending frames. `Popups.Len` and `Popups.At` inspect the popup stack.
+
+Painting follows the shared stack from back to front. Layout establishes anchor
+geometry before automatic popup placement, regardless of paint order. Hover
+frame callbacks run before popup callbacks. Only those layers exchange callback
+slots. For example, if the paint order is popup, app, hover, the frame order
+is hover, app, popup.
+
+Hit testing reverses paint order and skips passive layers. If a hit callback
+reorders layers, Rasm retries at most once with the surviving layers in their
+new order. A second change stops the hit test. A press outside a popup
+dismisses the stack unless a higher layer handles or blocks the press.
+
+### Work with fixed children
 
 Use fixed fields directly during layout and drawing. A popup can borrow a
 dynamic child. To lend a fixed child, implement `PopupBody() *rasm.Base` on

@@ -9,18 +9,22 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 )
 
-// PopupStack owns the open popups of one context in stacking order.
+// PopupStack manages popup behavior in the window's layer order.
 type PopupStack struct {
-	items         []*Base
 	unplaced      []*Base
 	ctx           *Context
 	contextTarget *Base
 	contextMenu   *Base
+	removing      *Base
+	group         LayerGroup
 }
 
 // Open adds a detached popup above its parent using an anchor in this context.
 func (s *PopupStack) Open(w, anchor, parent Widget) {
-	ctx := s.ctx
+	if s.ctx != nil && s != &s.ctx.Popups {
+		return
+	}
+
 	popup, owner, parentPopup := InitWidget(w), BaseOf(anchor), BaseOf(parent)
 
 	body, ok := s.validateOpen(popup, owner)
@@ -34,52 +38,38 @@ func (s *PopupStack) Open(w, anchor, parent Widget) {
 
 	s.CloseAfter(parentPopup)
 
-	if !s.canOpen(popup, owner, body) {
+	if s.ctx == nil {
 		return
 	}
 
-	if body != nil {
-		// A borrowed slot is read-only and preserves the owner's layout rules.
-		popup.list = &ChildList{nodes: []*Base{body}}
-		if body.unplacedLeaf() {
-			s.unplaced = append(s.unplaced, body)
-		}
+	pos := LayerPopup
 
-		body.parent = popup
-		body.relative = false
+	if top := s.At(s.Len() - 1); top != nil {
+		position, _ := s.ctx.Layers.Position(top)
 
-		owner.Relayout()
-		popup.ResetMeasurement()
+		pos = max(pos, position)
 	}
 
-	popup.parent = cmp.Or(owner, ctx.Root)
-	s.items = append(s.items, popup)
-	ctx.mountTree(popup)
+	s.mountPopup(popup, pos, owner, body)
+}
 
-	if s.Index(popup) < 0 {
-		return
+// AddAt registers a popup at pos without dismissing other popups.
+func (s *PopupStack) AddAt(w Widget, pos LayerPosition, anchor Widget) bool {
+	if s.ctx != nil && s != &s.ctx.Popups {
+		return false
 	}
 
-	if anchor := popup.parent; s.contextMenu == nil && anchor == s.contextTarget &&
-		anchor.Has(FlagTextInput|FlagMultilineInput) && ctx.Focus == anchor {
-		s.contextMenu = popup
+	popup, owner := InitWidget(w), BaseOf(anchor)
+	if owner == nil || pos < 0 || pos >= positionCount {
+		return false
 	}
 
-	ctx.dropHover(true)
-
-	if !ctx.closed && ctx.WinW > 0 {
-		PopupPlace(popup, ctx.WinW, ctx.WinH)
+	body, ok := s.validateOpen(popup, owner)
+	if !ok {
+		return false
 	}
 
-	if ctx.closed {
-		return
-	}
-
-	popup.Invalidate()
-
-	if owner != nil {
-		owner.Invalidate()
-	}
+	return s.mountPopup(popup, pos, owner, body)
 }
 
 // CloseAfter closes everything above widget, or all popups if widget is absent.
@@ -94,9 +84,9 @@ func (s *PopupStack) CloseAll() {
 
 // Index returns the widget's stack index or -1 if absent.
 func (s *PopupStack) Index(widget Widget) int {
-	popup := BaseOf(widget)
-	for i, p := range s.items {
-		if p == popup {
+	root := BaseOf(widget)
+	for i, popup := range s.all {
+		if popup == root {
 			return i
 		}
 	}
@@ -106,13 +96,19 @@ func (s *PopupStack) Index(widget Widget) int {
 
 // Len returns the number of open popups.
 func (s *PopupStack) Len() int {
-	return len(s.items)
+	n := 0
+
+	for range s.all {
+		n++
+	}
+
+	return n
 }
 
 // At returns the popup at index i or nil if out of range.
 func (s *PopupStack) At(i int) *Base {
-	if i >= 0 && i < len(s.items) {
-		return s.items[i]
+	if s.ctx != nil {
+		return s.ctx.Layers.GroupAt(&s.group, i)
 	}
 
 	return nil
@@ -120,19 +116,137 @@ func (s *PopupStack) At(i int) *Base {
 
 // Owner returns the owner of popup i or nil if out of range.
 func (s *PopupStack) Owner(i int) *Base {
-	if i >= 0 && i < len(s.items) {
-		return s.items[i].parent
+	if p := s.At(i); p != nil {
+		return p.parent
 	}
 
 	return nil
 }
 
-// Callbacks can close or replace later popups; visit live slots up to the initial depth.
-func (s *PopupStack) active(yield func(*Base) bool) {
-	for i := range s.Len() {
-		if p := s.At(i); p == nil || !yield(p) {
+func (s *PopupStack) borrow(popup, owner, body *Base) {
+	if body == nil {
+		return
+	}
+
+	popup.list = &ChildList{nodes: []*Base{body}}
+	if body.unplacedLeaf() {
+		s.unplaced = append(s.unplaced, body)
+	}
+
+	body.parent = popup
+	body.relative = false
+
+	owner.Stale()
+	popup.ResetMeasurement()
+}
+
+func (s *PopupStack) mountPopup(popup *Base, pos LayerPosition, owner, body *Base) bool {
+	if !s.canOpen(popup, owner, body) {
+		return false
+	}
+
+	ctx := s.ctx
+
+	anchor := cmp.Or(owner, ctx.Root())
+	for _, item := range ctx.Layers.items {
+		if item.Group == &s.group && item.Position > pos && anchor.IsWithin(item.root()) {
+			return false
+		}
+	}
+
+	s.borrow(popup, owner, body)
+
+	if !ctx.Layers.Mount(Layer{
+		Widget: popup, Position: pos, Anchor: anchor, Group: &s.group,
+		Input: LayerBlock,
+		Place: func(n *Base, rd *Renderer) {
+			popupPlaceAuto(n, rd.Ctx.WinW, rd.Ctx.WinH, rd)
+		},
+		BeforeDetach: func(n *Base) {
+			if n != s.removing {
+				s.CloseAfter(n)
+
+				if s.Index(n) < 0 {
+					return
+				}
+			}
+
+			if n == s.contextMenu {
+				s.contextMenu = nil
+			}
+
+			n.Invalidate()
+			n.parent.Invalidate()
+		},
+		OnDetach: (*Base).Free,
+	}) {
+		if popup.parent == nil && body != nil {
+			s.restoreBody(popup, owner)
+		}
+
+		return false
+	}
+
+	s.opened(popup)
+
+	if owner != nil && s.Index(popup) >= 0 {
+		owner.Invalidate()
+	}
+
+	return s.Index(popup) >= 0
+}
+
+func (s *PopupStack) opened(popup *Base) {
+	ctx, anchor := s.ctx, popup.parent
+	if s.contextMenu == nil && anchor == s.contextTarget &&
+		anchor.Has(FlagTextInput|FlagMultilineInput) && ctx.Focus == anchor {
+		s.contextMenu = popup
+	}
+
+	ctx.DismissHover()
+
+	if !ctx.closed && ctx.WinW > 0 && s.Index(popup) >= 0 {
+		PopupPlace(popup, ctx.WinW, ctx.WinH)
+	}
+
+	if !ctx.closed && s.Index(popup) >= 0 {
+		popup.Invalidate()
+	}
+}
+
+func (s *PopupStack) snapshot(start, end int) []*Base {
+	roots := make([]*Base, 0, end-start)
+
+	for i, popup := range s.all {
+		if i >= end {
+			break
+		}
+
+		if i >= start {
+			roots = append(roots, popup)
+		}
+	}
+
+	return roots
+}
+
+func (s *PopupStack) all(yield func(int, *Base) bool) {
+	if s.ctx == nil {
+		return
+	}
+
+	i := 0
+
+	for _, item := range s.ctx.Layers.items {
+		if item.Group != &s.group {
+			continue
+		}
+
+		if !yield(i, item.root()) {
 			return
 		}
+
+		i++
 	}
 }
 
@@ -141,9 +255,9 @@ func (s *PopupStack) canOpen(popup, owner, body *Base) bool {
 		return false
 	}
 
-	anchor := cmp.Or(owner, s.ctx.Root)
+	anchor := cmp.Or(owner, s.ctx.Root())
 
-	if s.ctx.closed || popup.freed || anchor == nil || anchor.Ctx() != s.ctx {
+	if s.ctx.closed || popup.freed || anchor.IsWithin(s.ctx.HoverLayer()) || !s.ctx.Layers.live(anchor) {
 		return false
 	}
 
@@ -221,78 +335,62 @@ func returnBody(child *Base) bool {
 }
 
 func (s *PopupStack) closeTo(keep int, suppressed *Base) {
-	ctx := s.ctx
-	if ctx == nil {
+	ctx, end := s.ctx, s.Len()
+	if keep >= end {
 		return
 	}
 
-	var closing []*Base
+	// Replacements survive unless their own anchor is suppressed.
+	closing := s.snapshot(keep, end)
 
-	if suppressed != nil {
-		closing = slices.Clone(s.items[keep:])
-		keep = 0 // Nested dismissal can shift replacements below the original boundary.
-	}
+	for suppressed == nil || suppressed.layoutHidden {
+		var p *Base
 
-	for len(s.items) > keep && (suppressed == nil || suppressed.layoutHidden) {
-		i := len(s.items) - 1
+		for _, item := range slices.Backward(ctx.Layers.items) {
+			popup := item.root()
+			if item.Group == &s.group &&
+				(slices.Contains(closing, popup) || suppressed != nil && popup.parent.IsWithin(suppressed)) {
+				p = popup
 
-		if suppressed != nil {
-			i = s.suppressedIndex(suppressed, closing)
-			if i < 0 {
 				break
 			}
 		}
 
-		p := s.items[i]
-
-		s.items = slices.Delete(s.items, i, i+1)
-		if p == s.contextMenu {
-			s.contextMenu = nil
+		if p == nil {
+			break
 		}
 
-		p.Invalidate()
-		ctx.forget(p)
+		previous := s.removing
 
-		owner := p.parent
-		if owner != nil {
-			owner.Invalidate()
-		}
+		s.removing = p
 
-		if body := p.borrowedBody(); body != nil {
-			p.list = nil
+		ctx.Layers.Remove(p)
 
-			if i := slices.Index(s.unplaced, body); i >= 0 {
-				s.unplaced = slices.Delete(s.unplaced, i, i+1)
-				body.LayoutRect = Rect{}
-				body.X, body.Y, body.W, body.H = 0, 0, 0, 0
-			}
-
-			if body.parent == p {
-				body.parent = owner
-				body.relative = false
-				body.Relayout()
-			}
-
-			p.ResetMeasurement()
-		}
-
-		p.parent = nil
-		ctx.stopTreeMotions(p)
-		p.Free()
+		s.removing = previous
 	}
-
-	ctx.Request()
 }
 
-// Original nested popups close together; replacements follow their own anchors.
-func (s *PopupStack) suppressedIndex(subtree *Base, closing []*Base) int {
-	for i, popup := range slices.Backward(s.items) {
-		if popup.parent.IsWithin(subtree) || slices.Contains(closing, popup) {
-			return i
-		}
+func (s *PopupStack) restoreBody(p, owner *Base) {
+	body := p.borrowedBody()
+	if body == nil {
+		return
 	}
 
-	return -1
+	p.list = nil
+
+	if i := slices.Index(s.unplaced, body); i >= 0 {
+		s.unplaced = slices.Delete(s.unplaced, i, i+1)
+		body.LayoutRect = Rect{}
+		body.X, body.Y, body.W, body.H = 0, 0, 0, 0
+	}
+
+	if body.parent == p {
+		body.parent = owner
+		body.relative = false
+		body.Relayout()
+	}
+
+	p.ResetMeasurement()
 }
 
 func (s *PopupStack) forget(subtree *Base) {
@@ -300,17 +398,17 @@ func (s *PopupStack) forget(subtree *Base) {
 }
 
 func (s *PopupStack) forgetOwned(subtree, suppressed *Base) {
-	for i, popup := range s.items {
-		if parent := popup.parent; parent != nil && parent.IsWithin(subtree) {
+	for i, popup := range s.all {
+		if popup.parent.IsWithin(subtree) {
 			s.closeTo(i, suppressed)
 
-			break
+			return
 		}
 	}
 }
 
 func (s *PopupStack) touchOwned() bool {
-	return len(s.items) > 0 && s.ctx.touch.layer != nil && s.items[0].IsWithin(s.ctx.touch.layer)
+	return s.Len() > 0 && s.At(0).IsWithin(s.ctx.TouchLayer())
 }
 
 func (s *PopupStack) containing(target *Base) *Base {
@@ -318,13 +416,15 @@ func (s *PopupStack) containing(target *Base) *Base {
 }
 
 func (s *PopupStack) containingIndex(target *Base) int {
-	for i, popup := range slices.Backward(s.items) {
+	index := -1
+
+	for i, popup := range s.all {
 		if target.IsWithin(popup) {
-			return i
+			index = i
 		}
 	}
 
-	return -1
+	return index
 }
 
 func (s *PopupStack) captures(target *Base) bool {
@@ -335,7 +435,7 @@ func (s *PopupStack) captures(target *Base) bool {
 			return false
 		}
 
-		path := slices.Clone(s.items[:i+1])
+		path := s.snapshot(0, i+1)
 		captured := s.capturesKeys(path)
 		next := s.containingIndex(target)
 
@@ -395,7 +495,7 @@ func (s *PopupStack) captureKey(e *input.Event, imeCommit bool) (result int, cap
 	}
 
 	// Replacements opened by Placement or Key must wait for the next key.
-	original := slices.Clone(s.items)
+	original := s.snapshot(0, s.Len())
 	menu := s.contextMenu
 
 	capture := s.capturesKeys(original)
@@ -441,7 +541,7 @@ func (s *PopupStack) captureKey(e *input.Event, imeCommit bool) (result int, cap
 }
 
 func (s *PopupStack) key(e *input.Event, alreadyTried *Base) int {
-	top := s.items[len(s.items)-1]
+	top := s.At(s.Len() - 1)
 	if handler, ok := top.widget.(KeyHandler); ok && top != alreadyTried && handler.Key(e) != 0 {
 		return 1
 	}

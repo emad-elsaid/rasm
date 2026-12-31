@@ -87,13 +87,13 @@ func TestColumn_InitFor(t *testing.T) {
 
 		s := coretest.New(root, 160, 80)
 		s.Frame()
-		require.Same(t, &ui.Base, s.Ctx.Root)
-		require.Same(t, ui, s.Ctx.Root.Widget())
-		require.Same(t, &ui.Title, s.Ctx.Root.Child(0))
+		require.Same(t, &ui.Base, s.Ctx.Root())
+		require.Same(t, ui, s.Ctx.Root().Widget())
+		require.Same(t, &ui.Title, s.Ctx.Root().Child(0))
 		require.Same(t, &ui.Title, ui.Title.Widget())
 		require.Same(t, ui, ui.Title.ParentWidget())
 
-		require.Same(t, &ui.Apply, s.Ctx.Root.Child(1))
+		require.Same(t, &ui.Apply, s.Ctx.Root().Child(1))
 		require.Same(t, &ui.Apply.Base, ui.Apply.OwnerBase())
 		require.Same(t, ui, ui.Apply.ParentWidget())
 		require.Equal(t, 1, ui.Apply.ChildCount())

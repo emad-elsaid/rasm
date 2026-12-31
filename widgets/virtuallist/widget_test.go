@@ -524,7 +524,7 @@ func TestVirtualList_Destroy(t *testing.T) {
 			}
 
 			require.NotPanics(t, func() { s.Frame() })
-			require.Nil(t, s.Ctx.Root)
+			require.Nil(t, s.Ctx.Root())
 			require.Nil(t, s.Focus())
 			require.Zero(t, v.ChildCount())
 			require.Equal(t, 2, built)

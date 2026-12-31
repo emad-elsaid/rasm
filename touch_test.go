@@ -108,7 +108,7 @@ func TestContext_Touch(t *testing.T) {
 		InitBase(under)
 
 		under.Meta.Flags = FlagInteractive
-		As[*stackFixture](ctx.Root).Add(under)
+		As[*stackFixture](ctx.Root()).Add(under)
 		Arrange(under, 0, 0, 120, 80, ctx.RD)
 		require.Same(t, &under.Base, ctx.HitAt(10, 10))
 
@@ -122,7 +122,7 @@ func TestContext_Touch(t *testing.T) {
 
 	t.Run("overlay root frees itself on press", func(t *testing.T) {
 		ctx, _ := newTouchRig(t, FlagInteractive)
-		owner := As[*touchTestClass](ctx.Root.ChildBase(0))
+		owner := As[*touchTestClass](ctx.Root().ChildBase(0))
 		layer := &touchTestClass{Meta: Metadata{Flags: FlagInteractive}, log: &touchLog{}}
 		InitBase(layer)
 		layer.SetEvents(true)
@@ -135,7 +135,9 @@ func TestContext_Touch(t *testing.T) {
 		ctx.Touch(1, input.TouchDown, 10, 10, 0, 0)
 		ctx.Touch(1, input.TouchUp, 10, 10, 0, 0)
 		require.Equal(t, 1, layer.log.destroy)
-		require.Nil(t, ctx.touch.layer)
+
+		_, index := ctx.Layers.Position(layer)
+		require.Equal(t, -1, index)
 	})
 
 	t.Run("detach captured child during overlay drag", func(t *testing.T) {
@@ -200,7 +202,7 @@ func TestContext_Touch(t *testing.T) {
 				require.Equal(t, 1, log.release)
 				require.True(t, pressed)
 				require.False(t, target.Hovered())
-				require.Same(t, ctx.Root.ChildBase(0), ctx.Focus)
+				require.Same(t, ctx.Root().ChildBase(0), ctx.Focus)
 
 				want := []string{"press", "motion"}
 				if phase == input.TouchUp {
@@ -458,7 +460,7 @@ func touchOverlayRig(t *testing.T) (*Context, *touchTestClass) {
 	t.Helper()
 
 	ctx, _ := newTouchRig(t, FlagInteractive)
-	owner := As[*touchTestClass](ctx.Root.ChildBase(0))
+	owner := As[*touchTestClass](ctx.Root().ChildBase(0))
 	target := &touchTestClass{Meta: Metadata{Flags: FlagInteractive}, log: &touchLog{}}
 	InitBase(target)
 

@@ -566,8 +566,22 @@ func (n *Base) IsWithin(subtree *Base) bool {
 
 // AnimationVisible excludes hidden widgets and folded subtrees.
 func (n *Base) AnimationVisible() bool {
+	var root *Base
+
+	if ctx := n.Ctx(); ctx != nil {
+		root = ctx.Layers.containing(n)
+	}
+
 	for p := range n.Lineage() {
-		if !p.Visible() || folded(p) {
+		if !p.Visible() {
+			return false
+		}
+
+		if p == root {
+			break
+		}
+
+		if folded(p) {
 			return false
 		}
 	}
@@ -834,7 +848,7 @@ func (n *Base) watchView() {
 
 	if n.viewSeen == nil {
 		if ctx := n.Ctx(); ctx != nil {
-			ctx.hasViewListeners = true
+			ctx.viewsPending = true
 		}
 	}
 }
@@ -994,31 +1008,13 @@ func (n *Base) freeTree(ctx *Context, hooks *a11y.Hooks) {
 			return
 		}
 	} else if ctx != nil {
-		ctx.forget(n)
-	}
+		if !ctx.Layers.Remove(n) {
+			ctx.forget(n)
+			ctx.dropLift(n)
 
-	if ctx != nil {
-		dirty := false
-
-		if ctx.Root == n {
-			ctx.Root = nil
-			dirty = true
+			n.ctxRoot = nil
+			ctx.stopTreeMotions(n)
 		}
-
-		if ctx.Header() == n {
-			ctx.viewport.header = nil
-			dirty = true
-		}
-
-		ctx.dropLift(n) // a root freed without a detach still drops its float
-
-		if dirty {
-			ctx.LayoutDirty = true // its band no longer exists
-			ctx.Request()
-		}
-
-		n.ctxRoot = nil
-		ctx.stopTreeMotions(n)
 	}
 
 	if n.detached != nil {

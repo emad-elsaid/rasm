@@ -92,7 +92,7 @@ func TestApp_NewWindow(t *testing.T) {
 			})
 		}
 
-		require.Same(t, root.BaseWidget(), w.Ctx.Root)
+		require.Same(t, root.BaseWidget(), w.Ctx.Root())
 	})
 	t.Run("ContextClickWithEventObserver", func(t *testing.T) {
 		value := rasm.Init(&number.Number{Label: text.Text{String: "Size"}, Value: 1})
@@ -155,7 +155,7 @@ func TestApp_NewWindow(t *testing.T) {
 
 		require.Equal(t, "Defaults", a.Title)
 		require.Equal(t, [2]int{420, 640}, a.Size)
-		require.Equal(t, "text", a.Ctx.Root.Type())
+		require.Equal(t, "text", a.Ctx.Root().Type())
 		require.NotNil(t, a.Ctx.NewWindow)
 	})
 
@@ -241,7 +241,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 
 		defer a.App().Close()
 
-		require.Same(t, btn.BaseWidget(), a.Ctx.Root)
+		require.Same(t, btn.BaseWidget(), a.Ctx.Root())
 		require.Nil(t, btn.Parent())
 		require.Equal(t, [2]int{320, 240}, a.Size)
 		require.Equal(t, "Test", a.Title)
@@ -288,7 +288,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 		require.NoError(t, drawErr)
 		require.NotZero(t, a.Ctx.HeaderHeight())
 		require.Equal(t, 0, header.Y)
-		require.GreaterOrEqual(t, a.Ctx.Root.Y, a.Ctx.HeaderHeight())
+		require.GreaterOrEqual(t, a.Ctx.Root().Y, a.Ctx.HeaderHeight())
 	})
 
 	if coretest.Live {
@@ -427,7 +427,7 @@ func TestApp_NewWindowWith(t *testing.T) {
 				defer win.App().Close()
 
 				require.NotPanics(t, func() {
-					require.Same(t, w.BaseWidget(), win.Ctx.Root)
+					require.Same(t, w.BaseWidget(), win.Ctx.Root())
 					require.Nil(t, w.BaseWidget().Parent())
 
 					regions, renderErr := win.Render(480, 320, true)

@@ -3,6 +3,7 @@
 package rasm_test
 
 import (
+	"image"
 	"math"
 	"slices"
 	"sync"
@@ -36,6 +37,7 @@ type frameProbe struct {
 	onFrame              func()
 	onOverlay            func()
 	overlay              rasm.Widget
+	hint                 *frameProbe
 }
 
 func (n *frameProbe) TouchOverlay() rasm.Widget {
@@ -46,7 +48,38 @@ func (n *frameProbe) TouchOverlay() rasm.Widget {
 	return n.overlay
 }
 
+func (n *frameProbe) HasHoverOverlay() bool {
+	return n.hint != nil
+}
+
+func (n *frameProbe) HoverOverlay(*rasm.Base, bool) rasm.HoverLayer {
+	return n.hint
+}
+
+func (n *frameProbe) PlaceHover(rd *rasm.Renderer) {
+	rasm.Arrange(n, 10, 10, 40, 20, rd)
+}
+
 func TestContext_UpdateFrames(t *testing.T) {
+	t.Run("anchored layer outlives anchor visibility", func(t *testing.T) {
+		ctx, anchor, r := frameRig(t)
+		child := newFrameProbe()
+		layer := rasm.Init(&column.Column{Content: []rasm.Widget{child}})
+		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: layer, Position: rasm.AfterHeader, Anchor: anchor}))
+		anchor.SetLayoutVisible(false)
+
+		_, err := ctx.Render(r, 300, 200, true)
+		require.NoError(t, err)
+		require.Positive(t, child.frames)
+
+		before := child.frames
+		child.RequestFrame(0)
+
+		_, err = ctx.Render(r, 300, 200, false)
+		require.NoError(t, err)
+		require.Equal(t, before+1, child.frames)
+	})
+
 	ctx, n, r := frameRig(t)
 	_, drawErr := ctx.Render(r, 300, 200, true)
 	require.NoError(t, drawErr)
@@ -136,7 +169,7 @@ func TestContext_ShowTouchOverlay(t *testing.T) {
 	t.Run("provider redirects focus and installs another layer", func(t *testing.T) {
 		ctx, owner, _ := frameRig(t)
 		other, current := newFrameProbe(), newFrameProbe()
-		rasm.As[*column.Column](ctx.Root).Add(other)
+		rasm.As[*column.Column](ctx.Root()).Add(other)
 
 		owner.overlay = newFrameProbe()
 		other.overlay = current
@@ -280,7 +313,7 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 		ctx, owner, r := frameRig(t)
 		clicks := 0
 		under := rasm.Init(&button.Button{String: "Under", OnClick: func() { clicks++ }})
-		rasm.As[*column.Column](ctx.Root).Add(under)
+		rasm.As[*column.Column](ctx.Root()).Add(under)
 
 		owner.overlay = rasm.Init(&button.Button{String: "Copy", OnClick: ctx.HideTouchOverlay})
 		ctx.Focus = &owner.Base
@@ -369,7 +402,7 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 		ctx, owner, r := frameRig(t)
 		clicks := 0
 		under := rasm.Init(&button.Button{String: "Under", OnClick: func() { clicks++ }})
-		rasm.As[*column.Column](ctx.Root).Add(under)
+		rasm.As[*column.Column](ctx.Root()).Add(under)
 
 		layer := rasm.Init(&button.Button{String: "Disabled", OnClick: func() { clicks++ }})
 		layer.SetEnabled(false)
@@ -423,7 +456,7 @@ func TestContext_DispatchTouchOverlay(t *testing.T) {
 	t.Run("sweep stays inside the overlay", func(t *testing.T) {
 		ctx, owner, r := frameRig(t)
 		under := rasm.Init(&checkbox.Checkbox{Label: text.Text{String: "Under"}})
-		rasm.As[*column.Column](ctx.Root).Add(under)
+		rasm.As[*column.Column](ctx.Root()).Add(under)
 
 		first := rasm.Init(&checkbox.Checkbox{Label: text.Text{String: "First"}})
 		second := rasm.Init(&checkbox.Checkbox{Label: text.Text{String: "Second"}})
@@ -483,8 +516,8 @@ func TestContext_NextFrameWake(t *testing.T) {
 	ctx, first, r := frameRig(t)
 	other, _, _ := frameRig(t)
 	moving, last := newFrameProbe(), newFrameProbe()
-	rasm.As[*column.Column](ctx.Root).Add(moving)
-	rasm.As[*column.Column](ctx.Root).Add(last)
+	rasm.As[*column.Column](ctx.Root()).Add(moving)
+	rasm.As[*column.Column](ctx.Root()).Add(last)
 
 	var source, target []time.Duration
 
@@ -508,7 +541,7 @@ func TestContext_NextFrameWake(t *testing.T) {
 	first.onFrame = func() {
 		order = append(order, "first")
 
-		require.True(t, rasm.As[*column.Column](other.Root).Add(moving))
+		require.True(t, rasm.As[*column.Column](other.Root()).Add(moving))
 		last.RequestFrame(2 * time.Hour)
 	}
 	last.onFrame = func() { order = append(order, "last") }
@@ -524,10 +557,97 @@ func TestContext_NextFrameWake(t *testing.T) {
 }
 
 func TestContext_FrameNodes(t *testing.T) {
+	t.Run("named positions surround builtins and preserve frame order", func(t *testing.T) {
+		root, header, touch := newFrameProbe(), newFrameProbe(), newFrameProbe()
+		popup, second, hover := newFrameProbe(), newFrameProbe(), newFrameProbe()
+		back, body, app := newFrameProbe(), newFrameProbe(), newFrameProbe()
+		handles, menu, front := newFrameProbe(), newFrameProbe(), newFrameProbe()
+		popupPeer, hoverPeer := newFrameProbe(), newFrameProbe()
+
+		root.overlay = touch
+		second.hint = hover
+
+		ctx := rasm.NewContext(root)
+		defer ctx.Free()
+
+		for _, layer := range []rasm.Layer{
+			{Widget: back, Position: rasm.BeforeRoot},
+			{Widget: body, Position: rasm.AfterRoot},
+			{Widget: app, Position: rasm.AfterHeader},
+			{Widget: handles, Position: rasm.AfterTouch},
+			{Widget: popupPeer, Position: rasm.LayerPopup},
+			{Widget: menu, Position: rasm.AfterPopups},
+			{Widget: hoverPeer, Position: rasm.LayerHover},
+			{Widget: front, Position: rasm.AfterHover, Input: rasm.LayerPassive},
+		} {
+			require.True(t, ctx.Layers.Mount(layer))
+		}
+
+		ctx.SetHeader(newFrameProbe())
+		ctx.SetHeader(header)
+
+		ctx.Focus = &root.Base
+		require.True(t, ctx.ShowTouchOverlay())
+		ctx.Popups.Open(popup, touch, nil)
+		ctx.Popups.Open(second, popup, nil)
+		rasm.Arrange(popup, 10, 10, 80, 60, ctx.RD)
+		rasm.Arrange(second, 20, 20, 80, 60, ctx.RD)
+
+		ctx.Hover = &second.Base
+		ctx.StartHover(true)
+		require.Same(t, &hover.Base, ctx.HoverLayer())
+
+		want := []*frameProbe{
+			back, root, body, header, app, touch, handles,
+			popupPeer, popup, second, menu, hoverPeer, hover, front,
+		}
+
+		var (
+			order, draws []*rasm.Base
+			frames       []*frameProbe
+		)
+
+		for node, pos := range ctx.Layers.All {
+			got, index := ctx.Layers.Position(node)
+			require.Equal(t, pos, got)
+			require.Equal(t, len(order), index)
+			require.Less(t, index, len(want))
+
+			probe := want[index]
+			require.Same(t, &probe.Base, node)
+
+			probe.onFrame = func() { frames = append(frames, probe) }
+
+			order = append(order, node)
+		}
+
+		require.Len(t, order, len(want))
+
+		ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, _ image.Rectangle) {
+			draws = append(draws, n)
+		}}
+		ctx.Redraw()
+
+		_, err := ctx.Render(gpu.NewRaster(320, 200), 320, 200, false)
+		require.NoError(t, err)
+		require.Equal(t, []*frameProbe{
+			back, root, body, header, app, touch, handles,
+			popupPeer, hover, popup, menu, hoverPeer, second, front,
+		}, frames)
+		require.Equal(t, order, draws)
+
+		require.True(t, ctx.Layers.Remove(root))
+		require.Nil(t, ctx.Root())
+		require.Nil(t, ctx.HoverLayer())
+		require.Zero(t, ctx.Popups.Len())
+		require.True(t, ctx.Layers.Remove(header))
+		require.True(t, ctx.MountRoot(header, rasm.LayerRoot))
+	})
+
 	t.Run("earlier callback moves listener into input-only modal", func(t *testing.T) {
 		ctx, first, r := frameRig(t)
 		later := newFrameProbe()
-		root := rasm.As[*column.Column](ctx.Root)
+		root := rasm.As[*column.Column](ctx.Root())
 		require.True(t, root.Add(later))
 
 		tool := rasm.Init(&column.Column{})
@@ -615,7 +735,7 @@ func TestContext_FrameNodes(t *testing.T) {
 	t.Run("FreeDuringFrame", func(t *testing.T) {
 		ctx, n, r := frameRig(t)
 		other := newFrameProbe()
-		rasm.As[*column.Column](ctx.Root).Add(other)
+		rasm.As[*column.Column](ctx.Root()).Add(other)
 
 		n.onFrame = other.Free
 
@@ -670,7 +790,7 @@ func TestContext_FrameNodes(t *testing.T) {
 		pop := rasm.Init(&column.Column{})
 		child := newFrameProbe()
 		pop.Add(child)
-		ctx.Popups.Open(pop, ctx.Root, nil)
+		ctx.Popups.Open(pop, ctx.Root(), nil)
 		require.Equal(t, 1, ctx.Popups.Len())
 		ctx.Popups.CloseAll()
 

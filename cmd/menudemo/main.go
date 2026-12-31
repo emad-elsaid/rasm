@@ -225,7 +225,7 @@ func checkPie(win rasm.HostWindow, ctx *rasm.Context) {
 		},
 		Title: "Mesh",
 	})
-	ctx.Popups.Open(pieWidget, ctx.Root, nil)
+	ctx.Popups.Open(pieWidget, ctx.Root(), nil)
 	ctx.AnimBegin(pieWidget)
 	ctx.Motion(W/2+60, H/2, 0) // the East sector and item
 

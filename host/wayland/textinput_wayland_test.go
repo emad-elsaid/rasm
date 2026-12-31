@@ -199,7 +199,7 @@ func TestTextInputDriver_Sync(t *testing.T) {
 	other := rasm.Init(&textfield.TextField{})
 
 	other.Text = "x"
-	rasm.As[*column.Column](win.ctx.Root).Add(other)
+	rasm.As[*column.Column](win.ctx.Root()).Add(other)
 	win.ctx.Configure(200, 100)
 	win.ctx.FocusNode(other)
 	d.sync(win)

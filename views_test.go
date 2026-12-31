@@ -116,6 +116,184 @@ func TestPopupStack_At(t *testing.T) {
 }
 
 func TestPopupStack_Open(t *testing.T) {
+	t.Run("copied stack cannot register popups", func(t *testing.T) {
+		root := newTestStack()
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		copied := ctx.Popups
+		popup := newTestStack()
+
+		copied.Open(popup, root, nil)
+		require.Nil(t, popup.Ctx())
+		require.False(t, copied.AddAt(popup, LayerPopup, root))
+		require.Nil(t, popup.Ctx())
+
+		_, index := ctx.Layers.Position(popup)
+		require.Equal(t, -1, index)
+		require.Zero(t, ctx.Popups.Len())
+	})
+
+	t.Run("removing a borrowed popup closes higher popups first", func(t *testing.T) {
+		body := newTestRow()
+		owner := newTestStack(body)
+		ctx := NewContext(newTestStack(owner))
+
+		defer ctx.Free()
+
+		popup := newBorrowedPanel()
+		require.True(t, ctx.Popups.AddAt(popup, LayerPopup, owner))
+		require.Same(t, body.BaseWidget(), BaseOf(popup.Child(0)))
+		require.Same(t, popup, body.Parent())
+
+		closed := 0
+		upper := InitBase(&freeFixture{free: func() {
+			closed++
+
+			require.Same(t, popup, body.Parent())
+			require.Same(t, popup, ctx.Popups.At(0))
+		}})
+		ctx.Popups.Open(upper, owner, popup)
+		require.Equal(t, 2, ctx.Popups.Len())
+		require.True(t, ctx.Layers.Remove(popup))
+		require.Equal(t, 1, closed)
+		require.Zero(t, ctx.Popups.Len())
+
+		require.Nil(t, ctx.Popups.At(0))
+
+		require.Same(t, &owner.Base, body.Parent())
+		require.Nil(t, popup.Parent())
+	})
+
+	t.Run("direct registration honors positions and rejects borrowing behind an ancestor", func(t *testing.T) {
+		root := newTestStack()
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		first, other := newTestStack(), newTestStack()
+		require.True(t, ctx.Popups.AddAt(first, LayerPopup, root))
+		require.True(t, ctx.Layers.SetPosition(first, AfterHover))
+		require.True(t, ctx.Popups.AddAt(other, BeforeRoot, root))
+
+		pos, index := ctx.Layers.Position(other)
+
+		require.Equal(t, BeforeRoot, pos)
+		require.GreaterOrEqual(t, index, 0)
+
+		parent := first
+		body := newTestRow()
+		owner := newTestStack(body)
+		require.True(t, ctx.Layers.Mount(Layer{Widget: owner, Position: AfterRoot, Anchor: parent}))
+
+		popup := newBorrowedPanel()
+
+		require.False(t, ctx.Popups.AddAt(popup, BeforeRoot, owner))
+		require.Same(t, &owner.Base, body.Parent())
+		require.Nil(t, popup.Parent())
+		require.Zero(t, popup.ChildCount())
+		require.Equal(t, 2, ctx.Popups.Len())
+	})
+
+	t.Run("direct registration rechecks ancestor after body lookup", func(t *testing.T) {
+		root := newTestStack()
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		body := newTestRow()
+		owner := newTestStack(body)
+		parent := newTestStack(owner)
+		require.True(t, ctx.Popups.AddAt(parent, LayerPopup, root))
+
+		popup := newBorrowedPanel()
+
+		As[*borrowedPanel](popup).onBorrow = func() {
+			require.True(t, ctx.Layers.SetPosition(parent, AfterHover))
+		}
+
+		require.False(t, ctx.Popups.AddAt(popup, LayerPopup, owner))
+		require.Same(t, &owner.Base, body.Parent())
+		require.Nil(t, popup.Parent())
+		require.Zero(t, popup.ChildCount())
+	})
+
+	t.Run("direct registration requires an anchor", func(t *testing.T) {
+		ctx := NewContext(newTestStack())
+		defer ctx.Free()
+
+		popup := newTestStack()
+		require.False(t, ctx.Popups.AddAt(popup, LayerPopup, nil))
+		require.Zero(t, ctx.Popups.Len())
+		require.Nil(t, popup.Parent())
+	})
+
+	t.Run("new popup follows moved stack with explicit parent", func(t *testing.T) {
+		root := newTestStack()
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		parent, child := newTestStack(), newTestStack()
+		ctx.Popups.Open(parent, root, nil)
+		require.True(t, ctx.Layers.SetPosition(parent, AfterHover))
+		ctx.Popups.Open(child, root, parent)
+		require.Same(t, &parent.Base, ctx.Popups.At(0))
+		require.Same(t, &child.Base, ctx.Popups.At(1))
+		ctx.Popups.CloseAfter(parent)
+		require.Equal(t, 1, ctx.Popups.Len())
+	})
+
+	t.Run("popup descendants remain above ancestors across positions", func(t *testing.T) {
+		root := newTestStack()
+		ctx := NewContext(root)
+
+		defer ctx.Free()
+
+		parent, child := newTestStack(), newTestStack()
+		ctx.Popups.Open(parent, root, nil)
+		ctx.Popups.Open(child, parent, nil)
+		require.True(t, ctx.Layers.SetPosition(child, AfterHover))
+		require.False(t, ctx.Layers.SetPosition(parent, AfterHover))
+		require.False(t, ctx.Layers.SetPosition(child, BeforeRoot))
+		require.True(t, ctx.Layers.SetPosition(parent, BeforeRoot))
+	})
+
+	t.Run("host closes context during borrowed popup registration", func(t *testing.T) {
+		body := newTestRow()
+		owner := newTestStack(body)
+		ctx := NewContext(newTestStack(owner))
+
+		defer ctx.Free()
+
+		popup := newBorrowedPanel()
+
+		ctx.Host = HostFuncs{RequestFunc: func() { ctx.Free() }}
+
+		require.False(t, ctx.Popups.AddAt(popup, LayerPopup, owner))
+		require.True(t, ctx.closed)
+		require.Same(t, &owner.Base, body.Parent())
+		require.Nil(t, popup.Parent())
+		require.Zero(t, popup.ChildCount())
+	})
+
+	t.Run("direct registration rejects invalid borrowed body", func(t *testing.T) {
+		owner := newTestStack()
+		ctx := NewContext(newTestStack(owner))
+
+		defer ctx.Free()
+
+		current := newTestStack()
+		ctx.Popups.Open(current, owner, nil)
+
+		popup := newBorrowedPanel()
+		require.False(t, ctx.Popups.AddAt(popup, LayerPopup, owner))
+		require.Same(t, &current.Base, ctx.Popups.At(0))
+		require.Nil(t, popup.Parent())
+		require.Zero(t, popup.ChildCount())
+	})
+
 	for _, action := range []string{"close context", "detach anchor", "free popup"} {
 		t.Run(action+" during second body lookup", func(t *testing.T) {
 			body := newTestRow()
@@ -168,18 +346,6 @@ func TestPopupStack_Open(t *testing.T) {
 		require.Same(t, body, popup.Child(0))
 	})
 
-	t.Run("dismissal clears the backing slot", func(t *testing.T) {
-		ctx := NewContext(newTestStack())
-		defer ctx.Free()
-
-		ctx.Popups.Open(newTestStack(), nil, nil)
-
-		backing := ctx.Popups.items
-		require.Len(t, backing, 1)
-		ctx.Popups.CloseAll()
-		require.Nil(t, backing[0])
-	})
-
 	root := newTestStack()
 	ctx := NewContext(root)
 	owner := newTestStack().BaseWidget()
@@ -198,7 +364,7 @@ func TestPopupStack_Open(t *testing.T) {
 	require.Equal(t, 32, ctx.Popups.Len())
 	require.Same(t, prev, ctx.Popups.At(31))
 
-	slots := ctx.Popups.items
+	slots := ctx.Layers.items[1:]
 	ctx.Popups.CloseAll()
 	require.Zero(t, ctx.Popups.Len())
 
@@ -254,8 +420,11 @@ func TestAppendNotifications(t *testing.T) {
 		n.configured = true
 	}
 
-	require.Len(t, appendNotifications(nil, &root.Base), 256)
-	require.Empty(t, appendNotifications(nil, &root.Base))
+	var pending bool
+
+	require.Len(t, appendNotifications(nil, &root.Base, &pending, true), 256)
+	require.Empty(t, appendNotifications(nil, &root.Base, &pending, true))
+	require.False(t, pending)
 }
 
 func newScrollTestWidget() *scrollTestWidget {

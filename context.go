@@ -27,6 +27,7 @@ import (
 
 // Context binds a widget tree to a host and tracks input and rendering state.
 type Context struct {
+	windowLayers
 	contextInput
 	contextAnimation
 	contextDamage
@@ -41,8 +42,6 @@ type Context struct {
 	Trace         *Trace      // optional synchronous diagnostics on the UI thread
 	OnRenderError func(error) // recovered renderer failures on the UI thread
 	Opaque        bool        // the root paints every pixel of its frame
-	Root          *Base
-	viewport      rootViewport
 	Host          Host
 	OnHostClosed  func()                                               // tells the application loop to release the closed host after dispatch
 	NewWindow     func(string, *Context, int, int) (HostWindow, error) // optional child window factory
@@ -52,8 +51,6 @@ type Context struct {
 	a11yHooks     atomic.Pointer[a11y.Hooks]
 	A11y          a11y.State
 	cleanup       []func()
-	Popups        PopupStack
-	hoverLayer    HoverLayer
 	History       History
 	Clipboard     Clipboard
 	IME           IME
@@ -124,8 +121,6 @@ type contextFrame struct {
 	arrangeAll        bool
 	reflow            bool
 	retryingLayout    bool
-	configurePending  bool
-	hasViewListeners  bool
 	hasFrameListeners bool
 	firstWake         *Base
 }
@@ -279,16 +274,10 @@ func NewContextWithGPU(w Widget, rt *gpu.Runtime) *Context {
 
 // NewContextWithResources borrows application resources; nil caches select isolated storage.
 func NewContextWithResources(w Widget, rt *gpu.Runtime, caches *Caches) *Context {
-	root := InitWidget(w)
-	if root != nil && (root.parent != nil || root.ctxRoot != nil) {
-		root = nil
-	}
-
 	ctx := &Context{
 		shared:       caches,
 		gpu:          rt,
 		Playback:     anim.NewPlayerWithOwners(animationOwner),
-		Root:         root,
 		Cursor:       input.CursorDefault,
 		LayoutDirty:  true,
 		FullDirty:    true,
@@ -297,7 +286,6 @@ func NewContextWithResources(w Widget, rt *gpu.Runtime, caches *Caches) *Context
 		measureEpoch: new(LayoutEpoch),
 	}
 
-	ctx.Popups.ctx = ctx
 	ctx.Clipboard.ctx = ctx
 	ctx.IME.ctx = ctx
 	ctx.RD.Ctx = ctx
@@ -312,11 +300,9 @@ func NewContextWithResources(w Widget, rt *gpu.Runtime, caches *Caches) *Context
 	ctx.Playback.SetClock(ctx.Now)
 	ctx.Playback.SetWake(ctx.Request)
 
-	if root != nil {
-		root.ctxRoot = ctx
-		ctx.mountTree(root)
-	}
-
+	ctx.Layers.ctx = ctx
+	ctx.Popups.ctx = ctx
+	ctx.MountRoot(w, LayerRoot)
 	touchInit(&ctx.touch)
 
 	return ctx
@@ -428,51 +414,44 @@ func (ctx *Context) Free() {
 	ctx.Tap = nil
 }
 
-// HitAt returns the widget under a window point, checking popups first.
+// MountRoot mounts the scrolling window content.
+func (ctx *Context) MountRoot(w Widget, pos LayerPosition) bool {
+	if InitWidget(w) == nil || ctx.closed || ctx.Root() != nil {
+		return false
+	}
+
+	return ctx.Layers.Mount(Layer{
+		Widget: w, Position: pos, Group: &ctx.rootGroup, Place: ctx.viewport.placeRoot,
+	})
+}
+
+// HitAt returns the frontmost interactive widget under a window point.
 func (ctx *Context) HitAt(x, y int) *Base {
-	for _, p := range slices.Backward(ctx.Popups.items) {
-		if p.Contains(x, y) {
-			return Hit(p, x, y)
-		}
-	}
-
-	lift := ctx.overlay
-	if lift.Node == nil || y < ctx.HeaderHeight() && !lift.Node.IsWithin(ctx.Header()) {
-		return ctx.viewport.hit(ctx.Root, x, y)
-	}
-
-	if hit := lift.hit(x, y); hit != nil {
-		return hit
-	}
-
-	under := ctx.viewport.hit(ctx.Root, x, y)
-	if under.IsWithin(lift.Node) {
-		return nil
-	}
-
-	return under
+	return ctx.hitAt(x, y, nil, ctx.overlay)
 }
 
 // GrabHitAt returns an enabled drag target within the captured layer.
 func (ctx *Context) GrabHitAt(x, y int) *Base {
-	var target *Base
-
-	if layer := ctx.touch.layer; layer != nil && ctx.Grab.IsWithin(layer) && !ctx.insidePopup(x, y) {
-		target = Hit(layer, x, y)
-	} else {
-		target = ctx.HitAt(x, y)
+	target := ctx.hitAt(x, y, ctx.Grab, ctx.overlay)
+	if !ctx.canInteract(target) {
+		return nil
 	}
 
-	if !ctx.canInteract(target) {
+	if ctx.Grab != nil && ctx.Layers.containing(ctx.Grab) != ctx.Layers.containing(target) {
 		return nil
 	}
 
 	return target
 }
 
+// Root returns the scrolling window root, or nil.
+func (ctx *Context) Root() *Base {
+	return ctx.Layers.GroupAt(&ctx.rootGroup, 0)
+}
+
 // Header returns the fixed widget above the scrolling root, or nil.
 func (ctx *Context) Header() *Base {
-	return ctx.viewport.header
+	return ctx.Layers.GroupAt(&ctx.headerGroup, 0)
 }
 
 // HeaderHeight returns the header height in pixels from the last layout.
@@ -482,7 +461,7 @@ func (ctx *Context) HeaderHeight() int {
 
 // SetHeader installs a detached header, ignores mounted widgets and removes the header for nil.
 func (ctx *Context) SetHeader(w Widget) {
-	if ctx.closed {
+	if ctx == nil || ctx.closed {
 		return
 	}
 
@@ -492,28 +471,19 @@ func (ctx *Context) SetHeader(w Widget) {
 	}
 
 	old := ctx.Header()
-	if header == old || (header != nil && (header.parent != nil || header.ctxRoot != nil)) {
+	if header == old || header != nil && (header.parent != nil || header.ctxRoot != nil) {
 		return
 	}
 
-	ctx.viewport.header = header
-	if header != nil {
-		header.ctxRoot = ctx
-		ctx.mountTree(header)
-	}
-
 	if old != nil {
-		ctx.dropLift(old)
-		ctx.forget(old)
-		ctx.damageForget(old, false)
-
-		old.ctxRoot = nil
-		ctx.stopTreeMotions(old)
+		ctx.Layers.Remove(old)
 	}
 
-	ctx.LayoutDirty = true
-	ctx.FullDirty = true
-	ctx.Request()
+	if header != nil && !ctx.closed && ctx.Header() == nil {
+		ctx.Layers.Mount(Layer{
+			Widget: header, Position: LayerHeader, Group: &ctx.headerGroup, Place: ctx.viewport.placeHeader,
+		})
+	}
 }
 
 // Deliver routes an event and reports whether a registered context handler handled its kind.
@@ -600,14 +570,14 @@ func (ctx *Context) EndEdit(confirm bool) {
 		return
 	}
 
-	layer := ctx.touch.layer
+	layer := ctx.TouchLayer()
 
 	if editor, ok := f.widget.(Editor); ok && f.Ctx() == ctx {
 		editor.FinishEdit(confirm)
 	}
 
 	// Destroy can restart this editor; FinishEdit can install a new overlay.
-	if layer != nil && ctx.touch.layer == layer {
+	if layer != nil && ctx.TouchLayer() == layer {
 		ctx.HideTouchOverlay()
 	}
 
@@ -651,9 +621,18 @@ func (ctx *Context) A11yState() *a11y.State {
 	return &ctx.A11y
 }
 
-// A11yWindow returns the window size and its header and body.
-func (ctx *Context) A11yWindow() (width, height int, header, root a11y.Source) {
-	return ctx.WinW, ctx.WinH, accessible(ctx.Header()), accessible(ctx.Root)
+// A11yWindow returns the window size and the initial tree request target.
+func (ctx *Context) A11yWindow() (width, height int, root a11y.Source) {
+	return ctx.WinW, ctx.WinH, accessible(ctx.Root())
+}
+
+// A11yLayers visits every registered tree in paint order.
+func (ctx *Context) A11yLayers(yield func(a11y.Source) bool) {
+	for root := range ctx.Layers.All {
+		if !yield(root) {
+			return
+		}
+	}
 }
 
 // A11yFocus returns the widget with keyboard focus.
@@ -878,14 +857,8 @@ func (ctx *Context) MeasureReset() {
 
 // Redraw requests fresh layout and paint for the entire window after property changes.
 func (ctx *Context) Redraw() {
-	for _, root := range []*Base{ctx.Root, ctx.Header(), ctx.touch.layer, ctx.HoverLayer()} {
-		if !root.redrawTree(ctx) {
-			return
-		}
-	}
-
-	for popup := range ctx.Popups.active {
-		if !popup.redrawTree(ctx) {
+	for item := range ctx.ordered {
+		if !item.root().redrawTree(ctx) {
 			return
 		}
 	}
@@ -897,48 +870,49 @@ func (ctx *Context) Redraw() {
 func (ctx *Context) ShowTouchOverlay() bool {
 	ctx.HideTouchOverlay()
 
-	n := ctx.Focus
-	if !ctx.canInteract(n) || ctx.Modal != nil || ctx.Popups.Len() != 0 {
+	if ctx == nil || !ctx.canInteract(ctx.Focus) || ctx.Modal != nil || ctx.Popups.Len() != 0 {
 		return false
 	}
 
+	n := ctx.Focus
 	provider, ok := n.widget.(TouchOverlayProvider)
+
 	if !ok {
 		return false
 	}
 
-	layer := InitWidget(provider.TouchOverlay())
-	if layer == nil || layer.parent != nil || layer.ctxRoot != nil {
+	overlay := InitWidget(provider.TouchOverlay())
+	if overlay == nil || ctx.closed || n != ctx.Focus {
 		return false
 	}
 
-	if ctx.Focus != n || ctx.touch.layer != nil || ctx.Modal != nil || ctx.Popups.Len() != 0 {
+	if ctx.TouchLayer() != nil || ctx.Modal != nil || ctx.Popups.Len() != 0 {
 		return false
 	}
 
-	ctx.touch.layer = layer
-	layer.parent = n
-	ctx.mountTree(layer)
+	return ctx.Layers.Mount(Layer{
+		Widget: overlay, Position: LayerTouch, Anchor: n, Group: &ctx.touchGroup,
+		Input: LayerGrab, OnDetach: (*Base).Free,
+	})
+}
 
-	ctx.LayoutDirty = true
-	ctx.Request()
-
-	return true
+// TouchLayer returns the current touch controls, or nil.
+func (ctx *Context) TouchLayer() *Base {
+	return ctx.Layers.GroupAt(&ctx.touchGroup, 0)
 }
 
 // HideTouchOverlay dismisses the touch controls and cancels their capture without changing focus.
 func (ctx *Context) HideTouchOverlay() {
-	layer := ctx.touch.layer
+	if ctx == nil {
+		return
+	}
+
+	layer := ctx.TouchLayer()
 	if layer == nil {
 		return
 	}
 
-	ctx.touch.layer = nil
-	ctx.forget(layer)
-
-	layer.parent = nil
-	ctx.stopTreeMotions(layer)
-	layer.Free()
+	ctx.Layers.Remove(layer)
 
 	ctx.FullDirty = true
 	ctx.Request()
@@ -1035,37 +1009,56 @@ func (ctx *Context) Bind(combo string, ref any) func() {
 
 // InspectAt picks the deepest visible node, including noninteractive labels and containers.
 func (ctx *Context) InspectAt(x, y int) *Base {
-	for _, p := range slices.Backward(ctx.Popups.items) {
-		if n := deepest(p, x, y); n != nil {
-			return n
-		}
-	}
+	target, _ := ctx.targetAt(x, y, nil, DragOverlay{}, inspectHit, nil)
 
-	if header := ctx.Header(); header != nil && header.Contains(x, y) {
-		return deepest(header, x, y)
-	}
-
-	return ctx.viewport.deepest(ctx.Root, x, y)
+	return target
 }
 
 // HoverLayer returns the current non-interactive overlay, including a pending one.
 func (ctx *Context) HoverLayer() *Base {
-	return BaseOf(ctx.hoverLayer)
+	return ctx.Layers.GroupAt(&ctx.hoverGroup, 0)
 }
 
 // DismissHover cancels the current hover overlay and reports a visible change.
 func (ctx *Context) DismissHover() int {
-	return ctx.dropHover(false)
+	if ctx == nil {
+		return 0
+	}
+
+	layer := ctx.HoverLayer()
+	if layer == nil {
+		return 0
+	}
+
+	visible := layer.Visible()
+	ctx.Layers.Remove(layer)
+
+	if visible {
+		return 1
+	}
+
+	return 0
 }
 
 // StartHover asks the innermost eligible widget for a passive overlay.
 func (ctx *Context) StartHover(immediate bool) {
-	if ctx.closed || ctx.hoverLayer != nil || ctx.Grab != nil {
+	if ctx == nil || ctx.closed {
 		return
 	}
 
-	owner, provider := ctx.hoverTargetAt(ctx.Hover)
-	if owner == nil || ctx.closed {
+	// Passive siblings can share the same interactive target.
+	target, x, y := ctx.Hover, ctx.PointerX, ctx.PointerY
+	current := func() bool {
+		return !ctx.closed && ctx.HoverLayer() == nil && ctx.Grab == nil &&
+			ctx.Hover == target && ctx.PointerX == x && ctx.PointerY == y
+	}
+
+	if !current() {
+		return
+	}
+
+	owner, provider := ctx.hoverTargetAt(target)
+	if owner == nil || !current() || owner.Ctx() != ctx {
 		return
 	}
 
@@ -1076,18 +1069,23 @@ func (ctx *Context) StartHover(immediate bool) {
 		return
 	}
 
-	if ctx.closed {
+	if !current() || owner.Ctx() != ctx {
 		n.Free()
 
 		return
 	}
 
-	ctx.hoverLayer = layer
-	n.parent = owner
-	ctx.mountTree(n)
+	if ctx.Layers.Mount(Layer{
+		Widget: n, Position: LayerHover, Anchor: owner, Group: &ctx.hoverGroup,
+		Input: LayerPassive, Place: placeHover, OnDetach: func(n *Base) {
+			if n.Visible() {
+				ctx.damageGrown(NodeRect(n), n.Reach)
+			}
 
-	if ctx.HoverLayer() == n && n.Visible() {
-		layer.PlaceHover(CtxRenderer(ctx))
+			n.Free()
+		},
+	}) {
+		placeHover(n, CtxRenderer(ctx))
 	}
 }
 
@@ -1100,12 +1098,12 @@ func (ctx *Context) HoverTarget() *Base {
 
 // BeginModal activates a detached tool on this context's root.
 func (ctx *Context) BeginModal(w Widget) {
-	if ctx == nil || ctx.closed || ctx.Root == nil {
+	if ctx == nil || ctx.closed || ctx.Root() == nil {
 		return
 	}
 
 	tool := InitWidget(w)
-	if ctx.closed || ctx.Root == nil || tool == nil {
+	if ctx.closed || ctx.Root() == nil || tool == nil {
 		return
 	}
 
@@ -1113,7 +1111,7 @@ func (ctx *Context) BeginModal(w Widget) {
 		return
 	}
 
-	tool.parent = ctx.Root
+	tool.parent = ctx.Root()
 	ctx.Modal = tool
 	ctx.mountTree(tool)
 
@@ -1132,7 +1130,7 @@ func (ctx *Context) EndModal() {
 	ctx.Modal = nil
 
 	if m != nil {
-		ctx.Popups.forget(m)
+		ctx.forget(m)
 
 		m.parent = nil
 		ctx.stopTreeMotions(m)
@@ -1278,7 +1276,7 @@ func (ctx *Context) Button(x, y, button int, release bool, mods int) int {
 
 // PreservesFocus reports whether pointer input targets a touch overlay or a key-capturing popup.
 func (ctx *Context) PreservesFocus(target *Base) bool {
-	return ctx.touch.layer != nil && target.IsWithin(ctx.touch.layer) || ctx.Popups.captures(target)
+	return target.IsWithin(ctx.TouchLayer()) || ctx.Popups.captures(target)
 }
 
 // TakeFocus commits the previous edit for interactive targets outside the touch overlay and capturing popups.
@@ -1403,8 +1401,7 @@ func (ctx *Context) KeyRelease(keysym string, mods int) int {
 		ctx.heldKey = ""
 	}
 
-	if len(ctx.Popups.items) > 0 {
-		top := ctx.Popups.items[len(ctx.Popups.items)-1]
+	if top := ctx.Popups.At(ctx.Popups.Len() - 1); top != nil {
 		if handler, ok := top.widget.(KeyUpHandler); ok && handler.KeyUp(&e) != 0 {
 			return 1
 		}
@@ -1412,7 +1409,7 @@ func (ctx *Context) KeyRelease(keysym string, mods int) int {
 
 	n := ctx.Focus
 	if n == nil {
-		n = ctx.Hover
+		n = ctx.keyStart(false)
 	}
 
 	for ; n != nil; n = n.parent {
@@ -1921,11 +1918,46 @@ func (ctx *Context) CancelPress(mods int) {
 	}
 }
 
+func (ctx *Context) dismissTouchForInput() {
+	if !ctx.Popups.touchOwned() {
+		ctx.HideTouchOverlay()
+	}
+}
+
+func (ctx *Context) activeTouch() *Base {
+	layer := ctx.TouchLayer()
+	if layer == nil {
+		return nil
+	}
+
+	blocked := ctx.Popups.Len() != 0 && !ctx.Popups.touchOwned()
+	if layer.parent != ctx.Focus || ctx.Modal != nil || blocked || ctx.IME.Composing() {
+		ctx.HideTouchOverlay()
+
+		return nil
+	}
+
+	return layer
+}
+
+func (ctx *Context) dismissOriginalHover(hover *Base) {
+	if hover != nil && ctx.HoverLayer() == hover {
+		ctx.DismissHover()
+	}
+}
+
+func (ctx *Context) forgetHover(subtree *Base) {
+	if layer := ctx.HoverLayer(); layer != nil && layer.parent.IsWithin(subtree) {
+		ctx.DismissHover()
+	}
+}
+
 func (ctx *Context) closeInput() {
 	Unbind(ctx)
 
 	ctx.History = History{inInput: ctx.History.inInput}
 	ctx.EndEdit(false)
+	ctx.HideTouchOverlay()
 	ctx.DismissHover()
 	ctx.Popups.CloseAll()
 
@@ -1946,22 +1978,18 @@ func (ctx *Context) closeInput() {
 
 	ctx.contextInput = contextInput{WinW: ctx.WinW, WinH: ctx.WinH}
 	ctx.touch.C = contacts
-	ctx.Popups = PopupStack{}
 	ctx.IME.last = imeCtxState{}
 	ctx.Clipboard.text = nil
 }
 
 func (ctx *Context) detachTrees() {
-	for _, root := range []*Base{ctx.Root, ctx.Header()} {
-		if root != nil && root.ctxRoot == ctx {
-			ctx.pauseVirtualFrames(root)
-
-			root.ctxRoot = nil
-		}
+	for root := range ctx.Layers.All {
+		ctx.pauseVirtualFrames(root)
+		ctx.Layers.Remove(root)
 	}
 
-	ctx.Root = nil
-	ctx.viewport = rootViewport{}
+	ctx.windowLayers = windowLayers{}
+
 	ctx.clips = nil
 	ctx.clear()
 }
@@ -2039,12 +2067,8 @@ func (ctx *Context) mountNodes(n *Base, pending []*anim.Player) []*anim.Player {
 		ctx.trackFrame(n)
 	}
 
-	if n.ViewEventsEnabled() {
-		ctx.hasViewListeners = true
-	}
-
-	if n.configured {
-		ctx.configurePending = true
+	if n.ViewEventsEnabled() || n.configured {
+		ctx.viewsPending = true
 	}
 
 	n.arrange = true
@@ -2097,46 +2121,11 @@ func (ctx *Context) flushImageDamage() {
 	ctx.pending = ctx.pending[:0]
 }
 
-func (ctx *Context) releaseLayer(n *Base) {
-	switch n {
-	case ctx.touch.layer:
-		ctx.HideTouchOverlay()
-	case ctx.HoverLayer():
-		ctx.DismissHover()
-	case ctx.Modal:
-		ctx.EndModal()
-	default:
-		if i := ctx.Popups.Index(n); i >= 0 {
-			ctx.Popups.CloseAfter(ctx.Popups.At(i - 1))
-		}
-	}
-}
-
-func (ctx *Context) dismissOriginalHover(hover *Base) {
-	if hover != nil && ctx.HoverLayer() == hover {
-		ctx.DismissHover()
-	}
-}
-
-func (ctx *Context) forgetHover(subtree *Base) {
-	if layer := ctx.HoverLayer(); layer != nil && layer.parent.IsWithin(subtree) {
-		ctx.DismissHover()
-	}
-}
-
 func (ctx *Context) forgetInput(subtree *Base, suppression bool) {
-	ctx.forgetHover(subtree)
+	ctx.forgetOverlays(subtree, suppression)
 
 	if suppression && !subtree.layoutHidden {
 		return
-	}
-
-	if layer := ctx.touch.layer; layer != nil && layer.parent.IsWithin(subtree) {
-		ctx.HideTouchOverlay()
-
-		if suppression && !subtree.layoutHidden {
-			return
-		}
 	}
 
 	hover, grab, modal := ctx.Hover, ctx.Grab, ctx.Modal
@@ -2157,14 +2146,17 @@ func (ctx *Context) forgetInput(subtree *Base, suppression bool) {
 	}
 }
 
-// forget clears interaction state for a departing subtree.
 func (ctx *Context) forget(subtree *Base) {
+	ctx.forgetInteraction(subtree)
+	ctx.contextAnimation.forget(subtree)
+}
+
+func (ctx *Context) forgetInteraction(subtree *Base) {
 	if hooks := ctx.a11yHooks.Load(); hooks != nil {
 		hooks.Forget(ctx, subtree)
 	}
 
 	ctx.forgetInput(subtree, false)
-	ctx.contextAnimation.forget(subtree)
 	ctx.History.forget(subtree)
 }
 
@@ -2540,13 +2532,8 @@ func (ctx *Context) frameNodes() []*Base {
 	var nodes []*Base
 
 	collect := func(n *Base) { nodes = append(nodes, n) }
-	walkFrames(ctx.Root, ctx, collect)
-	walkFrames(ctx.Header(), ctx, collect)
-	walkFrames(ctx.touch.layer, ctx, collect)
-	walkFrames(ctx.HoverLayer(), ctx, collect)
-
-	for _, popup := range ctx.Popups.items {
-		walkFrames(popup, ctx, collect)
+	for item := range ctx.ordered {
+		walkFrames(item.root(), ctx, collect)
 	}
 
 	ctx.hasFrameListeners = len(nodes) > 0
@@ -2564,7 +2551,7 @@ func (ctx *Context) inputOnly(n *Base) bool {
 			return true
 		}
 
-		if slices.Contains(ctx.Popups.items, n) || n == ctx.touch.layer || n == ctx.HoverLayer() {
+		if ctx.layerRoot(n) {
 			return false
 		}
 	}
@@ -2809,34 +2796,6 @@ func (ctx *Context) makeEvent(target *Base, x, y, mods int) input.Event {
 	}
 
 	return e
-}
-
-func (ctx *Context) dropHover(popup bool) int {
-	layer := ctx.HoverLayer()
-	if layer == nil {
-		return 0
-	}
-
-	ctx.hoverLayer = nil
-	ctx.forget(layer)
-
-	layer.parent = nil
-	ctx.stopTreeMotions(layer)
-
-	defer layer.Free()
-
-	if !layer.Visible() {
-		return 0
-	}
-
-	margin := layer.Reach
-	if popup {
-		margin = 0
-	}
-
-	ctx.damageGrown(NodeRect(layer), margin)
-
-	return 1
 }
 
 func (ctx *Context) hoverTargetAt(target *Base) (*Base, HoverProvider) {
@@ -3120,7 +3079,7 @@ func (ctx *Context) pointerMotion(x, y, mods int) int {
 		mover.PointerMove(&e)
 	}
 
-	if ctx.Grab == g && g.IsWithin(ctx.touch.layer) {
+	if ctx.Grab == g && g.IsWithin(ctx.TouchLayer()) {
 		nodeEvent(g, EvMotion, mods, &e)
 	}
 
@@ -3202,7 +3161,15 @@ func (ctx *Context) grabMotion(x, y, mods int) int {
 		return 1
 	}
 
-	if under := ctx.GrabHitAt(x, y); under != ctx.Hover {
+	var under *Base
+
+	if ctx.overlay.Node != nil {
+		under = ctx.HitAt(x, y)
+	} else {
+		under = ctx.GrabHitAt(x, y)
+	}
+
+	if under != ctx.Hover {
 		ctx.setHover(under)
 
 		changed = 1
@@ -3256,7 +3223,9 @@ func (ctx *Context) inPress(x, y, button, mods int) int {
 		return 1
 	}
 
-	if len(ctx.Popups.items) > 0 && !ctx.insidePopup(x, y) {
+	target, dismiss := ctx.pressTarget(x, y, button)
+
+	if dismiss {
 		ctx.Popups.CloseAll() // an outside click only closes menus
 
 		ctx.Hover = nil
@@ -3265,7 +3234,6 @@ func (ctx *Context) inPress(x, y, button, mods int) int {
 		return 1
 	}
 
-	target := ctx.pressTarget(x, y, button)
 	if !ctx.preparePressFocus(target, x, y, button) {
 		return 1
 	}
@@ -3310,8 +3278,13 @@ func (ctx *Context) preparePressFocus(target *Base, x, y, button int) bool {
 
 	ctx.EndEdit(true)
 
-	return !ctx.closed && ctx.Modal == nil && ctx.Focus == nil &&
-		target == ctx.pressTarget(x, y, button) && popup == ctx.Popups.containing(target)
+	if ctx.closed || ctx.Modal != nil || ctx.Focus != nil {
+		return false
+	}
+
+	current, dismiss := ctx.pressTarget(x, y, button)
+
+	return !dismiss && target == current && popup == ctx.Popups.containing(target)
 }
 
 func (ctx *Context) popupHitChanged(popup, target *Base, x, y int) bool {
@@ -3333,16 +3306,6 @@ func (ctx *Context) beginPress(x, y, button int) {
 
 	ctx.pressButton = button
 	ctx.offX, ctx.offY = 0, 0
-}
-
-func (ctx *Context) insidePopup(x, y int) bool {
-	for _, p := range ctx.Popups.items {
-		if p.Contains(x, y) {
-			return true
-		}
-	}
-
-	return false
 }
 
 func (ctx *Context) dispatchPress(target *Base, x, y, mods int) {
@@ -3398,7 +3361,7 @@ func (ctx *Context) releaseGrab(x, y, mods int, cancelled bool) {
 	e.Button = ctx.pressButton
 	e.Inside = e.Inside && !cancelled
 
-	if layer := ctx.touch.layer; layer != nil && grab.IsWithin(layer) {
+	if layer := ctx.TouchLayer(); layer != nil && grab.IsWithin(layer) {
 		e.Inside = !cancelled && ctx.GrabHitAt(x, y) == grab
 	}
 
@@ -3461,19 +3424,23 @@ func (ctx *Context) endPress(x, y, mods int, cancelled bool) int {
 }
 
 func (ctx *Context) releasePopupItem(grab *Base, x, y, mods int) {
+	p := ctx.popupAt(x, y, grab)
+	if p == nil || !p.IsWithin(grab) {
+		return
+	}
+
+	target, blocker := ctx.targetAt(x, y, nil, ctx.overlay, pointerHit, p)
+	if target != nil || blocker != nil {
+		return
+	}
+
 	// press a menu button, drag onto an item, release to pick
-	for _, p := range slices.Backward(ctx.Popups.items) {
-		if p.Contains(x, y) && p != grab {
-			e := ctx.makeEvent(p, x, y, mods)
+	e := ctx.makeEvent(p, x, y, mods)
 
-			e.Button = ctx.pressButton
+	e.Button = ctx.pressButton
 
-			if c, ok := p.widget.(Releaser); ok {
-				c.Release(&e)
-			}
-
-			return
-		}
+	if c, ok := p.widget.(Releaser); ok {
+		c.Release(&e)
 	}
 }
 
@@ -3513,17 +3480,23 @@ func (ctx *Context) cancelDrag() bool {
 	return true
 }
 
-func (ctx *Context) pressTarget(x, y, button int) *Base {
-	if button == 2 || button == 3 {
-		return ctx.buttonsTarget(x, y, true)
+func (ctx *Context) pressTarget(x, y, button int) (target *Base, dismiss bool) {
+	if top := ctx.Popups.At(ctx.Popups.Len() - 1); top != nil && ctx.popupAt(x, y, nil) == nil {
+		target, blocker := ctx.targetAt(x, y, nil, ctx.overlay, pointerHit, top)
+
+		return target, target == nil && blocker == nil
 	}
 
-	return ctx.HitAt(x, y)
+	if button == 2 || button == 3 {
+		return ctx.buttonsTarget(x, y, true), false
+	}
+
+	return ctx.HitAt(x, y), false
 }
 
 // Bubbling lets an editor handle button events over interactive descendants.
 func (ctx *Context) buttonsTarget(x, y int, bubble bool) *Base {
-	if ctx.Modal != nil || len(ctx.Popups.items) > 0 {
+	if ctx.Modal != nil || ctx.Popups.Len() > 0 {
 		return nil
 	}
 
@@ -3587,10 +3560,10 @@ func (ctx *Context) inContextMenu(x, y, mods int) int {
 		rawEvent(under, EvPress, mods, &e, 3)
 	}
 
-	inPopup := ctx.insidePopup(x, y)
-	target := ctx.HitAt(x, y)
+	target, dismiss := ctx.pressTarget(x, y, 1)
 
-	if !inPopup {
+	if dismiss {
+		target = ctx.HitAt(x, y)
 		ctx.Popups.CloseAll()
 	}
 
@@ -3646,7 +3619,7 @@ func (ctx *Context) inKey(chars, keysym string, mods int, imeCommit bool) int {
 	var start *Base
 
 	if !transferred {
-		start = ctx.keyStart()
+		start = ctx.keyStart(skipPopup)
 
 		first := ctx.keyTarget(ctx.Focus, skipPopup, focus, focusPopup)
 		if ctx.dispatchKeyBinding(cmp.Or(first, ctx.keyTarget(start, skipPopup, nil, nil)), &e, mods) || ctx.closed {
@@ -3699,12 +3672,19 @@ func (ctx *Context) focusedKey(f, popup *Base, e *input.Event) int {
 	return ctx.bubbleKey(nil, e, mods)
 }
 
-func (ctx *Context) keyStart() *Base {
+func (ctx *Context) keyStart(skipPopup bool) *Base {
+	if !skipPopup && ctx.Grab == nil && ctx.Focus == nil {
+		target := ctx.wheelTarget(ctx.PointerX, ctx.PointerY)
+		if ctx.Hover == nil || ctx.Layers.containing(ctx.Hover) != ctx.Layers.containing(target) {
+			return target
+		}
+	}
+
 	if ctx.Hover != nil {
 		return ctx.Hover
 	}
 
-	return ctx.viewport.deepest(ctx.Root, ctx.PointerX, ctx.PointerY)
+	return ctx.InspectAt(ctx.PointerX, ctx.PointerY)
 }
 
 func (ctx *Context) modalKey(keysym string) int {
@@ -3784,10 +3764,7 @@ func (ctx *Context) bubbleKey(start *Base, e *input.Event, mods int) int {
 
 // wheelTarget falls back to noninteractive nodes so their containers can scroll.
 func (ctx *Context) wheelTarget(x, y int) *Base {
-	target := ctx.HitAt(x, y)
-	if target == nil {
-		return ctx.viewport.deepest(ctx.Root, x, y)
-	}
+	target, _ := ctx.targetAt(x, y, nil, ctx.overlay, wheelHit, nil)
 
 	return target
 }
@@ -3805,38 +3782,34 @@ func (ctx *Context) pointerTarget(x, y int) *Base {
 	return ctx.HitAt(x, y)
 }
 
-func (ctx *Context) wheelRoute(x, y int) (start, target *Base) {
-	if ctx.Grab.Has(FlagPointerGrab) {
-		return ctx.Grab, ctx.Grab
+func (ctx *Context) wheelRoute(x, y int) (start, target, blocker *Base) {
+	ctx.DismissHover()
+
+	if ctx.closed {
+		return nil, nil, nil
 	}
 
-	target = ctx.wheelTarget(x, y)
+	if ctx.Grab.Has(FlagPointerGrab) {
+		return ctx.Grab, ctx.Grab, nil
+	}
 
-	return wheelStart(target, x, y), target
+	target, blocker = ctx.targetAt(x, y, nil, ctx.overlay, wheelHit, nil)
+
+	return wheelStart(target, x, y), target, blocker
 }
 
 // inWheel offers scrolling to the node, then its ancestors and finally the region.
 func (ctx *Context) inWheel(x, y, mods, delta int, dx, dy float32, pixels bool) int {
-	ctx.DismissHover()
-
-	if ctx.closed {
-		return 1
-	}
-
-	start, target := ctx.wheelRoute(x, y)
+	start, target, blocker := ctx.wheelRoute(x, y)
 	if ctx.closed {
 		return 1
 	}
 
 	var handled int
 
-	for n := range start.Lineage() {
+	for n := start; n != nil && (blocker == nil || n != blocker.parent); n, target = n.parent, nil {
 		if !n.Enabled() {
 			continue
-		}
-
-		if n != start {
-			target = nil
 		}
 
 		e := ctx.makeEvent(n, x, y, mods)
@@ -3872,11 +3845,11 @@ func (ctx *Context) inWheel(x, y, mods, delta int, dx, dy float32, pixels bool) 
 		}
 	}
 
-	return handled | ctx.scrollViewport(delta, dy, pixels)
+	return handled | ctx.scrollViewport(delta, dy, pixels, blocker)
 }
 
-func (ctx *Context) scrollViewport(delta int, dy float32, pixels bool) int {
-	if len(ctx.Popups.items) != 0 || dy == 0 {
+func (ctx *Context) scrollViewport(delta int, dy float32, pixels bool, blocker *Base) int {
+	if blocker != nil || ctx.Popups.Len() != 0 || dy == 0 {
 		return 0
 	}
 
@@ -3922,19 +3895,7 @@ func (ctx *Context) damageLayout(window image.Rectangle) {
 		}
 	}
 
-	for _, r := range []*Base{ctx.Root, ctx.Header(), ctx.touch.layer} {
-		if r != nil && !ctx.closed {
-			ctx.damageMoved(r, true, false, window, window)
-		}
-	}
-
-	for p := range ctx.Popups.active {
-		if ctx.closed {
-			return
-		}
-
-		ctx.damageMoved(p, true, true, window, window)
-	}
+	ctx.damageLayers(window)
 }
 
 // damageMoved marks old and new bounds and computes how far the subtree draws beyond them.
@@ -4035,23 +3996,7 @@ func (ctx *Context) layoutViewport(w, h int, rd *Renderer) bool {
 	// a measure epoch change arranges everything, rect or no
 	ctx.arrangeAll = ctx.arrangeEpoch != ctx.measureEpoch
 	ctx.arrangeEpoch = ctx.measureEpoch
-	ctx.viewport.arrange(ctx.Root, rd)
-
-	if layer := ctx.touchLayer(); layer != nil {
-		Arrange(layer, 0, 0, float32(w), float32(h), rd)
-	}
-
-	for p := range ctx.Popups.active {
-		if ctx.closed {
-			break
-		}
-
-		PopupPlace(p, w, h)
-	}
-
-	if layer := ctx.HoverLayer(); layer != nil && layer.Visible() {
-		ctx.hoverLayer.PlaceHover(rd)
-	}
+	ctx.arrangeLayers(w, h, rd)
 
 	ctx.arrangeAll = false
 
@@ -4063,7 +4008,7 @@ func (ctx *Context) measureViewport(h int, rd *Renderer) bool {
 		defer ctx.Trace.enter(PhaseMeasure)()
 	}
 
-	return ctx.viewport.measure(ctx.Root, h, rd)
+	return ctx.viewport.measure(h, rd)
 }
 
 func (ctx *Context) renderFrame(frame *renderFrame, full bool) (int, error) {
@@ -4132,7 +4077,7 @@ func (ctx *Context) takeDamage() (bool, []image.Rectangle) {
 }
 
 func (ctx *Context) paintFrame(frame *renderFrame) (int, error) {
-	if ctx.touchLayer() != nil {
+	if ctx.activeTouch() != nil {
 		ctx.FullDirty = true
 	}
 
@@ -4260,23 +4205,11 @@ func (ctx *Context) drawRegion(frame *renderFrame, rect image.Rectangle) {
 
 	if rd.R.Alpha() { // a transparent window: no region background
 		rd.R.Clear(rect.Min.X, rect.Min.Y, rect.Dx(), rect.Dy())
-	} else if ctx.Root == nil || !ctx.Opaque {
+	} else if !ctx.Opaque || ctx.Layers.automatic(&ctx.rootGroup) == nil {
 		rd.Fill(float32(rect.Min.X), float32(rect.Min.Y), float32(rect.Dx()), float32(rect.Dy()), rd.Theme.RegionBg)
 	}
 
-	ctx.viewport.draw(ctx.Root, w, h, rd)
-
-	if layer := ctx.touchLayer(); layer != nil {
-		DrawTree(layer, rd)
-	}
-
-	for p := range ctx.Popups.active {
-		DrawTree(p, rd)
-	}
-
-	if ctx.hoverLayer != nil {
-		DrawTree(ctx.hoverLayer, rd)
-	}
+	ctx.drawLayers(frame)
 
 	if tr := ctx.Trace; tr != nil && tr.Overlay != nil {
 		tr.Overlay(rd)
@@ -4650,8 +4583,8 @@ func (ctx *Context) touchLeadEnd(c *touchContact, phase int, at time.Duration, m
 			r = 1
 		}
 	case TouchPress:
-		if t.layer != nil {
-			t.layer.parent.Invalidate()
+		if layer := ctx.TouchLayer(); layer != nil {
+			layer.parent.Invalidate()
 		}
 
 		if up {
@@ -4737,7 +4670,7 @@ func (ctx *Context) touchContactDown(id int, x, y float32, at time.Duration, mod
 		return ctx.dispatchTouchOverlay(c, input.TouchDown, mods|input.FromTouch)
 	}
 
-	if ctx.Modal == nil && len(ctx.Popups.items) == 0 { // menus and tools take every finger as the pointer's
+	if ctx.Modal == nil && ctx.Popups.Len() == 0 { // menus and tools take every finger as the pointer's
 		hit := ctx.HitAt(scalar.IRound(x), scalar.IRound(y))
 		if hit != nil && hit.Enabled() {
 			if _, ok := hit.widget.(TouchHandler); ok {
@@ -4870,18 +4803,7 @@ func (ctx *Context) touchAnimating() bool {
 
 // viewsCheck notifies the host of geometry and scroll changes after walking the tree.
 func (ctx *Context) viewsCheck() {
-	if (!ctx.hasViewListeners && !ctx.configurePending) || ctx.Root == nil {
-		return
-	}
-
-	ctx.configurePending = false
-
-	changed := appendNotifications(nil, ctx.Root)
-	if layer := ctx.touch.layer; layer != nil && layer.W > 0 && layer.H > 0 {
-		changed = appendNotifications(changed, layer)
-	}
-
-	for _, c := range changed { // after the walk: callbacks may edit
+	for _, c := range ctx.notifications() {
 		if ctx.closed {
 			return
 		}
@@ -4967,41 +4889,14 @@ func (ctx *Context) drawingReach(n *Base) image.Rectangle {
 	return r
 }
 
-// Layers draw independently of their anchors' clips.
-func (ctx *Context) layerRoot(n *Base) bool {
-	return n == ctx.touch.layer || n == ctx.HoverLayer() || ctx.Popups.Index(n) >= 0
-}
-
-func (ctx *Context) dismissTouchForInput() {
-	if !ctx.Popups.touchOwned() {
-		ctx.HideTouchOverlay()
-	}
-}
-
-func (ctx *Context) touchLayer() *Base {
-	layer := ctx.touch.layer
-	if layer == nil {
-		return nil
-	}
-
-	blocked := ctx.Popups.Len() != 0 && !ctx.Popups.touchOwned()
-	if layer.parent != ctx.Focus || ctx.Modal != nil || blocked || ctx.IME.Composing() {
-		ctx.HideTouchOverlay()
-
-		return nil
-	}
-
-	return layer
-}
-
 func (ctx *Context) beginTouchOverlay(c *touchContact) bool {
-	layer := ctx.touchLayer()
+	layer := ctx.activeTouch()
 	if layer == nil || ctx.Popups.Len() != 0 {
 		return false
 	}
 
-	target := Hit(layer, scalar.IRound(c.x), scalar.IRound(c.y))
-	if target == nil {
+	target := ctx.hitAt(scalar.IRound(c.x), scalar.IRound(c.y), layer, ctx.overlay)
+	if !target.IsWithin(layer) {
 		ctx.HideTouchOverlay()
 
 		return false
@@ -5015,7 +4910,7 @@ func (ctx *Context) beginTouchOverlay(c *touchContact) bool {
 }
 
 func (ctx *Context) dispatchTouchOverlay(c *touchContact, phase, mods int) int {
-	layer := ctx.touchLayer()
+	layer := ctx.activeTouch()
 	if layer == nil || !ctx.Grab.IsWithin(layer) {
 		return 1
 	}
@@ -5064,7 +4959,7 @@ func (ctx *Context) touchHold() DoublePresser {
 		return nil
 	}
 
-	if layer := ctx.touch.layer; layer != nil && layer.parent == n {
+	if layer := ctx.TouchLayer(); layer != nil && layer.parent == n {
 		if handler, ok := layer.widget.(DoublePresser); ok {
 			return handler
 		}

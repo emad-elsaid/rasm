@@ -63,7 +63,7 @@ func OpenPie(ctx *rasm.Context, items []rasm.MenuItem, title string, atX, atY in
 	}
 
 	w.Init()
-	ctx.Popups.Open(w, ctx.Root, nil)
+	ctx.Popups.Open(w, ctx.Root(), nil)
 	ctx.AnimBegin(w)
 }
 

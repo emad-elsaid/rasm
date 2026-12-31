@@ -31,6 +31,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/meter"
 	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/slider"
 	"github.com/emad-elsaid/rasm/widgets/table"
@@ -44,10 +45,30 @@ import (
 
 type sparseRows struct{ rasm.Base }
 
+type openingButton struct {
+	rasm.Base
+
+	open func()
+}
+
 type nestedFrame struct {
 	rasm.Base
 
 	run func()
+}
+
+func (b *openingButton) Init() {
+	rasm.InitBase(b)
+}
+
+func (*openingButton) Metadata() rasm.Metadata {
+	return rasm.Metadata{A11yRole: a11y.RoleButton}
+}
+
+func (b *openingButton) LabelValue() string {
+	b.open()
+
+	return "Opening"
 }
 
 func TestWanted(t *testing.T) {
@@ -103,9 +124,158 @@ func TestWanted(t *testing.T) {
 
 	nodes, _ = a11y.Tree(ctx, "Window")
 	require.NotEmpty(t, nodes)
+
+	for _, mode := range []string{"tree", "publish", "action"} {
+		t.Run("disable during independent layer "+mode, func(t *testing.T) {
+			ctx, _ := a11yRig(t)
+			defer ctx.Free()
+
+			trigger := rasm.Init(&openingButton{})
+
+			trigger.open = func() { a11y.SetWanted(ctx, false) }
+			require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: trigger, Position: rasm.AfterRoot}))
+
+			published := false
+
+			ctx.A11y.Publisher = func([]a11y.Node, a11y.ID) { published = true }
+
+			switch mode {
+			case "tree":
+				nodes, focus := a11y.Tree(ctx, "")
+				require.Nil(t, nodes)
+				require.Zero(t, focus)
+			case "publish":
+				a11y.Publish(ctx, "")
+				require.False(t, published)
+			case "action":
+				require.False(t, a11y.Action(ctx, &a11y.Request{ID: trigger.Accessibility.ID(-1), Action: a11y.Focus}))
+			}
+		})
+	}
 }
 
 func TestTree(t *testing.T) {
+	t.Run("disable during nested build", func(t *testing.T) {
+		ctx, _ := a11yRig(t)
+		defer ctx.Free()
+
+		trigger := rasm.Init(&openingButton{})
+
+		trigger.open = func() {
+			trigger.open = func() { a11y.SetWanted(ctx, false) }
+
+			nodes, focus := a11y.Tree(ctx, "nested")
+			require.Nil(t, nodes)
+			require.Zero(t, focus)
+		}
+		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: trigger, Position: rasm.AfterRoot}))
+
+		nodes, focus := a11y.Tree(ctx, "outer")
+		require.Nil(t, nodes)
+		require.Zero(t, focus)
+	})
+
+	t.Run("borrowed body returned during traversal", func(t *testing.T) {
+		ctx, root := a11yRig(t)
+		defer ctx.Free()
+
+		body := rasm.Init(&button.Button{String: "Body"})
+		owner := rasm.Init(&column.Column{Content: []rasm.Widget{body}})
+		trigger := rasm.Init(&openingButton{})
+
+		trigger.open = func() {
+			trigger.open = func() {}
+
+			ctx.Popups.CloseAll()
+		}
+		root.Add(trigger)
+		root.Add(owner)
+
+		popup := rasm.Init(&popoverpanel.PopoverPanel{Owner: &owner.Base, Body: &body.Base})
+		ctx.Popups.Open(popup, owner, nil)
+		require.Equal(t, 1, ctx.Popups.Len())
+		require.True(t, ctx.Layers.SetPosition(popup, rasm.BeforeRoot))
+
+		nodes, _ := a11y.Tree(ctx, "")
+		require.Zero(t, ctx.Popups.Len())
+		require.Equal(t, 1, a11yCountID(nodes, body.Accessibility.ID(-1)))
+
+		nodes, _ = a11y.Tree(ctx, "")
+		require.Equal(t, 1, a11yCountID(nodes, body.Accessibility.ID(-1)))
+		require.Equal(t, int32(0), a11yByID(t, nodes, body.Accessibility.ID(-1)).Parent)
+	})
+
+	t.Run("layers follow paint order without duplicates", func(t *testing.T) {
+		ctx, root := a11yRig(t)
+		defer ctx.Free()
+
+		body := rasm.Init(&button.Button{String: "Body"})
+		before := rasm.Init(&button.Button{String: "Before"})
+		after := rasm.Init(&button.Button{String: "After"})
+		popup := rasm.Init(&button.Button{String: "Popup"})
+
+		root.Add(body)
+		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: before, Position: rasm.BeforeRoot}))
+		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: after, Position: rasm.AfterPopups}))
+		ctx.Popups.Open(popup, body, nil)
+
+		require.True(t, ctx.Layers.SetPosition(popup, rasm.AfterTouch))
+
+		nodes, focus := a11y.Tree(ctx, "")
+		previous := -1
+
+		for _, widget := range []*button.Button{before, body, popup, after} {
+			id := widget.Accessibility.ID(-1)
+			index := a11yIndex(nodes, id)
+			require.Equal(t, 1, a11yCountID(nodes, id))
+			require.Greater(t, index, previous)
+
+			previous = index
+		}
+
+		require.Equal(t, popup.Accessibility.ID(-1), focus)
+		ctx.Popups.CloseAll()
+		require.True(t, ctx.TakeFocus(after))
+
+		_, focus = a11y.Tree(ctx, "")
+		require.Equal(t, after.Accessibility.ID(-1), focus)
+	})
+
+	t.Run("popup opened during traversal", func(t *testing.T) {
+		ctx, root := a11yRig(t)
+		defer ctx.Free()
+
+		popup := rasm.Init(&button.Button{String: "Popup"})
+		trigger := rasm.Init(&openingButton{})
+
+		trigger.open = func() {
+			trigger.open = func() {}
+			ctx.Popups.Open(popup, trigger, nil)
+		}
+		root.Add(trigger)
+
+		nodes, focus := a11y.Tree(ctx, "")
+		require.Equal(t, -1, a11yIndex(nodes, popup.Accessibility.ID(-1)))
+		require.NotEqual(t, -1, a11yIndex(nodes, focus))
+
+		nodes, focus = a11y.Tree(ctx, "")
+		require.Equal(t, popup.Accessibility.ID(-1), focus)
+		require.NotEqual(t, -1, a11yIndex(nodes, focus))
+	})
+
+	t.Run("generic popup", func(t *testing.T) {
+		ctx, root := a11yRig(t)
+		defer ctx.Free()
+
+		popup := rasm.Init(&column.Column{})
+		popup.Add(&button.Button{String: "Child"})
+		ctx.Popups.Open(popup, root, nil)
+
+		nodes, focus := a11y.Tree(ctx, "")
+		require.Equal(t, -1, a11yIndex(nodes, popup.Accessibility.ID(-1)))
+		require.NotEqual(t, -1, a11yIndex(nodes, focus))
+	})
+
 	t.Run("Disable during initial request", func(t *testing.T) {
 		ctx, root := a11yRig(t)
 		defer ctx.Free()
@@ -417,6 +587,92 @@ func TestTree(t *testing.T) {
 }
 
 func TestSetSubtree(t *testing.T) {
+	t.Run("moving anchored layer clears crossing links", func(t *testing.T) {
+		old, root := a11yRig(t)
+		defer old.Free()
+
+		next, dst := a11yRig(t)
+
+		defer next.Free()
+
+		holder := rasm.Init(&box.Box{}).BaseWidget()
+		outside := rasm.Init(&button.Button{String: "Outside"}).BaseWidget()
+		widget := rasm.Init(&button.Button{String: "Real"}).BaseWidget()
+		inside := rasm.Init(&button.Button{String: "Inside"}).BaseWidget()
+		internal := rasm.Init(&box.Box{}).BaseWidget()
+		layer := rasm.Init(&column.Column{Content: []rasm.Widget{widget, internal, inside}})
+
+		root.Add(holder)
+		root.Add(outside)
+		require.True(t, old.Layers.Mount(rasm.Layer{Widget: layer, Anchor: root, Position: rasm.AfterRoot}))
+		require.True(t, a11y.SetSubtree(holder, []a11y.Node{
+			{ID: a11y.ID{Key: 1}, Parent: -1, Widget: widget},
+		}))
+		require.True(t, a11y.SetSubtree(internal, []a11y.Node{
+			{ID: a11y.ID{Key: 1}, Parent: -1, Name: "Internal", Widget: inside},
+			{ID: a11y.ID{Key: 2}, Parent: -1, Widget: outside},
+		}))
+
+		require.True(t, old.Layers.Remove(layer))
+		require.Nil(t, widget.Accessibility.Holder)
+		require.Nil(t, holder.Accessibility.Nodes[0].Widget)
+		require.Nil(t, outside.Accessibility.Holder)
+		require.Nil(t, internal.Accessibility.Nodes[1].Widget)
+		require.Same(t, internal, inside.Accessibility.Holder)
+		require.True(t, next.Layers.Mount(rasm.Layer{Widget: layer, Anchor: dst, Position: rasm.AfterRoot}))
+
+		nodes, _ := a11y.Tree(next, "")
+		require.Equal(t, 1, a11yCountID(nodes, widget.Accessibility.ID(-1)))
+		require.Equal(t, inside.Accessibility.ID(-1), coretest.A11yByName(t, nodes, "Internal").ID)
+	})
+
+	for _, action := range []bool{false, true} {
+		name := map[bool]string{false: "nested Tree during host subtree", true: "nested Action during host subtree"}[action]
+
+		t.Run(name, func(t *testing.T) {
+			ctx, root := a11yRig(t)
+			defer ctx.Free()
+
+			trigger := rasm.Init(&openingButton{})
+			holder := rasm.Init(&box.Box{})
+			root.Add(holder)
+			root.Add(trigger)
+			require.True(t, a11y.SetSubtree(holder, []a11y.Node{
+				{ID: a11y.ID{Key: 1}, Parent: -1, Widget: trigger},
+				{ID: a11y.ID{Key: 2}, Parent: 0, Role: a11y.RoleButton, Name: "Child"},
+			}))
+
+			called := false
+
+			trigger.open = func() {
+				trigger.open = func() {}
+				called = true
+
+				if action {
+					req := &a11y.Request{ID: trigger.Accessibility.ID(-1), Action: a11y.Focus}
+					require.True(t, a11y.Action(ctx, req))
+				} else {
+					nested, _ := a11y.Tree(ctx, "nested")
+					require.Equal(t, "nested", nested[0].Name)
+					require.Equal(t, 1, a11yCountID(nested, trigger.Accessibility.ID(-1)))
+				}
+			}
+
+			nodes, focus := a11y.Tree(ctx, "outer")
+
+			require.True(t, called)
+			require.Equal(t, "outer", nodes[0].Name)
+			require.Equal(t, 1, a11yCountID(nodes, trigger.Accessibility.ID(-1)))
+
+			child := coretest.A11yByName(t, nodes, "Child")
+			require.Equal(t, a11yIndex(nodes, trigger.Accessibility.ID(-1)), int(child.Parent))
+
+			if action {
+				require.Equal(t, trigger.Accessibility.ID(-1), focus)
+			}
+		})
+	}
+
 	t.Run("Typed nil leaves a host entry without a widget", func(t *testing.T) {
 		ctx, root := a11yRig(t)
 		defer ctx.Free()
@@ -748,7 +1004,7 @@ func TestA11yCtxFree(t *testing.T) {
 
 		header.Free()
 		require.Nil(t, ctx.Header())
-		require.Same(t, root, ctx.Root, "freeing the header leaves the body")
+		require.Same(t, root, ctx.Root(), "freeing the header leaves the body")
 		require.True(t, ctx.LayoutDirty, "the header's band must relayout")
 		ctx.Layout()
 		require.Zero(t, ctx.HeaderHeight())
@@ -756,12 +1012,46 @@ func TestA11yCtxFree(t *testing.T) {
 		ctx.LayoutDirty = false
 
 		root.Free()
-		require.Nil(t, ctx.Root)
+		require.Nil(t, ctx.Root())
 		require.True(t, ctx.LayoutDirty)
 	})
 }
 
 func TestPublish(t *testing.T) {
+	t.Run("nested publish during traversal", func(t *testing.T) {
+		ctx, root := a11yRig(t)
+		defer ctx.Free()
+
+		first := rasm.Init(&button.Button{String: "First"})
+		trigger := rasm.Init(&openingButton{})
+		last := rasm.Init(&button.Button{String: "Last"})
+
+		root.Add(first)
+		root.Add(trigger)
+		root.Add(last)
+
+		var titles []string
+
+		ctx.A11y.Publisher = func(nodes []a11y.Node, _ a11y.ID) {
+			if nodes[0].Name == "nested" {
+				a11y.Tree(ctx, "reader")
+			}
+
+			titles = append(titles, nodes[0].Name)
+			for _, id := range []a11y.ID{first.Accessibility.ID(-1), trigger.Accessibility.ID(-1), last.Accessibility.ID(-1)} {
+				require.Equal(t, 1, a11yCountID(nodes, id))
+			}
+		}
+		trigger.open = func() {
+			trigger.open = func() {}
+
+			a11y.Publish(ctx, "nested")
+		}
+
+		a11y.Publish(ctx, "outer")
+		require.Equal(t, []string{"nested", "outer"}, titles)
+	})
+
 	t.Run("Borrow survives nested rebuild and disable", func(t *testing.T) {
 		ctx, root := a11yRig(t)
 		defer ctx.Free()

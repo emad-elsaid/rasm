@@ -257,9 +257,9 @@ func TestField_Press(t *testing.T) {
 	t.Run("NumberDragKeepsPressTarget", func(t *testing.T) {
 		ctx, n := numberRig(t)
 		other := rasm.Init(&Number{})
-		rasm.As[*column.Column](ctx.Root).Add(other)
+		rasm.As[*column.Column](ctx.Root()).Add(other)
 
-		ctx.WinH, ctx.Root.H = 120, 120
+		ctx.WinH, ctx.Root().H = 120, 120
 		ctx.Layout()
 
 		n.Vmin, n.Vmax = 0, 100

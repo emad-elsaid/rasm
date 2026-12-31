@@ -48,7 +48,7 @@ func MeasureWidget(b *testing.B, build func() rasm.Widget) {
 
 	ctx := Bind(build())
 	defer ctx.Free()
-	defer ctx.Root.Free()
+	defer ctx.Root().Free()
 
 	const width, height = 256, 192
 
@@ -71,7 +71,7 @@ func MeasureWidget(b *testing.B, build func() rasm.Widget) {
 		b.ReportAllocs()
 
 		for b.Loop() {
-			ctx.Root.Relayout()
+			ctx.Root().Relayout()
 			ctx.Layout()
 		}
 	})

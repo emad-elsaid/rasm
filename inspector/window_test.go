@@ -106,7 +106,7 @@ func TestWindow_Show(t *testing.T) {
 
 		require.ErrorIs(t, tools.Show(), rasm.ErrNoHost)
 		require.Nil(t, ctx.Trace)
-		require.Nil(t, panel.Root)
+		require.Nil(t, panel.Root())
 	})
 
 	t.Run("child shortcuts dispatch", func(t *testing.T) {
@@ -171,7 +171,7 @@ func TestWindow_Show(t *testing.T) {
 		require.NoError(t, tools.Show())
 		require.Same(t, first, child)
 		require.True(t, child.open)
-		require.NotSame(t, ctx.Root, tools.panel.Root)
+		require.NotSame(t, ctx.Root(), tools.panel.Root())
 
 		_, drawErr := tools.panel.Render(child.raster, 1040, 720, true)
 		require.NoError(t, drawErr)

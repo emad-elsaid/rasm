@@ -41,8 +41,8 @@ func TestText_Init(t *testing.T) {
 	defer s.Close()
 
 	s.Frame()
-	require.Same(t, &ui.Root, s.Ctx.Root.Widget())
-	require.Same(t, &ui.Title, s.Ctx.Root.Child(0))
+	require.Same(t, &ui.Root, s.Ctx.Root().Widget())
+	require.Same(t, &ui.Title, s.Ctx.Root().Child(0))
 }
 
 func TestText_SetText(t *testing.T) {

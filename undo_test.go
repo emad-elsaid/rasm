@@ -173,7 +173,7 @@ func TestRecordEdit(t *testing.T) {
 		defer ctx.Free()
 
 		field := newPropFixture()
-		ctx.Popups.Open(newTestStack(field), ctx.Root, nil)
+		ctx.Popups.Open(newTestStack(field), ctx.Root(), nil)
 
 		inputBegin(ctx)
 		field.SetValue(7)
