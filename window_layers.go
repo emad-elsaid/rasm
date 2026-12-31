@@ -253,45 +253,64 @@ func (l *windowLayers) hitAt(x, y int, grab *Base, lift DragOverlay) *Base {
 func (l *windowLayers) targetAt(
 	x, y int, grab *Base, lift DragOverlay, mode hitMode, stop *Base,
 ) (target, blocker *Base) {
-	ctx := l.Layers.ctx
+	initial := l.Layers.items
+	target, blocker, changed := l.targetPass(x, y, grab, lift, mode, stop, nil)
 
-	for i, item := range slices.Backward(l.Layers.items) {
-		if !l.Layers.contains(i, item) || item.Input == LayerPassive ||
-			item.Input == LayerGrab && !grab.IsWithin(item.root()) {
-			continue
-		}
+	// Retry once in the new order, excluding newly mounted layers.
+	if changed && (stop == nil || l.layerRoot(stop)) {
+		target, blocker, _ = l.targetPass(x, y, grab, lift, mode, stop, initial)
+	}
 
+	return target, blocker
+}
+
+func (l *windowLayers) targetPass(
+	x, y int, grab *Base, lift DragOverlay, mode hitMode, stop *Base, initial []*Layer,
+) (target, blocker *Base, changed bool) {
+	ctx, items := l.Layers.ctx, l.Layers.items
+	reordered := func() bool {
+		current := l.Layers.items
+
+		return len(current) != len(items) || &current[0] != &items[0]
+	}
+
+	for _, item := range slices.Backward(items) {
 		root := item.root()
-		if root == stop {
-			break
-		}
-
-		if item.Group == &l.touchGroup && ctx.activeTouch() != root {
+		switch {
+		case item.Input == LayerPassive, item.Input == LayerGrab && !grab.IsWithin(root):
 			continue
-		}
+		case initial != nil && !slices.Contains(initial, item):
+			if item.Group == &l.Popups.group {
+				return nil, root, false
+			}
 
-		if item.Group == &l.rootGroup && !image.Pt(x, y).In(l.viewport.clip(ctx)) {
+			continue
+		case root == stop:
+			return nil, nil, false
+		case item.Group == &l.touchGroup && (ctx.activeTouch() != root || reordered()):
+			return nil, root, true
+		case item.Group == &l.rootGroup && !image.Pt(x, y).In(l.viewport.clip(ctx)):
 			continue
 		}
 
 		target := layerTarget(root, x, y, lift, mode)
 
-		if !l.Layers.contains(i, item) {
-			continue
+		if reordered() {
+			return nil, root, true
 		}
 
 		blocked := mode != inspectHit && item.Input == LayerBlock && root.Visible() &&
 			!root.clipExcludes(x, y) && root.Contains(x, y)
 		if blocked {
-			return target, root
+			return target, root, false
 		}
 
 		if target != nil || item.Input == LayerGrab {
-			return target, nil
+			return target, nil, false
 		}
 	}
 
-	return nil, nil
+	return nil, nil, false
 }
 
 func placeHover(n *Base, rd *Renderer) {

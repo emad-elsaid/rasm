@@ -228,20 +228,26 @@ Use `MountRoot` to install scrolling content in a window without a root.
 positions. Use `Header`, `TouchLayer`, or `HoverLayer` to find the mounted widget,
 even when other layers share its position. For example, move the controls with
 `ctx.Layers.SetPosition(ctx.TouchLayer(), rasm.AfterPopups)`. Root and header detach
-for reuse. Dismissing selection controls and hover overlays frees them.
+for reuse. Removing the root ends its active modal tool. Dismissing selection
+controls and hover overlays frees them.
 
 `ctx.Popups.AddAt(w, pos, anchor)` directly registers a popup and can borrow
 content. Use `ctx.Popups.Open` to close menus in front of its parent, or all
 menus when it has no parent. It chooses the default popup position or higher
-to keep a submenu in front of its moved parent. Dismissal
-restores borrowed content to its owner before freeing the popup. `Popups.Len`
-and `Popups.At` inspect the popup stack.
+to keep a submenu in front of its moved parent. Dismissal returns borrowed
+content to its owner before freeing the popup. The content keeps its animations
+and pending frames. `Popups.Len` and `Popups.At` inspect the popup stack.
 
 Painting follows the shared stack from back to front. Layout establishes anchor
-geometry before automatic popup placement, regardless of paint order. Hit testing
-reverses paint order and skips passive layers. Hover frame callbacks run before
-popup callbacks, even though hover paints in front by default. A press
-outside a popup dismisses the stack unless a higher layer takes the press.
+geometry before automatic popup placement, regardless of paint order. Hover
+frame callbacks run before popup callbacks. Only those layers exchange callback
+slots. For example, if the paint order is popup, app, hover, the frame order
+is hover, app, popup.
+
+Hit testing reverses paint order and skips passive layers. If a hit callback
+reorders layers, Rasm retries at most once with the surviving layers in their
+new order. A second change stops the hit test. A press outside a popup
+dismisses the stack unless a higher layer handles or blocks the press.
 
 ### Work with fixed children
 
