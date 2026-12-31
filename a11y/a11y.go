@@ -99,6 +99,12 @@ func Publish(ctx Context, title string) {
 		return
 	}
 
+	if len(a.seen) != 0 {
+		s.Publisher(nodes, focus)
+
+		return
+	}
+
 	// Keep the borrowed snapshot out of nested builds until the bridge returns.
 	a.nodes = nil
 	s.Publisher(nodes, focus)

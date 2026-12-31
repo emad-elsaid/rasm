@@ -979,6 +979,40 @@ func TestA11yCtxFree(t *testing.T) {
 }
 
 func TestPublish(t *testing.T) {
+	t.Run("nested publish during traversal", func(t *testing.T) {
+		ctx, root := a11yRig(t)
+		defer ctx.Free()
+
+		first := rasm.Init(&button.Button{String: "First"})
+		trigger := rasm.Init(&openingButton{})
+		last := rasm.Init(&button.Button{String: "Last"})
+
+		root.Add(first)
+		root.Add(trigger)
+		root.Add(last)
+
+		var titles []string
+
+		ctx.A11y.Publisher = func(nodes []a11y.Node, _ a11y.ID) {
+			if nodes[0].Name == "nested" {
+				a11y.Tree(ctx, "reader")
+			}
+
+			titles = append(titles, nodes[0].Name)
+			for _, id := range []a11y.ID{first.Accessibility.ID(-1), trigger.Accessibility.ID(-1), last.Accessibility.ID(-1)} {
+				require.Equal(t, 1, a11yCountID(nodes, id))
+			}
+		}
+		trigger.open = func() {
+			trigger.open = func() {}
+
+			a11y.Publish(ctx, "nested")
+		}
+
+		a11y.Publish(ctx, "outer")
+		require.Equal(t, []string{"nested", "outer"}, titles)
+	})
+
 	t.Run("Borrow survives nested rebuild and disable", func(t *testing.T) {
 		ctx, root := a11yRig(t)
 		defer ctx.Free()
