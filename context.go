@@ -1079,12 +1079,7 @@ func (ctx *Context) StartHover(immediate bool) {
 		Widget: n, Position: LayerHover, Anchor: owner, Group: &ctx.hoverGroup,
 		Input: LayerPassive, Place: placeHover, OnDetach: func(n *Base) {
 			if n.Visible() {
-				margin := n.Reach
-				if ctx.Popups.Len() > 0 {
-					margin = 0
-				}
-
-				ctx.damageGrown(NodeRect(n), margin)
+				ctx.damageGrown(NodeRect(n), n.Reach)
 			}
 
 			n.Free()
