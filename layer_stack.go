@@ -303,6 +303,10 @@ func (s *LayerStack) move(w Widget, to LayerPosition, front bool) bool {
 		return false
 	}
 
+	if from == to {
+		return true
+	}
+
 	item := s.items[i]
 
 	if to < 0 {

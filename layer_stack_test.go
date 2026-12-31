@@ -586,6 +586,21 @@ func TestLayerStack_Raise(t *testing.T) {
 }
 
 func TestLayerStack_SetPosition(t *testing.T) {
+	t.Run("same position preserves peer order", func(t *testing.T) {
+		ctx := rasm.NewContext(newFrameProbe())
+		defer ctx.Free()
+
+		a, b := newFrameProbe(), newFrameProbe()
+		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: a, Position: rasm.AfterRoot}))
+		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: b, Position: rasm.AfterRoot}))
+
+		_, before := ctx.Layers.Position(a)
+		require.True(t, ctx.Layers.SetPosition(a, rasm.AfterRoot))
+
+		_, after := ctx.Layers.Position(a)
+		require.Equal(t, before, after)
+	})
+
 	t.Run("a submenu follows its moved parent", func(t *testing.T) {
 		root := newFrameProbe()
 		ctx := rasm.NewContext(root)

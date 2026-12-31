@@ -215,8 +215,10 @@ Position controls paint order, not behavior. Any layer can use any position:
 `AfterHover`, listed from back to front. An opaque root can obscure a layer
 at `BeforeRoot`.
 
-Use `SetPosition`, `Raise`, and `Lower` to reorder layers. Anchored members of
-the same non-nil `LayerGroup` paint in front of their ancestors, even across positions.
+Use `SetPosition` to move a layer to another position. Setting its current
+position preserves peer order. Use `Raise` and `Lower` to reorder peers.
+Anchored members of the same non-nil `LayerGroup` paint in front of their
+ancestors, even across positions.
 Set `Group: &group` when mounting and use `GroupAt(&group, i)` to find members
 in paint order. `Position(w)` returns the position and absolute stack index,
 or index -1 when absent. `All` visits each base and position in paint order.
