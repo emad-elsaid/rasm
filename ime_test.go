@@ -22,6 +22,47 @@ type imeTouchField struct {
 }
 
 func TestIME_Event(t *testing.T) {
+	t.Run("masked edit scrolls after caret moves without layout", func(t *testing.T) {
+		field := &textfield.TextField{Text: "abcdefghijklmnopqrstuvwxyz"}
+		field.SetMask("*")
+
+		s := coretest.New(field, 80, 24)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.FocusNode(field)
+		s.Key("", "Home", 0)
+		s.Frame()
+		require.Zero(t, field.Edit.Scroll)
+
+		s.Key("", "End", 0)
+		require.False(t, s.Ctx.LayoutDirty)
+		s.Frame()
+		require.Positive(t, field.Edit.Scroll)
+	})
+
+	t.Run("composition refreshes placement without layout", func(t *testing.T) {
+		field := &textfield.TextField{Text: "abc"}
+
+		field.FontScale = 1.7
+
+		s := coretest.New(field, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.FocusNode(field)
+		s.Frame()
+
+		before := field.Edit.Ime.CaretX
+
+		s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Composite: "hello", CursorPos: 5})
+		require.False(t, s.Ctx.LayoutDirty)
+		s.Ctx.Layout()
+		require.Greater(t, field.Edit.Ime.CaretX, before)
+	})
+
 	for _, mode := range []string{"direct", "composing", "replacement"} {
 		t.Run("platform result dismisses original touch controls/"+mode, func(t *testing.T) {
 			original := newFrameProbe()
@@ -118,7 +159,7 @@ func TestIME_Event(t *testing.T) {
 		require.Equal(t, 0, te.Ime.SelStart)
 		require.Equal(t, 6, te.Ime.SelEnd)
 
-		// the draw records the composition width and the candidate window
+		// Placement records the composition width and the candidate window.
 		_, drawErr := ctx.Render(r, 300, 200, true)
 		require.NoError(t, drawErr)
 		require.True(t, te.Ime.CandValid)

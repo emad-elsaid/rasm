@@ -958,6 +958,16 @@ func (w *Number) arrowWidth() int {
 	return min(w.W/3, int(float32(w.H)*0.7))
 }
 
+// PlaceIME updates the active numeric editor's scroll and IME geometry.
+func (w *Field) PlaceIME(rd *rasm.Renderer) {
+	if w.Edit == nil {
+		return
+	}
+
+	r := rasm.NodeRect(w.OwnerBase())
+	textfield.PlaceEdit(w.Edit, rd, &r)
+}
+
 // DrawEditing draws the active numeric editor.
 func (w *Field) DrawEditing(rd *rasm.Renderer) {
 	owner := w.OwnerBase()

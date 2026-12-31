@@ -47,6 +47,36 @@ func TestFilelist_Key(t *testing.T) {
 }
 
 func TestFilelist_BeginRename(t *testing.T) {
+	t.Run("placement without paint", func(t *testing.T) {
+		w := rasm.Init(&filelist.Filelist{})
+		w.Browser().Navigate(t.TempDir(), false)
+
+		s := coretest.New(w, 200, 120)
+
+		defer s.Close()
+
+		s.Frame()
+		w.BeginRename(0, strings.Repeat("abcdefghij", 6))
+		s.Ctx.Layout()
+		require.Positive(t, w.Edit.Scroll)
+		require.True(t, w.Ime().CandValid)
+
+		scroll := w.Edit.Scroll
+
+		s.Frame()
+		require.InDelta(t, scroll, w.Edit.Scroll, 1e-6)
+		w.SetScroll(10000)
+		w.PlaceIME(rasm.RendererOf(w))
+		require.False(t, w.Ime().CandValid)
+		w.SetScroll(0)
+		s.Ctx.Layout()
+		require.True(t, w.Ime().CandValid)
+
+		w.RenameRow = w.Browser().VisibleCount()
+		w.PlaceIME(rasm.RendererOf(w))
+		require.False(t, w.Ime().CandValid)
+	})
+
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "a"), 1, time.Now())
 	writeFile(t, filepath.Join(dir, "b"), 2, time.Now())

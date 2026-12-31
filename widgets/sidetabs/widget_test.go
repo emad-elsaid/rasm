@@ -3,6 +3,7 @@
 package sidetabs
 
 import (
+	"image"
 	"slices"
 	"testing"
 	"time"
@@ -1351,6 +1352,26 @@ func TestSidetabs_Hit(t *testing.T) {
 }
 
 func TestSidetabs_Wheel(t *testing.T) {
+	t.Run("hit geometry changes before repaint", func(t *testing.T) {
+		n := rasm.Init(&Sidetabs{Tabs: make([]SideTab, 12)})
+		s := coretest.New(n, 200, 140)
+
+		defer s.Close()
+
+		s.Frame()
+		rasm.Arrange(n, 0, 0, 200, 140, s.Ctx.RD)
+		require.True(t, sideOverflow(n))
+
+		old := n.Hit(8, 50)
+		n.Wheel(&input.Event{X: 8, Y: 60, WheelY: -30})
+
+		before := n.Hit(8, 50)
+		require.NotSame(t, old, before)
+
+		s.Frame()
+		require.Same(t, before, n.Hit(8, 50))
+	})
+
 	rd := rasm.NewRenderer()
 	n := overflowSide(rd, 100)
 	require.Greater(t, sideExtent(n), n.H)
@@ -1500,6 +1521,35 @@ func TestSideBarW(t *testing.T) {
 }
 
 func TestSidetabs_DrawTree(t *testing.T) {
+	t.Run("scroll geometry is stable during draw", func(t *testing.T) {
+		n := rasm.Init(&Sidetabs{Tabs: make([]SideTab, 12)})
+		s := coretest.New(n, 200, 140)
+
+		defer s.Close()
+
+		s.Frame()
+		rasm.Arrange(n, 0, 0, 200, 140, s.Ctx.RD)
+		s.Click(8, 136, 0)
+		s.Frame()
+		s.Advance(45 * time.Millisecond)
+
+		var before []int
+
+		s.Ctx.Trace = &rasm.Trace{Draw: func(b *rasm.Base, _ image.Rectangle) {
+			if b == &n.Base {
+				for _, child := range n.buttons {
+					before = append(before, child.Y)
+				}
+			}
+		}}
+		s.Frame()
+		require.Len(t, before, len(n.buttons))
+
+		for i, child := range n.buttons {
+			require.Equal(t, before[i], child.Y)
+		}
+	})
+
 	rd := rasm.NewRenderer()
 	r := coretest.Frame(rd, 300, 300)
 	fillSentinel(r, 300, 300)

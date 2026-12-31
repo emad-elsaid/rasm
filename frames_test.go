@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
@@ -102,6 +103,40 @@ func TestContext_UpdateFrames(t *testing.T) {
 
 	n.Free()
 	require.Equal(t, 1, n.frees)
+}
+
+func TestBase_StepTransition(t *testing.T) {
+	ctx, n, r := frameRig(t)
+
+	var now, start time.Time
+
+	ctx.SetAnimationClock(func() time.Time { return now })
+
+	var progress float32
+
+	n.onFrame = func() {
+		progress = n.StepTransition(&start, theme.Transition{Duration: time.Second})
+	}
+
+	_, err := ctx.Render(r, 300, 200, true)
+	require.NoError(t, err)
+	require.Zero(t, progress)
+
+	now = now.Add(time.Second / 2)
+
+	draws := n.draws
+
+	_, err = ctx.Render(r, 300, 200, false)
+	require.NoError(t, err)
+	require.Equal(t, draws, n.draws)
+	require.InDelta(t, 0.75, progress, 1e-6)
+
+	ctx.SetAnimations(false)
+
+	_, err = ctx.Render(r, 300, 200, false)
+	require.NoError(t, err)
+	require.InDelta(t, 1, progress, 1e-6)
+	require.False(t, ctx.Animating())
 }
 
 func TestBase_RequestFrame(t *testing.T) {

@@ -78,6 +78,37 @@ func TestLogView_Append(t *testing.T) {
 	})
 }
 
+func TestLogView_DrawTree(t *testing.T) {
+	for _, mode := range []string{"skipped", "full"} {
+		t.Run(mode, func(t *testing.T) {
+			w := rasm.Init(&LogView{Rows: 2})
+			u := rasm.RendererOf(w).Unit()
+			s := coretest.New(w, 200, 2*u)
+
+			defer s.Close()
+
+			w.Append("one", "two", "three", "four", "\x1b[1mfive")
+			s.Frame()
+			s.Wheel(5, 5, 1, 0)
+			s.Resize(200, 3*u)
+
+			w.caption.Bold, w.caption.String, w.caption.Align = false, "original", rasm.AlignLeft
+
+			if mode == "full" {
+				s.Frame()
+			}
+
+			require.False(t, w.caption.Bold)
+			require.Equal(t, "original", w.caption.String)
+			require.Equal(t, rasm.AlignLeft, w.caption.Align)
+			w.Append("six")
+			require.Equal(t, 3, w.first)
+			require.True(t, w.follow)
+			require.Zero(t, s.Wheel(5, 5, -1, 0))
+		})
+	}
+}
+
 func TestLogView_Wheel(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -100,7 +131,6 @@ func TestLogView_Wheel(t *testing.T) {
 			s.Wheel(5, 5, 1, 0)
 			require.Equal(t, 2, w.first)
 			s.Resize(200, tc.rows*u)
-			s.Frame()
 			require.Equal(t, 5-tc.rows, w.first)
 
 			if tc.wheel {

@@ -131,6 +131,11 @@ type IMEProvider interface {
 	Ime() *text.Composition
 }
 
+// IMEPlacer refreshes the focused editor, then its touch layer, at their layout scales even on clean frames.
+type IMEPlacer interface {
+	PlaceIME(rd *Renderer)
+}
+
 // SelectionDeleter removes selected text and reports success.
 type SelectionDeleter interface {
 	DeleteSelection() bool

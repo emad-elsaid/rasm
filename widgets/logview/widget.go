@@ -26,6 +26,7 @@ type LogView struct {
 	matches []int
 	Filter  string
 	first   int
+	visible int
 	Rows    int
 	follow  bool
 	Limit   int
@@ -103,6 +104,7 @@ func (w *LogView) Append(records ...string) {
 		}
 	}
 
+	w.position()
 	w.Invalidate()
 }
 
@@ -129,6 +131,7 @@ func (w *LogView) SetFilter(query string) {
 	}
 
 	w.follow = true
+	w.position()
 	w.Invalidate()
 }
 
@@ -151,13 +154,19 @@ func (w *LogView) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height f
 	return 20 * rd.LayoutUnit(), float32(w.Rows) * rd.LayoutUnit()
 }
 
+// Placed updates the scroll position for the final viewport.
+func (w *LogView) Placed(rd *rasm.Renderer) {
+	w.visible = w.H / rd.Unit()
+	w.position()
+}
+
 // Wheel scrolls by matching records and resumes following at the end.
 func (w *LogView) Wheel(e *input.Event) int {
 	if e.Shift() {
 		return 0
 	}
 
-	end := w.position(rasm.RendererOf(w))
+	end := w.position()
 	next := scalar.Clamp(w.first-e.Delta, 0, end)
 
 	if next == w.first {
@@ -173,7 +182,6 @@ func (w *LogView) Wheel(e *input.Event) int {
 
 // DrawTree paints only records intersecting the viewport.
 func (w *LogView) DrawTree(rd *rasm.Renderer) {
-	w.position(rd)
 	rd.ClipPush(w.X, w.Y, w.W, w.H)
 
 	defer rd.ClipPop()
@@ -192,8 +200,8 @@ func (w *LogView) index(i int) {
 	}
 }
 
-func (w *LogView) position(rd *rasm.Renderer) int {
-	end := max(0, w.Len()-max(1, w.H/rd.Unit()))
+func (w *LogView) position() int {
+	end := max(0, w.Len()-max(1, w.visible))
 	if w.follow || w.first >= end {
 		w.first = end
 		w.follow = true
@@ -278,6 +286,9 @@ func (s *span) apply(params string) {
 }
 
 func (l line) draw(rd *rasm.Renderer, caption *text.Text, r image.Rectangle) {
+	bold, value, align := caption.Bold, caption.String, caption.Align
+	defer func() { caption.Bold, caption.String, caption.Align = bold, value, align }()
+
 	style := span{}
 
 	for i := 0; i <= len(l.spans) && r.Dx() > 0; i++ {

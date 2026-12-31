@@ -6,16 +6,23 @@ import (
 	"errors"
 	"image/color"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/frame"
+	"github.com/emad-elsaid/rasm/widgets/logview"
+	"github.com/emad-elsaid/rasm/widgets/sidetabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textarea"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -271,6 +278,93 @@ func TestContext_CheckDamage(t *testing.T) {
 	require.Nil(t, ctx.Root())
 	require.Zero(t, regions)
 	require.Equal(t, before, r.Pixels())
+}
+
+func TestContext_PaintFrame(t *testing.T) {
+	for _, mode := range []string{"skipped", "full", "partial", "cached"} {
+		t.Run("input after "+mode+" paint", func(t *testing.T) {
+			t.Setenv("RASM_CHECK_DAMAGE", "")
+
+			log := &logview.LogView{Rows: 2}
+			edit := &textarea.Textarea{Text: strings.Repeat("one two three\n", 20)}
+			side := &sidetabs.Sidetabs{Tabs: make([]sidetabs.SideTab, 12)}
+			field := &textfield.TextField{Text: "one two", Live: true}
+			inside, outside := newFrameProbe(), newFrameProbe()
+			panel := rasm.Init(&frame.Frame{
+				Content: []rasm.Widget{log, edit, side, field, inside}, CachePaint: mode == "cached",
+			})
+			root := rasm.Init(&frame.Frame{Content: []rasm.Widget{panel, outside}})
+			box := func(x, y, w, h float32) frame.Item {
+				return frame.Item{
+					Manager: frame.GeomPlace, X: x, Y: y, Width: w, Height: h, HasWidth: true, HasHeight: true,
+				}
+			}
+
+			root.SetChildLayout(panel, box(0, 0, 440, 240))
+			root.SetChildLayout(outside, box(500, 0, 10, 10))
+			panel.SetChildLayout(inside, box(200, 190, 10, 10))
+			panel.SetChildLayout(field, box(70, 70, 140, 20))
+			panel.SetChildLayout(log, box(0, 150, 220, 40))
+			panel.SetChildLayout(side, box(220, 0, 220, 140))
+			panel.SetChildLayout(edit, box(220, 150, 220, 60))
+
+			s := coretest.New(root, 540, 240)
+			defer s.Close()
+
+			s.Ctx.SetAnimations(false)
+			log.Append("one", "two", "three", "four", "five")
+			s.Ctx.FocusNode(field)
+
+			r := s.Frame()
+
+			regions, err := s.Ctx.Render(r, 540, 240, false)
+			require.NoError(t, err)
+			require.Zero(t, regions)
+
+			s.Wheel(10, 160, 1, 0)
+			panel.SetChildLayout(log, box(0, 150, 220, 60))
+			s.Ctx.Layout()
+			s.Wheel(228, 50, -1, 0)
+			edit.SetView(0, 100)
+
+			switch mode {
+			case "partial":
+				regions, err = s.Ctx.Render(r, 540, 240, false)
+				require.NoError(t, err)
+				require.Positive(t, regions)
+				require.Greater(t, inside.draws, 1)
+				require.Equal(t, 1, outside.draws)
+			case "full":
+				s.Frame()
+				require.Equal(t, 2, inside.draws)
+				require.Equal(t, 2, outside.draws)
+			case "cached":
+				s.Frame()
+				s.Frame()
+				require.Equal(t, 2, inside.draws)
+				require.Equal(t, 3, outside.draws)
+			}
+
+			require.True(t, s.Ctx.ShowTouchOverlay())
+			require.True(t, s.Ctx.Layers.SetPosition(s.Ctx.TouchLayer(), rasm.BeforeRoot))
+			s.Ctx.Layout()
+			s.Touch(1, input.TouchDown, 20, 40, 0)
+			s.Touch(1, input.TouchUp, 20, 40, 0)
+			require.Equal(t, "one two", s.Clipboard())
+			require.Empty(t, field.Text)
+
+			log.Append("six")
+			require.Zero(t, s.Wheel(10, 160, -1, 0))
+			s.Click(228, 50, 0)
+			require.Equal(t, 2, side.Current)
+
+			first, visible, total := edit.View(0)
+			require.Equal(t, total-visible, first)
+			s.Click(230, 160, 0)
+			s.Key("X", "", 0)
+			require.Equal(t, first*len("one two three\n"), strings.Index(edit.TextValue(), "X"))
+		})
+	}
 }
 
 func TestContext_Render(t *testing.T) {

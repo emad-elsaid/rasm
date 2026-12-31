@@ -19,6 +19,20 @@ import (
 )
 
 func TestSelectionHandles_Hit(t *testing.T) {
+	t.Run("standalone menu is placed before paint", func(t *testing.T) {
+		field := rasm.Init(&textarea.Textarea{Text: "word"})
+		field.Ime().SetCaret(120, 80, 1, 20)
+		field.Ime().SetAnchor(rasm.Pixels(80, 80, 1, 20))
+
+		w := rasm.Init(&selectionhandles.SelectionHandles{Owner: field})
+		s := coretest.New(w, 400, 200)
+
+		defer s.Close()
+
+		s.Ctx.Layout()
+		require.NotNil(t, s.Ctx.HitAt(20, 40))
+	})
+
 	t.Run("handles above editor in the same frame", func(t *testing.T) {
 		field := rasm.Init(&textarea.Textarea{Text: "word"})
 		cover := rasm.Init(&button.Button{})
@@ -51,6 +65,42 @@ func TestSelectionHandles_Hit(t *testing.T) {
 	require.Same(t, &w.Base, s.Ctx.HitAt(129, 109))
 	require.Same(t, &w.Base, s.Ctx.HitAt(71, 109))
 	require.Nil(t, s.Ctx.HitAt(350, 180))
+}
+
+func TestSelectionHandles_Placed(t *testing.T) {
+	for _, name := range []string{"textfield", "textarea"} {
+		for frames, phase := range []string{"before paint", "after one frame"} {
+			t.Run(name+"/cut "+phase, func(t *testing.T) {
+				var field interface {
+					rasm.Widget
+					TextValue() string
+				} = &textfield.TextField{Text: "one two", Live: true}
+
+				if name == "textarea" {
+					field = &textarea.Textarea{Text: "one two", Rows: 2}
+				}
+
+				s := coretest.New(rasm.Init(&column.Column{Padding: 70, Content: []rasm.Widget{field}}), 400, 260)
+
+				defer s.Close()
+
+				s.Ctx.FocusNode(field)
+				s.Key("", "A", input.Ctrl)
+				require.True(t, s.Ctx.ShowTouchOverlay())
+				require.True(t, s.Ctx.Layers.SetPosition(s.Ctx.TouchLayer(), rasm.BeforeRoot))
+				s.Ctx.Layout()
+
+				for range frames {
+					s.Frame()
+				}
+
+				s.Touch(1, input.TouchDown, 20, 40, 0)
+				s.Touch(1, input.TouchUp, 20, 40, 0)
+				require.Equal(t, "one two", s.Clipboard())
+				require.Empty(t, field.TextValue())
+			})
+		}
+	}
 }
 
 func TestSelectionHandles_Release(t *testing.T) {

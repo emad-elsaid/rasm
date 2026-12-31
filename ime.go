@@ -152,6 +152,43 @@ func (m *IME) commitPending() *Base {
 	return hover
 }
 
+func (m *IME) place(rd *Renderer) {
+	ctx := m.ctx
+	if ctx == nil || ctx.closed || rd == nil {
+		return
+	}
+
+	focus := ctx.Focus
+	if !ctx.canInteract(focus) {
+		return
+	}
+
+	placeIME(focus, rd)
+
+	if ctx.closed || ctx.Focus != focus || !ctx.canInteract(focus) {
+		return
+	}
+
+	if layer := ctx.activeTouch(); layer != nil && ctx.canInteract(layer) {
+		placeIME(layer, rd)
+	}
+}
+
+func placeIME(n *Base, rd *Renderer) {
+	placer, ok := n.widget.(IMEPlacer)
+	if !ok {
+		return
+	}
+
+	view, font := rd.ViewScale, rd.TextScale
+
+	rd.ViewScale, rd.TextScale = n.layoutScale, n.layoutFont
+
+	defer func() { rd.ViewScale, rd.TextScale = view, font }()
+
+	placer.PlaceIME(rd)
+}
+
 // imeCompSet stores the composition text, cursor and target clause.
 func imeCompSet(c *text.Composition, e *ImeEvent) {
 	s := ""
@@ -200,7 +237,7 @@ func focusedImeState(ctx *Context) imeCtxState {
 	s := &next.state
 
 	s.Enabled = 1
-	// before the first draw of a field: just below it
+	// Before placement, use the field bounds.
 	if c.CandValid {
 		s.X, s.Y = c.CandX, c.CandY
 	} else {

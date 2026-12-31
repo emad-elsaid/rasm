@@ -1450,6 +1450,8 @@ func (ctx *Context) Layout() {
 		rd.Theme = ctx.ThemeSnapshot()
 	}
 
+	defer ctx.IME.place(rd)
+
 	if !ctx.LayoutDirty {
 		return
 	}
@@ -4055,6 +4057,8 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) (int, error) {
 
 	if ctx.LayoutDirty {
 		ctx.Layout()
+	} else {
+		ctx.IME.place(frame.renderer)
 	}
 
 	if ctx.closed || !ctx.FullDirty && len(ctx.Dirty) == 0 {

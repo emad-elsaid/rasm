@@ -32,6 +32,8 @@ type SelectionHandles struct {
 	editor             editor
 	menu               selectionmenu.SelectionMenu
 	offset             image.Point
+	caret, anchor      image.Rectangle
+	bounds             [2]image.Rectangle
 	reverse, collapsed bool
 	held, dragging     bool
 	checkingOwner      bool
@@ -156,21 +158,52 @@ func (w *SelectionHandles) Release(*input.Event) int {
 	return 1
 }
 
-// DrawTree reads the endpoints after the editor paints this frame.
-func (w *SelectionHandles) DrawTree(rd *rasm.Renderer) {
+// Placed updates touch controls after ordinary placement.
+func (w *SelectionHandles) Placed(rd *rasm.Renderer) {
+	w.PlaceIME(rd)
+}
+
+// PlaceIME updates touch controls from the editor's current geometry.
+func (w *SelectionHandles) PlaceIME(rd *rasm.Renderer) {
 	ctx := w.Ctx()
 	c := w.composition()
-	w.menu.SetLayoutVisible(false)
+
+	w.caret, w.anchor, w.bounds = image.Rectangle{}, image.Rectangle{}, [2]image.Rectangle{}
 
 	if ctx == nil || c == nil {
+		w.menu.SetLayoutVisible(false)
+
 		return
 	}
 
 	radius := max(4, scalar.IRound(9*ctx.Scale()))
-	caret, bounds := w.place(c, radius, ctx)
 
-	for i, p := range [2]image.Rectangle{caret, c.Anchor} {
-		box := bounds[i]
+	w.caret, w.bounds = w.place(c, radius, ctx)
+	w.anchor = c.Anchor
+
+	selected := c.Anchor.Dy() > 0
+	showMenu := (selected || w.held) && !w.dragging && (ctx.Grab == nil || ctx.Grab.IsWithin(&w.menu.Base))
+
+	if !showMenu || w.bounds[0].Empty() || w.Ctx() != ctx {
+		w.menu.SetLayoutVisible(false)
+
+		return
+	}
+
+	w.placeMenu(rd, w.caret, w.anchor)
+}
+
+// DrawTree paints the placed handles and toolbar.
+func (w *SelectionHandles) DrawTree(rd *rasm.Renderer) {
+	ctx := w.Ctx()
+	if ctx == nil || w.composition() == nil {
+		return
+	}
+
+	radius := max(4, scalar.IRound(9*ctx.Scale()))
+
+	for i, p := range [2]image.Rectangle{w.caret, w.anchor} {
+		box := w.bounds[i]
 		if box.Empty() {
 			continue
 		}
@@ -188,12 +221,7 @@ func (w *SelectionHandles) DrawTree(rd *rasm.Renderer) {
 		)
 	}
 
-	selected := c.Anchor.Dy() > 0
-	showMenu := (selected || w.held) && !w.dragging && (ctx.Grab == nil || ctx.Grab.IsWithin(&w.menu.Base))
-
-	if showMenu && !bounds[0].Empty() {
-		w.placeMenu(rd, caret, c.Anchor)
-	}
+	rasm.DrawTree(&w.menu, rd)
 }
 
 func (w *SelectionHandles) composition() *text.Composition {
@@ -209,6 +237,10 @@ func (w *SelectionHandles) placeMenu(rd *rasm.Renderer, caret, anchor image.Rect
 	ctx := w.Ctx()
 	w.menu.SetSelected(anchor.Dy() > 0)
 
+	if w.Ctx() != ctx {
+		return
+	}
+
 	if anchor.Dy() == 0 {
 		anchor = caret
 	}
@@ -217,6 +249,8 @@ func (w *SelectionHandles) placeMenu(rd *rasm.Renderer, caret, anchor image.Rect
 	width, h := int(mw), int(mh)
 
 	if width > ctx.WinW {
+		w.menu.SetLayoutVisible(false)
+
 		return
 	}
 
@@ -228,12 +262,13 @@ func (w *SelectionHandles) placeMenu(rd *rasm.Renderer, caret, anchor image.Rect
 	}
 
 	if y+h > ctx.WinH {
+		w.menu.SetLayoutVisible(false)
+
 		return
 	}
 
 	w.menu.SetLayoutVisible(true)
 	rasm.Arrange(&w.menu, float32(x), float32(y), mw, mh, rd)
-	rasm.DrawTree(&w.menu, rd)
 }
 
 // place positions the handles below the endpoints and returns the caret in window pixels.

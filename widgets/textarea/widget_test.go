@@ -819,6 +819,20 @@ func TestTaDrawLineSpans(t *testing.T) {
 }
 
 func TestTextarea_Draw(t *testing.T) {
+	t.Run("draw preserves editor state", func(t *testing.T) {
+		w := textareaRig(t, 160, 40)
+		defer w.Ctx().Free()
+
+		w.SetTextValue("one\ntwo\nthree\nfour")
+		w.Ctx().FocusNode(w)
+		SetSelection(w, 0, 3)
+		coretest.Frame(w.Ctx().RD, 160, 40)
+
+		before := w.textareaData
+		w.Draw(w.Ctx().RD)
+		require.Equal(t, before, w.textareaData)
+	})
+
 	rd := rasm.NewRenderer()
 
 	coretest.Frame(rd, 240, 140)
@@ -883,6 +897,96 @@ func TestTextarea_Wheel(t *testing.T) {
 	s.Frame()
 	s.ScrollPx(10, 10, -1, -5, 0)
 	require.Positive(t, w.scroll)
+}
+
+func TestTextarea_SetView(t *testing.T) {
+	t.Run("wrapping changes", func(t *testing.T) {
+		w := textareaRig(t, 100, 40)
+		defer w.Ctx().Free()
+
+		rd := w.Ctx().RD
+		rasm.Arrange(w, 0, 0, 100, 40, rd)
+		w.SetHTML(true)
+		w.SetTextValue(strings.Repeat("word ", 80))
+		w.SetView(0, 1000)
+		require.Positive(t, w.scroll)
+		w.SetWrap(false)
+		require.Zero(t, w.scroll)
+
+		w.SetWrap(true)
+		w.SetView(0, 1000)
+		rasm.Arrange(w, 0, 0, 400, 200, rd)
+		require.LessOrEqual(t, w.scroll, max(0, w.nlines-visibleLines(rd, w)))
+	})
+
+	for _, paint := range []bool{false, true} {
+		t.Run(fmt.Sprint("paint=", paint), func(t *testing.T) {
+			w := textareaRig(t, 160, 40)
+			defer w.Ctx().Free()
+
+			rd := w.Ctx().RD
+			rasm.Arrange(w, 0, 0, 160, 40, rd)
+			w.SetTextValue("0\n1\n2\n3\n4\n5\n6\n7")
+			w.SetView(0, 100)
+			require.Equal(t, max(0, w.nlines-visibleLines(rd, w)), w.scroll)
+			rasm.Arrange(w, 0, 0, 160, 80, rd)
+			require.Equal(t, max(0, w.nlines-visibleLines(rd, w)), w.scroll)
+			w.SetTextValue("a\nb\nc")
+
+			if paint {
+				coretest.Frame(rd, 160, 80)
+				w.Draw(rd)
+			}
+
+			require.Zero(t, w.scroll)
+			w.Ctx().FocusNode(w)
+			w.Press(&input.Event{X: w.X + taIns(rd, w, 3), Y: w.Y + taIns(rd, w, 0)})
+			require.Zero(t, Caret(w))
+		})
+	}
+}
+
+func TestTextarea_Placed(t *testing.T) {
+	w := textareaRig(t, 160, 60)
+	defer w.Ctx().Free()
+
+	w.SetTextValue("one\ntwo")
+	w.Ctx().FocusNode(w)
+	SetSelection(w, 0, 5)
+
+	rd := w.Ctx().RD
+	rasm.Arrange(w, 10, 20, 160, 60, rd)
+	require.True(t, w.ime.CaretValid)
+	require.True(t, w.ime.CandValid)
+	require.Equal(t, w.CaretRect().Min.X, w.ime.CaretX)
+	require.Equal(t, w.X, w.ime.CandX)
+	require.Equal(t, w.CaretRect().Max.Y+1, w.ime.CandY)
+	require.Equal(t, w.Y+taIns(rd, w, 0), w.ime.Anchor.Min.Y)
+
+	t.Run("offscreen caret", func(t *testing.T) {
+		w := textareaRig(t, 160, 40)
+		defer w.Ctx().Free()
+
+		rd := w.Ctx().RD
+		w.SetTextValue("0\n1\n2\n3\n4\n5\n6\n7")
+		w.Ctx().FocusNode(w)
+		rasm.Arrange(w, 0, 0, 160, 40, rd)
+
+		SetSelection(w, 0, 0)
+		w.SetView(0, 100)
+		w.PlaceIME(rd)
+		require.False(t, w.ime.CaretValid)
+		require.False(t, w.ime.CandValid)
+
+		SetSelection(w, len(w.Text), len(w.Text))
+		w.SetView(0, 0)
+		w.PlaceIME(rd)
+		require.False(t, w.ime.CaretValid)
+
+		w.SetView(0, 100)
+		w.PlaceIME(rd)
+		require.True(t, w.ime.CaretValid)
+	})
 }
 
 func TestTextarea_IndexAt(t *testing.T) {

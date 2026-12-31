@@ -4,6 +4,7 @@ package number
 
 import (
 	"image/color"
+	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -254,6 +255,32 @@ func TestNumber_Snap(t *testing.T) {
 }
 
 func TestField_Press(t *testing.T) {
+	t.Run("CaretMatchesPaintedScroll", func(t *testing.T) {
+		click := func(paint bool) int {
+			w := rasm.Init(&Number{})
+			s := coretest.New(w, 80, 24)
+
+			defer s.Close()
+
+			s.Frame()
+			w.Activate()
+			s.Key(strings.Repeat("1234567890", 6), "", 0)
+			s.Ctx.Layout()
+
+			if paint {
+				s.Frame()
+			}
+
+			s.Click(10, 12, 0)
+
+			return w.Edit.Caret
+		}
+
+		painted := click(true)
+		require.Positive(t, painted)
+		require.Less(t, painted, 60)
+		require.Equal(t, painted, click(false))
+	})
 	t.Run("NumberDragKeepsPressTarget", func(t *testing.T) {
 		ctx, n := numberRig(t)
 		other := rasm.Init(&Number{})

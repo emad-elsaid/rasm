@@ -130,7 +130,7 @@ func (n *Sidetabs) Detached(child *rasm.Base) {
 
 // SetScroll sets the vertical strip offset in pixels.
 func (n *Sidetabs) SetScroll(px int) {
-	n.Scroll = px
+	n.updateScroll(px)
 	n.Relayout()
 	n.Invalidate()
 }
@@ -216,14 +216,11 @@ func sideReveal(n *Sidetabs, i int) {
 	}
 
 	p := sideTabY(n, i) - n.Y
-	n.SetStrip(
-		&n.Scroll,
-		n.StripReveal(sideOff(n), sideTotal(n), n.H, p, sideTabH(n), sideChevronH(n)),
-	)
+	n.updateScroll(n.StripReveal(sideOff(n), sideTotal(n), n.H, p, sideTabH(n), sideChevronH(n)))
 }
 
 func sideScrollBy(n *Sidetabs, d int) {
-	n.SetStrip(&n.Scroll, tabs.Offset(sideOff(n)+d, sideTotal(n), n.H))
+	n.updateScroll(tabs.Offset(sideOff(n)+d, sideTotal(n), n.H))
 }
 
 func sideChevron(n *Sidetabs, x, y int) int {
@@ -295,7 +292,14 @@ func (n *Sidetabs) Placed(rd *rasm.Renderer) {
 
 	n.ArrangePage(rd, rasm.R(r.Xmin+bw, r.Ymin, r.W()-bw, r.H()))
 
-	n.positionButtons(sideOff(n), sideTotal(n), true)
+	n.positionStrip()
+}
+
+// Frame advances scrolling and positions selectors before painting.
+func (n *Sidetabs) Frame() {
+	if n.AdvanceStrip(n.Scroll) {
+		n.positionStrip()
+	}
 }
 
 // Hit routes hits to the icon strip or current page.
@@ -322,7 +326,12 @@ func (n *Sidetabs) Hit(x, y int) *rasm.Base {
 // Press scrolls by a sidebar page when a chevron is pressed.
 func (n *Sidetabs) Press(e *input.Event) int {
 	if hot := sideChevron(n, e.X, e.Y); hot != 0 {
+		off := sideOff(n)
 		n.PageStrip(&n.Scroll, hot, sideTotal(n), n.H, sideChevronH(n))
+
+		if sideOff(n) != off {
+			n.positionStrip()
+		}
 	}
 
 	return 1
@@ -361,15 +370,14 @@ func (n *Sidetabs) DrawTree(rd *rasm.Renderer) {
 
 	tx, tw := n.X+1, bw-1
 	total := sideTotal(n)
-	off := n.PaintOffset(rd, tabs.Offset(n.Scroll, total, n.H))
+	off := tabs.Offset(n.DisplayOffset(n.Scroll), total, n.H)
 	ov := total > n.H
 
 	if ov {
 		rd.ClipPush(n.X, n.Y, bw, n.H)
 	}
 
-	n.positionButtons(off, total, false)
-	drawSideBackgrounds(rd, n, tx, tw, rad)
+	drawSideBackgrounds(rd, n, tx, tw, off, rad)
 
 	if n.activeButton(n.Current) {
 		activeY := rd.Tween("active", float32(sideTabY(n, n.Current)-n.Y), rd.Theme.Motion.Selection)
@@ -389,7 +397,6 @@ func (n *Sidetabs) DrawTree(rd *rasm.Renderer) {
 	}
 
 	if ov {
-		n.positionButtons(off, total, true)
 		drawSideChevrons(rd, n, bw)
 		rd.ClipPop()
 	}
@@ -411,9 +418,10 @@ func (n *Sidetabs) activeButtons(yield func(int, *rasm.Base) bool) {
 	}
 }
 
-// Paint full buttons, then expose only the visible pixels for releases and tooltips.
-func (n *Sidetabs) positionButtons(off, total int, clip bool) {
+func (n *Sidetabs) positionStrip() {
+	off, total := sideOff(n), sideTotal(n)
 	top, bottom := n.Y, n.Y+n.H
+
 	if off > 0 {
 		top += sideChevronH(n)
 	}
@@ -425,22 +433,19 @@ func (n *Sidetabs) positionButtons(off, total int, clip bool) {
 	for _, b := range n.activeButtons {
 		bounds := b.LayoutRect.Snap()
 
-		b.Y, b.H = bounds.Min.Y-off, bounds.Dy()
-
 		for _, c := range b.ChildBases() {
 			c.Y = c.LayoutRect.Snap().Min.Y - off
 		}
 
-		if clip {
-			b.Y = max(b.Y, top)
-			b.H = max(0, min(bounds.Max.Y-off, bottom)-b.Y)
-		}
+		b.Y = max(bounds.Min.Y-off, top)
+		b.H = max(0, min(bounds.Max.Y-off, bottom)-b.Y)
 	}
 }
 
-func drawSideBackgrounds(rd *rasm.Renderer, n *Sidetabs, tx, tw int, rad float32) {
+func drawSideBackgrounds(rd *rasm.Renderer, n *Sidetabs, tx, tw, off int, rad float32) {
 	for i, b := range n.activeButtons {
-		ty, th := b.Y, b.H
+		bounds := b.LayoutRect.Snap()
+		ty, th := bounds.Min.Y-off, bounds.Dy()
 
 		first := i == 0 || sideGroupStart(n, i)
 		last := i == len(n.buttons)-1 || sideGroupStart(n, i+1)
@@ -665,4 +670,9 @@ func (n *Sidetabs) stripLayout(rd *rasm.Renderer) flex.Layouter {
 		Insets:    flex.Insets{Top: gap, Bottom: gap},
 		Items:     n.buttonItems,
 	}
+}
+
+func (n *Sidetabs) updateScroll(px int) {
+	n.SetStrip(&n.Scroll, px)
+	n.positionStrip()
 }

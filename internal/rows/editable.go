@@ -3,6 +3,7 @@
 package rows
 
 import (
+	"image"
 	"slices"
 
 	"github.com/emad-elsaid/rasm"
@@ -187,6 +188,29 @@ func (w *Editable) Ime() *text.Composition {
 	}
 
 	return &w.Edit.Ime
+}
+
+// PlaceIME updates rename geometry when its row is visible.
+func (w *Editable) PlaceIME(rd *rasm.Renderer) {
+	if w.Edit == nil {
+		return
+	}
+
+	w.Edit.Ime.CandValid, w.Edit.Ime.CaretValid = false, false
+	w.Edit.Ime.SetAnchor(image.Rectangle{})
+
+	if w.RenameRow < w.Scroll || w.RenameRow < 0 || w.RenameRow >= w.model.Count() {
+		return
+	}
+
+	p := w.RowPad()
+	rect := rasm.Pixels(w.base.X+p, w.RowY(w.RenameRow), w.base.W-2*p-w.BarWidth(), w.RowHeight())
+
+	if !rect.Overlaps(rasm.NodeRect(w.base).Inset(1)) {
+		return
+	}
+
+	textfield.PlaceEdit(w.Edit, rd, &rect)
 }
 
 // DeleteSelection removes the selected part of the row label before composition.

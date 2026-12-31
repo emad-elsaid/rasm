@@ -210,6 +210,35 @@ func TestTextField_Layout(t *testing.T) {
 	require.InDelta(t, rd.Unit(), h, 0)
 }
 
+func TestTextField_Placed(t *testing.T) {
+	rd := rasm.NewRenderer()
+	coretest.Frame(rd, 160, 40)
+
+	w := rasm.Init(&TextField{Text: strings.Repeat("abcdef", 12)})
+	s := coretest.New(w, 80, 24)
+
+	defer s.Close()
+
+	w.Activate()
+	require.Same(t, &w.Base, s.Focus())
+
+	w.Edit.Ime.Text = "xy"
+	w.Edit.Ime.Cursor = 1
+
+	w.Relayout()
+	s.Ctx.Layout()
+
+	require.Positive(t, w.Edit.Scroll)
+	require.True(t, w.Edit.Ime.CaretValid)
+	require.Equal(t, w.X+w.W-rd.Pad(), w.Edit.Ime.CaretX)
+	require.Equal(t, w.Edit.Ime.CaretX+5, w.Edit.Ime.CandX)
+	require.False(t, w.Edit.Ime.Anchor.Empty())
+
+	before := *w.Edit
+	w.DrawTree(rd)
+	require.Equal(t, before, *w.Edit)
+}
+
 func TestTextField_FromText(t *testing.T) {
 	n := rasm.Init(&TextField{})
 
@@ -840,6 +869,7 @@ func TestTextField_DrawTree(t *testing.T) {
 		ctx.LayoutDirty = true
 		ctx.Layout()
 		ctx.Press(n.X+n.W/2, n.Y+n.H/2, 0)
+		ctx.Layout()
 		coretest.Draw(rd, root)
 		require.Equal(
 			t,
@@ -854,6 +884,7 @@ func TestTextField_DrawTree(t *testing.T) {
 		r := coretest.Frame(rd, 120, 40)
 		te := text.NewEditor("abc", false)
 		te.Key(nil, nil, "", "a", input.Ctrl)
+		PlaceEdit(te, rd, &rect)
 		DrawEdit(te, rd, &rect, ink)
 
 		p := coretest.Pixel(r, 20, 14)
@@ -862,22 +893,24 @@ func TestTextField_DrawTree(t *testing.T) {
 		r = coretest.Frame(rd, 120, 40)
 		te = text.NewEditor("abc", false)
 		te.Mask = '*'
+		PlaceEdit(te, rd, &rect)
 		DrawEdit(te, rd, &rect, ink)
 
 		masked := append([]uint32(nil), r.Pixels()...)
 
 		r = coretest.Frame(rd, 120, 40)
 		te = text.NewEditor("abc", false)
+		PlaceEdit(te, rd, &rect)
 		DrawEdit(te, rd, &rect, ink)
 		require.NotEqual(t, masked, r.Pixels(), "masked glyphs differ from plain text")
 	})
 
-	t.Run("TeDrawScrollsLongText", func(t *testing.T) {
+	t.Run("placement scrolls long text", func(t *testing.T) {
 		coretest.Frame(rd, 120, 40)
 
 		rect := rasm.Pixels(10, 10, 60, 20)
 		te := text.NewEditor(strings.Repeat("x", 100), false)
-		DrawEdit(te, rd, &rect, color.NRGBA{230, 230, 230, 255})
+		PlaceEdit(te, rd, &rect)
 		require.Greater(t, te.Scroll, float32(0))
 	})
 
@@ -920,6 +953,17 @@ func TestTextField_DrawTree(t *testing.T) {
 }
 
 func TestDrawEdit(t *testing.T) {
+	t.Run("paint leaves editor geometry alone", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		coretest.Frame(rd, 80, 24)
+
+		te := text.NewEditor(strings.Repeat("x", 60), true)
+		before := *te
+		rect := rasm.Pixels(0, 0, 80, 24)
+		DrawEdit(te, rd, &rect, rasm.DefaultTheme().Text)
+		require.Equal(t, before, *te)
+	})
+
 	t.Run("Arabic composition", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		coretest.Frame(rd, 240, 32)
@@ -930,6 +974,7 @@ func TestDrawEdit(t *testing.T) {
 		te.Ime.Cursor = len(te.Ime.Text)
 
 		rect := rasm.Pixels(0, 0, 240, 32)
+		PlaceEdit(te, rd, &rect)
 		DrawEdit(te, rd, &rect, rasm.DefaultTheme().Text)
 		require.Equal(t, rd.Pad(), te.Ime.CaretX)
 	})
@@ -939,6 +984,7 @@ func TestDrawEdit(t *testing.T) {
 	rect := rasm.Pixels(0, 0, 80, 24)
 	rd := rasm.NewRenderer()
 	rd.BeginFrame(r, 80, 24)
+	PlaceEdit(te, rd, &rect)
 	DrawEdit(te, rd, &rect, rasm.DefaultTheme().Text)
 
 	cur := colors.RGBA(rasm.DefaultTheme().Cursor)

@@ -34,10 +34,14 @@ The deferred call releases the window and context once dispatch has stopped.
 3. **Layout.** Parents pass size limits to children and use the returned sizes
    to set child positions. Rasm converts those offsets to window coordinates
    and marks old and new bounds for repainting. View changes and frame callbacks
-   can require another layout before painting.
+   can require another layout before painting. When the selection moves without
+   a resize, `PlaceIME` updates the focused editor's caret and anchor before
+   the selection overlay positions its handles and toolbar.
 4. **Paint.** With no damage, return zero. Otherwise clip and paint each region:
    layers paint from back to front in stack order.
-   Keep tree mutations out of drawing code.
+   Rasm can skip drawing a widget or draw it once per damaged region. Keep
+   scrolling, hit targets, and child visibility independent of paint. Cache
+   drawing results only when reusing them leaves input behavior unchanged.
 5. **Submit.** The raster ends the full or partial frame. The host owns display
    presentation. The context clears consumed damage and publishes accessibility
    changes. Media notifications queue damage for the owning context's next frame.
