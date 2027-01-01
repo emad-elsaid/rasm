@@ -3,10 +3,21 @@
 package rasm
 
 import (
-	"github.com/emad-elsaid/rasm/text"
+	"slices"
 
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/text"
 )
+
+// IMEPlacer refreshes geometry for the focused editor and inline editors already open at mount.
+type IMEPlacer interface {
+	PlaceIME(rd *Renderer)
+}
+
+// IMEObserver positions controls after editors publish their geometry.
+type IMEObserver interface {
+	PlaceIMEControls(rd *Renderer)
+}
 
 // IME coordinates platform input with the focused editor.
 type IME struct {
@@ -152,6 +163,97 @@ func (m *IME) commitPending() *Base {
 	return hover
 }
 
+func (m *IME) mount(n *Base) {
+	if m.ctx == nil {
+		return
+	}
+
+	_, observer := n.widget.(IMEObserver)
+	if (observer || activeIMEPlacer(n) != nil) && n.Ctx() == m.ctx && !slices.Contains(m.ctx.imeListeners, n) {
+		m.ctx.imeListeners = append(m.ctx.imeListeners, n)
+	}
+}
+
+func (m *IME) unmount(n *Base) {
+	if m.ctx == nil {
+		return
+	}
+
+	for i, listener := range slices.Backward(m.ctx.imeListeners) {
+		if listener.IsWithin(n) {
+			m.ctx.imeListeners = slices.Concat(m.ctx.imeListeners[:i], m.ctx.imeListeners[i+1:])
+		}
+	}
+}
+
+func (m *IME) place(rd *Renderer) {
+	ctx := m.ctx
+	if ctx == nil || ctx.closed || rd == nil {
+		return
+	}
+
+	focus := ctx.Focus
+	if ctx.canInteract(focus) {
+		if placer, ok := focus.widget.(IMEPlacer); ok {
+			placeIME(focus, rd, placer.PlaceIME)
+		}
+	}
+
+	listeners := ctx.imeListeners
+	for _, listener := range listeners {
+		if ctx.closed || ctx.Focus != focus {
+			return
+		}
+
+		if listener == focus || !ctx.canInteract(listener) {
+			continue
+		}
+
+		placer := activeIMEPlacer(listener)
+		if placer != nil && ctx.Focus == focus && ctx.canInteract(listener) {
+			placeIME(listener, rd, placer.PlaceIME)
+		}
+	}
+
+	if ctx.closed || ctx.Focus != focus {
+		return
+	}
+
+	ctx.activeTouch()
+
+	for _, control := range listeners {
+		if ctx.closed || ctx.Focus != focus {
+			return
+		}
+
+		if observer, ok := control.widget.(IMEObserver); ok && ctx.canInteract(control) {
+			placeIME(control, rd, observer.PlaceIMEControls)
+		}
+	}
+}
+
+func activeIMEPlacer(n *Base) IMEPlacer {
+	editor, ok := n.widget.(interface {
+		IMEPlacer
+		ActiveEdit() *text.Editor
+	})
+	if !ok || editor.ActiveEdit() == nil {
+		return nil
+	}
+
+	return editor
+}
+
+func placeIME(n *Base, rd *Renderer, place func(*Renderer)) {
+	view, font := rd.ViewScale, rd.TextScale
+
+	rd.ViewScale, rd.TextScale = n.layoutScale, n.layoutFont
+
+	defer func() { rd.ViewScale, rd.TextScale = view, font }()
+
+	place(rd)
+}
+
 // imeCompSet stores the composition text, cursor and target clause.
 func imeCompSet(c *text.Composition, e *ImeEvent) {
 	s := ""
@@ -200,7 +302,7 @@ func focusedImeState(ctx *Context) imeCtxState {
 	s := &next.state
 
 	s.Enabled = 1
-	// before the first draw of a field: just below it
+	// Before placement, use the field bounds.
 	if c.CandValid {
 		s.X, s.Y = c.CandX, c.CandY
 	} else {

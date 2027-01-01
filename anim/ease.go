@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"math"
 	"slices"
+	"time"
 
 	"github.com/emad-elsaid/rasm/internal/scalar"
 )
@@ -78,6 +79,20 @@ const (
 const easeLutN = 256
 
 const builtinSamples = motionSamples + easeSamples + inSamples + outSamples + inOutSamples + smoothSamples + backSamples
+
+// TransitionProgress returns eased progress for the elapsed transition time.
+func TransitionProgress(elapsed, duration time.Duration, smooth bool) float32 {
+	if elapsed >= duration || duration <= 0 {
+		return 1
+	}
+
+	x := max(0, float32(elapsed)/float32(duration))
+	if smooth {
+		return x * x * (3 - 2*x)
+	}
+
+	return x * (2 - x)
+}
 
 // Eval samples the function at t.
 func (f EaseFunc) Eval(t float32) float32 {

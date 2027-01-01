@@ -47,6 +47,71 @@ func TestFilelist_Key(t *testing.T) {
 }
 
 func TestFilelist_BeginRename(t *testing.T) {
+	t.Run("before mount", func(t *testing.T) {
+		dir := t.TempDir()
+		for _, entry := range []string{"a", "b", "c", "d", "e", "f", "g", "h"} {
+			writeFile(t, filepath.Join(dir, entry), 1, time.Now())
+		}
+
+		w := rasm.Init(&filelist.Filelist{})
+		w.Browser().Navigate(dir, false)
+
+		i := visIndex(w.Browser(), "h")
+		require.GreaterOrEqual(t, i, 0)
+		w.BeginRename(i, strings.Repeat("abcdefghij", 6))
+
+		s := coretest.New(w, 460, 120)
+
+		defer s.Close()
+
+		row := w.RowRect(i)
+		require.True(t, row.In(rasm.NodeRect(w)))
+		require.True(t, w.Ime().CaretValid)
+		require.Positive(t, w.Edit.Scroll)
+		s.Frame()
+		require.Equal(t, row, w.RowRect(i))
+		require.True(t, w.Ime().CaretValid)
+		require.Nil(t, s.Ctx.Focus)
+
+		w.SetView(0, 0)
+		s.Ctx.Layout()
+		require.False(t, w.Ime().CaretValid)
+		w.Reveal(i)
+		s.Ctx.Layout()
+		require.True(t, w.Ime().CaretValid)
+		require.Equal(t, w.RowRect(i).Min.Y, w.Ime().CaretY)
+	})
+
+	t.Run("placement without paint", func(t *testing.T) {
+		w := rasm.Init(&filelist.Filelist{})
+		w.Browser().Navigate(t.TempDir(), false)
+
+		s := coretest.New(w, 200, 120)
+
+		defer s.Close()
+
+		s.Frame()
+		w.BeginRename(0, strings.Repeat("abcdefghij", 6))
+		s.Ctx.Layout()
+		require.Positive(t, w.Edit.Scroll)
+		require.True(t, w.Ime().CandValid)
+
+		scroll := w.Edit.Scroll
+
+		s.Frame()
+		require.InDelta(t, scroll, w.Edit.Scroll, 1e-6)
+		w.SetScroll(10000)
+		w.PlaceIME(rasm.RendererOf(w))
+		require.False(t, w.Ime().CandValid)
+		w.SetScroll(0)
+		s.Ctx.Layout()
+		require.True(t, w.Ime().CandValid)
+
+		w.RenameRow = w.Browser().VisibleCount()
+		w.PlaceIME(rasm.RendererOf(w))
+		require.False(t, w.Ime().CandValid)
+	})
+
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "a"), 1, time.Now())
 	writeFile(t, filepath.Join(dir, "b"), 2, time.Now())

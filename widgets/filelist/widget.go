@@ -274,6 +274,30 @@ func (w *Filelist) Ime() *editing.Composition {
 	return &w.Edit.Ime
 }
 
+// PlaceIME updates rename geometry when its row is visible.
+func (w *Filelist) PlaceIME(rd *rasm.Renderer) {
+	if w.Edit == nil {
+		return
+	}
+
+	w.Edit.Ime.CandValid, w.Edit.Ime.CaretValid = false, false
+	w.Edit.Ime.SetAnchor(image.Rectangle{})
+
+	if w.RenameRow < 0 || w.RenameRow >= len(w.browser.vis) {
+		return
+	}
+
+	l := fbListLayout(rd, w)
+	tile := fbTileRect(w, &l, w.RenameRow)
+
+	if !tile.Overlaps(fbViewRect(w, &l)) {
+		return
+	}
+
+	rect := fbNameRect(tile, &l, int(0.1*float32(rd.Unit())))
+	textfield.PlaceEdit(w.Edit, rd, &rect)
+}
+
 // DeleteSelection removes the selected part of the filename before composition.
 func (w *Filelist) DeleteSelection() bool {
 	return w.Edit != nil && w.Edit.DeleteSelection()
@@ -862,6 +886,14 @@ func fbTileRect(n *Filelist, l *fbLayout, i int) image.Rectangle {
 	return rasm.Pixels(n.X+l.borderX, y, l.tileW, l.tileH)
 }
 
+func fbNameRect(tile image.Rectangle, l *fbLayout, pad int) image.Rectangle {
+	tile.Max.X = tile.Min.X + l.colW[fbColName] - l.borderX
+
+	tile.Min.X += l.prvW + 2*pad + 1
+
+	return tile
+}
+
 // RowRect returns the tile bounds for visible entry i in window coordinates.
 func (w *Filelist) RowRect(i int) image.Rectangle {
 	l := fbListLayout(rasm.RendererOf(w), w)
@@ -986,11 +1018,7 @@ func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 	rd.Icon(icon, float32(t.Min.X+padx)+float32(l.prvW)*0.5,
 		float32(t.Min.Y)+float32(t.Dy())*0.5, nil, alpha, 0)
 
-	tr := t
-
-	tr.Min.X += l.prvW + 2*padx + 1
-
-	tr.Max.X = t.Min.X + l.colW[fbColName] - l.borderX
+	tr := fbNameRect(t, l, padx)
 
 	if renaming {
 		const state = rasm.STSelect | rasm.STTextInput
@@ -1133,7 +1161,7 @@ func (w *Filelist) DrawTree(rd *rasm.Renderer) {
 func (w *Filelist) Reveal(i int) {
 	l := fbListLayout(rasm.RendererOf(w), w)
 	y := l.padTop + i*l.itemH
-	vh := fbViewH(w, &l)
+	vh := max(l.itemH, fbViewH(w, &l))
 
 	if y < w.Scroll {
 		w.Scroll = y
@@ -1370,6 +1398,9 @@ func (w *Filelist) Placed(rd *rasm.Renderer) {
 	l := fbListLayout(rd, w)
 
 	w.Scroll = scalar.Clamp(w.Scroll, 0, fbMaxScroll(w, &l))
+	if ctx := w.Ctx(); w.Edit != nil && (ctx == nil || ctx.Focus != &w.Base) {
+		w.PlaceIME(rd)
+	}
 }
 
 // View returns the first row, visible row count and total row count for axis zero.

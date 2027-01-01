@@ -15,10 +15,10 @@ type Composition struct {
 	SelStart   int    // the clause being converted, bytes in Text, -1 = none
 	SelEnd     int
 	Composing  bool // between composition start and end
-	CandX      int  // where the last draw wants the candidate window
+	CandX      int  // candidate window position in window pixels
 	CandY      int
 	CandValid  bool
-	CaretX     int // caret rectangle reported by the last draw
+	CaretX     int // caret rectangle in window pixels
 	CaretY     int
 	CaretW     int
 	CaretH     int

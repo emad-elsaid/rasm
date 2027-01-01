@@ -9,8 +9,10 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/selectionhandles"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
@@ -22,6 +24,47 @@ type imeTouchField struct {
 }
 
 func TestIME_Event(t *testing.T) {
+	t.Run("masked edit scrolls after caret moves without layout", func(t *testing.T) {
+		field := &textfield.TextField{Text: "abcdefghijklmnopqrstuvwxyz"}
+		field.SetMask("*")
+
+		s := coretest.New(field, 80, 24)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.FocusNode(field)
+		s.Key("", "Home", 0)
+		s.Frame()
+		require.Zero(t, field.Edit.Scroll)
+
+		s.Key("", "End", 0)
+		require.False(t, s.Ctx.LayoutDirty)
+		s.Frame()
+		require.Positive(t, field.Edit.Scroll)
+	})
+
+	t.Run("composition refreshes placement without layout", func(t *testing.T) {
+		field := &textfield.TextField{Text: "abc"}
+
+		field.FontScale = 1.7
+
+		s := coretest.New(field, 320, 160)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.FocusNode(field)
+		s.Frame()
+
+		before := field.Edit.Ime.CaretX
+
+		s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Composite: "hello", CursorPos: 5})
+		require.False(t, s.Ctx.LayoutDirty)
+		s.Ctx.Layout()
+		require.Greater(t, field.Edit.Ime.CaretX, before)
+	})
+
 	for _, mode := range []string{"direct", "composing", "replacement"} {
 		t.Run("platform result dismisses original touch controls/"+mode, func(t *testing.T) {
 			original := newFrameProbe()
@@ -118,7 +161,7 @@ func TestIME_Event(t *testing.T) {
 		require.Equal(t, 0, te.Ime.SelStart)
 		require.Equal(t, 6, te.Ime.SelEnd)
 
-		// the draw records the composition width and the candidate window
+		// Placement records the composition width and the candidate window.
 		_, drawErr := ctx.Render(r, 300, 200, true)
 		require.NoError(t, drawErr)
 		require.True(t, te.Ime.CandValid)
@@ -176,6 +219,44 @@ func TestIME_Event(t *testing.T) {
 		require.Equal(t, 0, ctx.IME.Event(rasm.ImeCompositionStart, nil))
 		require.False(t, ctx.IME.Composing())
 	})
+}
+
+func TestIME_Place(t *testing.T) {
+	field := rasm.Init(&textfield.TextField{Text: "one two"})
+	field.Activate()
+
+	handles := rasm.Init(&selectionhandles.SelectionHandles{Owner: field})
+	root := rasm.Init(&frame.Frame{Content: []rasm.Widget{handles, field}})
+	root.SetChildLayout(handles, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
+	root.SetChildLayout(field, frame.Item{Manager: frame.GeomPlace, Y: 80, Width: 300, Height: 24})
+
+	s := coretest.New(root, 400, 240)
+	defer s.Close()
+
+	s.Frame()
+
+	control := rasm.BaseOf(handles.Child(0))
+
+	require.Nil(t, s.Focus())
+	require.False(t, s.Ctx.IME.TextFocus())
+	require.True(t, control.Visible())
+
+	s.Motion(20, 90, 0)
+	s.Key("", "Home", 0)
+	s.Ctx.Layout()
+	require.False(t, control.Visible())
+
+	root.Remove(handles)
+	require.True(t, root.AddAt(handles, 0))
+	root.SetChildLayout(handles, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
+	s.Ctx.Layout()
+	require.False(t, control.Visible())
+
+	s.Key("", "A", input.Ctrl)
+	s.Ctx.Layout()
+	require.True(t, control.Visible())
+	require.Nil(t, s.Focus())
+	require.False(t, s.Ctx.IME.TextFocus())
 }
 
 func TestIME_State(t *testing.T) {

@@ -29,6 +29,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/row"
 	"github.com/emad-elsaid/rasm/widgets/split"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -250,6 +251,38 @@ func TestPanel_Draw(t *testing.T) {
 }
 
 func TestPanel_Drag(t *testing.T) {
+	t.Run("horizontal drag paints the active caret at the floating editor", func(t *testing.T) {
+		field := rasm.Init(&textfield.TextField{})
+		field.Activate()
+
+		a := rasm.Init(&Panel{Content: []rasm.Widget{field}})
+		b := rasm.Init(&Panel{Title: text.Text{String: "B"}})
+		s := coretest.New(rasm.Init(&row.Row{Content: []rasm.Widget{a, b}}), 400, 160)
+
+		defer s.Close()
+
+		initial := s.Frame()
+		x, y := field.Edit.Ime.CaretX, field.Y+field.H/2
+		cursor := pixel(initial, x, y)
+		require.NotEqual(t, pixel(initial, x+field.Edit.Ime.CaretW, y), cursor)
+
+		at := grip(a)
+		s.Press(at.X, at.Y, 0)
+		s.Motion(at.X+30, at.Y, 0)
+		require.NotNil(t, field.Edit)
+		s.Ctx.Layout()
+
+		ime := field.Edit.Ime
+		dx, dy := panelDragOffset(a)
+		require.NotZero(t, dx)
+		require.Zero(t, dy)
+
+		img := s.Frame()
+
+		require.Equal(t, ime, field.Edit.Ime, "paint must not publish temporary geometry")
+		require.Equal(t, cursor, pixel(img, ime.CaretX+dx, field.Y+field.H/2))
+	})
+
 	t.Run("PanelReorder", func(t *testing.T) {
 		movedFrom, movedTo := -1, -1
 		p1 := rasm.Init(&Panel{

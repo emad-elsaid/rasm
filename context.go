@@ -123,6 +123,7 @@ type contextFrame struct {
 	retryingLayout    bool
 	hasFrameListeners bool
 	firstWake         *Base
+	imeListeners      []*Base
 }
 
 type clippedViewport interface {
@@ -1440,15 +1441,20 @@ func (ctx *Context) Layout() {
 		return
 	}
 
-	rd := ctx.RD
+	rd := cmp.Or(ctx.RD.currentFrame(), ctx.RD)
 	if rd != nil {
-		if frame := rd.currentFrame(); frame != nil {
-			rd = frame
-		}
+		rd.Ctx, rd.Theme = ctx, ctx.ThemeSnapshot()
 
-		rd.Ctx = ctx
-		rd.Theme = ctx.ThemeSnapshot()
+		previous := ctx.style.fontGen
+
+		ctx.style.fontGen = rd.TextResources().TextGeneration()
+
+		if previous != nil && previous != ctx.style.fontGen {
+			ctx.MeasureReset()
+		}
 	}
+
+	defer ctx.IME.place(rd)
 
 	if !ctx.LayoutDirty {
 		return
@@ -2054,6 +2060,8 @@ func (ctx *Context) mountTree(n *Base) {
 }
 
 func (ctx *Context) mountNodes(n *Base, pending []*anim.Player) []*anim.Player {
+	ctx.IME.mount(n)
+
 	if c := n.frame; c != nil && n.Ctx() == ctx {
 		ctx.hasFrameListeners = true
 		if c.remaining > 0 {
@@ -2256,7 +2264,8 @@ func (ctx *Context) animStep() {
 		progress := a.progress()
 		target := animTarget(n)
 		elapsed := now.Sub(ctx.animStart[i])
-		fac := transitionFraction(ctx.ThemeSnapshot().Motion.Expansion, elapsed)
+		timing := ctx.ThemeSnapshot().Motion.Expansion
+		fac := anim.TransitionProgress(elapsed, timing.Duration, timing.Smooth)
 
 		if duration := n.Meta.AnimTime; duration > 0 {
 			fac = scalar.Clamp(float32(elapsed)/float32(duration), 0, 1)
@@ -2366,6 +2375,7 @@ func walkFrames(n *Base, snapshot *Context, visit func(*Base)) {
 }
 
 func (ctx *Context) unmountFrames(n *Base) {
+	ctx.IME.unmount(n)
 	ctx.pauseVirtualFrames(n)
 
 	if ctx.firstWake.IsWithin(n) || ctx.inputOnly(ctx.firstWake) {
@@ -4037,7 +4047,7 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) (int, error) {
 		ctx.FullDirty = true
 	}
 
-	if ctx.LayoutDirty {
+	if ctx.LayoutDirty || ctx.style.fontGen != frame.renderer.TextResources().TextGeneration() {
 		ctx.Layout()
 	}
 
@@ -4053,9 +4063,7 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) (int, error) {
 		return 0, nil
 	}
 
-	if ctx.LayoutDirty {
-		ctx.Layout()
-	}
+	ctx.Layout()
 
 	if ctx.closed || !ctx.FullDirty && len(ctx.Dirty) == 0 {
 		return 0, nil

@@ -24,6 +24,10 @@ type editor interface {
 	CollapseSelection()
 }
 
+type handle struct {
+	stem, knob image.Rectangle
+}
+
 // SelectionHandles keeps touch drags anchored to the editor's caret and anchor.
 type SelectionHandles struct {
 	rasm.Base
@@ -32,6 +36,7 @@ type SelectionHandles struct {
 	editor             editor
 	menu               selectionmenu.SelectionMenu
 	offset             image.Point
+	handles            [2]handle
 	reverse, collapsed bool
 	held, dragging     bool
 	checkingOwner      bool
@@ -156,44 +161,97 @@ func (w *SelectionHandles) Release(*input.Event) int {
 	return 1
 }
 
-// DrawTree reads the endpoints after the editor paints this frame.
-func (w *SelectionHandles) DrawTree(rd *rasm.Renderer) {
-	ctx := w.Ctx()
-	c := w.composition()
-	w.menu.SetLayoutVisible(false)
+// PlaceIMEControls updates touch controls from the editor's current geometry.
+func (w *SelectionHandles) PlaceIMEControls(rd *rasm.Renderer) {
+	handles, visible := w.handles, w.menu.Visible()
+	menu := rasm.NodeRect(&w.menu)
+	w.placeControls(rd)
 
-	if ctx == nil || c == nil {
+	overhang := w.overhang()
+	menuMoved := visible && menu != rasm.NodeRect(&w.menu)
+
+	if w.handles != handles || w.menu.Visible() != visible || w.Meta.Overhang != overhang || menuMoved {
+		w.Meta.Overhang = max(w.Meta.Overhang, overhang)
+		w.Invalidate()
+	}
+
+	w.Meta.Overhang = overhang
+}
+
+// DrawTree paints the placed handles and toolbar.
+func (w *SelectionHandles) DrawTree(rd *rasm.Renderer) {
+	if w.Ctx() == nil || w.composition() == nil {
 		return
 	}
 
-	radius := max(4, scalar.IRound(9*ctx.Scale()))
-	caret, bounds := w.place(c, radius, ctx)
-
-	for i, p := range [2]image.Rectangle{caret, c.Anchor} {
-		box := bounds[i]
+	for _, h := range w.handles {
+		p, box := h.stem.Add(image.Pt(w.X, w.Y)), h.knob.Add(image.Pt(w.X, w.Y))
 		if box.Empty() {
 			continue
 		}
 
 		color := rd.Theme.Cursor
-		rd.Fill(float32(p.Min.X), float32(p.Min.Y), float32(max(1, radius/5)), float32(p.Dy()), color)
+		rd.Fill(float32(p.Min.X), float32(p.Min.Y), float32(p.Dx()), float32(p.Dy()), color)
 		rd.RoundBox(
 			float32(box.Min.X),
 			float32(box.Min.Y),
 			float32(box.Dx()),
 			float32(box.Dy()),
-			float32(radius),
+			float32(box.Dx())/2,
 			rasm.CnrAll,
 			colors.RGBA(color),
 		)
 	}
 
+	rasm.DrawTree(&w.menu, rd)
+}
+
+func (w *SelectionHandles) overhang() float32 {
+	bounds := image.Rect(0, 0, w.W, w.H)
+	for _, h := range w.handles {
+		if !h.knob.Empty() {
+			bounds = bounds.Union(h.knob).Union(h.stem)
+		}
+	}
+
+	if w.menu.Visible() {
+		bounds = bounds.Union(rasm.NodeRect(&w.menu).Sub(image.Pt(w.X, w.Y)))
+	}
+
+	margin := max(0, -bounds.Min.X, -bounds.Min.Y, bounds.Max.X-w.W, bounds.Max.Y-w.H)
+
+	return float32(margin) / float32(w.Ctx().Unit())
+}
+
+func (w *SelectionHandles) placeControls(rd *rasm.Renderer) {
+	ctx := w.Ctx()
+	c := w.composition()
+
+	w.handles = [2]handle{}
+
+	if ctx == nil || c == nil {
+		w.menu.SetLayoutVisible(false)
+
+		return
+	}
+
+	handles := w.place(c, max(4, scalar.IRound(9*ctx.Scale())), ctx)
+	origin := image.Pt(w.X, w.Y)
+
+	for i, h := range handles {
+		w.handles[i] = handle{h.stem.Sub(origin), h.knob.Sub(origin)}
+	}
+
 	selected := c.Anchor.Dy() > 0
 	showMenu := (selected || w.held) && !w.dragging && (ctx.Grab == nil || ctx.Grab.IsWithin(&w.menu.Base))
 
-	if showMenu && !bounds[0].Empty() {
-		w.placeMenu(rd, caret, c.Anchor)
+	if !showMenu || handles[0].knob.Empty() || w.Ctx() != ctx {
+		w.menu.SetLayoutVisible(false)
+
+		return
 	}
+
+	w.placeMenu(rd, handles[0].stem, handles[1].stem)
 }
 
 func (w *SelectionHandles) composition() *text.Composition {
@@ -209,6 +267,10 @@ func (w *SelectionHandles) placeMenu(rd *rasm.Renderer, caret, anchor image.Rect
 	ctx := w.Ctx()
 	w.menu.SetSelected(anchor.Dy() > 0)
 
+	if w.Ctx() != ctx {
+		return
+	}
+
 	if anchor.Dy() == 0 {
 		anchor = caret
 	}
@@ -217,6 +279,8 @@ func (w *SelectionHandles) placeMenu(rd *rasm.Renderer, caret, anchor image.Rect
 	width, h := int(mw), int(mh)
 
 	if width > ctx.WinW {
+		w.menu.SetLayoutVisible(false)
+
 		return
 	}
 
@@ -228,20 +292,21 @@ func (w *SelectionHandles) placeMenu(rd *rasm.Renderer, caret, anchor image.Rect
 	}
 
 	if y+h > ctx.WinH {
+		w.menu.SetLayoutVisible(false)
+
 		return
 	}
 
 	w.menu.SetLayoutVisible(true)
 	rasm.Arrange(&w.menu, float32(x), float32(y), mw, mh, rd)
-	rasm.DrawTree(&w.menu, rd)
 }
 
-// place positions the handles below the endpoints and returns the caret in window pixels.
+// place positions the handles below the endpoints in window pixels.
 func (w *SelectionHandles) place(
 	c *text.Composition,
 	r int,
 	ctx *rasm.Context,
-) (caret image.Rectangle, bounds [2]image.Rectangle) {
+) (handles [2]handle) {
 	owner := rasm.BaseOf(w.editor)
 	mounted := owner.Ctx() == ctx
 
@@ -249,11 +314,14 @@ func (w *SelectionHandles) place(
 
 	defer func() { w.checkingOwner = false }()
 
-	caret = image.Rect(c.CaretX, c.CaretY, c.CaretX+1, c.CaretY+c.CaretH)
+	caret := image.Rect(c.CaretX, c.CaretY, c.CaretX+1, c.CaretY+c.CaretH)
 
 	first := caret.Min.Y < c.Anchor.Min.Y || caret.Min.Y == c.Anchor.Min.Y && caret.Min.X < c.Anchor.Min.X
 
 	for i, p := range [2]image.Rectangle{caret, c.Anchor} {
+		handles[i].stem = p
+		handles[i].stem.Max.X = p.Min.X + max(1, r/5)
+
 		if p.Dy() == 0 || mounted && ctx.HitAt(p.Min.X, p.Min.Y+p.Dy()/2) != owner {
 			continue
 		}
@@ -270,10 +338,10 @@ func (w *SelectionHandles) place(
 
 		x = scalar.Clamp(x, r, ctx.WinW-r)
 		y = min(y, ctx.WinH-2*r)
-		bounds[i] = image.Rect(x-r, y, x+r, y+2*r)
+		handles[i].knob = image.Rect(x-r, y, x+r, y+2*r)
 	}
 
-	return caret, bounds
+	return handles
 }
 
 func (w *SelectionHandles) nearest(x, y int) int {
@@ -282,11 +350,12 @@ func (w *SelectionHandles) nearest(x, y int) int {
 		return -1
 	}
 
-	_, bounds := w.place(c, max(4, scalar.IRound(9*ctx.Scale())), ctx)
+	handles := w.place(c, max(4, scalar.IRound(9*ctx.Scale())), ctx)
 	radius := scalar.IRound(22 * ctx.Scale())
 	best, hit := radius*radius, -1
 
-	for i, r := range bounds {
+	for i, h := range handles {
+		r := h.knob
 		if r.Dx() == 0 || y < r.Min.Y-r.Dy()/4 {
 			continue
 		}

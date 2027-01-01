@@ -5,13 +5,14 @@ package tabs
 
 import (
 	"slices"
+	"time"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
@@ -71,6 +72,8 @@ type Strip struct {
 	revealed            bool
 	wheelRem            float32
 	shown, goal, paging int
+	origin              int
+	start               time.Time
 }
 
 // Chevron hit targets use negative indices distinct from empty space.
@@ -136,7 +139,7 @@ func (n *Tabs) Child(i int) rasm.Widget {
 
 // SetScrollX sets the horizontal strip offset in pixels.
 func (n *Tabs) SetScrollX(px int) {
-	n.ScrollX = px
+	n.SetStrip(&n.ScrollX, px)
 	n.Relayout()
 	n.Invalidate()
 }
@@ -286,6 +289,11 @@ func (n *Tabs) Placed(rd *rasm.Renderer) {
 	n.ArrangePage(rd, rasm.R(r.Xmin, r.Ymin+th, r.W(), max(0, r.H()-th)))
 }
 
+// Frame advances chevron scrolling.
+func (n *Tabs) Frame() {
+	n.AdvanceStrip(n.ScrollX)
+}
+
 func tabsTabAt(rd *rasm.Renderer, n *Tabs, x, y int) int {
 	if y < n.Y || y >= n.Y+tabH(n) || x < n.X || x >= n.X+n.W {
 		return -1
@@ -364,7 +372,7 @@ func (n *Tabs) Draw(rd *rasm.Renderer) {
 	th := tabH(n)
 	rad := rasm.WidgetRadius(&rd.Theme.Tab)
 	total := measureTabs(rd, n).total
-	off := n.PaintOffset(rd, Offset(n.ScrollX, total, n.W))
+	off := Offset(n.DisplayOffset(n.ScrollX), total, n.W)
 	ov := total > n.W
 
 	if ov {
@@ -699,7 +707,7 @@ func (n *Strip) Cycle(delta int) int {
 	return 1
 }
 
-// PageStrip accumulates repeated clicks and reverses from the last painted position.
+// PageStrip accumulates repeated clicks and reverses from the displayed position.
 func (n *Strip) PageStrip(field *int, arrow, total, view, cw int) {
 	step := max(cw, view-2*cw-2*n.stripPeek())
 	if arrow == Prev {
@@ -716,13 +724,26 @@ func (n *Strip) PageStrip(field *int, arrow, total, view, cw int) {
 		return
 	}
 
+	ctx := n.owner.Ctx()
+	_, frames := n.owner.Widget().(rasm.Framer)
+
+	if !frames || ctx == nil || !ctx.AnimationsEnabled() || ctx.ThemeSnapshot().Motion.Selection.Duration <= 0 {
+		n.SetStrip(field, next)
+
+		return
+	}
+
 	n.shown = n.DisplayOffset(*field)
+	n.origin = n.shown
+	n.start = time.Time{}
 	n.goal, *field = next, next
 	n.paging = arrow
+
 	n.owner.Invalidate()
+	n.owner.RequestFrame(0)
 }
 
-// DisplayOffset returns the last painted position while a chevron scroll is running.
+// DisplayOffset returns the displayed position while a chevron scroll is running.
 func (n *Strip) DisplayOffset(off int) int {
 	if n.paging != 0 && n.goal == off && n.owner.Ctx() != nil {
 		return n.shown
@@ -731,23 +752,38 @@ func (n *Strip) DisplayOffset(off int) int {
 	return off
 }
 
-// PaintOffset samples chevron motion, snapping wheel, layout and direct changes.
-func (n *Strip) PaintOffset(rd *rasm.Renderer, off int) int {
-	var timing theme.Transition
-
-	if n.paging != 0 && n.goal == off {
-		timing = rd.Theme.Motion.Selection
+// AdvanceStrip advances chevron scrolling and reports whether its displayed offset may have changed.
+func (n *Strip) AdvanceStrip(off int) bool {
+	if n.paging == 0 {
+		return false
 	}
 
-	visual := rd.Tween("scroll", float32(off), timing)
+	n.owner.Invalidate()
 
-	n.shown = scalar.IRound(visual)
-
-	if visual == float32(off) {
+	ctx := n.owner.Ctx()
+	if off != n.goal || ctx == nil || !ctx.AnimationsEnabled() {
 		n.paging = 0
+
+		return true
 	}
 
-	return n.shown
+	now := rasm.FrameTime(ctx)
+	if n.start.IsZero() {
+		n.start = now
+	}
+
+	timing := ctx.ThemeSnapshot().Motion.Selection
+	progress := anim.TransitionProgress(now.Sub(n.start), timing.Duration, timing.Smooth)
+
+	n.shown = scalar.IRound(float32(n.origin) + float32(n.goal-n.origin)*progress)
+
+	if progress >= 1 {
+		n.paging = 0
+	} else {
+		n.owner.RequestFrame(0)
+	}
+
+	return true
 }
 
 // StripReveal scrolls minimally so [p, p+w) is fully visible between the chevrons.

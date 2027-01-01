@@ -341,7 +341,9 @@ func taRefresh(rd *rasm.Renderer, n *Textarea) {
 	n.caret = n.editOffset(n.caret)
 	n.anchor = -1
 
-	if !taReflowEdit(rd, n) {
+	if taReflowEdit(rd, n) {
+		taClampScroll(rd, n, n.scroll)
+	} else {
 		taReindex(rd, n)
 	}
 
@@ -459,7 +461,13 @@ func (w *Textarea) HasSelection() bool {
 // CaretRect returns the unclipped caret in window pixels, including scroll and IME offsets.
 func (w *Textarea) CaretRect() image.Rectangle {
 	rd := rasm.RendererOf(w)
-	t := taSync(rd, w)
+	taSync(rd, w)
+
+	return taCaretRect(rd, w)
+}
+
+func taCaretRect(rd *rasm.Renderer, w *Textarea) image.Rectangle {
+	t := &w.textareaData
 	lh := taLineH(rd)
 	y := w.Y + taIns(rd, w, 0) + (taLineOf(t, t.caret)-t.scroll)*lh
 	x := float32(w.X+taIns(rd, w, 3)) + taCaretX(rd, t, t.caret)
@@ -470,7 +478,7 @@ func (w *Textarea) CaretRect() image.Rectangle {
 
 // Draw paints visible lines, selection, caret and IME composition.
 func (w *Textarea) Draw(rd *rasm.Renderer) {
-	t := taSync(rd, w)
+	t := &w.textareaData
 	ctx := w.Ctx()
 	focused := ctx != nil && ctx.Focus == &w.Base
 	r := rasm.NodeRect(w)
@@ -482,13 +490,9 @@ func (w *Textarea) Draw(rd *rasm.Renderer) {
 	lh := taLineH(rd)
 	rd.ClipPush(w.X+2, w.Y+2, w.W-4, w.H-4)
 
-	t.scroll = scalar.Clamp(t.scroll, 0, max(0, t.nlines-1))
-
-	a, b, sel := w.selection()
+	a, b, sel := text.Selection(t.anchor, t.caret)
 
 	x0 := float32(w.X + taIns(rd, w, 3))
-	w.selectionGeometry(rd, focused && sel)
-
 	caretLine := taLineOf(t, t.caret)
 
 	for line := t.scroll; line < t.nlines; line++ {
@@ -632,11 +636,8 @@ func (w *Textarea) Wheel(e *input.Event) int {
 
 	rd := rasm.RendererOf(w)
 	t := taSync(rd, w)
-	ns := scalar.Clamp(t.scroll-3*e.Delta, 0, max(0, t.nlines-visibleLines(rd, w)))
 
-	if ns != t.scroll {
-		t.scroll = ns
-
+	if taClampScroll(rd, w, t.scroll-3*e.Delta) {
 		w.Invalidate()
 
 		return 1
@@ -711,7 +712,11 @@ func (w *Textarea) CursorAt(x, y int) int {
 
 // FinishEdit clears the selection without reverting edits.
 func (w *Textarea) FinishEdit(confirm bool) {
-	taSync(rasm.RendererOf(w), w).anchor = -1
+	t := taSync(rasm.RendererOf(w), w)
+
+	t.anchor = -1
+	t.ime.CaretValid, t.ime.CandValid = false, false
+	t.ime.SetAnchor(image.Rectangle{})
 	w.Invalidate()
 }
 
@@ -727,10 +732,14 @@ func (w *Textarea) View(axis int) (first, visible, total int) {
 	return 0, 1, 1
 }
 
-// SetView sets the first visible line on axis zero without clamping.
+// SetView sets the first visible line on axis zero within the scrollable range.
 func (w *Textarea) SetView(axis, first int) {
 	if axis == 0 {
-		taSync(rasm.RendererOf(w), w).scroll = first
+		rd := rasm.RendererOf(w)
+
+		taSync(rd, w)
+		taClampScroll(rd, w, first)
+		w.Invalidate()
 	}
 }
 
@@ -768,11 +777,42 @@ func (w *Textarea) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, he
 	return 12 * rd.LayoutUnit(), float32(w.Rows)*pitch + max(0, rd.LayoutUnit()-pitch)
 }
 
-// Placed reflows growing text if snapping changed the wrap width.
+// Placed wraps text and clamps scrolling to the final viewport.
 func (w *Textarea) Placed(rd *rasm.Renderer) {
-	if w.grow && w.measureW <= 0 && taWrapPx(rd, w, w.W) != w.wrappedPx {
-		taReindex(rd, w)
+	wrap := taWrapPx(rd, w, w.W)
+	reflow := w.grow && w.measureW <= 0 && wrap != w.wrappedPx
+
+	taSync(rd, w)
+	taClampScroll(rd, w, w.scroll)
+
+	if reflow {
 		w.Reflow()
+	}
+
+	if ctx := w.Ctx(); ctx != nil && ctx.Focus == &w.Base {
+		w.PlaceIME(rd)
+	}
+}
+
+// PlaceIME updates composition and selection geometry without painting.
+func (w *Textarea) PlaceIME(rd *rasm.Renderer) {
+	t := taSync(rd, w)
+	c := taCaretRect(rd, w)
+
+	t.ime.CaretValid, t.ime.CandValid = false, false
+
+	if taLineOf(t, t.caret) >= t.scroll && c.Min.Y <= w.Y+w.H {
+		t.ime.SetCandidate(w.X, c.Max.Y+1)
+		t.ime.SetCaret(c.Min.X, c.Min.Y, c.Dx(), c.Dy())
+	}
+
+	t.ime.SetAnchor(image.Rectangle{})
+
+	if _, _, selected := text.Selection(t.anchor, t.caret); selected {
+		lh := taLineH(rd)
+		y := w.Y + taIns(rd, w, 0) + (taLineOf(t, t.anchor)-t.scroll)*lh
+		x := float32(w.X+taIns(rd, w, 3)) + taCaretX(rd, t, t.anchor)
+		t.ime.SetAnchor(rasm.Pixels(scalar.IRound(x), y, 1, lh))
 	}
 }
 
@@ -1132,24 +1172,8 @@ func taDrawState(n *Textarea, focused bool) int {
 }
 
 func (w *Textarea) drawCaret(rd *rasm.Renderer, y, height int) {
-	c := w.CaretRect()
+	c := taCaretRect(rd, w)
 	rd.Fill(float32(c.Min.X), float32(y)+1, float32(c.Dx()), float32(height)-2, rd.Theme.Cursor)
-	w.ime.SetCandidate(w.X, y+height+1)
-	w.ime.SetCaret(c.Min.X, c.Min.Y, c.Dx(), c.Dy())
-}
-
-func (w *Textarea) selectionGeometry(rd *rasm.Renderer, selected bool) {
-	t := &w.textareaData
-
-	t.ime.CaretValid = false
-	t.ime.SetAnchor(image.Rectangle{})
-
-	if selected {
-		lh := taLineH(rd)
-		y := w.Y + taIns(rd, w, 0) + (taLineOf(t, t.anchor)-t.scroll)*lh
-		x := float32(w.X+taIns(rd, w, 3)) + taCaretX(rd, t, t.anchor)
-		t.ime.SetAnchor(rasm.Pixels(scalar.IRound(x), y, 1, lh))
-	}
 }
 
 func taStep(t *textareaData, pos int, next, word bool) int {
@@ -1688,6 +1712,15 @@ func taReindex(rd *rasm.Renderer, n *Textarea) {
 	}
 
 	taIndexed(t)
+	taClampScroll(rd, n, n.scroll)
+}
+
+func taClampScroll(rd *rasm.Renderer, n *Textarea, first int) bool {
+	old := n.scroll
+
+	n.scroll = scalar.Clamp(first, 0, max(0, n.nlines-visibleLines(rd, n)))
+
+	return n.scroll != old
 }
 
 func taCurrent(rd *rasm.Renderer, n *Textarea, wrap int) bool {

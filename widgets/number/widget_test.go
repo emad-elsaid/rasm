@@ -4,6 +4,7 @@ package number
 
 import (
 	"image/color"
+	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -253,7 +254,67 @@ func TestNumber_Snap(t *testing.T) {
 	require.InDelta(t, 0.374, float.Snap(0.374, 0), 1e-12, "no input.Ctrl, no snap")
 }
 
+func TestField_Activate(t *testing.T) {
+	w := rasm.Init(&Number{})
+
+	w.Value = 123456789
+	w.Activate()
+
+	s := coretest.New(w, 80, 24)
+
+	defer s.Close()
+
+	require.True(t, w.Edit.Ime.CaretValid)
+	require.Positive(t, w.Edit.Scroll)
+
+	scroll := w.Edit.Scroll
+
+	s.Frame()
+	require.InDelta(t, scroll, w.Edit.Scroll, 1e-6)
+}
+
 func TestField_Press(t *testing.T) {
+	t.Run("edit opened before mount", func(t *testing.T) {
+		w := rasm.Init(&Number{})
+
+		w.Value = 123456
+		w.Activate()
+
+		s := coretest.New(w, 300, 40)
+
+		defer s.Close()
+
+		require.Nil(t, s.Ctx.Focus)
+		s.Click(s.Ctx.RD.Pad(), 20, 0)
+		s.Ctx.Layout()
+		require.Zero(t, w.Edit.Caret)
+		require.Equal(t, s.Ctx.RD.Pad(), w.Edit.Ime.CaretX)
+	})
+	t.Run("CaretMatchesPaintedScroll", func(t *testing.T) {
+		click := func(paint bool) int {
+			w := rasm.Init(&Number{})
+			s := coretest.New(w, 80, 24)
+
+			defer s.Close()
+
+			s.Frame()
+			w.Activate()
+			s.Key(strings.Repeat("1234567890", 6), "", 0)
+
+			if paint {
+				s.Frame()
+			}
+
+			s.Click(10, 12, 0)
+
+			return w.Edit.Caret
+		}
+
+		painted := click(true)
+		require.Positive(t, painted)
+		require.Less(t, painted, 60)
+		require.Equal(t, painted, click(false))
+	})
 	t.Run("NumberDragKeepsPressTarget", func(t *testing.T) {
 		ctx, n := numberRig(t)
 		other := rasm.Init(&Number{})

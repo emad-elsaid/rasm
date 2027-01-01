@@ -459,6 +459,7 @@ func (w *Field) Press(e *input.Event) int {
 	if w.Edit != nil {
 		owner := w.OwnerBase()
 		rd := rasm.RendererOf(owner)
+		w.PlaceIME(rd)
 		w.Edit.PlaceCaret(rd, float32(e.Lx-rd.Pad()), e.Shift())
 		owner.Invalidate()
 
@@ -567,6 +568,7 @@ func (w *Field) Dbl(e *input.Event) int {
 	if w.Edit != nil {
 		owner := w.OwnerBase()
 		rd := rasm.RendererOf(owner)
+		w.PlaceIME(rd)
 		w.Edit.SelectWord(w.Edit.IndexAt(rd, float32(e.Lx-rd.Pad())))
 		owner.Invalidate()
 
@@ -581,6 +583,7 @@ func (w *Field) BeginDrag(e *input.Event) bool {
 	owner := w.OwnerBase()
 	if w.Edit != nil {
 		rd := rasm.RendererOf(owner)
+		w.PlaceIME(rd)
 		w.Edit.PlaceCaret(rd, float32(e.Lx-rd.Pad()), true)
 		owner.Invalidate()
 
@@ -956,6 +959,26 @@ func (w *Number) multiDrag(e *input.Event) bool {
 
 func (w *Number) arrowWidth() int {
 	return min(w.W/3, int(float32(w.H)*0.7))
+}
+
+// Placed updates an unfocused editor after its bounds are assigned.
+func (w *Field) Placed(rd *rasm.Renderer) {
+	owner := w.OwnerBase()
+	if w.Edit == nil {
+		rasm.AllowScrollTranslation(owner.Widget())
+	} else if ctx := owner.Ctx(); ctx == nil || ctx.Focus != owner {
+		w.PlaceIME(rd)
+	}
+}
+
+// PlaceIME updates the active numeric editor's scroll and IME geometry.
+func (w *Field) PlaceIME(rd *rasm.Renderer) {
+	if w.Edit == nil {
+		return
+	}
+
+	r := rasm.NodeRect(w.OwnerBase())
+	textfield.PlaceEdit(w.Edit, rd, &r)
 }
 
 // DrawEditing draws the active numeric editor.

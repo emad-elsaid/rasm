@@ -284,7 +284,8 @@ func (w *TextField) FinishEdit(confirm bool) {
 
 // Press starts editing if needed and places or extends the selection.
 func (w *TextField) Press(e *input.Event) int {
-	if w.Edit == nil {
+	active := w.Edit != nil
+	if !active {
 		edit := BeginEdit(w, w.Text, false)
 		if edit == nil {
 			return 0
@@ -295,6 +296,10 @@ func (w *TextField) Press(e *input.Event) int {
 	}
 
 	rd := rasm.RendererOf(w)
+	if active {
+		w.PlaceIME(rd)
+	}
+
 	w.Edit.PlaceCaret(rd, w.textX(rd, e), e.Shift())
 	w.Invalidate()
 
@@ -308,6 +313,7 @@ func (w *TextField) Dbl(e *input.Event) int {
 	}
 
 	rd := rasm.RendererOf(w)
+	w.PlaceIME(rd)
 	w.Edit.SelectWord(w.Edit.IndexAt(rd, w.textX(rd, e)))
 	w.Invalidate()
 
@@ -318,6 +324,7 @@ func (w *TextField) Dbl(e *input.Event) int {
 func (w *TextField) Drag(e *input.Event) int {
 	if w.Edit != nil {
 		rd := rasm.RendererOf(w)
+		w.PlaceIME(rd)
 		w.Edit.PlaceCaret(rd, w.textX(rd, e), true)
 		w.Invalidate()
 	}
@@ -383,35 +390,38 @@ func (w *TextField) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height
 	return width, height
 }
 
-// Placed reserves damage for the leading icon when the field is squeezed.
+// Placed updates edit geometry and reserves damage for the leading icon.
 func (w *TextField) Placed(rd *rasm.Renderer) {
 	w.Meta.Overhang = 0
 	if !w.Icon.IsZero() {
 		w.Meta.Overhang = picture.IconOverhang(rd, w.W, w.H)
 	}
+
+	w.PlaceIME(rd)
 }
 
-// DrawEdit draws the field's visible text, selection, IME composition and caret.
-func DrawEdit(te *text.Editor, rd *rasm.Renderer, rect *image.Rectangle, ink color.NRGBA) {
+// PlaceIME updates the active editor's scroll and window-relative IME geometry.
+func (w *TextField) PlaceIME(rd *rasm.Renderer) {
+	if w.Edit == nil {
+		return
+	}
+
+	rect := rasm.NodeRect(w)
+
+	rect.Min.X += w.inset(rd)
+	PlaceEdit(w.Edit, rd, &rect)
+}
+
+// PlaceEdit scrolls the caret into view and records the editor's endpoints in window pixels.
+func PlaceEdit(te *text.Editor, rd *rasm.Renderer, rect *image.Rectangle) {
 	p := rd.Pad()
 	inner := max(1, float32(rect.Dx()-2*p))
 	mask := te.MaskString()
 	ime := &te.Ime
-	textPx := te.MaskedWidth(rd, te.Caret, mask)
-	caretPx := textPx
-	content := te.Text
-	caret := scalar.Clamp(te.Caret, 0, len(content))
-
-	if mask != "" {
-		caret = len(text.Mask(content, caret, mask))
-		content = text.Mask(content, len(content), mask)
-	}
+	caretPx := te.MaskedWidth(rd, te.Caret, mask)
 
 	if ime.Text != "" {
-		var cursor int
-
-		content, cursor = ime.Compose(content, caret)
-
+		content, _, cursor := editContent(te, mask)
 		if line := rd.TextLayout(content, false); line != nil {
 			caretPx = line.Caret(cursor)
 		}
@@ -424,25 +434,39 @@ func DrawEdit(te *text.Editor, rd *rasm.Renderer, rect *image.Rectangle, ink col
 	}
 
 	tx := float32(rect.Min.X+p) - te.Scroll
-	h := float32(rect.Dy())
-	rd.ClipPush(rect.Min.X+1, rect.Min.Y, rect.Dx()-2, rect.Dy())
+
 	ime.SetAnchor(image.Rectangle{})
 
-	drawSelection(te, rd, rect, tx, textPx, mask)
+	if _, _, selected := te.Selection(); selected {
+		ax := te.MaskedWidth(rd, te.Anchor, mask)
+		ime.SetAnchor(rasm.Pixels(scalar.IRound(tx+ax), rect.Min.Y, 1, rect.Dy()))
+	}
 
+	x := int(scalar.FloorF(tx + caretPx))
+
+	te.CaretOffset = x - rect.Min.X
+	ime.SetCandidate(x+5, rect.Max.Y+1)
+	ime.SetCaret(x, rect.Min.Y, scalar.IRound(0.1*float32(rd.Unit())), rect.Dy())
+}
+
+// DrawEdit paints the text, selection, composition and caret positioned by PlaceEdit.
+func DrawEdit(te *text.Editor, rd *rasm.Renderer, rect *image.Rectangle, ink color.NRGBA) {
+	mask := te.MaskString()
+	content, caret, _ := editContent(te, mask)
+	tx := float32(rect.Min.X+rd.Pad()) - te.Scroll
+	h := float32(rect.Dy())
+	rd.ClipPush(rect.Min.X+1, rect.Min.Y, rect.Dx()-2, rect.Dy())
+
+	drawSelection(te, rd, rect, tx, mask)
 	rasm.DrawTextAt(rd, tx, rd.TextBaseline(*rect), content, ink, false)
 
-	if ime.Text != "" {
-		static.Underline(ime, rd, content, caret, tx, float32(rect.Max.Y), ink)
+	if te.Ime.Text != "" {
+		static.Underline(&te.Ime, rd, content, caret, tx, float32(rect.Max.Y), ink)
 	}
 
 	m := 0.2 * h
-	rd.Fill(scalar.FloorF(tx+caretPx), float32(rect.Min.Y)+m, max(1, scalar.FloorF(0.1*float32(rd.Unit())+0.5)),
-		h-2*m, rd.Theme.Cursor)
+	rd.Fill(float32(rect.Min.X+te.CaretOffset), float32(rect.Min.Y)+m, float32(te.Ime.CaretW), h-2*m, rd.Theme.Cursor)
 	rd.ClipPop()
-	ime.SetCandidate(int(scalar.FloorF(tx+caretPx))+5, rect.Max.Y+1)
-	ime.SetCaret(int(scalar.FloorF(tx+caretPx)), rect.Min.Y,
-		int(scalar.FloorF(0.1*float32(rd.Unit())+0.5)), rect.Dy())
 }
 
 // DrawBackground paints the shared editor surface.
@@ -457,6 +481,22 @@ func DrawBackground(rd *rasm.Renderer, w *theme.WCol, rect image.Rectangle, stat
 	}
 
 	rd.R.WidgetBase(&p)
+}
+
+func editContent(te *text.Editor, mask string) (content string, caret, cursor int) {
+	content = te.Text
+	caret = scalar.Clamp(te.Caret, 0, len(content))
+
+	if mask != "" {
+		caret = len(text.Mask(content, caret, mask))
+		content = text.Mask(content, len(content), mask)
+	}
+
+	if te.Ime.Text != "" {
+		content, cursor = te.Ime.Compose(content, caret)
+	}
+
+	return content, caret, cursor
 }
 
 // nodeMaskString returns an empty string when masking is disabled.
@@ -659,14 +699,11 @@ func (w *TextField) textX(rd *rasm.Renderer, e *input.Event) float32 {
 	return float32(e.Lx - rd.Pad() - w.inset(rd))
 }
 
-func drawSelection(te *text.Editor, rd *rasm.Renderer, rect *image.Rectangle, tx, textPx float32, mask string) {
+func drawSelection(te *text.Editor, rd *rasm.Renderer, rect *image.Rectangle, tx float32, mask string) {
 	a, b, ok := te.Selection()
 	if !ok {
 		return
 	}
-
-	ax := te.MaskedWidth(rd, te.Anchor, mask)
-	te.Ime.SetAnchor(rasm.Pixels(scalar.IRound(tx+ax), rect.Min.Y, 1, rect.Dy()))
 
 	h := float32(rect.Dy())
 	m := 0.15 * h
@@ -681,5 +718,6 @@ func drawSelection(te *text.Editor, rd *rasm.Renderer, rect *image.Rectangle, tx
 		}
 	}
 
+	ax, textPx := te.MaskedWidth(rd, te.Anchor, mask), te.MaskedWidth(rd, te.Caret, mask)
 	rd.Fill(tx+min(ax, textPx), float32(rect.Min.Y)+m, max(ax, textPx)-min(ax, textPx), h-2*m, rd.Theme.Selection)
 }

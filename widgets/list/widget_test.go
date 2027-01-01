@@ -5,6 +5,7 @@ package list
 import (
 	"image"
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -350,6 +351,34 @@ func TestModel_ResetMarks(t *testing.T) {
 }
 
 func TestModel_Text(t *testing.T) {
+	t.Run("rename placement without paint", func(t *testing.T) {
+		w := rasm.Init(&List{Items: append([]string{strings.Repeat("abcdefghij", 6)}, make([]string, 20)...)})
+		s := coretest.New(w, 100, 100)
+
+		defer s.Close()
+
+		s.Frame()
+		w.BeginRename(0)
+		s.Ctx.Layout()
+		require.Positive(t, w.Edit.Scroll)
+		require.True(t, w.Ime().CandValid)
+
+		scroll := w.Edit.Scroll
+
+		s.Frame()
+		require.InDelta(t, scroll, w.Edit.Scroll, 1e-6)
+		w.SetScroll(10)
+		s.Ctx.Layout()
+		require.False(t, w.Ime().CandValid)
+		w.SetScroll(0)
+		s.Ctx.Layout()
+		require.True(t, w.Ime().CandValid)
+
+		w.RenameRow = len(w.Items)
+		w.PlaceIME(rasm.RendererOf(w))
+		require.False(t, w.Ime().CandValid)
+	})
+
 	t.Run("inline rename keeps a long caret visible", func(t *testing.T) {
 		w := rasm.Init(&List{Items: []string{"Alpha"}})
 		s := coretest.New(w, 120, 100)

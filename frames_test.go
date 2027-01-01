@@ -104,6 +104,33 @@ func TestContext_UpdateFrames(t *testing.T) {
 	require.Equal(t, 1, n.frees)
 }
 
+func TestFrameTime(t *testing.T) {
+	ctx, n, r := frameRig(t)
+
+	var now, sample time.Time
+
+	ctx.SetAnimationClock(func() time.Time { return now })
+
+	n.onFrame = func() {
+		sample = rasm.FrameTime(ctx)
+		now = now.Add(time.Second / 2)
+
+		require.Equal(t, sample, rasm.FrameTime(ctx))
+	}
+
+	_, err := ctx.Render(r, 300, 200, true)
+	require.NoError(t, err)
+
+	first := sample
+	draws := n.draws
+	n.RequestFrame(0)
+
+	_, err = ctx.Render(r, 300, 200, false)
+	require.NoError(t, err)
+	require.Equal(t, draws, n.draws)
+	require.Equal(t, time.Second/2, sample.Sub(first))
+}
+
 func TestBase_RequestFrame(t *testing.T) {
 	var (
 		fire      []func()

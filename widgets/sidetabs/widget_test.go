@@ -3,6 +3,7 @@
 package sidetabs
 
 import (
+	"image"
 	"slices"
 	"testing"
 	"time"
@@ -22,6 +23,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
+	"github.com/emad-elsaid/rasm/widgets/zoomview"
 	"github.com/stretchr/testify/require"
 )
 
@@ -1351,6 +1353,26 @@ func TestSidetabs_Hit(t *testing.T) {
 }
 
 func TestSidetabs_Wheel(t *testing.T) {
+	t.Run("hit geometry changes before repaint", func(t *testing.T) {
+		n := rasm.Init(&Sidetabs{Tabs: make([]SideTab, 12)})
+		s := coretest.New(n, 200, 140)
+
+		defer s.Close()
+
+		s.Frame()
+		rasm.Arrange(n, 0, 0, 200, 140, s.Ctx.RD)
+		require.True(t, sideOverflow(n))
+
+		old := n.Hit(8, 50)
+		n.Wheel(&input.Event{X: 8, Y: 60, WheelY: -30})
+
+		before := n.Hit(8, 50)
+		require.NotSame(t, old, before)
+
+		s.Frame()
+		require.Same(t, before, n.Hit(8, 50))
+	})
+
 	rd := rasm.NewRenderer()
 	n := overflowSide(rd, 100)
 	require.Greater(t, sideExtent(n), n.H)
@@ -1374,6 +1396,49 @@ func TestSidetabs_Wheel(t *testing.T) {
 }
 
 func TestSidetabs_Press(t *testing.T) {
+	t.Run("zoomed overflow paging keeps selectors aligned", func(t *testing.T) {
+		pages := make([]SideTab, 5)
+		for i := range pages {
+			pages[i].Icon = icons.Text()
+		}
+
+		n := rasm.Init(&Sidetabs{Tabs: pages})
+		n.SetGeometry(rasm.Geom{Reqw: 200, Reqh: 140})
+
+		s := coretest.New(rasm.Init(&zoomview.ZoomView{Content: n, Scale: 0.5}), 320, 240)
+
+		defer s.Close()
+
+		s.Frame()
+		require.True(t, sideOverflow(n))
+
+		s.Click(n.X+sideBarW(n)/2, n.Y+n.H-2, 0)
+		s.Frame()
+		s.Advance(time.Second)
+		s.Frame()
+		require.Equal(t, sideTotal(n)-n.H, sideOff(n))
+
+		last := n.buttons[len(n.buttons)-1]
+		icon := last.ChildBase(1).LayoutRect.Snap()
+		s.Click((icon.Min.X+icon.Max.X)/2, (icon.Min.Y+icon.Max.Y)/2-sideOff(n), 0)
+		require.Equal(t, len(pages)-1, n.Current)
+	})
+
+	t.Run("disabled motion pages before the next click", func(t *testing.T) {
+		n := overflowSide(rasm.NewRenderer(), 140)
+		s := coretest.New(n, 200, 140)
+
+		defer s.Close()
+
+		s.Ctx.SetAnimations(false)
+		s.Frame()
+		rasm.Arrange(n, 0, 0, 200, 140, s.Ctx.RD)
+		s.Click(8, 136, 0)
+		require.Positive(t, n.Scroll)
+		s.Click(8, 50, 0)
+		require.Equal(t, 3, n.Current)
+	})
+
 	t.Run("release over chevron without a motion event", func(t *testing.T) {
 		n := rasm.Init(&Sidetabs{Tabs: make([]SideTab, 12)})
 		s := coretest.New(n, 200, 140)
@@ -1500,6 +1565,35 @@ func TestSideBarW(t *testing.T) {
 }
 
 func TestSidetabs_DrawTree(t *testing.T) {
+	t.Run("scroll geometry is stable during draw", func(t *testing.T) {
+		n := rasm.Init(&Sidetabs{Tabs: make([]SideTab, 12)})
+		s := coretest.New(n, 200, 140)
+
+		defer s.Close()
+
+		s.Frame()
+		rasm.Arrange(n, 0, 0, 200, 140, s.Ctx.RD)
+		s.Click(8, 136, 0)
+		s.Frame()
+		s.Advance(45 * time.Millisecond)
+
+		var before []int
+
+		s.Ctx.Trace = &rasm.Trace{Draw: func(b *rasm.Base, _ image.Rectangle) {
+			if b == &n.Base {
+				for _, child := range n.buttons {
+					before = append(before, child.Y)
+				}
+			}
+		}}
+		s.Frame()
+		require.Len(t, before, len(n.buttons))
+
+		for i, child := range n.buttons {
+			require.Equal(t, before[i], child.Y)
+		}
+	})
+
 	rd := rasm.NewRenderer()
 	r := coretest.Frame(rd, 300, 300)
 	fillSentinel(r, 300, 300)
