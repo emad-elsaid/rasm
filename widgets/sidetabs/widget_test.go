@@ -23,6 +23,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/tabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
+	"github.com/emad-elsaid/rasm/widgets/zoomview"
 	"github.com/stretchr/testify/require"
 )
 
@@ -1395,6 +1396,34 @@ func TestSidetabs_Wheel(t *testing.T) {
 }
 
 func TestSidetabs_Press(t *testing.T) {
+	t.Run("zoomed overflow paging keeps selectors aligned", func(t *testing.T) {
+		pages := make([]SideTab, 5)
+		for i := range pages {
+			pages[i].Icon = icons.Text()
+		}
+
+		n := rasm.Init(&Sidetabs{Tabs: pages})
+		n.SetGeometry(rasm.Geom{Reqw: 200, Reqh: 140})
+
+		s := coretest.New(rasm.Init(&zoomview.ZoomView{Content: n, Scale: 0.5}), 320, 240)
+
+		defer s.Close()
+
+		s.Frame()
+		require.True(t, sideOverflow(n))
+
+		s.Click(n.X+sideBarW(n)/2, n.Y+n.H-2, 0)
+		s.Frame()
+		s.Advance(time.Second)
+		s.Frame()
+		require.Equal(t, sideTotal(n)-n.H, sideOff(n))
+
+		last := n.buttons[len(n.buttons)-1]
+		icon := last.ChildBase(1).LayoutRect.Snap()
+		s.Click((icon.Min.X+icon.Max.X)/2, (icon.Min.Y+icon.Max.Y)/2-sideOff(n), 0)
+		require.Equal(t, len(pages)-1, n.Current)
+	})
+
 	t.Run("disabled motion pages before the next click", func(t *testing.T) {
 		n := overflowSide(rasm.NewRenderer(), 140)
 		s := coretest.New(n, 200, 140)

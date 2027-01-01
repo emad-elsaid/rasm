@@ -31,6 +31,7 @@ type Sidetabs struct {
 	buttons     []*rasm.Base
 	pending     []*rasm.Base // Page order before layout, with nil slots for new buttons.
 	buttonItems []flex.Item
+	size, gap   float32
 }
 
 // SideTab defines one page; an empty Group starts a new tab group.
@@ -171,11 +172,11 @@ func (*Sidetabs) Metadata() rasm.Metadata {
 }
 
 func sideBarW(n *Sidetabs) int {
-	return scalar.IRound(n.LayoutRect.Xmin+1.4*rasm.RendererOf(n).LayoutUnit()) - n.X
+	return scalar.IRound(n.LayoutRect.Xmin+n.size) - n.X
 }
 
 func sideTabH(n *Sidetabs) int {
-	return scalar.IRound(1.4 * rasm.RendererOf(n).LayoutUnit())
+	return scalar.IRound(n.size)
 }
 
 func sideGroupStart(n *Sidetabs, i int) bool {
@@ -191,7 +192,7 @@ func sideTabY(n *Sidetabs, i int) int {
 func sideTotal(n *Sidetabs) int {
 	for _, b := range slices.Backward(n.buttons) {
 		if b.Parent() == &n.Base {
-			return scalar.IRound(b.LayoutRect.Ymax - n.LayoutRect.Ymin + rasm.RendererOf(n).LayoutUnit()/2)
+			return scalar.IRound(b.LayoutRect.Ymax - n.LayoutRect.Ymin + n.gap)
 		}
 	}
 
@@ -265,7 +266,8 @@ func (n *Sidetabs) Placed(rd *rasm.Renderer) {
 	titles := n.syncButtons()
 
 	r := n.LayoutRect
-	bw, _ := sideMetrics(rd)
+
+	n.size, n.gap = sideMetrics(rd)
 
 	for i, child := range n.activeButtons {
 		child.SetLayoutVisible(true)
@@ -282,7 +284,7 @@ func (n *Sidetabs) Placed(rd *rasm.Renderer) {
 		}
 	}
 
-	flex.Arrange(rd, rasm.R(r.Xmin, r.Ymin, bw, r.H()), n.stripLayout(rd), n.stripButtons()...)
+	flex.Arrange(rd, rasm.R(r.Xmin, r.Ymin, n.size, r.H()), n.stripLayout(), n.stripButtons()...)
 
 	if off := tabs.Offset(n.Scroll, sideTotal(n), n.H); off != n.Scroll {
 		n.SetStrip(&n.Scroll, off)
@@ -290,7 +292,7 @@ func (n *Sidetabs) Placed(rd *rasm.Renderer) {
 
 	n.SyncReveal()
 
-	n.ArrangePage(rd, rasm.R(r.Xmin+bw, r.Ymin, r.W()-bw, r.H()))
+	n.ArrangePage(rd, rasm.R(r.Xmin+n.size, r.Ymin, r.W()-n.size, r.H()))
 
 	n.positionStrip()
 }
@@ -654,20 +656,18 @@ func (n *Sidetabs) stripButtons() []*rasm.Base {
 	return n.buttons
 }
 
-func (n *Sidetabs) stripLayout(rd *rasm.Renderer) flex.Layouter {
-	size, gap := sideMetrics(rd)
-
+func (n *Sidetabs) stripLayout() flex.Layouter {
 	for i := range n.buttonItems {
-		n.buttonItems[i] = flex.Item{Basis: size}
+		n.buttonItems[i] = flex.Item{Basis: n.size}
 		if sideGroupStart(n, i) {
-			n.buttonItems[i].Margin.Top = gap
+			n.buttonItems[i].Margin.Top = n.gap
 		}
 	}
 
 	return flex.Layouter{
 		Direction: flex.Column,
 		Spacing:   flex.NoGap,
-		Insets:    flex.Insets{Top: gap, Bottom: gap},
+		Insets:    flex.Insets{Top: n.gap, Bottom: n.gap},
 		Items:     n.buttonItems,
 	}
 }
