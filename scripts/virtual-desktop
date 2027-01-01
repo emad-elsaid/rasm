@@ -34,7 +34,7 @@ floating_minimum_size 1 x 1
 default_floating_border none
 for_window [shell="xdg_shell"] floating enable
 EOF
-WAYLAND_DEBUG=server sway -c "$XDG_RUNTIME_DIR/config" >"$XDG_RUNTIME_DIR/sway.log" 2>&1 &
+WAYLAND_DEBUG=server sway --unsupported-gpu -c "$XDG_RUNTIME_DIR/config" >"$XDG_RUNTIME_DIR/sway.log" 2>&1 &
 pid=$!
 for _ in {1..100}; do
   kill -0 "$pid" 2>/dev/null || break

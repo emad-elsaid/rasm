@@ -1,0 +1,218 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+
+if (($#)); then
+  echo "Usage: scripts/ci-linux" >&2
+  exit 2
+fi
+if [[ $(uname -s) != Linux || $(uname -m) != x86_64 ]]; then
+  echo "Linux CI requires Linux x86_64" >&2
+  exit 1
+fi
+
+if [[ -z ${RASM_CI_BASE:-} ]]; then
+  base=$(git merge-base HEAD origin/main 2>/dev/null || true)
+  if [[ -n $base ]]; then
+    export RASM_CI_BASE=$base
+  fi
+fi
+
+export GORACE=${GORACE:-atexit_sleep_ms=0}
+cache=${XDG_CACHE_HOME:-$HOME/.cache}
+if [[ $cache != /* ]]; then
+  echo "Linux CI cache path must be absolute: $cache" >&2
+  exit 1
+fi
+cache=$(realpath -m "$cache/rasm")
+root=$(pwd -P)
+if [[ $cache == "$root" || $cache == "$root/"* ]]; then
+  echo "Linux CI cache must be outside the source checkout: $cache" >&2
+  exit 1
+fi
+mkdir -p "$cache"
+tmp=$(mktemp -d "$cache/ci.XXXXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+export TMPDIR=$tmp GOTMPDIR=$tmp
+logs=${RASM_CI_LOG_DIR:-"$root/.artifacts/ci-linux"}
+mkdir -p "$logs"
+status=0
+summary=()
+
+stage() {
+  local name=$1 result
+  shift
+  if (($# == 0)); then
+    set -- "$name"
+  fi
+  echo "=== $name ==="
+  set +e
+  (
+    set -euo pipefail
+    case $1 in
+      format) format ;;
+      generated) generated ;;
+      lint) lint ;;
+      coverage) coverage ;;
+      wasm_pixels) wasm_pixels ;;
+      docs) docs "$2" ;;
+      prepare_base) prepare_base ;;
+      api_diff) api_diff ;;
+      benchmarks) benchmarks ;;
+      widget_budget) widget_budget ;;
+      *) "$@" ;;
+    esac
+  )
+  result=$?
+  set -e
+  last_status=$result
+  if ((result == 0)); then
+    summary+=("PASS  $name")
+  else
+    summary+=("FAIL  $name")
+    status=1
+  fi
+}
+
+prepare_worktree() {
+  if [[ ! -f $tmp/worktree-ready ]]; then
+    mkdir -p "$tmp/worktree"
+    scripts/ci-archive | tar -xf - -C "$tmp/worktree"
+    touch "$tmp/worktree-ready"
+  fi
+}
+
+generated() {
+  prepare_worktree
+  (cd "$tmp/worktree" && go generate ./icons)
+  diff -u icons/artwork.go "$tmp/worktree/icons/artwork.go"
+  diff -u icons/artwork_test.go "$tmp/worktree/icons/artwork_test.go"
+}
+
+docs() {
+  prepare_worktree
+  cd "$tmp/worktree/docs"
+  npm exec --yes --package="node-linux-x64@$1" --package=npm@10 -- bash -ec '
+    node --version
+    npm ci
+    npm run build
+    if [[ $1 == 22 ]]; then
+      npx playwright install chromium --only-shell
+      npm run test:live
+    fi
+  ' bash "$1"
+}
+
+format() {
+  local files
+  files=$(gofmt -l .)
+  if [[ -n $files ]]; then
+    printf '%s\n' "$files"
+    return 1
+  fi
+}
+
+coverage() {
+  scripts/test --headless -coverprofile="$logs/coverage.out" ./...
+  go tool cover -func="$logs/coverage.out" | tail -1
+}
+
+lint() {
+  golangci-lint version | grep -F 'version 2.16.0 '
+  golangci-lint run ./...
+}
+
+widget_budget() {
+  scripts/benchmark-widgets --check-budget | tee "$logs/widgets.txt"
+}
+
+wasm_pixels() {
+  local exec_path
+  exec_path="$(go env GOROOT)/lib/wasm/go_js_wasm_exec"
+  GOOS=js GOARCH=wasm scripts/test --headless -exec="$exec_path" -run '^TestDrawTree$' .
+}
+
+prepare_base() {
+  mkdir -p "$tmp/base"
+  git archive "$RASM_CI_BASE" | tar -xf - -C "$tmp/base"
+  if [[ ! -f $tmp/base/go.mod ]]; then
+    echo "Base revision $RASM_CI_BASE has no go.mod; set RASM_CI_BASE to a valid Go module revision." >&2
+    return 1
+  fi
+}
+
+api_diff() {
+  local bin="$tmp/bin" module
+  mkdir -p "$bin"
+  GOBIN="$bin" go install golang.org/x/exp/cmd/apidiff@v0.0.0-20261217223541-e6460879a3b2
+  (cd "$tmp/base" && "$bin/apidiff" -m -w "$tmp/base.api" "$(go list -m)")
+  module=$(go list -m)
+  "$bin/apidiff" -m "$tmp/base.api" "$module"
+}
+
+benchmarks() {
+  local bin="$tmp/bin"
+  mkdir -p "$bin"
+  (cd "$tmp/base" && go test . -run '^$' -bench '^BenchmarkFrame$' -benchmem -count=6 -benchtime=250ms) >"$logs/frames-base.txt"
+  go test . -run '^$' -bench '^BenchmarkFrame$' -benchmem -count=6 -benchtime=250ms >"$logs/frames.txt"
+  grep -q '^BenchmarkFrame/' "$logs/frames.txt"
+  if [[ -f $tmp/base/scripts/benchmark-widgets ]]; then
+    cp scripts/benchmark-widgets "$tmp/base/scripts/benchmark-widgets"
+    "$tmp/base/scripts/benchmark-widgets" -cpu=1 -count=7 -benchtime=50ms >"$logs/widgets-base.txt"
+  else
+    : >"$logs/widgets-base.txt"
+  fi
+  GOBIN="$bin" go install golang.org/x/perf/cmd/benchstat@v0.0.0-20261209194708-331cfee220ce
+  "$bin/benchstat" "before=$logs/frames-base.txt" "after=$logs/frames.txt" | tee "$logs/frames.diff"
+  sed -i 's|^pkg: github.com/emad-elsaid/rasm/widgets/|pkg: |' "$logs/widgets-base.txt" "$logs/widgets.txt"
+  "$bin/benchstat" -table '' -row pkg,.fullname "before=$logs/widgets-base.txt" "after=$logs/widgets.txt" | tee "$logs/widgets.diff"
+}
+
+stage build go build ./...
+stage vet go vet ./...
+stage gofmt format
+stage tidy go mod tidy -diff
+stage generated
+stage lint
+stage lint-android env GOOS=android GOARCH=arm64 CGO_ENABLED=0 golangci-lint run ./host/android/... ./cmd/androiddemo
+stage lint-wasm env GOOS=js GOARCH=wasm golangci-lint run ./...
+stage lint-wasm-unused env GOOS=js GOARCH=wasm golangci-lint run --no-config --enable-only unused ./host/wasm
+stage quick scripts/test --quick
+stage coverage
+stage race scripts/test --headless -race ./...
+stage 386 scripts/test --386
+stage wasm-build env GOOS=js GOARCH=wasm go build ./...
+stage wasm-pixels wasm_pixels
+stage android-build env GOOS=android GOARCH=arm64 CGO_ENABLED=0 go test -c -o "$tmp/widget.test" .
+stage native scripts/ci-native linux
+stage offscreen scripts/test --gpu -race
+stage desktop-24.04 scripts/ci-desktop 24.04
+stage desktop-26.04 scripts/ci-desktop 26.04
+if [[ ${RASM_GPU_RUNNER:-} == true ]]; then
+  stage hardware scripts/test --live
+else
+  summary+=("NOT RUN  hardware (set RASM_GPU_RUNNER=true on an active desktop)")
+fi
+stage documentation docs 22
+stage pages-build docs 20
+
+stage shared-state go test ./internal/architecture -run TestGlobals -count=1
+stage widget-budget widget_budget
+if [[ -n ${RASM_CI_BASE:-} ]]; then
+  stage base prepare_base
+  if ((last_status == 0)); then
+    stage apidiff api_diff
+    stage benchmarks
+  else
+    summary+=("NOT RUN  PR comparisons (base snapshot unavailable)")
+  fi
+else
+  summary+=("NOT RUN  PR comparisons (set RASM_CI_BASE or fetch origin/main)")
+  if ((status == 0)); then
+    status=3
+  fi
+fi
+
+echo "=== Linux CI summary ==="
+printf '%s\n' "${summary[@]}"
+exit "$status"

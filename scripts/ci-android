@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+
+if ! command -v adb >/dev/null 2>&1; then
+  echo "Android CI requires host adb; install android-tools (Arch) or adb (Ubuntu)." >&2
+  exit 3
+fi
+
+devices=$(adb devices)
+if [[ -z ${ANDROID_SERIAL:-} ]] && ! grep -q $'\tdevice$' <<<"$devices"; then
+  docker=(docker --context default)
+  build=17174557
+  "${docker[@]}" build -q -t rasm-ci:android - < scripts/ci-android.Dockerfile
+  container=$("${docker[@]}" run -d --rm --init --name rasm-ci-android \
+    --device /dev/net/tun --device /dev/vhost-vsock --device /dev/vhost-net --device /dev/kvm \
+    --cap-add NET_ADMIN -v "rasm-android-$build:/cvd" -e USER=root \
+    -p 127.0.0.1::6520 rasm-ci:android)
+  guest=("${docker[@]}" exec -w /cvd "$container")
+  cleanup() {
+    status=$?
+    trap - EXIT
+    if [[ -n ${serial:-} ]]; then adb disconnect "$serial" || true; fi
+    if [[ -n ${boot_pid:-} ]]; then kill "$boot_pid" 2>/dev/null || true; wait "$boot_pid" || true; fi
+    if ! "${docker[@]}" stop -t 3 "$container" >/dev/null; then
+      echo "Failed to stop Android CI container $container" >&2
+      ((status != 0)) || status=1
+    fi
+    exit "$status"
+  }
+  trap cleanup EXIT
+  if ! "${guest[@]}" test -f .rasm-ready; then
+    "${guest[@]}" cvd fetch --target_directory=/cvd --noenable_caching \
+      --default_build="$build/aosp_cf_arm64_only_phone-userdebug" \
+      --host_package_build="$build/aosp_cf_x86_64_only_phone-userdebug"
+    "${guest[@]}" touch .rasm-ready
+  fi
+  echo "Booting Android ARM64 on QEMU"
+  timeout 20m "${guest[@]}" cvd create --host_path=/cvd --system_image_dir=/cvd \
+    --vm_manager=qemu_cli --gpu_mode=guest_swiftshader --start_webrtc=false \
+    --enable_audio=false --cpus=4 --memory_mb=4096 --report_anonymous_usage_stats=n &
+  boot_pid=$!
+  serial=$("${docker[@]}" port "$container" 6520/tcp)
+  deadline=$((SECONDS + 1200))
+  while :; do
+    if [[ -n $boot_pid ]] && ! kill -0 "$boot_pid" 2>/dev/null; then
+      wait "$boot_pid" || { echo "Cuttlefish startup failed" >&2; exit 1; }
+      boot_pid=
+    fi
+    if timeout 10s adb connect "$serial" >/dev/null 2>&1 &&
+      [[ $(timeout 10s adb -s "$serial" get-state 2>/dev/null) == device ]] &&
+      timeout 10s adb -s "$serial" shell true >/dev/null 2>&1; then
+      break
+    fi
+    if ((SECONDS >= deadline)); then
+      echo "Timed out waiting for Android ADB at $serial" >&2
+      exit 1
+    fi
+    sleep 2
+  done
+  ANDROID_SERIAL=$serial
+  export ANDROID_SERIAL
+fi
+
+[[ $(adb get-state) == device ]] || { echo "Select an authorized device with ANDROID_SERIAL" >&2; exit 1; }
+[[ $(adb shell uname -m | tr -d '\r') == aarch64 ]] || { echo "Android requires ARM64" >&2; exit 1; }
+scripts/android-widgets

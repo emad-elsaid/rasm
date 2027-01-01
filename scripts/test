@@ -3,6 +3,7 @@
 set -euo pipefail
 
 case "${1:-}" in
+  --ci|--linux|--windows|--android|--macos) exec scripts/ci "$@" ;;
   --doctor|--changed|--quick) exec scripts/check "$@" ;;
   --json)
     shift

@@ -1,0 +1,199 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+
+case ${1:-} in
+  windows)
+    host=${RASM_WINDOWS_HOST:-}
+    if [[ -z $host && ${OS:-} == Windows_NT ]]; then exec scripts/ci-native windows; fi
+    ;;
+  macos)
+    host=${RASM_MACOS_HOST:-}
+    vm=${RASM_MACOS_VM:-}
+    ssh_config=
+    if [[ -z ${RASM_MACOS_HOST+x} ]]; then
+      host=$(git config --get rasm.macosHost || true)
+      vm=${vm:-$(git config --get rasm.macosVM || true)}
+      ssh_config=$(git config --path --get rasm.macosSSHConfig || true)
+    fi
+    if [[ -n $ssh_config && ! -r $ssh_config ]]; then
+      echo "macOS SSH config is not readable: $ssh_config" >&2; exit 3
+    fi
+    if [[ -z $host && $(uname -s) == Darwin ]]; then exec scripts/ci-native macos; fi
+    ;;
+  *) exit 2 ;;
+esac
+
+guest_path=/c/Git/usr/bin:/c/Git/bin:/c/Git/mingw64/bin:/c/go/bin:/opt/homebrew/bin:/usr/local/go/bin:/usr/local/bin
+
+wait_for_guest() {
+  local deadline=$((SECONDS + $1))
+  local probe='command -v bash && command -v git && command -v go && command -v jq && command -v tar'
+  if [[ $2 == macos ]]; then
+    probe+=' && test -O /dev/console'
+  fi
+  local -a probe_ssh
+  while :; do
+    probe_ssh=("${ssh[@]}")
+    if [[ $2 == macos ]] && command -v timeout >/dev/null; then
+      probe_ssh=(timeout "$((deadline - SECONDS > 0 ? deadline - SECONDS : 1))" "${ssh[@]}")
+    fi
+    if "${probe_ssh[@]}" "PATH=\"$guest_path:\$PATH\" bash -c '$probe'" </dev/null >/dev/null 2>&1; then return; fi
+    if [[ -n ${container:-} ]] && [[ $("${docker[@]}" inspect -f '{{.State.Running}}' "$container" 2>/dev/null || true) != true ]]; then
+      echo "Windows guest container stopped before SSH was ready" >&2
+      return 1
+    fi
+    if ((SECONDS >= deadline)); then
+      echo "$host: guest did not become ready in $1 seconds" >&2
+      return 1
+    fi
+    sleep 5
+  done
+}
+
+ssh_options=(-T -o BatchMode=yes -o ServerAliveInterval=15)
+if [[ $1 == windows ]]; then ssh_options+=(-o ConnectTimeout=5); fi
+logs=${RASM_CI_LOG_DIR:-"$(pwd)/.artifacts/ci-guest"}
+if [[ $1 == windows && -z $host ]]; then
+  cache=${XDG_CACHE_HOME:-$HOME/.cache}/rasm/windows
+  for tool in docker flock ssh ssh-keygen curl sha256sum openssl; do
+    if ! command -v "$tool" >/dev/null; then echo "Windows setup requires $tool" >&2; exit 3; fi
+  done
+  if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then echo 'Windows setup requires access to /dev/kvm' >&2; exit 3; fi
+  umask 077
+  mkdir -p "$cache/storage" "$cache/oem"
+  chmod 700 "$cache"
+  exec 9>"$cache/lock"
+  flock -n 9 || { echo 'Windows guest in use' >&2; exit 1; }
+  first=false
+  timeout=300
+  if [[ ! -f $cache/storage/windows.boot ]]; then timeout=2400; fi
+  if [[ ! -f $cache/storage/data.img || ! -f $cache/storage/windows.boot || ! -f $cache/ready ]]; then
+    if [[ ${RASM_WINDOWS_EVAL:-} != true ]]; then
+      echo 'Windows setup missing. Set RASM_WINDOWS_HOST or opt in with RASM_WINDOWS_EVAL=true to install Windows Server 2025 Evaluation. Review Microsoft evaluation terms and docs/guide/testing.md first.' >&2
+      if [[ -f $cache/storage/data.img ]]; then
+        echo 'Incomplete Windows setup: retry with opt-in, or move the whole cache aside if it cannot recover.' >&2
+      fi
+      exit 3
+    fi
+  fi
+  if [[ ! -f $cache/storage/data.img ]]; then
+    first=true
+    rm -f "$cache/ready" "$cache/known_hosts"
+  elif [[ ! -f $cache/storage/windows.boot || ! -f $cache/ready ]]; then
+    echo 'Resuming incomplete Windows setup; if it cannot recover, move the whole cache aside and re-run with RASM_WINDOWS_EVAL=true.' >&2
+  fi
+  docker=(docker --context default)
+  if [[ $first == true && ! -f $cache/ci_key && ! -f $cache/ci_key.pub ]]; then
+    ssh-keygen -q -t ed25519 -N '' -f "$cache/ci_key"
+  fi
+  if [[ ! -f $cache/ci_key || ! -f $cache/ci_key.pub ]]; then
+    echo 'Windows guest is missing its SSH key pair in cache' >&2; exit 3
+  fi
+  if [[ $first == true ]]; then
+    cp "$cache/ci_key.pub" "$cache/oem/authorized_keys"
+    sed 's/\r$//; s/$/\r/' scripts/ci-windows.bat > "$cache/oem/install.bat"
+    download() {
+      local url=$1 checksum=$2 dest=$3 tmp=$3.tmp
+      if [[ -f $dest ]] && printf '%s  %s\n' "$checksum" "$dest" | sha256sum -c --status; then return; fi
+      curl -fL --retry 3 -o "$tmp" "$url"
+      if ! printf '%s  %s\n' "$checksum" "$tmp" | sha256sum -c --status; then
+        rm -f "$tmp"
+        echo "Checksum mismatch: $url" >&2
+        return 1
+      fi
+      mv -f "$tmp" "$dest"
+    }
+    download https://go.dev/dl/go1.27.5.windows-amd64.zip d32fac0b088b92c35df5c230fd5e8a71f3b68c5196c5c53dd349cbcb989e1847 "$cache/oem/go.zip"
+    download https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/Git-2.56.1.2-64-bit.exe 4666c08263a3d9e2b2631cc27a4b4b4fac67ce9815470b8fe10219dc09bd8b1f "$cache/oem/git.exe"
+    download https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-windows-amd64.exe a6fc67fedaf9128a3309a1e2ebb8b986aeccf70122ee46d2cb4849e423f0c627 "$cache/oem/jq.exe"
+  fi
+  PASSWORD=Ab9-$(openssl rand -hex 24)
+  export PASSWORD
+  container=$("${docker[@]}" run --rm --name rasm-ci-windows -d --stop-timeout 120 \
+    --device /dev/kvm -e VERSION=2025 -e VERIFY=Y -e NETWORK=user -e USER_PORTS=22 \
+    -e USERNAME=rasmci -e PASSWORD -e CPU_CORES=6 -e RAM_SIZE=8G \
+    -e DISPLAY=disabled -e WEB=N -e SAMBA=N -e LOG=Y \
+    -v "$cache/storage:/storage" -v "$cache/oem:/oem:ro" -p 127.0.0.1::22 dockurr/windows:6.06)
+  unset PASSWORD
+  cleanup_guest() {
+    local status=$?
+    trap - EXIT
+    if mkdir -p "$logs/windows"; then
+      "${docker[@]}" logs "$container" > "$logs/windows/docker.log" 2>&1 || true
+    fi
+    "${docker[@]}" stop "$container" >/dev/null || status=1
+    exit "$status"
+  }
+  trap cleanup_guest EXIT
+  address=$("${docker[@]}" port "$container" 22/tcp)
+  port=${address##*:}
+  if [[ $address != 127.0.0.1:* || ! $port =~ ^[0-9]+$ ]]; then echo 'Invalid Windows SSH port binding' >&2; exit 1; fi
+  host=rasmci@127.0.0.1
+  ssh=(ssh "${ssh_options[@]}" -i "$cache/ci_key" -o IdentitiesOnly=yes -o "UserKnownHostsFile=$cache/known_hosts" -o HostKeyAlias=rasm-ci-windows -o StrictHostKeyChecking=accept-new -p "$port" -- "$host")
+  wait_for_guest "$timeout" "$1"
+  touch "$cache/ready"
+elif [[ -z $host ]]; then
+  echo 'macOS setup missing. Set RASM_MACOS_HOST or git config rasm.macosHost; see docs/guide/testing.md.' >&2
+  exit 3
+else
+  if [[ $1 == macos && -n $ssh_config ]]; then ssh_options+=(-F "$ssh_config"); fi
+  ssh=(ssh "${ssh_options[@]}" -- "$host")
+  if [[ $1 == macos && -n $vm ]]; then
+    reims=$(command -v reims-ctl || true)
+    if [[ -z $reims && -x $HOME/.local/bin/reims-ctl ]]; then reims=$HOME/.local/bin/reims-ctl; fi
+    if [[ -z $reims ]]; then echo 'macOS managed guest requires reims-ctl' >&2; exit 3; fi
+    if [[ $(uname -s) == Linux ]]; then
+      if ! command -v flock >/dev/null; then echo 'macOS managed guest requires flock on Linux' >&2; exit 3; fi
+      cache=${XDG_CACHE_HOME:-$HOME/.cache}/rasm/macos
+      umask 077
+      mkdir -p "$cache"
+      exec 9>"$cache/lock"
+      flock -n 9 || { echo 'macOS guest in use' >&2; exit 1; }
+    fi
+    if ! state=$("$reims" list --json | jq -er --arg vm "$vm" '
+      [.[] | select(.name == $vm) | .state] |
+      select(length == 1 and (.[0] | type == "string")) | .[0]
+    '); then
+      echo "macOS managed guest not found or invalid: $vm" >&2; exit 3
+    fi
+    case $state in
+      running) ;;
+      stopped)
+        "$reims" start "$vm" --headless
+        trap 'status=$?; trap - EXIT; "$reims" stop "$vm" || status=1; exit "$status"' EXIT
+        ;;
+      *) echo "macOS guest $vm has unsupported state: $state" >&2; exit 1 ;;
+    esac
+    wait_for_guest 1800 "$1"
+  fi
+fi
+
+remote=$(cat <<'REMOTE'
+set -eo pipefail
+work=$(mktemp -d)
+cleanup() {
+  status=$?
+  trap - EXIT
+  if [[ -d $work/.artifacts ]]; then
+    tar -cf - -C "$work/.artifacts" . || status=1
+  else
+    tar -cf - -T /dev/null || status=1
+  fi
+  cd / || status=1
+  rm -rf "$work" || status=1
+  exit "$status"
+}
+trap cleanup EXIT
+tar -xf - -C "$work"
+cd "$work"
+if [[ $1 == macos ]]; then
+  caffeinate -di bash scripts/ci-native "$1" >&2
+else
+  bash scripts/ci-native "$1" >&2
+fi
+REMOTE
+)
+mkdir -p "$logs/$1"
+printf -v command "PATH=\"%s:\$PATH\" bash -c %q bash %q" "$guest_path" "$remote" "$1"
+scripts/ci-archive | "${ssh[@]}" "$command" | tar -xf - -C "$logs/$1"
