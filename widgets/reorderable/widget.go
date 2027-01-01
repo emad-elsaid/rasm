@@ -9,7 +9,6 @@ import (
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
-	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/column"
 )
 
@@ -18,11 +17,8 @@ type Reorderable struct {
 	column.Column
 
 	source, target *rasm.Base
-	dragY, grabY   int
 	OnMove         func(int, int)
 }
-
-type gripAlpha *rasm.Base
 
 // Init binds the column to the reorderable stack.
 func (w *Reorderable) Init() {
@@ -51,38 +47,46 @@ func (w *Reorderable) Placed(rd *rasm.Renderer) {
 	r.Xmin += min(rd.LayoutUnit(), max(0, r.W()-2*w.Inset(rd)))
 
 	w.ArrangeIn(rd, r)
+
+	if w.source != nil && !w.source.Visible() || w.target != nil && !w.target.Visible() {
+		w.Cancel()
+	}
 }
 
-// DrawTree tracks the dragged child directly and slides its neighbors into place.
+// DrawTree keeps rows in place and marks the prospective insertion edge.
 func (w *Reorderable) DrawTree(rd *rasm.Renderer) {
 	rd.ClipPush(w.X, w.Y, w.W, w.H)
 	defer rd.ClipPop()
-
-	var front *rasm.Base
-
-	timing := rd.Theme.Motion.Reorder
-	// Settle the stack so moving siblings cannot paint over the editor and handles.
-	if rd.Ctx != nil && rd.Ctx.Focus.IsWithin(&w.Base) && rd.Ctx.IME.TextFocus() {
-		timing = theme.Transition{}
-	}
 
 	for _, c := range w.ChildBases() {
 		if !c.Visible() {
 			continue
 		}
 
-		if c == w.source || w.source == nil && rd.Ctx != nil && rd.Ctx.Overlay().Node.IsWithin(c) {
-			front = c
-
-			continue
+		alpha := float32(0.55)
+		if c == w.source {
+			alpha = 1
 		}
 
-		w.drawChild(rd, c, timing)
+		alpha = rd.Tween(c, alpha, rd.Theme.Motion.Press)
+		rd.Icon(icons.Grip(), float32(c.X-rd.Unit()/2), float32(c.Y+c.H/2), nil, alpha, 0)
 	}
 
-	if front != nil {
-		w.drawChild(rd, front, timing)
+	rasm.DrawKids(w, rd)
+
+	if w.target == nil || w.target == w.source {
+		return
 	}
+
+	from, to := w.source.Y, w.target.Y
+	if to > from {
+		from += w.source.H
+		to += w.target.H
+	}
+
+	lineY := rd.TweenFrom("insertion", float32(from-w.Y), float32(to-w.Y), rd.Theme.Motion.Reorder)
+	y := float32(w.Y) + scalar.Clamp(lineY-1, 0, float32(max(0, w.H-2)))
+	rd.Fill(float32(w.X), y, float32(w.W), 2, rd.Theme.Cursor)
 }
 
 // Move shifts one child to its final index, ignoring unchanged or invalid positions.
@@ -108,8 +112,7 @@ func (w *Reorderable) Press(e *input.Event) int {
 		return 0
 	}
 
-	w.source, w.target = c, c
-	w.grabY, w.dragY = e.Y-c.Y, c.Y
+	w.source = c
 	w.Invalidate()
 
 	return 1
@@ -122,7 +125,10 @@ func (w *Reorderable) Drag(e *input.Event) int {
 	}
 
 	w.target = w.childAt(e)
-	w.dragY = e.Y - w.grabY
+	if w.target == nil || w.target == w.source {
+		w.ForgetTween("insertion")
+	}
+
 	w.Invalidate()
 
 	return 1
@@ -134,9 +140,12 @@ func (w *Reorderable) Release(e *input.Event) int {
 		return 0
 	}
 
-	from, to := w.ChildIndex(w.source), w.ChildIndex(w.childAt(e))
+	source := w.source
 	w.Cancel()
-	w.Move(from, to)
+
+	if source.Visible() {
+		w.Move(w.ChildIndex(source), w.ChildIndex(w.childAt(e)))
+	}
 
 	return 1
 }
@@ -144,6 +153,7 @@ func (w *Reorderable) Release(e *input.Event) int {
 // Cancel discards the preview.
 func (w *Reorderable) Cancel() {
 	w.source, w.target = nil, nil
+	w.ForgetTween("insertion")
 	w.Invalidate()
 }
 
@@ -151,37 +161,10 @@ func (w *Reorderable) Cancel() {
 func (w *Reorderable) Detach(child *rasm.Base) {
 	w.Flex.Detach(child)
 	w.ForgetTween(child)
-	w.ForgetTween(gripAlpha(child))
 
 	if child == w.source || child == w.target {
 		w.Cancel()
 	}
-}
-
-func (w *Reorderable) drawChild(rd *rasm.Renderer, c *rasm.Base, timing theme.Transition) {
-	y, alpha := c.Y, float32(0.55)
-	if c == w.source {
-		y = max(w.Y, min(w.dragY, w.Y+w.H-c.H))
-		alpha, timing = 1, theme.Transition{}
-	} else if w.source != nil && w.target != nil {
-		step := w.source.LayoutRect.H() + w.Gap(rd, rd.SpaceY())
-		switch {
-		case c.Y > w.source.Y && c.Y <= w.target.Y:
-			y = scalar.IRound(c.LayoutRect.Ymin - step)
-		case c.Y < w.source.Y && c.Y >= w.target.Y:
-			y = scalar.IRound(c.LayoutRect.Ymin + step)
-		}
-	}
-
-	dy := w.Y + scalar.IRound(rd.Tween(c, float32(y-w.Y), timing)) - c.Y
-	if dy != 0 {
-		c.ShiftTree(0, dy)
-		defer c.ShiftTree(0, -dy)
-	}
-
-	alpha = rd.Tween(gripAlpha(c), alpha, rd.Theme.Motion.Press)
-	rd.Icon(icons.Grip(), float32(c.X-rd.Unit()/2), float32(c.Y+c.H/2), nil, alpha, 0)
-	rasm.DrawTree(c, rd)
 }
 
 func (w *Reorderable) childAt(e *input.Event) *rasm.Base {
