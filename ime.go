@@ -3,9 +3,10 @@
 package rasm
 
 import (
-	"github.com/emad-elsaid/rasm/text"
+	"slices"
 
 	"github.com/emad-elsaid/rasm/internal/scalar"
+	"github.com/emad-elsaid/rasm/text"
 )
 
 // IME coordinates platform input with the focused editor.
@@ -111,6 +112,20 @@ func (m *IME) State() (ImeState, bool) {
 	return next.state, changed
 }
 
+// Watch registers a mounted IMEPlacer for updates after the focused editor until the control detaches.
+func (m *IME) Watch(control Widget) {
+	ctx := m.ctx
+	n := BaseOf(control)
+
+	if n == nil || ctx == nil || n.Ctx() != ctx || n == ctx.TouchLayer() {
+		return
+	}
+
+	if _, ok := n.widget.(IMEPlacer); ok && !slices.Contains(ctx.imeControls, n) {
+		ctx.imeControls = append(ctx.imeControls, n)
+	}
+}
+
 func (m *IME) deliverResult(value string, composing bool) {
 	ctx := m.ctx
 	layer, hover := ctx.TouchLayer(), ctx.HoverLayer()
@@ -159,11 +174,19 @@ func (m *IME) place(rd *Renderer) {
 	}
 
 	focus := ctx.Focus
-	if !ctx.canInteract(focus) {
-		return
+	if ctx.canInteract(focus) {
+		placeIME(focus, rd)
 	}
 
-	placeIME(focus, rd)
+	for _, control := range ctx.imeControls {
+		if ctx.Focus != focus {
+			return
+		}
+
+		if control != focus && ctx.canInteract(control) {
+			placeIME(control, rd)
+		}
+	}
 
 	if ctx.closed || ctx.Focus != focus || !ctx.canInteract(focus) {
 		return

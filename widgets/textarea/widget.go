@@ -714,7 +714,11 @@ func (w *Textarea) CursorAt(x, y int) int {
 
 // FinishEdit clears the selection without reverting edits.
 func (w *Textarea) FinishEdit(confirm bool) {
-	taSync(rasm.RendererOf(w), w).anchor = -1
+	t := taSync(rasm.RendererOf(w), w)
+
+	t.anchor = -1
+	t.ime.CaretValid, t.ime.CandValid = false, false
+	t.ime.SetAnchor(image.Rectangle{})
 	w.Invalidate()
 }
 

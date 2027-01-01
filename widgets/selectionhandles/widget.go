@@ -160,37 +160,21 @@ func (w *SelectionHandles) Release(*input.Event) int {
 
 // Placed updates touch controls after ordinary placement.
 func (w *SelectionHandles) Placed(rd *rasm.Renderer) {
+	if ctx := w.Ctx(); ctx != nil {
+		ctx.IME.Watch(w)
+	}
+
 	w.PlaceIME(rd)
 }
 
 // PlaceIME updates touch controls from the editor's current geometry.
 func (w *SelectionHandles) PlaceIME(rd *rasm.Renderer) {
-	ctx := w.Ctx()
-	c := w.composition()
+	caret, anchor, bounds, visible := w.caret, w.anchor, w.bounds, w.menu.Visible()
+	w.placeControls(rd)
 
-	w.caret, w.anchor, w.bounds = image.Rectangle{}, image.Rectangle{}, [2]image.Rectangle{}
-
-	if ctx == nil || c == nil {
-		w.menu.SetLayoutVisible(false)
-
-		return
+	if w.caret != caret || w.anchor != anchor || w.bounds != bounds || w.menu.Visible() != visible {
+		w.Invalidate()
 	}
-
-	radius := max(4, scalar.IRound(9*ctx.Scale()))
-
-	w.caret, w.bounds = w.place(c, radius, ctx)
-	w.anchor = c.Anchor
-
-	selected := c.Anchor.Dy() > 0
-	showMenu := (selected || w.held) && !w.dragging && (ctx.Grab == nil || ctx.Grab.IsWithin(&w.menu.Base))
-
-	if !showMenu || w.bounds[0].Empty() || w.Ctx() != ctx {
-		w.menu.SetLayoutVisible(false)
-
-		return
-	}
-
-	w.placeMenu(rd, w.caret, w.anchor)
 }
 
 // DrawTree paints the placed handles and toolbar.
@@ -222,6 +206,35 @@ func (w *SelectionHandles) DrawTree(rd *rasm.Renderer) {
 	}
 
 	rasm.DrawTree(&w.menu, rd)
+}
+
+func (w *SelectionHandles) placeControls(rd *rasm.Renderer) {
+	ctx := w.Ctx()
+	c := w.composition()
+
+	w.caret, w.anchor, w.bounds = image.Rectangle{}, image.Rectangle{}, [2]image.Rectangle{}
+
+	if ctx == nil || c == nil {
+		w.menu.SetLayoutVisible(false)
+
+		return
+	}
+
+	radius := max(4, scalar.IRound(9*ctx.Scale()))
+
+	w.caret, w.bounds = w.place(c, radius, ctx)
+	w.anchor = c.Anchor
+
+	selected := c.Anchor.Dy() > 0
+	showMenu := (selected || w.held) && !w.dragging && (ctx.Grab == nil || ctx.Grab.IsWithin(&w.menu.Base))
+
+	if !showMenu || w.bounds[0].Empty() || w.Ctx() != ctx {
+		w.menu.SetLayoutVisible(false)
+
+		return
+	}
+
+	w.placeMenu(rd, w.caret, w.anchor)
 }
 
 func (w *SelectionHandles) composition() *text.Composition {

@@ -123,6 +123,7 @@ type contextFrame struct {
 	retryingLayout    bool
 	hasFrameListeners bool
 	firstWake         *Base
+	imeControls       []*Base
 }
 
 type clippedViewport interface {
@@ -2367,7 +2368,13 @@ func walkFrames(n *Base, snapshot *Context, visit func(*Base)) {
 	}
 }
 
-func (ctx *Context) unmountFrames(n *Base) {
+func (ctx *Context) unmountListeners(n *Base) {
+	for i, control := range slices.Backward(ctx.imeControls) {
+		if control.IsWithin(n) {
+			ctx.imeControls = slices.Concat(ctx.imeControls[:i], ctx.imeControls[i+1:])
+		}
+	}
+
 	ctx.pauseVirtualFrames(n)
 
 	if ctx.firstWake.IsWithin(n) || ctx.inputOnly(ctx.firstWake) {
@@ -2397,7 +2404,7 @@ func (ctx *Context) motionOwners(n *Base) []*Base {
 }
 
 func (ctx *Context) stopTreeMotions(n *Base) {
-	ctx.unmountFrames(n)
+	ctx.unmountListeners(n)
 
 	player := ctx.Playback
 

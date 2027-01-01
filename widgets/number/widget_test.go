@@ -254,6 +254,25 @@ func TestNumber_Snap(t *testing.T) {
 	require.InDelta(t, 0.374, float.Snap(0.374, 0), 1e-12, "no input.Ctrl, no snap")
 }
 
+func TestField_Activate(t *testing.T) {
+	w := rasm.Init(&Number{})
+
+	w.Value = 123456789
+	w.Activate()
+
+	s := coretest.New(w, 80, 24)
+
+	defer s.Close()
+
+	require.True(t, w.Edit.Ime.CaretValid)
+	require.Positive(t, w.Edit.Scroll)
+
+	scroll := w.Edit.Scroll
+
+	s.Frame()
+	require.InDelta(t, scroll, w.Edit.Scroll, 1e-6)
+}
+
 func TestField_Press(t *testing.T) {
 	t.Run("CaretMatchesPaintedScroll", func(t *testing.T) {
 		click := func(paint bool) int {

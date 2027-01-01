@@ -47,6 +47,32 @@ func TestFilelist_Key(t *testing.T) {
 }
 
 func TestFilelist_BeginRename(t *testing.T) {
+	t.Run("before mount", func(t *testing.T) {
+		dir := t.TempDir()
+		for _, entry := range []string{"a", "b", "c", "d", "e", "f", "g", "h"} {
+			writeFile(t, filepath.Join(dir, entry), 1, time.Now())
+		}
+
+		w := rasm.Init(&filelist.Filelist{})
+		w.Browser().Navigate(dir, false)
+
+		i := visIndex(w.Browser(), "a")
+		require.GreaterOrEqual(t, i, 0)
+		w.BeginRename(i, strings.Repeat("abcdefghij", 6))
+
+		s := coretest.New(w, 200, 120)
+
+		defer s.Close()
+
+		row := w.RowRect(i)
+		require.True(t, row.In(rasm.NodeRect(w)))
+		require.True(t, w.Ime().CaretValid)
+		require.Positive(t, w.Edit.Scroll)
+		s.Frame()
+		require.Equal(t, row, w.RowRect(i))
+		require.True(t, w.Ime().CaretValid)
+	})
+
 	t.Run("placement without paint", func(t *testing.T) {
 		w := rasm.Init(&filelist.Filelist{})
 		w.Browser().Navigate(t.TempDir(), false)

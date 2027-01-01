@@ -19,18 +19,38 @@ import (
 )
 
 func TestSelectionHandles_Hit(t *testing.T) {
-	t.Run("standalone menu is placed before paint", func(t *testing.T) {
-		field := rasm.Init(&textarea.Textarea{Text: "word"})
-		field.Ime().SetCaret(120, 80, 1, 20)
-		field.Ime().SetAnchor(rasm.Pixels(80, 80, 1, 20))
+	t.Run("blurred editor receives touch at former handle", func(t *testing.T) {
+		field := rasm.Init(&textarea.Textarea{Text: "one two"})
+		handles := rasm.Init(&selectionhandles.SelectionHandles{Owner: field})
+		root := rasm.Init(&frame.Frame{Content: []rasm.Widget{field, handles}})
 
-		w := rasm.Init(&selectionhandles.SelectionHandles{Owner: field})
-		s := coretest.New(w, 400, 200)
+		for _, child := range []rasm.Widget{field, handles} {
+			root.SetChildLayout(child, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
+		}
 
+		s := coretest.New(root, 400, 200)
 		defer s.Close()
 
+		s.Ctx.FocusNode(field)
+		s.Key("", "A", input.Ctrl)
+		s.Frame()
+
+		c := field.Ime()
+		x, y := c.CaretX+9, c.CaretY+c.CaretH+9
+		require.Same(t, &handles.Base, s.Ctx.HitAt(x, y))
+
+		s.Ctx.FocusNode(nil)
+		require.False(t, c.CaretValid)
+		require.False(t, c.CandValid)
+		require.Empty(t, c.Anchor)
 		s.Ctx.Layout()
-		require.NotNil(t, s.Ctx.HitAt(20, 40))
+		require.Same(t, &field.Base, s.Ctx.HitAt(x, y))
+
+		s.Touch(1, input.TouchDown, float32(x), float32(y), 0)
+		s.Touch(1, input.TouchUp, float32(x), float32(y), 0)
+		require.Same(t, &field.Base, s.Ctx.Focus)
+		s.Frame()
+		require.True(t, c.CaretValid)
 	})
 
 	t.Run("handles above editor in the same frame", func(t *testing.T) {
@@ -68,6 +88,80 @@ func TestSelectionHandles_Hit(t *testing.T) {
 }
 
 func TestSelectionHandles_Placed(t *testing.T) {
+	t.Run("mounted selection changes without relayout", func(t *testing.T) {
+		field := rasm.Init(&textarea.Textarea{Text: "first line\nsecond line\nthird line", Rows: 8})
+		handles := rasm.Init(&selectionhandles.SelectionHandles{Owner: field})
+		root := rasm.Init(&frame.Frame{Content: []rasm.Widget{field, handles}})
+
+		for _, child := range []rasm.Widget{field, handles} {
+			root.SetChildLayout(child, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
+		}
+
+		s := coretest.New(root, 400, 300)
+		defer s.Close()
+
+		s.Ctx.FocusNode(field)
+		s.Key("", "A", input.Ctrl)
+		s.Frame()
+
+		menu := rasm.BaseOf(handles.Child(0))
+		oldY := menu.Y
+
+		require.True(t, menu.Visible())
+		s.Key("", "Home", input.Ctrl)
+		s.Key("", "End", input.Shift)
+		require.False(t, s.Ctx.LayoutDirty)
+		s.Ctx.Layout()
+		require.NotEqual(t, oldY, menu.Y)
+
+		cut := rasm.BaseOf(handles.Child(0).Child(0))
+		require.Same(t, cut, s.Ctx.HitAt(cut.X+cut.W/2, cut.Y+cut.H/2))
+	})
+
+	t.Run("detached owner geometry changes without relayout", func(t *testing.T) {
+		field := rasm.Init(&textarea.Textarea{Text: "word"})
+		field.Ime().SetCaret(120, 80, 1, 20)
+		field.Ime().SetAnchor(rasm.Pixels(80, 80, 1, 20))
+
+		handles := rasm.Init(&selectionhandles.SelectionHandles{Owner: field})
+		s := coretest.New(handles, 600, 300)
+
+		defer s.Close()
+
+		s.Ctx.Layout()
+		require.NotNil(t, s.Ctx.HitAt(20, 40))
+
+		menu := rasm.BaseOf(handles.Child(0))
+		oldX := menu.X
+
+		require.True(t, menu.Visible())
+
+		r := s.Frame()
+		oldHandle := r.Pixels()[109*600+129]
+
+		field.Ime().SetCaret(500, 80, 1, 20)
+		field.Ime().SetAnchor(rasm.Pixels(450, 80, 1, 20))
+
+		regions, err := s.Ctx.Render(r, 600, 300, false)
+		require.NoError(t, err)
+		require.Positive(t, regions)
+		require.NotEqual(t, oldHandle, r.Pixels()[109*600+129])
+		require.Equal(t, oldHandle, r.Pixels()[109*600+509])
+		require.Greater(t, menu.X, oldX)
+
+		cut := rasm.BaseOf(handles.Child(0).Child(0))
+		require.Same(t, cut, s.Ctx.HitAt(cut.X+cut.W/2, cut.Y+cut.H/2))
+		require.Nil(t, s.Ctx.HitAt(20, 40))
+
+		handles.SetEnabled(false)
+		handles.SetEnabled(true)
+		field.Ime().SetCaret(120, 80, 1, 20)
+		field.Ime().SetAnchor(rasm.Pixels(80, 80, 1, 20))
+		require.False(t, s.Ctx.LayoutDirty)
+		s.Ctx.Layout()
+		require.Same(t, cut, s.Ctx.HitAt(20, 40))
+	})
+
 	for _, name := range []string{"textfield", "textarea"} {
 		for frames, phase := range []string{"before paint", "after one frame"} {
 			t.Run(name+"/cut "+phase, func(t *testing.T) {

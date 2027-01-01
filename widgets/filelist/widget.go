@@ -1161,7 +1161,7 @@ func (w *Filelist) DrawTree(rd *rasm.Renderer) {
 func (w *Filelist) Reveal(i int) {
 	l := fbListLayout(rasm.RendererOf(w), w)
 	y := l.padTop + i*l.itemH
-	vh := fbViewH(w, &l)
+	vh := max(l.itemH, fbViewH(w, &l))
 
 	if y < w.Scroll {
 		w.Scroll = y
@@ -1398,6 +1398,9 @@ func (w *Filelist) Placed(rd *rasm.Renderer) {
 	l := fbListLayout(rd, w)
 
 	w.Scroll = scalar.Clamp(w.Scroll, 0, fbMaxScroll(w, &l))
+	if ctx := w.Ctx(); w.Edit != nil && (ctx == nil || ctx.Focus != &w.Base) {
+		w.PlaceIME(rd)
+	}
 }
 
 // View returns the first row, visible row count and total row count for axis zero.

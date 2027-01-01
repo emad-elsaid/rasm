@@ -108,12 +108,16 @@ func (w *Viewport) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 }
 
 // Placed recycles labels for the visible rows.
-func (w *Viewport) Placed(*rasm.Renderer) {
+func (w *Viewport) Placed(rd *rasm.Renderer) {
 	w.Scroll = scalar.Clamp(w.Scroll, 0, w.maxScroll())
 
 	count := 2 + max(0, w.base.H)/w.RowHeight()
 
 	text.Recycle(&w.labels, count)
+
+	if ctx := w.base.Ctx(); w.editable != nil && (ctx == nil || ctx.Focus != w.base) {
+		w.editable.PlaceIME(rd)
+	}
 }
 
 // Columns computes boundaries for up to 16 columns, giving the first extra width.
