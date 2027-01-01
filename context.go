@@ -2264,7 +2264,8 @@ func (ctx *Context) animStep() {
 		progress := a.progress()
 		target := animTarget(n)
 		elapsed := now.Sub(ctx.animStart[i])
-		fac := transitionFraction(ctx.ThemeSnapshot().Motion.Expansion, elapsed)
+		timing := ctx.ThemeSnapshot().Motion.Expansion
+		fac := anim.TransitionProgress(elapsed, timing.Duration, timing.Smooth)
 
 		if duration := n.Meta.AnimTime; duration > 0 {
 			fac = scalar.Clamp(float32(elapsed)/float32(duration), 0, 1)

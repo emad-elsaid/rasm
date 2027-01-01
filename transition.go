@@ -24,10 +24,6 @@ type paintTrack[T comparable] struct {
 	used     bool
 }
 
-func transitionFraction(t theme.Transition, elapsed time.Duration) float32 {
-	return anim.TransitionProgress(elapsed, t.Duration, t.Smooth)
-}
-
 func (p *paintTracks) finish(full bool) {
 	pruneTracks(p.values, full)
 	pruneTracks(p.styles, full)
@@ -67,7 +63,7 @@ func (t *paintTrack[T]) sample(rd *Renderer, target T, timing theme.Transition, 
 	value := t.to
 
 	if t.from != t.to {
-		f := transitionFraction(t.timing, now.Sub(t.start))
+		f := anim.TransitionProgress(now.Sub(t.start), t.timing.Duration, t.timing.Smooth)
 		if f < 1 {
 			value = mix(t.from, t.to, f)
 		} else {
