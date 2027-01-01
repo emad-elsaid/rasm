@@ -204,7 +204,7 @@ if [[ -n ${RASM_CI_BASE:-} ]]; then
     stage apidiff api_diff
     stage benchmarks
   else
-    echo "Base snapshot unavailable; API and benchmark comparisons not run." >&2
+    summary+=("NOT RUN  PR comparisons (base snapshot unavailable)")
   fi
 else
   summary+=("NOT RUN  PR comparisons (set RASM_CI_BASE or fetch origin/main)")
