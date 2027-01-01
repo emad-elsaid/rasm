@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
@@ -102,6 +103,48 @@ func TestLayerStack_Position(t *testing.T) {
 }
 
 func TestLayerStack_Mount(t *testing.T) {
+	for _, gesture := range []string{"pending tap", "touch release", "pointer release"} {
+		t.Run(gesture, func(t *testing.T) {
+			root := &button.Button{String: "Root"}
+			s := coretest.New(root, 160, 70)
+
+			defer s.Close()
+
+			clicks := 0
+			panel := &button.Button{String: "Modal", OnClick: func() { clicks++ }}
+			mount := func() {
+				require.True(t, s.Ctx.Layers.Mount(rasm.Layer{
+					Widget: panel, Position: rasm.AfterHeader, Input: rasm.LayerModal,
+				}))
+			}
+
+			root.OnClick = mount
+
+			s.Frame()
+
+			if gesture == "pointer release" {
+				s.Click(10, 10, 0)
+			} else {
+				s.Touch(1, input.TouchDown, 10, 10, 0)
+
+				if gesture == "pending tap" {
+					mount()
+					s.Frame()
+				}
+
+				s.Touch(1, input.TouchUp, 10, 10, 0)
+			}
+
+			s.Frame()
+			require.Zero(t, clicks)
+			s.Touch(2, input.TouchDown, 10, 10, 0)
+			s.Touch(2, input.TouchUp, 10, 10, 0)
+			require.Equal(t, 1, clicks)
+			s.Click(10, 10, 0)
+			require.Equal(t, 2, clicks)
+		})
+	}
+
 	t.Run("edit callback mounts modal", func(t *testing.T) {
 		field := &textfield.TextField{}
 		ctx := rasm.NewContext(field)

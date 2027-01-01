@@ -122,8 +122,8 @@ func (s *LayerStack) Mount(l Layer) bool {
 		return false
 	}
 
-	if l.Input == LayerModal && s.ctx.Grab != nil && !s.ctx.Grab.IsWithin(n) {
-		s.ctx.cancelPointer(0)
+	if l.Input == LayerModal {
+		s.ctx.Cancel(0)
 
 		if !s.bound() || !s.contains(i, &l) || !s.live(n) {
 			return false
