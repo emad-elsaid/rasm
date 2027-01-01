@@ -624,12 +624,21 @@ func (ctx *Context) A11yState() *a11y.State {
 
 // A11yWindow returns the window size and the initial tree request target.
 func (ctx *Context) A11yWindow() (width, height int, root a11y.Source) {
+	if modal := ctx.Layers.Modal(); modal != nil {
+		return ctx.WinW, ctx.WinH, modal
+	}
+
 	return ctx.WinW, ctx.WinH, accessible(ctx.Root())
 }
 
-// A11yLayers visits every registered tree in paint order.
+// A11yLayers visits accessible registered trees in paint order.
 func (ctx *Context) A11yLayers(yield func(a11y.Source) bool) {
+	modal := ctx.Layers.Modal()
 	for root := range ctx.Layers.All {
+		if !ctx.closed && modal != nil && !root.IsWithin(modal) {
+			continue
+		}
+
 		if !yield(root) {
 			return
 		}
@@ -643,7 +652,19 @@ func (ctx *Context) A11yFocus() a11y.Source {
 
 // A11yPopup returns the popup at index i or nil past the end.
 func (ctx *Context) A11yPopup(i int) a11y.Source {
-	return accessible(ctx.Popups.At(i))
+	for _, popup := range ctx.Popups.all {
+		if !ctx.Layers.allows(popup) {
+			continue
+		}
+
+		if i == 0 {
+			return popup
+		}
+
+		i--
+	}
+
+	return nil
 }
 
 // A11yClosePopups dismisses the active popup stack for the reader.
@@ -762,7 +783,7 @@ func (ctx *Context) DropFiles(x, y int, paths []string) bool {
 		return false
 	}
 
-	for n := range ctx.HitAt(x, y).Lineage() {
+	for n := range ctx.Layers.inputLineage(ctx.HitAt(x, y)) {
 		if ctx.closed || !n.Enabled() {
 			return false
 		}
@@ -1413,8 +1434,7 @@ func (ctx *Context) KeyRelease(keysym string, mods int) int {
 		n = ctx.keyStart(false)
 	}
 
-	modal := ctx.Layers.Modal()
-	for ; n != nil && (modal == nil || n.IsWithin(modal)); n = n.parent {
+	for n := range ctx.Layers.inputLineage(n) {
 		if handler, ok := n.widget.(KeyUpHandler); ok && n.Enabled() {
 			e.Lx, e.Ly = ctx.PointerX-n.X, ctx.PointerY-n.Y
 
@@ -2002,10 +2022,6 @@ func (ctx *Context) detachTrees() {
 }
 
 func (ctx *Context) canFocus(n *Base) bool {
-	if !ctx.Layers.allows(n) {
-		return false
-	}
-
 	if !ctx.canInteract(n) {
 		return false
 	}
@@ -2017,7 +2033,7 @@ func (ctx *Context) canFocus(n *Base) bool {
 }
 
 func (ctx *Context) canInteract(n *Base) bool {
-	if ctx.closed || n == nil || n.Ctx() != ctx {
+	if ctx.closed || n == nil || n.Ctx() != ctx || !ctx.Layers.allows(n) {
 		return false
 	}
 
@@ -2716,7 +2732,7 @@ func (ctx *Context) inGesture(target *Base, x, y, kind int, amount float32, mods
 
 	r := 0
 
-	for n := range target.Lineage() {
+	for n := range ctx.Layers.inputLineage(target) {
 		if !n.Enabled() {
 			continue
 		}
@@ -3515,7 +3531,7 @@ func (ctx *Context) buttonsTarget(x, y int, bubble bool) *Base {
 		return nil
 	}
 
-	for n := range ctx.HitAt(x, y).Lineage() {
+	for n := range ctx.Layers.inputLineage(ctx.HitAt(x, y)) {
 		if n.Meta.Flags&FlagExtraButtons != 0 && n.Enabled() {
 			return n
 		}
@@ -3753,12 +3769,7 @@ func (ctx *Context) keyTarget(n *Base, skipPopup bool, focus, focusPopup *Base) 
 }
 
 func (ctx *Context) dispatchKeyBinding(first *Base, e *input.Event, mods int) bool {
-	modal := ctx.Layers.Modal()
-	for n := range first.Lineage() {
-		if modal != nil && !n.IsWithin(modal) {
-			break
-		}
-
+	for n := range ctx.Layers.inputLineage(first) {
 		if n.EventsEnabled() { // Tk/Qt key bindings see it first
 			nodeEvent(n, EvKey, mods, e)
 
@@ -3776,11 +3787,7 @@ func (ctx *Context) dispatchKeyBinding(first *Base, e *input.Event, mods int) bo
 func (ctx *Context) bubbleKey(start *Base, e *input.Event, mods int) int {
 	// bubble up to a handler
 	modal := ctx.Layers.Modal()
-	for n := range start.Lineage() {
-		if modal != nil && !n.IsWithin(modal) {
-			break
-		}
-
+	for n := range ctx.Layers.inputLineage(start) {
 		if !n.Enabled() {
 			continue
 		}

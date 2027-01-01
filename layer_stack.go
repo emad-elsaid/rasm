@@ -2,7 +2,10 @@
 
 package rasm
 
-import "slices"
+import (
+	"iter"
+	"slices"
+)
 
 // LayerStack orders the widget trees of a window. Use it through Context.Layers.
 type LayerStack struct {
@@ -94,12 +97,12 @@ func (s *LayerStack) Mount(l Layer) bool {
 		return false
 	}
 
-	if l.Input == LayerModal && s.ctx.Focus != nil && !s.acquireModal(n) {
+	owner := BaseOf(l.Anchor)
+	if l.Input == LayerModal && s.ctx.Focus != nil && !s.acquireModal(&l, owner) {
 		return false
 	}
 
-	owner := BaseOf(l.Anchor)
-	if l.Anchor != nil && (owner == nil || !s.live(owner)) {
+	if l.Anchor != nil && !s.live(owner) {
 		return false
 	}
 
@@ -234,13 +237,34 @@ func (s *LayerStack) allows(n *Base) bool {
 	return modal == nil || n.IsWithin(modal)
 }
 
-func (s *LayerStack) acquireModal(n *Base) bool {
+func (s *LayerStack) inputLineage(n *Base) iter.Seq[*Base] {
+	modal := s.Modal()
+	if modal == nil {
+		return n.Lineage()
+	}
+
+	return func(yield func(*Base) bool) {
+		for p := range n.Lineage() {
+			if !p.IsWithin(modal) || !yield(p) {
+				return
+			}
+		}
+	}
+}
+
+func (s *LayerStack) acquireModal(l *Layer, owner *Base) bool {
+	if l.Anchor != nil && (!s.live(owner) || s.insertIndex(l, l.Position, true, owner) < 0) {
+		return false
+	}
+
 	modal, tool := s.Modal(), s.ctx.Modal
 	s.ctx.EndEdit(true)
 
 	if !s.bound() || s.ctx.Focus != nil || s.Modal() != modal || s.ctx.Modal != tool {
 		return false
 	}
+
+	n := l.root()
 
 	return n.parent == nil && n.ctxRoot == nil && !n.freed
 }

@@ -207,6 +207,10 @@ func Action(ctx Context, req *Request) bool {
 	}
 
 	src := built.src[i]
+	if src.node != nil && !a11yInLayers(ctx, src.node) {
+		return false
+	}
+
 	done := false
 
 	if req.ID.Key != 0 {
@@ -570,10 +574,22 @@ func a11yAddSubtree(a *a11yCtx, ctx Context, holder Source, parent int) {
 			up = a.mapn[base+int(h.Parent)]
 		}
 
+		if up < 0 {
+			a.mapn[base+i] = -1
+
+			continue
+		}
+
 		var at int
 
 		switch {
 		case h.Widget != nil:
+			if !a11yInLayers(ctx, h.Widget) {
+				at = -1
+
+				break
+			}
+
 			if a.seen[h.Widget.A11yLinks()] {
 				at = up
 
@@ -605,7 +621,7 @@ func a11yAddSubtree(a *a11yCtx, ctx Context, holder Source, parent int) {
 
 func a11yWalk(a *a11yCtx, ctx Context, n Source, parent int) {
 	links := n.A11yLinks()
-	if !n.Visible() || links.Holder != nil {
+	if !n.Visible() || links.Holder != nil && a11yInLayers(ctx, links.Holder) {
 		return // hidden, or shown in its holder's subtree
 	}
 
@@ -692,6 +708,8 @@ func a11yFocusOf(a *a11yCtx, top, focus Source) ID {
 
 func a11yBuild(a *a11yCtx, ctx Context, title string) *a11yCtx {
 	reader := a
+	_, _, initialRoot := ctx.A11yWindow()
+	initialLinks := sourceLinks(initialRoot)
 
 	if len(a.seen) != 0 {
 		nested := *a
@@ -735,7 +753,9 @@ func a11yBuild(a *a11yCtx, ctx Context, title string) *a11yCtx {
 
 	a.focusID = a11yFocusOf(a, top, ctx.A11yFocus())
 
-	if reader.off || peek(ctx) != reader {
+	_, _, currentRoot := ctx.A11yWindow()
+
+	if reader.off || peek(ctx) != reader || sourceLinks(currentRoot) != initialLinks {
 		clear(a.nodes)
 		clear(a.src)
 
@@ -948,6 +968,16 @@ func sourceLinks(n Source) *Links {
 func within(n, root Source) bool {
 	for ; n != nil; n = n.A11yParent() {
 		if n.A11yLinks() == root.A11yLinks() {
+			return true
+		}
+	}
+
+	return false
+}
+
+func a11yInLayers(ctx Context, n Source) bool {
+	for layer := range ctx.A11yLayers {
+		if within(n, layer) {
 			return true
 		}
 	}

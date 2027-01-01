@@ -25,6 +25,8 @@ type layerProbe struct {
 	ups      int
 	releases int
 	wheels   int
+	gestures int
+	drops    int
 }
 
 func (p *layerProbe) Destroy() {
@@ -61,6 +63,18 @@ func (p *layerProbe) Wheel(*input.Event) int {
 	p.wheels++
 
 	return 1
+}
+
+func (p *layerProbe) Gesture(*input.Event, int, float32) int {
+	p.gestures++
+
+	return 0
+}
+
+func (p *layerProbe) DropFiles([]string) bool {
+	p.drops++
+
+	return false
 }
 
 func TestLayerStack_Position(t *testing.T) {
@@ -103,6 +117,106 @@ func TestLayerStack_Position(t *testing.T) {
 }
 
 func TestLayerStack_Mount(t *testing.T) {
+	t.Run("anchored modal stops input bubbling", func(t *testing.T) {
+		root := &layerProbe{}
+
+		root.Meta.Flags = rasm.FlagInteractive | rasm.FlagExtraButtons
+
+		s := coretest.New(rasm.InitBase(root), 160, 70)
+
+		defer s.Close()
+
+		panel := &button.Button{String: "Modal"}
+		require.True(t, s.Ctx.Layers.Mount(rasm.Layer{
+			Widget: panel, Anchor: root, Position: rasm.AfterHeader, Input: rasm.LayerModal,
+		}))
+		s.Frame()
+		require.Same(t, &panel.Base, s.Ctx.HitAt(10, 10))
+		s.Button(10, 10, 2, false, 0)
+		require.Nil(t, s.Ctx.Grab)
+		s.Button(10, 10, 2, true, 0)
+		s.Magnify(10, 10, 1, 0)
+		s.Rotate(10, 10, 1, 0)
+
+		s.Ctx.DropFiles(10, 10, []string{"file"})
+
+		require.Zero(t, root.gestures)
+		require.Zero(t, root.drops)
+
+		require.True(t, s.Ctx.Layers.Remove(panel))
+		s.Frame()
+		s.Button(10, 10, 2, false, 0)
+		require.Same(t, &root.Base, s.Ctx.Grab)
+		s.Button(10, 10, 2, true, 0)
+		s.Magnify(10, 10, 1, 0)
+		s.Rotate(10, 10, 1, 0)
+
+		s.Ctx.DropFiles(10, 10, []string{"file"})
+
+		require.Equal(t, 2, root.gestures)
+		require.Equal(t, 1, root.drops)
+	})
+
+	t.Run("modal revalidates anchor after edit callback", func(t *testing.T) {
+		field := &textfield.TextField{}
+		s := coretest.New(field, 160, 70)
+
+		defer s.Close()
+
+		anchor := &button.Button{}
+		require.True(t, s.Ctx.Layers.Mount(rasm.Layer{Widget: anchor, Position: rasm.AfterRoot}))
+		s.Frame()
+		s.Ctx.FocusNode(field)
+		s.Ctx.Key("x", "x", 0)
+
+		field.OnChange = func(string) { require.True(t, s.Ctx.Layers.Remove(anchor)) }
+
+		require.False(t, s.Ctx.Layers.Mount(rasm.Layer{
+			Widget: &button.Button{}, Anchor: anchor, Position: rasm.AfterHeader, Input: rasm.LayerModal,
+		}))
+		require.Nil(t, s.Ctx.Layers.Modal())
+	})
+
+	t.Run("invalid modal anchor preserves pending edit", func(t *testing.T) {
+		field := &textfield.TextField{}
+		s := coretest.New(field, 160, 70)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.FocusNode(field)
+		s.Ctx.IME.Event(rasm.ImeCompositionStart, nil)
+		s.Ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Composite: "文"})
+		require.False(t, s.Ctx.Layers.Mount(rasm.Layer{
+			Widget: &button.Button{}, Anchor: &button.Button{}, Position: rasm.AfterHeader, Input: rasm.LayerModal,
+		}))
+		require.Same(t, &field.Base, s.Ctx.Focus)
+		require.Empty(t, field.Text)
+	})
+
+	t.Run("focus rechecks modal after popup placement", func(t *testing.T) {
+		root := &button.Button{}
+		s := coretest.New(root, 160, 70)
+
+		defer s.Close()
+
+		popup := &popupProbe{}
+		s.Ctx.Popups.Open(rasm.InitBase(popup), root, nil)
+		s.Frame()
+
+		popup.placement = func() *rasm.PopupPlacement {
+			popup.placement = nil
+
+			require.True(t, s.Ctx.Layers.Mount(rasm.Layer{
+				Widget: &button.Button{}, Position: rasm.AfterHeader, Input: rasm.LayerModal,
+			}))
+
+			return &rasm.PopupPlacement{}
+		}
+		require.False(t, s.Ctx.TakeFocus(popup))
+		require.Nil(t, s.Ctx.Focus)
+	})
+
 	for _, gesture := range []string{"pending tap", "touch release", "pointer release"} {
 		t.Run(gesture, func(t *testing.T) {
 			root := &button.Button{String: "Root"}
