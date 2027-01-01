@@ -333,6 +333,8 @@ func (e *editor) pick(p *pane, mode filebrowser.FBMode) *app.Window {
 	}
 
 	if mode == filebrowser.FBModeSave {
+		e.show(p, d)
+
 		title, file = "Save As", d.name
 	}
 
@@ -341,7 +343,7 @@ func (e *editor) pick(p *pane, mode filebrowser.FBMode) *app.Window {
 	return e.picker.Open(title, &filebrowser.Filebrowser{
 		Directory: dir, Filename: file, InitialMode: mode,
 		OnSubmit: func(paths []string) {
-			if len(paths) == 0 {
+			if e.app.Ctx == nil || len(paths) == 0 {
 				return
 			}
 
@@ -423,6 +425,7 @@ func (e *editor) save(p *pane) {
 		return
 	}
 
+	e.show(p, p.doc)
 	e.write(p.doc, p.doc.path)
 }
 

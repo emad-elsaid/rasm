@@ -98,27 +98,12 @@ func TestMain(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "hello.go")
 	require.NoError(t, os.WriteFile(path, []byte("package main\r\n"), 0o600))
 
-	var browser *filebrowser.Filebrowser
-
 	target := path
-	host := &dialogHost{run: func() {
-		if browser != nil {
-			browser.SetFile(target)
-			browser.Execute()
 
-			browser = nil
-		}
-	}}
-
-	e.app.App().WindowFactory = func(_ string, ctx *rasm.Context, _, _ int) (rasm.HostWindow, error) {
-		if fb := rasm.As[*filebrowser.Filebrowser](ctx.Root()); fb != nil {
-			browser = fb
-
-			return &dialogHost{}, nil
-		}
-
-		return host, nil
-	}
+	onDialog(e, func(browser *filebrowser.Filebrowser) {
+		browser.SetFile(target)
+		browser.Execute()
+	})
 
 	_, err := e.app.Render(0, 0, true)
 	require.NoError(t, err)
@@ -148,8 +133,63 @@ func TestMain(t *testing.T) {
 	require.True(t, e.notice.Visible())
 }
 
+func TestEditor_Save(t *testing.T) {
+	t.Setenv("RASM_BOOKMARKS", filepath.Join(t.TempDir(), "bookmarks"))
+
+	for _, name := range []string{"untitled", "existing"} {
+		t.Run(name, func(t *testing.T) {
+			e := newEditor()
+			defer e.app.App().Close()
+
+			d := e.active.doc
+			path := filepath.Join(t.TempDir(), "saved.txt")
+
+			if name == "existing" {
+				e.write(d, path)
+			}
+
+			onDialog(e, func(browser *filebrowser.Filebrowser) {
+				browser.SetFile(path)
+				browser.Execute()
+			})
+
+			_, err := e.app.Render(0, 0, true)
+			require.NoError(t, err)
+			e.app.Ctx.Key("a", "a", 0)
+
+			save := e.active.title.Parent().Child(3).BaseWidget()
+			x, y := save.X+save.W/2, save.Y+save.H/2
+			e.app.Ctx.Press(x, y, 0)
+			e.app.Ctx.Release(x, y, 0)
+			require.NoError(t, e.app.App().Run())
+			require.Equal(t, path, d.path)
+			require.False(t, d.dirty())
+			e.app.Ctx.Key("x", "x", 0)
+			require.Equal(t, "ax", d.input.TextValue())
+		})
+	}
+}
+
 func TestEditor_Pick(t *testing.T) {
 	t.Setenv("RASM_BOOKMARKS", filepath.Join(t.TempDir(), "bookmarks"))
+
+	t.Run("parent closed during dispatch", func(t *testing.T) {
+		e := newEditor()
+		defer e.app.App().Close()
+
+		path := filepath.Join(t.TempDir(), "choice.txt")
+		require.NoError(t, os.WriteFile(path, []byte("contents"), 0o600))
+
+		onDialog(e, func(browser *filebrowser.Filebrowser) {
+			browser.SetFile(path)
+			browser.Execute()
+			e.app.Close()
+		})
+
+		require.NotNil(t, e.pick(e.active, filebrowser.FBModeOpen))
+		require.NoError(t, e.app.App().Run())
+		require.Nil(t, e.find(path))
+	})
 
 	for _, scenario := range []string{"replaced pane", "closed pane", "detached save", "outdated destination"} {
 		t.Run(scenario, func(t *testing.T) {
@@ -203,10 +243,30 @@ func TestEditor_Pick(t *testing.T) {
 				require.Equal(t, "changed", string(data))
 				require.Same(t, current, p.doc)
 				require.Equal(t, path, d.path)
+				e.app.Ctx.Key("!", "exclam", 0)
+				require.Equal(t, "!", current.input.TextValue())
 			case "outdated destination":
 				require.NoFileExists(t, path)
 				require.Equal(t, filepath.Join(filepath.Dir(path), "current.txt"), d.path)
 			}
 		})
+	}
+}
+
+func onDialog(e *editor, choose func(*filebrowser.Filebrowser)) {
+	host := &dialogHost{}
+
+	e.app.App().WindowFactory = func(_ string, ctx *rasm.Context, _, _ int) (rasm.HostWindow, error) {
+		if fb := rasm.As[*filebrowser.Filebrowser](ctx.Root()); fb != nil {
+			host.run = func() {
+				host.run = nil
+
+				choose(fb)
+			}
+
+			return &dialogHost{}, nil
+		}
+
+		return host, nil
 	}
 }
