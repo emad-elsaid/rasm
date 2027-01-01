@@ -284,7 +284,6 @@ func TestField_Press(t *testing.T) {
 			s.Frame()
 			w.Activate()
 			s.Key(strings.Repeat("1234567890", 6), "", 0)
-			s.Ctx.Layout()
 
 			if paint {
 				s.Frame()

@@ -459,6 +459,7 @@ func (w *Field) Press(e *input.Event) int {
 	if w.Edit != nil {
 		owner := w.OwnerBase()
 		rd := rasm.RendererOf(owner)
+		w.PlaceIME(rd)
 		w.Edit.PlaceCaret(rd, float32(e.Lx-rd.Pad()), e.Shift())
 		owner.Invalidate()
 
@@ -567,6 +568,7 @@ func (w *Field) Dbl(e *input.Event) int {
 	if w.Edit != nil {
 		owner := w.OwnerBase()
 		rd := rasm.RendererOf(owner)
+		w.PlaceIME(rd)
 		w.Edit.SelectWord(w.Edit.IndexAt(rd, float32(e.Lx-rd.Pad())))
 		owner.Invalidate()
 
@@ -581,6 +583,7 @@ func (w *Field) BeginDrag(e *input.Event) bool {
 	owner := w.OwnerBase()
 	if w.Edit != nil {
 		rd := rasm.RendererOf(owner)
+		w.PlaceIME(rd)
 		w.Edit.PlaceCaret(rd, float32(e.Lx-rd.Pad()), true)
 		owner.Invalidate()
 

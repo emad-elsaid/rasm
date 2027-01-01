@@ -284,7 +284,8 @@ func (w *TextField) FinishEdit(confirm bool) {
 
 // Press starts editing if needed and places or extends the selection.
 func (w *TextField) Press(e *input.Event) int {
-	if w.Edit == nil {
+	active := w.Edit != nil
+	if !active {
 		edit := BeginEdit(w, w.Text, false)
 		if edit == nil {
 			return 0
@@ -295,6 +296,10 @@ func (w *TextField) Press(e *input.Event) int {
 	}
 
 	rd := rasm.RendererOf(w)
+	if active {
+		w.PlaceIME(rd)
+	}
+
 	w.Edit.PlaceCaret(rd, w.textX(rd, e), e.Shift())
 	w.Invalidate()
 
@@ -308,6 +313,7 @@ func (w *TextField) Dbl(e *input.Event) int {
 	}
 
 	rd := rasm.RendererOf(w)
+	w.PlaceIME(rd)
 	w.Edit.SelectWord(w.Edit.IndexAt(rd, w.textX(rd, e)))
 	w.Invalidate()
 
@@ -318,6 +324,7 @@ func (w *TextField) Dbl(e *input.Event) int {
 func (w *TextField) Drag(e *input.Event) int {
 	if w.Edit != nil {
 		rd := rasm.RendererOf(w)
+		w.PlaceIME(rd)
 		w.Edit.PlaceCaret(rd, w.textX(rd, e), true)
 		w.Invalidate()
 	}

@@ -303,6 +303,38 @@ func TestTextField_SetValueString(t *testing.T) {
 	require.Equal(t, "preset", field.Text)
 }
 
+func TestTextField_Press(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		home, paint bool
+	}{
+		{name: "first click"},
+		{name: "immediately after Home", home: true},
+		{name: "after Home and a frame", home: true, paint: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			field := rasm.Init(&TextField{Text: strings.Repeat("abcdef", 12)})
+			s := coretest.New(field, 80, 24)
+
+			defer s.Close()
+
+			if tc.home {
+				field.Activate()
+				s.Frame()
+				require.Positive(t, field.Edit.Scroll)
+				s.Key("", "Home", 0)
+			}
+
+			if tc.paint {
+				s.Frame()
+			}
+
+			s.Click(field.X+1, field.Y+field.H/2, 0)
+			require.Zero(t, field.Edit.Caret)
+		})
+	}
+}
+
 func TestTextField_Key(t *testing.T) {
 	t.Run("inactive paste distinguishes missing, literal and empty text", func(t *testing.T) {
 		w := &TextField{Text: "keep"}
@@ -707,6 +739,25 @@ func TestTextField_Key(t *testing.T) {
 
 func TestTextField_Drag(t *testing.T) {
 	rd := rasm.NewRenderer()
+
+	t.Run("drag back to the scrolled edge without a frame", func(t *testing.T) {
+		field := rasm.Init(&TextField{Text: strings.Repeat("a b c ", 12)})
+		s := coretest.New(field, 80, 24)
+
+		defer s.Close()
+
+		field.Activate()
+		s.Frame()
+		s.Press(23, 12, 0)
+		s.Motion(-50, 12, 0)
+
+		left := field.Edit.Caret
+		require.Positive(t, left)
+		require.Less(t, left, field.Edit.Anchor)
+		s.Motion(rd.Pad(), 12, 0)
+		s.Release(rd.Pad(), 12, 0)
+		require.Equal(t, left, field.Edit.Caret)
+	})
 
 	t.Run("inherited font scale places both ends of a selection", func(t *testing.T) {
 		field := &TextField{Text: "MMMMMMMM"}
