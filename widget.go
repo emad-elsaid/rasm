@@ -131,16 +131,6 @@ type IMEProvider interface {
 	Ime() *text.Composition
 }
 
-// IMEPlacer refreshes geometry for the focused editor and inline editors already open at mount.
-type IMEPlacer interface {
-	PlaceIME(rd *Renderer)
-}
-
-// IMEObserver positions controls after editors publish their geometry.
-type IMEObserver interface {
-	PlaceIMEControls(rd *Renderer)
-}
-
 // SelectionDeleter removes selected text and reports success.
 type SelectionDeleter interface {
 	DeleteSelection() bool

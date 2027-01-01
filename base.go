@@ -12,7 +12,6 @@ import (
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/input"
-	"github.com/emad-elsaid/rasm/theme"
 )
 
 // Base holds shared widget state. Do not copy it after initialization.
@@ -707,25 +706,6 @@ func (n *Base) RequestFrame(delay time.Duration) {
 	if ctx != nil && ctx.trackFrame(n) {
 		ctx.armTimer()
 	}
-}
-
-// StepTransition starts on a zero timestamp and requests frames until done; without a [Framer] it returns 1.
-func (n *Base) StepTransition(start *time.Time, timing theme.Transition) float32 {
-	ctx := n.Ctx()
-	if ctx == nil || !ctx.AnimationsEnabled() || n.frame == nil {
-		return 1
-	}
-
-	if start.IsZero() {
-		*start = ctx.paintTime
-	}
-
-	progress := transitionFraction(timing, ctx.paintTime.Sub(*start))
-	if progress < 1 {
-		n.RequestFrame(0)
-	}
-
-	return progress
 }
 
 // MoveHandlers transfers callbacks and their attached state when a widget takes over a template.

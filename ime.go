@@ -3,9 +3,21 @@
 package rasm
 
 import (
+	"slices"
+
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/text"
 )
+
+// IMEPlacer refreshes geometry for the focused editor and inline editors already open at mount.
+type IMEPlacer interface {
+	PlaceIME(rd *Renderer)
+}
+
+// IMEObserver positions controls after editors publish their geometry.
+type IMEObserver interface {
+	PlaceIMEControls(rd *Renderer)
+}
 
 // IME coordinates platform input with the focused editor.
 type IME struct {
@@ -149,6 +161,29 @@ func (m *IME) commitPending() *Base {
 	ctx.inputEntry(func() int { return ctx.inKey(value, "", 0, true) })
 
 	return hover
+}
+
+func (m *IME) mount(n *Base) {
+	if m.ctx == nil {
+		return
+	}
+
+	_, observer := n.widget.(IMEObserver)
+	if (observer || activeIMEPlacer(n) != nil) && n.Ctx() == m.ctx && !slices.Contains(m.ctx.imeListeners, n) {
+		m.ctx.imeListeners = append(m.ctx.imeListeners, n)
+	}
+}
+
+func (m *IME) unmount(n *Base) {
+	if m.ctx == nil {
+		return
+	}
+
+	for i, listener := range slices.Backward(m.ctx.imeListeners) {
+		if listener.IsWithin(n) {
+			m.ctx.imeListeners = slices.Concat(m.ctx.imeListeners[:i], m.ctx.imeListeners[i+1:])
+		}
+	}
 }
 
 func (m *IME) place(rd *Renderer) {

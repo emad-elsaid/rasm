@@ -6,6 +6,7 @@ import (
 	"image"
 	"time"
 
+	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/theme"
 )
@@ -24,16 +25,7 @@ type paintTrack[T comparable] struct {
 }
 
 func transitionFraction(t theme.Transition, elapsed time.Duration) float32 {
-	if elapsed >= t.Duration || t.Duration <= 0 {
-		return 1
-	}
-
-	x := max(0, float32(elapsed)/float32(t.Duration))
-	if t.Smooth {
-		return x * x * (3 - 2*x)
-	}
-
-	return x * (2 - x)
+	return anim.TransitionProgress(elapsed, t.Duration, t.Smooth)
 }
 
 func (p *paintTracks) finish(full bool) {

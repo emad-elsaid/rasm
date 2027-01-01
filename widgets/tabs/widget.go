@@ -9,6 +9,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
+	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -724,7 +725,9 @@ func (n *Strip) PageStrip(field *int, arrow, total, view, cw int) {
 	}
 
 	ctx := n.owner.Ctx()
-	if ctx == nil || !ctx.AnimationsEnabled() || rasm.RendererOf(n.owner).Theme.Motion.Selection.Duration <= 0 {
+	_, frames := n.owner.Widget().(rasm.Framer)
+
+	if !frames || ctx == nil || !ctx.AnimationsEnabled() || ctx.ThemeSnapshot().Motion.Selection.Duration <= 0 {
 		n.SetStrip(field, next)
 
 		return
@@ -755,21 +758,30 @@ func (n *Strip) AdvanceStrip(off int) bool {
 		return false
 	}
 
-	if off != n.goal {
+	n.owner.Invalidate()
+
+	ctx := n.owner.Ctx()
+	if off != n.goal || ctx == nil || !ctx.AnimationsEnabled() {
 		n.paging = 0
 
 		return true
 	}
 
-	progress := n.owner.StepTransition(&n.start, rasm.RendererOf(n.owner).Theme.Motion.Selection)
+	now := rasm.FrameTime(ctx)
+	if n.start.IsZero() {
+		n.start = now
+	}
+
+	timing := ctx.ThemeSnapshot().Motion.Selection
+	progress := anim.TransitionProgress(now.Sub(n.start), timing.Duration, timing.Smooth)
 
 	n.shown = scalar.IRound(float32(n.origin) + float32(n.goal-n.origin)*progress)
 
 	if progress >= 1 {
 		n.paging = 0
+	} else {
+		n.owner.RequestFrame(0)
 	}
-
-	n.owner.Invalidate()
 
 	return true
 }

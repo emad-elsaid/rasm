@@ -19,6 +19,15 @@ type frameState struct {
 	lastW, lastH int
 }
 
+// FrameTime returns the animation clock sample for the current frame.
+func FrameTime(ctx *Context) time.Time {
+	if ctx == nil {
+		return time.Time{}
+	}
+
+	return ctx.paintTime
+}
+
 func frameLive(n *Base, ctx *Context) bool {
 	return n.W > 0 && n.H > 0 && n.Ctx() == ctx && !ctx.inputOnly(n) && n.AnimationVisible()
 }

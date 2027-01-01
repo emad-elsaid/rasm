@@ -2057,10 +2057,7 @@ func (ctx *Context) mountTree(n *Base) {
 }
 
 func (ctx *Context) mountNodes(n *Base, pending []*anim.Player) []*anim.Player {
-	_, observer := n.widget.(IMEObserver)
-	if (observer || activeIMEPlacer(n) != nil) && n.Ctx() == ctx && !slices.Contains(ctx.imeListeners, n) {
-		ctx.imeListeners = append(ctx.imeListeners, n)
-	}
+	ctx.IME.mount(n)
 
 	if c := n.frame; c != nil && n.Ctx() == ctx {
 		ctx.hasFrameListeners = true
@@ -2373,13 +2370,8 @@ func walkFrames(n *Base, snapshot *Context, visit func(*Base)) {
 	}
 }
 
-func (ctx *Context) unmountListeners(n *Base) {
-	for i, listener := range slices.Backward(ctx.imeListeners) {
-		if listener.IsWithin(n) {
-			ctx.imeListeners = slices.Concat(ctx.imeListeners[:i], ctx.imeListeners[i+1:])
-		}
-	}
-
+func (ctx *Context) unmountFrames(n *Base) {
+	ctx.IME.unmount(n)
 	ctx.pauseVirtualFrames(n)
 
 	if ctx.firstWake.IsWithin(n) || ctx.inputOnly(ctx.firstWake) {
@@ -2409,7 +2401,7 @@ func (ctx *Context) motionOwners(n *Base) []*Base {
 }
 
 func (ctx *Context) stopTreeMotions(n *Base) {
-	ctx.unmountListeners(n)
+	ctx.unmountFrames(n)
 
 	player := ctx.Playback
 

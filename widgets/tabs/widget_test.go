@@ -838,7 +838,57 @@ func TestMeasureTabs(t *testing.T) {
 	requireTabVisible(t, rd, n, 3)
 }
 
+func TestStrip_PageStrip(t *testing.T) {
+	owner := rasm.Init(&column.Column{})
+	s := coretest.New(owner, 190, 120)
+
+	defer s.Close()
+
+	var strip Strip
+
+	strip.InitFor(&owner.Base, nil, nil)
+
+	var offset int
+
+	strip.PageStrip(&offset, Next, 500, 190, 20)
+	require.Positive(t, offset)
+	require.Equal(t, offset, strip.DisplayOffset(offset))
+}
+
 func TestTabs_Press(t *testing.T) {
+	t.Run("chevron uses sampled animation clock", func(t *testing.T) {
+		n := overflowTabs(rasm.NewRenderer(), 190)
+		s := coretest.New(n, 190, 120)
+
+		defer s.Close()
+
+		now := time.Unix(100, 0)
+
+		s.Ctx.SetAnimationClock(func() time.Time { return now })
+
+		s.Frame()
+		s.Click(n.X+n.W-4, n.Y+10, 0)
+
+		goal := n.ScrollX
+		require.Positive(t, goal)
+		s.Advance(3 * time.Second)
+		s.Frame()
+		require.Zero(t, n.DisplayOffset(goal))
+		require.True(t, s.Ctx.Animating())
+
+		now = now.Add(s.Ctx.ThemeSnapshot().Motion.Selection.Duration / 2)
+
+		s.Frame()
+		require.InDelta(t, float64(goal)*0.75, n.DisplayOffset(goal), 0.5)
+		require.True(t, s.Ctx.Animating())
+
+		s.Ctx.SetAnimations(false)
+		s.Frame()
+		require.Equal(t, goal, n.DisplayOffset(goal))
+		require.Zero(t, n.paging)
+		require.False(t, s.Ctx.Animating())
+	})
+
 	t.Run("zero duration pages before the next click", func(t *testing.T) {
 		n := overflowTabs(rasm.NewRenderer(), 190)
 		s := coretest.New(n, 190, 120)
