@@ -96,10 +96,12 @@ if err := win.Run(); err != nil {
 available. `Window.Run` owns the loop. `Window.RunFor(d)` runs for a bounded
 duration. `Window.RenderNow` renders once without entering the loop.
 
-For a manually created context, set `ctx.NewWindow = host.NewWindow` so path
-fields can open file dialogs. Set `pathfield.PathField.OnBrowse` to choose a path
-yourself. Call `menu.Bind(ctx)` to open context menus on secondary clicks.
-`(*app.App).NewWindow` configures the window factory and binds menus by default.
+For a manually created context, set `ctx.NewWindow = host.NewWindow` to let
+the inspector open a window. Call `menu.Bind(ctx)` to open context menus on
+secondary clicks. `(*app.App).NewWindow` configures both by default.
+
+To connect a [path field](/components/path-field) to a custom picker, set
+`OnBrowse` and call `field.SetValue(path)` when the user chooses a path.
 
 ## The host seam
 

@@ -17,14 +17,34 @@ Use `filebrowser.Filebrowser` from `widgets/filebrowser` to browse files inside 
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
 
-For a modal dialog that opens its own window and pumps it, use
-`filebrowser.FileDialog` from `widgets/filebrowser`.
-
 Use `browser.Dir()`, `browser.SetDir(path)`, `browser.File()`, `browser.SetFile(name)`,
 `browser.SetShowHidden(show)` and `browser.Refresh()` to control the listing.
-`browser.Execute()` and `browser.CancelDialog()` finish the dialog. Read the result
-with `browser.Result()` and `browser.State()`. State is `FBStateBrowsing`, `FBStateChosen`, or
-`FBStateCancelled`.
+`browser.Execute()` submits a choice and `browser.CancelDialog()` reports cancellation.
+Read the result with `browser.Result()` and `browser.State()`. State is
+`FBStateBrowsing`, `FBStateChosen`, or `FBStateCancelled`.
+
+## Open in the current window
+
+Call `Open` with the current context. Rasm covers the current window and blocks
+its underlying controls. Focus returns to the previous control when it remains
+available.
+
+```go
+browser := &filebrowser.Filebrowser{
+    MultiSelect: true,
+    OnSubmit: func(paths []string) {
+        if len(paths) > 0 {
+            openFiles(paths)
+        }
+    },
+}
+browser.Open(ctx)
+```
+
+`Open` returns false if another modal is active, the browser already belongs to
+a widget tree, or the context has closed.
+Rasm detaches the browser before calling `OnSubmit` with selected paths.
+Canceling or tearing down the context reports an empty result.
 
 ## Examples
 

@@ -213,6 +213,10 @@ override. Pass `rasm.Rect{}` to restore automatic placement.
 
 `LayerInteractive` is the zero-value input policy. `LayerPassive` passes pointer
 input through. `LayerBlock` blocks input behind its bounds even without a hit.
+`LayerModal` marks the current modal root. `ctx.Layers.Modal()` returns that root
+or nil. The window still receives input, but modal routing limits input to that
+root.
+
 `LayerGrab` receives input only through capture.
 Position controls paint order, not behavior. Any layer can use any position:
 `BeforeRoot`, `LayerRoot`, `AfterRoot`, `LayerHeader`, `AfterHeader`,

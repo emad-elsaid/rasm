@@ -5,7 +5,7 @@ package rasm
 // LayerGroup identifies a group only by its address; use new(LayerGroup) or &group.
 type LayerGroup byte
 
-// LayerInput determines how a layer participates in pointer input.
+// LayerInput determines how a layer participates in input.
 type LayerInput int
 
 // Layer describes a mounted widget tree and its composable behavior.
@@ -27,6 +27,7 @@ const (
 	LayerPassive
 	LayerBlock
 	LayerGrab
+	LayerModal
 )
 
 func (l *Layer) root() *Base {

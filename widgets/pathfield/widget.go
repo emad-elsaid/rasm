@@ -7,7 +7,6 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/button"
-	"github.com/emad-elsaid/rasm/widgets/filebrowser"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/emad-elsaid/rasm/widgets/tooltip"
@@ -19,7 +18,7 @@ type PathField struct {
 
 	Editor    textfield.TextField
 	Directory bool
-	OnBrowse  func() string
+	OnBrowse  func(*PathField)
 	browse    button.Button
 	layout    flex.Layouter
 }
@@ -94,40 +93,9 @@ func (w *PathField) IsDirectory() bool {
 	return w != nil && w.Directory
 }
 
-// Browse activates the field's folder button.
+// Browse requests a picker, which can call SetValue immediately or later.
 func (w *PathField) Browse() {
-	if w == nil {
-		return
+	if w != nil && w.OnBrowse != nil {
+		w.OnBrowse(w)
 	}
-
-	var path string
-
-	if w.OnBrowse != nil {
-		path = w.OnBrowse()
-	} else {
-		path = w.pickPath()
-	}
-
-	if path != "" {
-		w.SetValue(path)
-	}
-}
-
-func (w *PathField) pickPath() string {
-	mode := filebrowser.FBModeOpen
-	if w.Directory {
-		mode = filebrowser.FBModeDirectory
-	}
-
-	ctx := w.Ctx()
-	if ctx == nil {
-		return ""
-	}
-
-	paths, count, err := filebrowser.FileDialog(ctx.NewWindow, "", mode, "", "", nil, false)
-	if err == nil && count > 0 && len(paths) > 0 {
-		return paths[0]
-	}
-
-	return ""
 }

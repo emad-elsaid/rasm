@@ -1556,11 +1556,7 @@ func (d *demo) editorsPage() rasm.Widget {
 				Label: "Path", Text: "/tmp/scene.blend",
 				OnChange: func(p string) { d.flashf("path → %s", p) },
 			},
-			OnBrowse: func() string {
-				d.flashf("path field: host picker would open here")
-
-				return ""
-			},
+			OnBrowse: filebrowser.Browse,
 		}),
 	)
 

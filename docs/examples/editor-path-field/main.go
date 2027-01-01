@@ -20,6 +20,9 @@ func main() {
 	// #region editor-path-field
 	path := rasm.Init(&pathfield.PathField{
 		Editor: textfield.TextField{Label: "File", Text: "/home/me/scene.blend"},
+		OnBrowse: func(field *pathfield.PathField) {
+			field.SetValue("/home/me/example.blend")
+		},
 	})
 	// #endregion editor-path-field
 	example.Show("editor-path-field", 460, 140, path)
@@ -30,6 +33,9 @@ func alternate() {
 	path := rasm.Init(&pathfield.PathField{
 		Editor:    textfield.TextField{Label: "Directory", Text: "/home/me/projects"},
 		Directory: true,
+		OnBrowse: func(field *pathfield.PathField) {
+			field.SetValue("/home/me/projects/example")
+		},
 	})
 	// #endregion editor-path-field-alternate
 	example.Show("editor-path-field", 460, 140, path)

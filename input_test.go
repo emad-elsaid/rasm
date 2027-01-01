@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/stretchr/testify/require"
 )
@@ -547,6 +548,26 @@ func TestContext_Motion(t *testing.T) {
 }
 
 func TestContext_Key(t *testing.T) {
+	t.Run("hover dismissal closes context", func(t *testing.T) {
+		root := &hoverProviderFixture{}
+		InitBase(root)
+
+		ctx := NewContext(root)
+		layer := &hoverFixture{free: ctx.Free}
+		InitBase(layer)
+
+		root.layer = layer
+
+		_, err := ctx.Render(gpu.NewRaster(100, 40), 100, 40, false)
+		require.NoError(t, err)
+
+		ctx.Hover = &root.Base
+		ctx.StartHover(true)
+		require.NotNil(t, ctx.HoverLayer())
+		require.NotPanics(t, func() { ctx.Key("a", "a", 0) })
+		require.True(t, ctx.closed)
+	})
+
 	t.Run("closing child stops bubbling", func(t *testing.T) {
 		ctx, parent := pointerRig(t)
 		child := InitBase(&closingKey{})

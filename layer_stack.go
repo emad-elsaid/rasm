@@ -2,7 +2,10 @@
 
 package rasm
 
-import "slices"
+import (
+	"iter"
+	"slices"
+)
 
 // LayerStack orders the widget trees of a window. Use it through Context.Layers.
 type LayerStack struct {
@@ -33,6 +36,19 @@ const (
 func (s *LayerStack) GroupAt(group *LayerGroup, i int) *Base {
 	if item := s.groupEntry(group, i); item != nil {
 		return item.root()
+	}
+
+	return nil
+}
+
+// Modal returns the frontmost modal layer root, or nil.
+func (s *LayerStack) Modal() *Base {
+	if s.owned() {
+		for _, item := range slices.Backward(s.items) {
+			if item.Input == LayerModal {
+				return item.root()
+			}
+		}
 	}
 
 	return nil
@@ -82,7 +98,11 @@ func (s *LayerStack) Mount(l Layer) bool {
 	}
 
 	owner := BaseOf(l.Anchor)
-	if l.Anchor != nil && (owner == nil || !s.live(owner)) {
+	if l.Input == LayerModal && s.ctx.Focus != nil && !s.acquireModal(&l, owner) {
+		return false
+	}
+
+	if l.Anchor != nil && !s.live(owner) {
 		return false
 	}
 
@@ -103,6 +123,14 @@ func (s *LayerStack) Mount(l Layer) bool {
 
 	if !s.bound() || !s.contains(i, &l) || !s.live(n) {
 		return false
+	}
+
+	if l.Input == LayerModal {
+		s.ctx.Cancel(0)
+
+		if !s.bound() || !s.contains(i, &l) || !s.live(n) {
+			return false
+		}
 	}
 
 	s.changed(false)
@@ -201,6 +229,44 @@ func (s *LayerStack) groupEntry(group *LayerGroup, i int) *Layer {
 	}
 
 	return nil
+}
+
+func (s *LayerStack) allows(n *Base) bool {
+	modal := s.Modal()
+
+	return modal == nil || n.IsWithin(modal)
+}
+
+func (s *LayerStack) inputLineage(n *Base) iter.Seq[*Base] {
+	modal := s.Modal()
+	if modal == nil {
+		return n.Lineage()
+	}
+
+	return func(yield func(*Base) bool) {
+		for p := range n.Lineage() {
+			if !p.IsWithin(modal) || !yield(p) {
+				return
+			}
+		}
+	}
+}
+
+func (s *LayerStack) acquireModal(l *Layer, owner *Base) bool {
+	if l.Anchor != nil && (!s.live(owner) || s.insertIndex(l, l.Position, true, owner) < 0) {
+		return false
+	}
+
+	modal, tool := s.Modal(), s.ctx.Modal
+	s.ctx.EndEdit(true)
+
+	if !s.bound() || s.ctx.Focus != nil || s.Modal() != modal || s.ctx.Modal != tool {
+		return false
+	}
+
+	n := l.root()
+
+	return n.parent == nil && n.ctxRoot == nil && !n.freed
 }
 
 func (s *LayerStack) owned() bool {

@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/curvemapping"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
+	"github.com/emad-elsaid/rasm/widgets/filebrowser"
 	"github.com/emad-elsaid/rasm/widgets/histogram"
 	"github.com/emad-elsaid/rasm/widgets/idselector"
 	"github.com/emad-elsaid/rasm/widgets/menu"
@@ -74,7 +75,8 @@ func main() {
 				OnChange: func(name string) { fmt.Println("id", name) },
 			})),
 			section("Path Field", rasm.Init(&pathfield.PathField{
-				Editor: textfield.TextField{Label: "File", Text: "/home/emad/scene.blend"},
+				Editor:   textfield.TextField{Label: "File", Text: "/home/emad/scene.blend"},
+				OnBrowse: filebrowser.Browse,
 			})),
 		},
 	})

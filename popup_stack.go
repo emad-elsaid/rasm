@@ -494,6 +494,10 @@ func (s *PopupStack) captureKey(e *input.Event, imeCommit bool) (result int, cap
 		return 0, false, false
 	}
 
+	if !s.ctx.Layers.allows(top) {
+		return 0, false, true
+	}
+
 	// Replacements opened by Placement or Key must wait for the next key.
 	original := s.snapshot(0, s.Len())
 	menu := s.contextMenu

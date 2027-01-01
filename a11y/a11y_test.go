@@ -968,6 +968,9 @@ func TestA11yCtxFree(t *testing.T) {
 			{ID: a11y.ID{Key: 1}, Parent: -1, Role: a11y.RoleButton, Widget: widget},
 		}))
 		require.Equal(t, holder, widget.Accessibility.Holder)
+		require.True(t, ctx.Layers.Mount(rasm.Layer{
+			Widget: &column.Column{}, Position: rasm.AfterRoot, Input: rasm.LayerModal,
+		}))
 		ctx.Free() // no A11yTree: the holder cleanup must not need it
 
 		require.Nil(t, widget.Accessibility.Holder)
@@ -1213,6 +1216,147 @@ func TestPublish(t *testing.T) {
 }
 
 func TestAction(t *testing.T) {
+	t.Run("modal excludes cached background actions", func(t *testing.T) {
+		var backgroundClicks, modalClicks int
+
+		background := rasm.Init(&button.Button{String: "New", OnClick: func() { backgroundClicks++ }})
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{background}})
+		s := actionSession(t, root, 320, 180)
+
+		s.Frame()
+
+		nodes, _ := a11y.Tree(s.Ctx, "")
+		cached := &a11y.Request{ID: coretest.A11yByName(t, nodes, "New").ID, Action: a11y.Click}
+		modalButton := rasm.Init(&button.Button{String: "Open", OnClick: func() { modalClicks++ }})
+		modal := rasm.Init(&column.Column{Content: []rasm.Widget{modalButton}})
+		require.True(t, s.Ctx.Layers.Mount(rasm.Layer{Widget: modal, Position: rasm.AfterRoot, Input: rasm.LayerModal}))
+		require.False(t, a11y.Action(s.Ctx, cached))
+		require.Zero(t, backgroundClicks)
+
+		s.Frame()
+
+		nodes, _ = a11y.Tree(s.Ctx, "")
+		require.Equal(t, -1, coretest.A11yIndexOfName(nodes, "New"))
+		require.True(t, a11y.Action(s.Ctx, &a11y.Request{
+			ID: coretest.A11yByName(t, nodes, "Open").ID, Action: a11y.Click,
+		}))
+		require.Equal(t, 1, modalClicks)
+		require.False(t, a11y.Action(s.Ctx, cached))
+		require.True(t, s.Ctx.Layers.Remove(modal))
+		s.Frame()
+		require.True(t, a11y.Action(s.Ctx, cached))
+		require.Equal(t, 1, backgroundClicks)
+	})
+	t.Run("modal excludes linked background widgets", func(t *testing.T) {
+		var clicks int
+
+		background := rasm.Init(&button.Button{String: "New", OnClick: func() { clicks++ }})
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{background}})
+		s := actionSession(t, root, 320, 180)
+
+		s.Frame()
+
+		nodes, _ := a11y.Tree(s.Ctx, "")
+		cached := &a11y.Request{ID: coretest.A11yByName(t, nodes, "New").ID, Action: a11y.Click}
+		modal := rasm.Init(&column.Column{})
+		require.True(t, s.Ctx.Layers.Mount(rasm.Layer{
+			Widget: modal, Anchor: root, Position: rasm.AfterRoot, Input: rasm.LayerModal,
+		}))
+		require.True(t, a11y.SetSubtree(modal, []a11y.Node{
+			{ID: a11y.ID{Key: 1}, Parent: -1, Widget: background},
+			{ID: a11y.ID{Key: 2}, Parent: 0, Role: a11y.RoleButton, Name: "Hidden child"},
+		}))
+
+		child := modal.Accessibility.ID(-1)
+
+		child.Key = 2
+
+		s.Frame()
+
+		nodes, _ = a11y.Tree(s.Ctx, "")
+		require.Equal(t, -1, coretest.A11yIndexOfName(nodes, "New"))
+		require.Equal(t, -1, coretest.A11yIndexOfName(nodes, "Hidden child"))
+		require.False(t, a11y.Action(s.Ctx, &a11y.Request{ID: child, Action: a11y.Click}))
+		require.False(t, a11y.Action(s.Ctx, cached))
+		require.Zero(t, clicks)
+	})
+	t.Run("modal opened while building discards background tree", func(t *testing.T) {
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{&button.Button{String: "New"}}})
+		s := actionSession(t, root, 320, 180)
+		modal := rasm.Init(&column.Column{})
+		trigger := rasm.Init(&openingButton{})
+
+		trigger.open = func() {
+			require.True(t, s.Ctx.Layers.Mount(rasm.Layer{
+				Widget: modal, Position: rasm.AfterRoot, Input: rasm.LayerModal,
+			}))
+		}
+		require.True(t, s.Ctx.Layers.Mount(rasm.Layer{Widget: trigger, Position: rasm.AfterRoot}))
+
+		nodes, _ := a11y.Tree(s.Ctx, "")
+		require.Equal(t, -1, coretest.A11yIndexOfName(nodes, "New"))
+	})
+	t.Run("modal removed while building restores background on next tree", func(t *testing.T) {
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{&button.Button{String: "New"}}})
+		s := actionSession(t, root, 320, 180)
+		trigger := rasm.Init(&openingButton{})
+		modal := rasm.Init(&column.Column{Content: []rasm.Widget{trigger}})
+
+		trigger.open = func() { require.True(t, s.Ctx.Layers.Remove(modal)) }
+
+		require.True(t, s.Ctx.Layers.Mount(rasm.Layer{
+			Widget: modal, Position: rasm.AfterRoot, Input: rasm.LayerModal,
+		}))
+
+		nodes, _ := a11y.Tree(s.Ctx, "")
+		require.Empty(t, nodes)
+
+		nodes, _ = a11y.Tree(s.Ctx, "")
+		require.NotEqual(t, -1, coretest.A11yIndexOfName(nodes, "New"))
+	})
+	t.Run("modal opened while building rejects background action", func(t *testing.T) {
+		var clicks int
+
+		background := rasm.Init(&button.Button{String: "New", OnClick: func() { clicks++ }})
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{background}})
+		s := actionSession(t, root, 320, 180)
+
+		s.Frame()
+
+		nodes, _ := a11y.Tree(s.Ctx, "")
+		cached := &a11y.Request{ID: coretest.A11yByName(t, nodes, "New").ID, Action: a11y.Click}
+		modal := rasm.Init(&column.Column{})
+		trigger := rasm.Init(&openingButton{})
+
+		trigger.open = func() {
+			require.True(t, s.Ctx.Layers.Mount(rasm.Layer{
+				Widget: modal, Position: rasm.AfterRoot, Input: rasm.LayerModal,
+			}))
+		}
+		require.True(t, s.Ctx.Layers.Mount(rasm.Layer{Widget: trigger, Position: rasm.AfterRoot}))
+		require.False(t, a11y.Action(s.Ctx, cached))
+		require.Zero(t, clicks)
+	})
+	t.Run("modal widget linked from background remains accessible", func(t *testing.T) {
+		var clicks int
+
+		root := rasm.Init(&column.Column{})
+		s := actionSession(t, root, 320, 180)
+		control := rasm.Init(&button.Button{String: "Open", OnClick: func() { clicks++ }})
+		modal := rasm.Init(&column.Column{Content: []rasm.Widget{control}})
+
+		require.True(t, s.Ctx.Layers.Mount(rasm.Layer{
+			Widget: modal, Anchor: root, Position: rasm.AfterRoot, Input: rasm.LayerModal,
+		}))
+		require.True(t, a11y.SetSubtree(root, []a11y.Node{{ID: a11y.ID{Key: 1}, Parent: -1, Widget: control}}))
+		s.Frame()
+
+		nodes, _ := a11y.Tree(s.Ctx, "")
+		request := &a11y.Request{ID: coretest.A11yByName(t, nodes, "Open").ID, Action: a11y.Click}
+
+		require.True(t, a11y.Action(s.Ctx, request))
+		require.Equal(t, 1, clicks)
+	})
 	t.Run("widget and item move between contexts", func(t *testing.T) {
 		w := rasm.Init(&list.List{Items: []string{"A", "B"}, Value: 1})
 		src := actionSession(t, rasm.Init(&column.Column{Content: []rasm.Widget{w}}), 320, 180)
@@ -1271,6 +1415,7 @@ func TestAction(t *testing.T) {
 		w.SetTiles(tiles)
 		require.False(t, a11y.Action(s.Ctx, third))
 	})
+
 	t.Run("menu filter", func(t *testing.T) {
 		w := rasm.Init(&button.Button{String: "Open"})
 		s := actionSession(t, w, 400, 300)

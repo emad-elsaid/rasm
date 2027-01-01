@@ -4,6 +4,7 @@ package app_test
 
 import (
 	"errors"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -584,6 +585,48 @@ func TestWindow_Close(t *testing.T) {
 }
 
 func TestApp_Run(t *testing.T) {
+	t.Run("file browser uses one host", func(t *testing.T) {
+		dir := t.TempDir()
+		t.Setenv("RASM_BOOKMARKS", filepath.Join(dir, "bookmarks"))
+
+		host := &loopWindow{}
+		parent := newFakeWindow(host)
+		owner := parent.App()
+
+		defer owner.Close()
+
+		_, err := parent.Open()
+		require.NoError(t, err)
+
+		calls := 0
+
+		owner.WindowFactory = func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
+			calls++
+
+			return nil, rasm.ErrNoHost
+		}
+
+		var result []string
+
+		browser := &filebrowser.Filebrowser{
+			Directory: dir, InitialMode: filebrowser.FBModeDirectory,
+			OnSubmit: func(paths []string) { result = paths },
+		}
+
+		host.onRun = func() {
+			require.True(t, browser.Open(parent.Ctx))
+			require.Same(t, browser.BaseWidget(), parent.Ctx.Layers.Modal())
+			require.NoError(t, host.RenderNow())
+			browser.Execute()
+			require.Equal(t, []string{dir}, result)
+			require.Nil(t, parent.Ctx.Layers.Modal())
+			parent.Close()
+		}
+
+		require.NoError(t, owner.Run())
+		require.Zero(t, calls)
+	})
+
 	t.Run("NilReceiver", func(t *testing.T) {
 		var a *app.App
 
@@ -877,36 +920,18 @@ func TestWindow_Open(t *testing.T) {
 		require.Empty(t, got)
 	})
 
-	errDialog := errors.New("dialog host")
-	for _, tc := range []struct {
-		name             string
-		factoryErr, want error
-	}{
-		{"factory error", errDialog, errDialog},
-		{"missing host", nil, rasm.ErrNoHost},
-	} {
-		t.Run("FileDialogUsesAppWindowFactory/"+tc.name, func(t *testing.T) {
-			calls := 0
-			owner := app.New()
+	t.Run("WindowFactoryReturnsNoHost", func(t *testing.T) {
+		owner := app.New()
+		defer owner.Close()
 
-			defer owner.Close()
+		owner.WindowFactory = func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
+			return nil, nil
+		}
 
-			owner.WindowFactory = func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
-				calls++
-
-				return nil, tc.factoryErr
-			}
-
-			a := owner.NewWindowWith("test", [2]int{100, 100}, app.Opts{}, rasm.Init(&column.Column{}))
-			_, count, err := filebrowser.FileDialog(a.Ctx.NewWindow, "open", filebrowser.FBModeOpen, "", "", nil, false)
-			require.ErrorIs(t, err, tc.want)
-			require.Equal(t, -1, count)
-			require.Equal(t, 1, calls)
-
-			_, err = a.Open()
-			require.ErrorIs(t, err, tc.want)
-		})
-	}
+		window := owner.NewWindow("test", rasm.Init(&column.Column{}))
+		_, err := window.Open()
+		require.ErrorIs(t, err, rasm.ErrNoHost)
+	})
 
 	t.Run("AppCustomWindowLifecycle", func(t *testing.T) {
 		window := &testHostWindow{}

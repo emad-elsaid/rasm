@@ -168,6 +168,7 @@ func prefixBoundaries(p string) []string {
 			"cmd/internal/",
 			"docs/examples/",
 		}
+
 		if p == "cmd/viewport" {
 			return append(allowed, "gpu/backends/")
 		}
@@ -180,6 +181,8 @@ func prefixBoundaries(p string) []string {
 
 func lightweight(root, dep string) bool {
 	switch dep {
+	case module + "/widgets/filebrowser":
+		return root != "widgets/pathfield" && root != "app" && root != "docs/examples/hello"
 	case "image/gif", "github.com/srwiley/oksvg",
 		"golang.org/x/text/encoding/htmlindex", "golang.org/x/image/bmp", "golang.org/x/image/webp":
 		return false
