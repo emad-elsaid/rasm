@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"golang.org/x/image/font/gofont/gomono"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
@@ -383,6 +384,43 @@ func TestContext_PaintFrame(t *testing.T) {
 }
 
 func TestContext_Render(t *testing.T) {
+	t.Run("LateFontRepaintsWrappedTextarea", func(t *testing.T) {
+		edit := rasm.Init(&textarea.Textarea{Text: strings.Repeat("i", 120), HTML: true})
+		edit.SetGrow(true)
+
+		probe := newFrameProbe()
+		root := &column.Column{Content: []rasm.Widget{edit, probe}}
+		s := coretest.New(rasm.Init(root), 120, 400)
+
+		defer s.Close()
+
+		ctx := s.Ctx
+		ctx.SetFont("test-late-font")
+
+		r := s.Frame()
+		oldY := probe.Y
+
+		require.NoError(t, ctx.RD.TextResources().AddFont("test-late-font", 0, gomono.TTF))
+
+		var frameY int
+
+		probe.onFrame = func() { frameY = probe.Y }
+		probe.RequestFrame(0)
+
+		regions, err := ctx.Render(r, 120, 400, false)
+		require.NoError(t, err)
+		require.Positive(t, regions)
+		require.NotEqual(t, oldY, probe.Y)
+		require.Equal(t, probe.Y, frameY)
+
+		regions, err = ctx.Render(r, 120, 400, false)
+		require.NoError(t, err)
+		require.Zero(t, regions)
+
+		ctx.Redraw()
+		require.True(t, slices.Equal(r.Pixels(), s.Frame().Pixels()), "incremental pixels should match a redraw")
+	})
+
 	t.Run("theme selected during a frame wakes the next frame", func(t *testing.T) {
 		ctx, n, r := frameRig(t)
 		ctx.SetTheme("dark")

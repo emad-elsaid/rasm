@@ -18,6 +18,7 @@ type contextStyle struct {
 	shadow        *bool
 	fontFamily    *string
 	fontPoints    float32
+	fontGen       *text.Generation
 	textMode      *text.Mode
 	text          *theme.Definition
 	palette       *theme.Theme

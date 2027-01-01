@@ -1441,14 +1441,17 @@ func (ctx *Context) Layout() {
 		return
 	}
 
-	rd := ctx.RD
+	rd := cmp.Or(ctx.RD.currentFrame(), ctx.RD)
 	if rd != nil {
-		if frame := rd.currentFrame(); frame != nil {
-			rd = frame
-		}
+		rd.Ctx, rd.Theme = ctx, ctx.ThemeSnapshot()
 
-		rd.Ctx = ctx
-		rd.Theme = ctx.ThemeSnapshot()
+		previous := ctx.style.fontGen
+
+		ctx.style.fontGen = rd.TextResources().TextGeneration()
+
+		if previous != nil && previous != ctx.style.fontGen {
+			ctx.MeasureReset()
+		}
 	}
 
 	defer ctx.IME.place(rd)
@@ -4043,7 +4046,7 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) (int, error) {
 		ctx.FullDirty = true
 	}
 
-	if ctx.LayoutDirty {
+	if ctx.LayoutDirty || ctx.style.fontGen != frame.renderer.TextResources().TextGeneration() {
 		ctx.Layout()
 	}
 
