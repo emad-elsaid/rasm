@@ -2057,6 +2057,10 @@ func (ctx *Context) mountTree(n *Base) {
 }
 
 func (ctx *Context) mountNodes(n *Base, pending []*anim.Player) []*anim.Player {
+	if _, ok := n.widget.(IMEObserver); ok && n.Ctx() == ctx && !slices.Contains(ctx.imeControls, n) {
+		ctx.imeControls = append(ctx.imeControls, n)
+	}
+
 	if c := n.frame; c != nil && n.Ctx() == ctx {
 		ctx.hasFrameListeners = true
 		if c.remaining > 0 {
@@ -4062,11 +4066,7 @@ func (ctx *Context) renderFrame(frame *renderFrame, full bool) (int, error) {
 		return 0, nil
 	}
 
-	if ctx.LayoutDirty {
-		ctx.Layout()
-	} else {
-		ctx.IME.place(frame.renderer)
-	}
+	ctx.Layout()
 
 	if ctx.closed || !ctx.FullDirty && len(ctx.Dirty) == 0 {
 		return 0, nil

@@ -3,8 +3,6 @@
 package rasm
 
 import (
-	"slices"
-
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/text"
 )
@@ -112,20 +110,6 @@ func (m *IME) State() (ImeState, bool) {
 	return next.state, changed
 }
 
-// Watch registers a mounted IMEPlacer for updates after the focused editor until the control detaches.
-func (m *IME) Watch(control Widget) {
-	ctx := m.ctx
-	n := BaseOf(control)
-
-	if n == nil || ctx == nil || n.Ctx() != ctx || n == ctx.TouchLayer() {
-		return
-	}
-
-	if _, ok := n.widget.(IMEPlacer); ok && !slices.Contains(ctx.imeControls, n) {
-		ctx.imeControls = append(ctx.imeControls, n)
-	}
-}
-
 func (m *IME) deliverResult(value string, composing bool) {
 	ctx := m.ctx
 	layer, hover := ctx.TouchLayer(), ctx.HoverLayer()
@@ -175,41 +159,38 @@ func (m *IME) place(rd *Renderer) {
 
 	focus := ctx.Focus
 	if ctx.canInteract(focus) {
-		placeIME(focus, rd)
+		if placer, ok := focus.widget.(IMEPlacer); ok {
+			placeIME(focus, rd, placer.PlaceIME)
+		}
 	}
 
+	if ctx.closed || ctx.Focus != focus {
+		return
+	}
+
+	ctx.activeTouch()
+
 	for _, control := range ctx.imeControls {
-		if ctx.Focus != focus {
+		if ctx.closed || ctx.Focus != focus {
 			return
 		}
 
-		if control != focus && ctx.canInteract(control) {
-			placeIME(control, rd)
+		if ctx.canInteract(control) {
+			if observer, ok := control.widget.(IMEObserver); ok {
+				placeIME(control, rd, observer.PlaceIMEControls)
+			}
 		}
-	}
-
-	if ctx.closed || ctx.Focus != focus || !ctx.canInteract(focus) {
-		return
-	}
-
-	if layer := ctx.activeTouch(); layer != nil && ctx.canInteract(layer) {
-		placeIME(layer, rd)
 	}
 }
 
-func placeIME(n *Base, rd *Renderer) {
-	placer, ok := n.widget.(IMEPlacer)
-	if !ok {
-		return
-	}
-
+func placeIME(n *Base, rd *Renderer, place func(*Renderer)) {
 	view, font := rd.ViewScale, rd.TextScale
 
 	rd.ViewScale, rd.TextScale = n.layoutScale, n.layoutFont
 
 	defer func() { rd.ViewScale, rd.TextScale = view, font }()
 
-	placer.PlaceIME(rd)
+	place(rd)
 }
 
 // imeCompSet stores the composition text, cursor and target clause.

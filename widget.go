@@ -131,9 +131,14 @@ type IMEProvider interface {
 	Ime() *text.Composition
 }
 
-// IMEPlacer refreshes the focused editor, then controls watching it and its touch layer, even on clean frames.
+// IMEPlacer refreshes the focused editor's input geometry, even on clean frames.
 type IMEPlacer interface {
 	PlaceIME(rd *Renderer)
+}
+
+// IMEObserver updates controls after the focused editor's input geometry.
+type IMEObserver interface {
+	PlaceIMEControls(rd *Renderer)
 }
 
 // SelectionDeleter removes selected text and reports success.

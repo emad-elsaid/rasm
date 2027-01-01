@@ -24,6 +24,10 @@ type editor interface {
 	CollapseSelection()
 }
 
+type handle struct {
+	stem, knob image.Rectangle
+}
+
 // SelectionHandles keeps touch drags anchored to the editor's caret and anchor.
 type SelectionHandles struct {
 	rasm.Base
@@ -32,8 +36,7 @@ type SelectionHandles struct {
 	editor             editor
 	menu               selectionmenu.SelectionMenu
 	offset             image.Point
-	caret, anchor      image.Rectangle
-	bounds             [2]image.Rectangle
+	handles            [2]handle
 	reverse, collapsed bool
 	held, dragging     bool
 	checkingOwner      bool
@@ -158,21 +161,12 @@ func (w *SelectionHandles) Release(*input.Event) int {
 	return 1
 }
 
-// Placed updates touch controls after ordinary placement.
-func (w *SelectionHandles) Placed(rd *rasm.Renderer) {
-	if ctx := w.Ctx(); ctx != nil {
-		ctx.IME.Watch(w)
-	}
-
-	w.PlaceIME(rd)
-}
-
-// PlaceIME updates touch controls from the editor's current geometry.
-func (w *SelectionHandles) PlaceIME(rd *rasm.Renderer) {
-	caret, anchor, bounds, visible := w.caret, w.anchor, w.bounds, w.menu.Visible()
+// PlaceIMEControls updates touch controls from the editor's current geometry.
+func (w *SelectionHandles) PlaceIMEControls(rd *rasm.Renderer) {
+	handles, visible := w.handles, w.menu.Visible()
 	w.placeControls(rd)
 
-	if w.caret != caret || w.anchor != anchor || w.bounds != bounds || w.menu.Visible() != visible {
+	if w.handles != handles || w.menu.Visible() != visible {
 		w.Invalidate()
 	}
 }
@@ -186,8 +180,8 @@ func (w *SelectionHandles) DrawTree(rd *rasm.Renderer) {
 
 	radius := max(4, scalar.IRound(9*ctx.Scale()))
 
-	for i, p := range [2]image.Rectangle{w.caret, w.anchor} {
-		box := w.bounds[i]
+	for _, h := range w.handles {
+		p, box := h.stem.Add(image.Pt(w.X, w.Y)), h.knob.Add(image.Pt(w.X, w.Y))
 		if box.Empty() {
 			continue
 		}
@@ -212,7 +206,7 @@ func (w *SelectionHandles) placeControls(rd *rasm.Renderer) {
 	ctx := w.Ctx()
 	c := w.composition()
 
-	w.caret, w.anchor, w.bounds = image.Rectangle{}, image.Rectangle{}, [2]image.Rectangle{}
+	w.handles = [2]handle{}
 
 	if ctx == nil || c == nil {
 		w.menu.SetLayoutVisible(false)
@@ -220,21 +214,23 @@ func (w *SelectionHandles) placeControls(rd *rasm.Renderer) {
 		return
 	}
 
-	radius := max(4, scalar.IRound(9*ctx.Scale()))
+	handles := w.place(c, max(4, scalar.IRound(9*ctx.Scale())), ctx)
+	origin := image.Pt(w.X, w.Y)
 
-	w.caret, w.bounds = w.place(c, radius, ctx)
-	w.anchor = c.Anchor
+	for i, h := range handles {
+		w.handles[i] = handle{h.stem.Sub(origin), h.knob.Sub(origin)}
+	}
 
 	selected := c.Anchor.Dy() > 0
 	showMenu := (selected || w.held) && !w.dragging && (ctx.Grab == nil || ctx.Grab.IsWithin(&w.menu.Base))
 
-	if !showMenu || w.bounds[0].Empty() || w.Ctx() != ctx {
+	if !showMenu || handles[0].knob.Empty() || w.Ctx() != ctx {
 		w.menu.SetLayoutVisible(false)
 
 		return
 	}
 
-	w.placeMenu(rd, w.caret, w.anchor)
+	w.placeMenu(rd, handles[0].stem, handles[1].stem)
 }
 
 func (w *SelectionHandles) composition() *text.Composition {
@@ -284,12 +280,12 @@ func (w *SelectionHandles) placeMenu(rd *rasm.Renderer, caret, anchor image.Rect
 	rasm.Arrange(&w.menu, float32(x), float32(y), mw, mh, rd)
 }
 
-// place positions the handles below the endpoints and returns the caret in window pixels.
+// place positions the handles below the endpoints in window pixels.
 func (w *SelectionHandles) place(
 	c *text.Composition,
 	r int,
 	ctx *rasm.Context,
-) (caret image.Rectangle, bounds [2]image.Rectangle) {
+) (handles [2]handle) {
 	owner := rasm.BaseOf(w.editor)
 	mounted := owner.Ctx() == ctx
 
@@ -297,11 +293,12 @@ func (w *SelectionHandles) place(
 
 	defer func() { w.checkingOwner = false }()
 
-	caret = image.Rect(c.CaretX, c.CaretY, c.CaretX+1, c.CaretY+c.CaretH)
+	caret := image.Rect(c.CaretX, c.CaretY, c.CaretX+1, c.CaretY+c.CaretH)
 
 	first := caret.Min.Y < c.Anchor.Min.Y || caret.Min.Y == c.Anchor.Min.Y && caret.Min.X < c.Anchor.Min.X
 
 	for i, p := range [2]image.Rectangle{caret, c.Anchor} {
+		handles[i].stem = p
 		if p.Dy() == 0 || mounted && ctx.HitAt(p.Min.X, p.Min.Y+p.Dy()/2) != owner {
 			continue
 		}
@@ -318,10 +315,10 @@ func (w *SelectionHandles) place(
 
 		x = scalar.Clamp(x, r, ctx.WinW-r)
 		y = min(y, ctx.WinH-2*r)
-		bounds[i] = image.Rect(x-r, y, x+r, y+2*r)
+		handles[i].knob = image.Rect(x-r, y, x+r, y+2*r)
 	}
 
-	return caret, bounds
+	return handles
 }
 
 func (w *SelectionHandles) nearest(x, y int) int {
@@ -330,11 +327,12 @@ func (w *SelectionHandles) nearest(x, y int) int {
 		return -1
 	}
 
-	_, bounds := w.place(c, max(4, scalar.IRound(9*ctx.Scale())), ctx)
+	handles := w.place(c, max(4, scalar.IRound(9*ctx.Scale())), ctx)
 	radius := scalar.IRound(22 * ctx.Scale())
 	best, hit := radius*radius, -1
 
-	for i, r := range bounds {
+	for i, h := range handles {
+		r := h.knob
 		if r.Dx() == 0 || y < r.Min.Y-r.Dy()/4 {
 			continue
 		}

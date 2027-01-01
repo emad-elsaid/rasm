@@ -23,12 +23,13 @@ type Metrics interface {
 
 // Editor tracks an active edit with caret and selection offsets in bytes of Text.
 type Editor struct {
-	Text   string
-	Caret  int
-	Anchor int
-	Mask   rune
-	Scroll float32
-	Undo   *History
+	Text        string
+	Caret       int
+	Anchor      int
+	Mask        rune
+	Scroll      float32
+	CaretOffset int // horizontal pixels relative to the editor rectangle
+	Undo        *History
 
 	Ime Composition // the composition at the caret
 }

@@ -16,9 +16,11 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/logview"
+	"github.com/emad-elsaid/rasm/widgets/selectionhandles"
 	"github.com/emad-elsaid/rasm/widgets/sidetabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
@@ -289,9 +291,10 @@ func TestContext_PaintFrame(t *testing.T) {
 			edit := &textarea.Textarea{Text: strings.Repeat("one two three\n", 20)}
 			side := &sidetabs.Sidetabs{Tabs: make([]sidetabs.SideTab, 12)}
 			field := &textfield.TextField{Text: "one two", Live: true}
+			handles := &selectionhandles.SelectionHandles{Owner: field}
 			inside, outside := newFrameProbe(), newFrameProbe()
 			panel := rasm.Init(&frame.Frame{
-				Content: []rasm.Widget{log, edit, side, field, inside}, CachePaint: mode == "cached",
+				Content: []rasm.Widget{log, edit, side, field, inside, handles}, CachePaint: mode == "cached",
 			})
 			root := rasm.Init(&frame.Frame{Content: []rasm.Widget{panel, outside}})
 			box := func(x, y, w, h float32) frame.Item {
@@ -307,6 +310,7 @@ func TestContext_PaintFrame(t *testing.T) {
 			panel.SetChildLayout(log, box(0, 150, 220, 40))
 			panel.SetChildLayout(side, box(220, 0, 220, 140))
 			panel.SetChildLayout(edit, box(220, 150, 220, 60))
+			panel.SetChildLayout(handles, box(0, 0, 220, 100))
 
 			s := coretest.New(root, 540, 240)
 			defer s.Close()
@@ -314,6 +318,7 @@ func TestContext_PaintFrame(t *testing.T) {
 			s.Ctx.SetAnimations(false)
 			log.Append("one", "two", "three", "four", "five")
 			s.Ctx.FocusNode(field)
+			s.Key("", "Home", 0)
 
 			r := s.Frame()
 
@@ -323,9 +328,18 @@ func TestContext_PaintFrame(t *testing.T) {
 
 			s.Wheel(10, 160, 1, 0)
 			panel.SetChildLayout(log, box(0, 150, 220, 60))
+			s.Key("a", "a", input.Ctrl)
 			s.Ctx.Layout()
 			s.Wheel(228, 50, -1, 0)
 			edit.SetView(0, 100)
+
+			cut := rasm.BaseOf(handles.Child(0).Child(0))
+			sideTarget := s.Ctx.HitAt(228, 50)
+			editBounds := rasm.NodeRect(edit)
+			toolbarBounds := rasm.NodeRect(handles.Child(0))
+			cutBounds := rasm.NodeRect(cut)
+
+			require.Same(t, cut, s.Ctx.HitAt(20, 40))
 
 			switch mode {
 			case "partial":
@@ -345,11 +359,12 @@ func TestContext_PaintFrame(t *testing.T) {
 				require.Equal(t, 3, outside.draws)
 			}
 
-			require.True(t, s.Ctx.ShowTouchOverlay())
-			require.True(t, s.Ctx.Layers.SetPosition(s.Ctx.TouchLayer(), rasm.BeforeRoot))
-			s.Ctx.Layout()
-			s.Touch(1, input.TouchDown, 20, 40, 0)
-			s.Touch(1, input.TouchUp, 20, 40, 0)
+			require.Equal(t, editBounds, rasm.NodeRect(edit))
+			require.Equal(t, toolbarBounds, rasm.NodeRect(handles.Child(0)))
+			require.Equal(t, cutBounds, rasm.NodeRect(cut))
+			require.Same(t, cut, s.Ctx.HitAt(20, 40))
+			require.Same(t, sideTarget, s.Ctx.HitAt(228, 50))
+			require.Equal(t, 1, rasm.As[*button.Button](cut).Key(&input.Event{Keysym: "Return"}))
 			require.Equal(t, "one two", s.Clipboard())
 			require.Empty(t, field.Text)
 

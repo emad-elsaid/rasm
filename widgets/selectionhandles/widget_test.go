@@ -87,7 +87,42 @@ func TestSelectionHandles_Hit(t *testing.T) {
 	require.Nil(t, s.Ctx.HitAt(350, 180))
 }
 
-func TestSelectionHandles_Placed(t *testing.T) {
+func TestSelectionHandles_PlaceIMEControls(t *testing.T) {
+	t.Run("owner and handles move together during paint", func(t *testing.T) {
+		field := rasm.Init(&textarea.Textarea{Text: "one two", Rows: 4})
+		handles := rasm.Init(&selectionhandles.SelectionHandles{Owner: field})
+		row := rasm.Init(&frame.Frame{Content: []rasm.Widget{field, handles}})
+		row.SetChildLayout(field, frame.Item{Manager: frame.GeomPack})
+		row.SetChildLayout(handles, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
+
+		s := coretest.New(row, 400, 300)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(field)
+		s.Key("", "A", input.Ctrl)
+
+		initial := s.Frame()
+		c := *field.Ime()
+		x, y := c.CaretX+9, c.CaretY+c.CaretH+9
+		before := coretest.Pixel(initial, x, y)
+		require.Same(t, &handles.Base, s.Ctx.HitAt(x, y))
+
+		const dx, dy = 40, 50
+
+		rd := s.Ctx.RD
+		moved := coretest.Frame(rd, 400, 300)
+
+		row.ShiftTree(dx, dy)
+		rasm.DrawTree(row, rd)
+		row.ShiftTree(-dx, -dy)
+
+		require.Equal(t, c, *field.Ime())
+		require.Same(t, &handles.Base, s.Ctx.HitAt(x, y))
+		require.Equal(t, before, coretest.Pixel(moved, x+dx, y+dy))
+		require.NotEqual(t, before, coretest.Pixel(moved, x, y))
+	})
+
 	t.Run("mounted selection changes without relayout", func(t *testing.T) {
 		field := rasm.Init(&textarea.Textarea{Text: "first line\nsecond line\nthird line", Rows: 8})
 		handles := rasm.Init(&selectionhandles.SelectionHandles{Owner: field})

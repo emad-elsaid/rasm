@@ -443,6 +443,8 @@ func PlaceEdit(te *text.Editor, rd *rasm.Renderer, rect *image.Rectangle) {
 	}
 
 	x := int(scalar.FloorF(tx + caretPx))
+
+	te.CaretOffset = x - rect.Min.X
 	ime.SetCandidate(x+5, rect.Max.Y+1)
 	ime.SetCaret(x, rect.Min.Y, scalar.IRound(0.1*float32(rd.Unit())), rect.Dy())
 }
@@ -463,7 +465,7 @@ func DrawEdit(te *text.Editor, rd *rasm.Renderer, rect *image.Rectangle, ink col
 	}
 
 	m := 0.2 * h
-	rd.Fill(float32(te.Ime.CaretX), float32(rect.Min.Y)+m, float32(te.Ime.CaretW), h-2*m, rd.Theme.Cursor)
+	rd.Fill(float32(rect.Min.X+te.CaretOffset), float32(rect.Min.Y)+m, float32(te.Ime.CaretW), h-2*m, rd.Theme.Cursor)
 	rd.ClipPop()
 }
 

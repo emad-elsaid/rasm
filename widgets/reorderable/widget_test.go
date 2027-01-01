@@ -14,10 +14,13 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/checkbox"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
 	"github.com/emad-elsaid/rasm/widgets/text"
+	"github.com/emad-elsaid/rasm/widgets/textarea"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -79,6 +82,53 @@ func TestReorderable_Detach(t *testing.T) {
 }
 
 func TestReorderable_Move(t *testing.T) {
+	t.Run("focused editor stays aligned with IME and touch handle", func(t *testing.T) {
+		field := rasm.Init(&textfield.TextField{Text: "move this", Live: true})
+		other := rasm.Init(&textarea.Textarea{Text: "B", Rows: 5})
+		w := rasm.Init(&Reorderable{Content: []rasm.Widget{field, other}})
+		s := coretest.New(w, 400, 300)
+
+		defer s.Close()
+
+		s.Ctx.FocusNode(field)
+		require.True(t, s.Ctx.ShowTouchOverlay())
+
+		var painted int
+
+		s.Ctx.Trace = &rasm.Trace{Draw: func(n *rasm.Base, _ image.Rectangle) {
+			if n == &field.Base {
+				painted = n.Y
+			}
+		}}
+		s.Frame()
+
+		initialY := field.Y
+
+		w.Move(0, 1)
+
+		for _, delay := range []time.Duration{0, 100 * time.Millisecond, time.Second} {
+			s.Advance(delay)
+			s.Frame()
+
+			state, _ := s.Ctx.IME.State()
+
+			require.Greater(t, field.Y, initialY)
+			require.Equal(t, field.Y, painted)
+			require.Equal(t, painted, state.CaretY)
+
+			layer := s.Ctx.TouchLayer()
+
+			require.Same(t, layer, rasm.Hit(layer, state.CaretX+9, state.CaretY+state.CaretH+9))
+		}
+
+		cut := s.Ctx.TouchLayer().ChildBase(0).ChildBase(0)
+		x, y := float32(cut.X+cut.W/2), float32(cut.Y+cut.H/2)
+		s.Touch(1, input.TouchDown, x, y, 0)
+		s.Touch(1, input.TouchUp, x, y, 0)
+		require.Equal(t, "move this", s.Clipboard())
+		require.Empty(t, field.Text)
+	})
+
 	t.Run("nested content moves without changing committed geometry", func(t *testing.T) {
 		a := rasm.Init(&text.Text{String: "First"})
 		row := rasm.Init(&column.Column{Content: []rasm.Widget{a}})

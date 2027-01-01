@@ -3,6 +3,7 @@
 package textfield
 
 import (
+	"image"
 	"image/color"
 	"strings"
 	"testing"
@@ -1015,20 +1016,41 @@ func TestDrawEdit(t *testing.T) {
 		require.Equal(t, before, *te)
 	})
 
-	t.Run("Arabic composition", func(t *testing.T) {
-		rd := rasm.NewRenderer()
-		coretest.Frame(rd, 240, 32)
+	for _, name := range []string{"Arabic composition", "scrolled masked graphemes"} {
+		t.Run(name, func(t *testing.T) {
+			rd := rasm.NewRenderer()
+			r := coretest.Frame(rd, 270, 100)
+			te := text.NewEditor("سلام", false)
 
-		te := text.NewEditor("سلام", false)
+			if name == "Arabic composition" {
+				te.Ime.Text = "ي"
+				te.Ime.Cursor = len(te.Ime.Text)
+			} else {
+				te = text.NewEditor(strings.Repeat("ábc d", 70), false)
+				te.Mask = '*'
+			}
 
-		te.Ime.Text = "ي"
-		te.Ime.Cursor = len(te.Ime.Text)
+			rect := rasm.Pixels(15, 10, 140, 24)
+			PlaceEdit(te, rd, &rect)
 
-		rect := rasm.Pixels(0, 0, 240, 32)
-		PlaceEdit(te, rd, &rect)
-		DrawEdit(te, rd, &rect, rasm.DefaultTheme().Text)
-		require.Equal(t, rd.Pad(), te.Ime.CaretX)
-	})
+			if name == "Arabic composition" {
+				require.Equal(t, rect.Min.X+rd.Pad(), te.Ime.CaretX)
+			} else {
+				require.Positive(t, te.Scroll)
+			}
+
+			before := *te
+			DrawEdit(te, rd, &rect, rd.Theme.Text)
+			require.Equal(t, uint32(0x0071A8FF), coretest.Pixel(r, te.Ime.CaretX, rect.Min.Y+12))
+
+			shift := image.Pt(50, 40)
+			moved := rect.Add(shift)
+			next := coretest.Frame(rd, 270, 100)
+			DrawEdit(te, rd, &moved, rd.Theme.Text)
+			require.Equal(t, before, *te)
+			require.Equal(t, uint32(0x0071A8FF), coretest.Pixel(next, te.Ime.CaretX+shift.X, moved.Min.Y+12))
+		})
+	}
 
 	r := gpu.NewRaster(80, 24)
 	te := text.NewEditor("", false)

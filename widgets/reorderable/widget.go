@@ -60,6 +60,12 @@ func (w *Reorderable) DrawTree(rd *rasm.Renderer) {
 
 	var front *rasm.Base
 
+	timing := rd.Theme.Motion.Reorder
+	// Settle the stack so moving siblings cannot paint over the editor and handles.
+	if rd.Ctx != nil && rd.Ctx.Focus.IsWithin(&w.Base) && rd.Ctx.IME.TextFocus() {
+		timing = theme.Transition{}
+	}
+
 	for _, c := range w.ChildBases() {
 		if !c.Visible() {
 			continue
@@ -71,11 +77,11 @@ func (w *Reorderable) DrawTree(rd *rasm.Renderer) {
 			continue
 		}
 
-		w.drawChild(rd, c)
+		w.drawChild(rd, c, timing)
 	}
 
 	if front != nil {
-		w.drawChild(rd, front)
+		w.drawChild(rd, front, timing)
 	}
 }
 
@@ -152,8 +158,8 @@ func (w *Reorderable) Detach(child *rasm.Base) {
 	}
 }
 
-func (w *Reorderable) drawChild(rd *rasm.Renderer, c *rasm.Base) {
-	y, alpha, timing := c.Y, float32(0.55), rd.Theme.Motion.Reorder
+func (w *Reorderable) drawChild(rd *rasm.Renderer, c *rasm.Base, timing theme.Transition) {
+	y, alpha := c.Y, float32(0.55)
 	if c == w.source {
 		y = max(w.Y, min(w.dragY, w.Y+w.H-c.H))
 		alpha, timing = 1, theme.Transition{}

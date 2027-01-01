@@ -342,7 +342,7 @@ func taRefresh(rd *rasm.Renderer, n *Textarea) {
 	n.anchor = -1
 
 	if taReflowEdit(rd, n) {
-		taClampScroll(rd, n)
+		taClampScroll(rd, n, n.scroll)
 	} else {
 		taReindex(rd, n)
 	}
@@ -461,12 +461,13 @@ func (w *Textarea) HasSelection() bool {
 // CaretRect returns the unclipped caret in window pixels, including scroll and IME offsets.
 func (w *Textarea) CaretRect() image.Rectangle {
 	rd := rasm.RendererOf(w)
-	t := taSync(rd, w)
+	taSync(rd, w)
 
-	return taCaretRect(rd, w, t)
+	return taCaretRect(rd, w)
 }
 
-func taCaretRect(rd *rasm.Renderer, w *Textarea, t *textareaData) image.Rectangle {
+func taCaretRect(rd *rasm.Renderer, w *Textarea) image.Rectangle {
+	t := &w.textareaData
 	lh := taLineH(rd)
 	y := w.Y + taIns(rd, w, 0) + (taLineOf(t, t.caret)-t.scroll)*lh
 	x := float32(w.X+taIns(rd, w, 3)) + taCaretX(rd, t, t.caret)
@@ -635,11 +636,8 @@ func (w *Textarea) Wheel(e *input.Event) int {
 
 	rd := rasm.RendererOf(w)
 	t := taSync(rd, w)
-	ns := scalar.Clamp(t.scroll-3*e.Delta, 0, max(0, t.nlines-visibleLines(rd, w)))
 
-	if ns != t.scroll {
-		t.scroll = ns
-
+	if taClampScroll(rd, w, t.scroll-3*e.Delta) {
 		w.Invalidate()
 
 		return 1
@@ -739,8 +737,8 @@ func (w *Textarea) SetView(axis, first int) {
 	if axis == 0 {
 		rd := rasm.RendererOf(w)
 
-		taSync(rd, w).scroll = first
-		taClampScroll(rd, w)
+		taSync(rd, w)
+		taClampScroll(rd, w, first)
 		w.Invalidate()
 	}
 }
@@ -784,11 +782,8 @@ func (w *Textarea) Placed(rd *rasm.Renderer) {
 	wrap := taWrapPx(rd, w, w.W)
 	reflow := w.grow && w.measureW <= 0 && wrap != w.wrappedPx
 
-	if taCurrent(rd, w, wrap) {
-		taClampScroll(rd, w)
-	} else {
-		taReindex(rd, w)
-	}
+	taSync(rd, w)
+	taClampScroll(rd, w, w.scroll)
 
 	if reflow {
 		w.Reflow()
@@ -802,7 +797,7 @@ func (w *Textarea) Placed(rd *rasm.Renderer) {
 // PlaceIME updates composition and selection geometry without painting.
 func (w *Textarea) PlaceIME(rd *rasm.Renderer) {
 	t := taSync(rd, w)
-	c := taCaretRect(rd, w, t)
+	c := taCaretRect(rd, w)
 
 	t.ime.CaretValid, t.ime.CandValid = false, false
 
@@ -1177,7 +1172,7 @@ func taDrawState(n *Textarea, focused bool) int {
 }
 
 func (w *Textarea) drawCaret(rd *rasm.Renderer, y, height int) {
-	c := taCaretRect(rd, w, &w.textareaData)
+	c := taCaretRect(rd, w)
 	rd.Fill(float32(c.Min.X), float32(y)+1, float32(c.Dx()), float32(height)-2, rd.Theme.Cursor)
 }
 
@@ -1717,11 +1712,15 @@ func taReindex(rd *rasm.Renderer, n *Textarea) {
 	}
 
 	taIndexed(t)
-	taClampScroll(rd, n)
+	taClampScroll(rd, n, n.scroll)
 }
 
-func taClampScroll(rd *rasm.Renderer, n *Textarea) {
-	n.scroll = scalar.Clamp(n.scroll, 0, max(0, n.nlines-visibleLines(rd, n)))
+func taClampScroll(rd *rasm.Renderer, n *Textarea, first int) bool {
+	old := n.scroll
+
+	n.scroll = scalar.Clamp(first, 0, max(0, n.nlines-visibleLines(rd, n)))
+
+	return n.scroll != old
 }
 
 func taCurrent(rd *rasm.Renderer, n *Textarea, wrap int) bool {
