@@ -3,6 +3,8 @@
 package selectionhandles_test
 
 import (
+	"image"
+	"slices"
 	"testing"
 	"time"
 
@@ -159,7 +161,10 @@ func TestSelectionHandles_PlaceIMEControls(t *testing.T) {
 		field.Ime().SetAnchor(rasm.Pixels(80, 80, 1, 20))
 
 		handles := rasm.Init(&selectionhandles.SelectionHandles{Owner: field})
-		s := coretest.New(handles, 600, 300)
+		root := rasm.Init(&frame.Frame{Content: []rasm.Widget{handles}})
+		root.SetChildLayout(handles, frame.Item{Manager: frame.GeomPlace, Width: 460, Height: 85})
+
+		s := coretest.New(root, 600, 300)
 
 		defer s.Close()
 
@@ -180,6 +185,7 @@ func TestSelectionHandles_PlaceIMEControls(t *testing.T) {
 		regions, err := s.Ctx.Render(r, 600, 300, false)
 		require.NoError(t, err)
 		require.Positive(t, regions)
+		require.True(t, slices.Equal(r.Pixels(), s.Frame().Pixels()))
 		require.NotEqual(t, oldHandle, r.Pixels()[109*600+129])
 		require.Equal(t, oldHandle, r.Pixels()[109*600+509])
 		require.Greater(t, menu.X, oldX)
@@ -187,6 +193,13 @@ func TestSelectionHandles_PlaceIMEControls(t *testing.T) {
 		cut := rasm.BaseOf(handles.Child(0).Child(0))
 		require.Same(t, cut, s.Ctx.HitAt(cut.X+cut.W/2, cut.Y+cut.H/2))
 		require.Nil(t, s.Ctx.HitAt(20, 40))
+
+		field.Ime().SetAnchor(image.Rectangle{})
+
+		regions, err = s.Ctx.Render(r, 600, 300, false)
+		require.NoError(t, err)
+		require.Positive(t, regions)
+		require.True(t, slices.Equal(r.Pixels(), s.Frame().Pixels()))
 
 		handles.SetEnabled(false)
 		handles.SetEnabled(true)

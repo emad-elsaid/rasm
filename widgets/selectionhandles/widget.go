@@ -164,21 +164,25 @@ func (w *SelectionHandles) Release(*input.Event) int {
 // PlaceIMEControls updates touch controls from the editor's current geometry.
 func (w *SelectionHandles) PlaceIMEControls(rd *rasm.Renderer) {
 	handles, visible := w.handles, w.menu.Visible()
+	menu := rasm.NodeRect(&w.menu)
 	w.placeControls(rd)
 
-	if w.handles != handles || w.menu.Visible() != visible {
+	overhang := w.overhang()
+	menuMoved := visible && menu != rasm.NodeRect(&w.menu)
+
+	if w.handles != handles || w.menu.Visible() != visible || w.Meta.Overhang != overhang || menuMoved {
+		w.Meta.Overhang = max(w.Meta.Overhang, overhang)
 		w.Invalidate()
 	}
+
+	w.Meta.Overhang = overhang
 }
 
 // DrawTree paints the placed handles and toolbar.
 func (w *SelectionHandles) DrawTree(rd *rasm.Renderer) {
-	ctx := w.Ctx()
-	if ctx == nil || w.composition() == nil {
+	if w.Ctx() == nil || w.composition() == nil {
 		return
 	}
-
-	radius := max(4, scalar.IRound(9*ctx.Scale()))
 
 	for _, h := range w.handles {
 		p, box := h.stem.Add(image.Pt(w.X, w.Y)), h.knob.Add(image.Pt(w.X, w.Y))
@@ -187,19 +191,36 @@ func (w *SelectionHandles) DrawTree(rd *rasm.Renderer) {
 		}
 
 		color := rd.Theme.Cursor
-		rd.Fill(float32(p.Min.X), float32(p.Min.Y), float32(max(1, radius/5)), float32(p.Dy()), color)
+		rd.Fill(float32(p.Min.X), float32(p.Min.Y), float32(p.Dx()), float32(p.Dy()), color)
 		rd.RoundBox(
 			float32(box.Min.X),
 			float32(box.Min.Y),
 			float32(box.Dx()),
 			float32(box.Dy()),
-			float32(radius),
+			float32(box.Dx())/2,
 			rasm.CnrAll,
 			colors.RGBA(color),
 		)
 	}
 
 	rasm.DrawTree(&w.menu, rd)
+}
+
+func (w *SelectionHandles) overhang() float32 {
+	bounds := image.Rect(0, 0, w.W, w.H)
+	for _, h := range w.handles {
+		if !h.knob.Empty() {
+			bounds = bounds.Union(h.knob).Union(h.stem)
+		}
+	}
+
+	if w.menu.Visible() {
+		bounds = bounds.Union(rasm.NodeRect(&w.menu).Sub(image.Pt(w.X, w.Y)))
+	}
+
+	margin := max(0, -bounds.Min.X, -bounds.Min.Y, bounds.Max.X-w.W, bounds.Max.Y-w.H)
+
+	return float32(margin) / float32(w.Ctx().Unit())
 }
 
 func (w *SelectionHandles) placeControls(rd *rasm.Renderer) {
@@ -299,6 +320,8 @@ func (w *SelectionHandles) place(
 
 	for i, p := range [2]image.Rectangle{caret, c.Anchor} {
 		handles[i].stem = p
+		handles[i].stem.Max.X = p.Min.X + max(1, r/5)
+
 		if p.Dy() == 0 || mounted && ctx.HitAt(p.Min.X, p.Min.Y+p.Dy()/2) != owner {
 			continue
 		}
