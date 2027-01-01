@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+
+image=rasm-ci:ubuntu-"$1"
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/rasm/ubuntu-"$1"
+mkdir -p "$cache" .artifacts
+docker --context default build -q -t "$image" --build-arg "UBUNTU=$1" - < scripts/ci-desktop.Dockerfile
+exec docker --context default run --rm --init --user "$(id -u):$(id -g)" \
+  -e GORACE=atexit_sleep_ms=0 -v "$(go env GOROOT):/usr/local/go:ro" \
+  -v "$cache:/cache" -v "$PWD:/src:ro" -v "$PWD/.artifacts:/src/.artifacts" "$image"

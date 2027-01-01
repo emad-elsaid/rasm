@@ -6,6 +6,9 @@ widgets, input, and pixels.
 Production `rasm` imports no widget plugin. Tests import the widget packages
 they construct, like any other code.
 
+For a pull request, run `scripts/test --ci` from the repository root after
+[one-time platform setup](#run-ci-tests-locally).
+
 ## Runnable widget examples
 
 From `docs/`, run `npm ci` and `npx playwright install chromium --only-shell`
@@ -207,6 +210,162 @@ Wayland session with GPU buffer sharing and access to `/dev/dri` and
 
 Benchmarks, lint, cross-platform builds and pull request comparisons run
 separately.
+
+## Run CI tests locally
+
+After the platform setup below, run this command from the repository root
+on Linux x86-64 before opening a pull request:
+
+```bash
+scripts/test --ci
+```
+
+It runs local equivalents of the Linux, Windows, Android, and macOS GitHub
+Actions jobs. It continues after failures, writes
+individual logs under `.artifacts/ci.*`, and exits nonzero for failed or blocked
+jobs, including missing guests. Counts can overlap across jobs. The Linux job
+also writes coverage and benchmark output files. Add `--json` for
+machine-readable output. Put `--json` before the platform or test arguments:
+
+```bash
+scripts/test --json --windows
+scripts/test --json --headless ./...
+```
+
+Run a single platform without JSON output with:
+
+```bash
+scripts/test --linux
+scripts/test --windows
+scripts/test --android
+scripts/test --macos
+```
+
+These commands don't run the separate GitHub Actions vulnerability job, post
+GitHub status, or publish artifacts. The Linux job uses the merge base of
+`HEAD` and `origin/main` for pull-request comparisons. Fetch `origin/main` or
+set `RASM_CI_BASE` to a nonempty base revision to enable the comparisons.
+An unavailable default base marks the comparisons `NOT RUN` and the Linux job
+`BLOCKED`. Shared-state and widget-budget checks still run. An invalid explicit
+base fails the base stage, and the widget-budget check still runs. Native
+desktop presentation remains opt-in:
+
+```bash
+RASM_GPU_RUNNER=true scripts/test --ci
+```
+
+`RASM_GPU_RUNNER=true` requires an active Linux desktop with GPU buffer sharing
+and access to `/dev/dri` and `/dev/udmabuf`.
+
+### Linux
+
+The Linux job needs the [Linux test dependencies](./contributing#test-dependencies),
+`golangci-lint` 2.16.0, Git, Docker Engine, Node.js, npm, and
+[Chromium dependencies](https://playwright.dev/docs/browsers#install-system-dependencies).
+Run as a regular user with access to Docker's local `default` context. The job
+runs desktop tests in Ubuntu 24.04 and 26.04 containers. Other checks use the host.
+
+### Windows
+
+For a direct run, use Windows x64, Git Bash, `jq`, and the Go version from `go.mod`:
+
+```bash
+scripts/test --windows
+```
+
+From Linux x86-64, the Windows guest uses Docker Engine's local `default`
+context and `/dev/kvm`. A first managed setup also needs `curl`, `openssl`,
+`flock`, `sha256sum`, and the OpenSSH client tools `ssh` and `ssh-keygen`.
+Review Microsoft's Windows Server 2025 Evaluation terms before opting in:
+
+```bash
+RASM_WINDOWS_EVAL=true scripts/test --windows
+```
+
+The setup downloads the roughly 7.6 GiB evaluation installer and tools. It
+stores the private guest disk and cache in
+`${XDG_CACHE_HOME:-$HOME/.cache}/rasm/windows`. It starts and stops the guest
+automatically, then reuses it on later runs, including `scripts/test --ci`,
+without another opt-in. To use an existing Windows host
+instead, set `RASM_WINDOWS_HOST` to an SSH alias. The host needs OpenSSH Server
+and Git Bash. The alias must use key-based, noninteractive SSH, with Git Bash
+as the remote shell. For example:
+
+```bash
+RASM_WINDOWS_HOST=rasm-windows scripts/test --windows
+```
+
+If the first setup stops before completion, retry with `RASM_WINDOWS_EVAL=true`.
+After the runner stops, if setup is still broken, move the entire managed cache
+directory aside before opting in again. This preserves the original private disk.
+
+Windows requires
+[symbolic link permissions](#widget-pixels-and-performance).
+
+### macOS
+
+For a direct run, use an Apple silicon Mac with a logged-in desktop and working
+Metal device. Install the Go version from `go.mod`, Git, Bash, and `jq`.
+On Linux, Reims also requires `flock` for exclusive access.
+
+```bash
+scripts/test --macos
+```
+
+From Linux with an OpenSSH client, configure an SSH alias for an existing
+Apple silicon Mac with those tools, Remote Login enabled, and a ready desktop.
+SSH must work noninteractively, and the remote account must have a usable Bash
+shell. Configure key-based access in `~/.ssh/config`, then store the alias
+once in the repository:
+
+```bash
+git config --local rasm.macosHost rasm-mac
+```
+
+The runner doesn't create a Mac guest. For an optional Reims-managed VM,
+install `reims-ctl` on the supported host invoking `scripts/test` and store
+the name of an existing ARM64 macOS VM:
+
+```bash
+git config --local rasm.macosVM rasm-ci
+```
+
+To use a dedicated SSH profile instead of `~/.ssh/config`, also set:
+
+```bash
+git config --local rasm.macosSSHConfig /path/to/ssh_config
+```
+
+The bare `scripts/test --ci` command uses this stored profile.
+An explicit `RASM_MACOS_HOST` overrides the stored profile, including its VM
+and SSH file. Set `RASM_MACOS_VM` alongside an explicit host to use Reims
+for that run.
+
+The script reuses a running VM and stops it only if it started it.
+During startup, the runner retries for
+30 minutes until the tools are available and the SSH account owns `/dev/console`.
+Enable automatic login on a dedicated test VM for unattended runs. Remote runs
+use `caffeinate` to keep the guest display awake during tests.
+
+For slow emulated guests, set `ConnectTimeout 120` in the SSH alias.
+Integration tests default to the original GitHub timeout of 90 seconds.
+To allow more time without skipping checks, set `RASM_MACOS_TEST_TIMEOUT=20m`
+in the guest's noninteractive remote environment. For zsh, export it in
+`~/.zshenv`.
+
+### Android
+
+The Linux runner provides an ARM64 Android guest through the official
+[Cuttlefish](https://source.android.com/docs/devices/cuttlefish) container.
+The host still needs `adb`, the Android Debug Bridge, including for managed
+Cuttlefish. Docker requires `/dev/kvm`, `/dev/net/tun`, `/dev/vhost-net`, and
+`/dev/vhost-vsock`. On the first run, the runner downloads the Android image
+and matching host tools into a Docker volume. ARM64 emulation on x86-64 can
+take several minutes to boot. Later `scripts/test --ci` runs reuse that volume.
+
+Alternatively, use an authorized ARM64 device with `adb`. Set
+`ANDROID_SERIAL` to select among multiple devices. The runner executes
+`scripts/android-widgets` through `adb`, then stops its container.
 
 ## Check for skipped tests
 

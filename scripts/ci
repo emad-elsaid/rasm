@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+
+if (($# != 1)); then
+  echo "Usage: scripts/test --ci|--linux|--windows|--android|--macos" >&2
+  exit 2
+fi
+
+case $1 in
+  --ci) platforms=(linux windows android macos) ;;
+  --linux|--windows|--android|--macos) platforms=("${1#--}") ;;
+  *) exit 2 ;;
+esac
+
+run_platform() {
+  case $1 in
+    linux) scripts/ci-linux ;;
+    android) scripts/ci-android ;;
+    windows|macos) scripts/ci-guest "$1" ;;
+  esac
+}
+
+mkdir -p .artifacts
+logs=$(mktemp -d .artifacts/ci.XXXXXXXX)
+logs=$(cd "$logs" && pwd -P)
+export RASM_CI_LOG_DIR=$logs
+echo "CI logs: $logs"
+status=0
+summary=()
+for platform in "${platforms[@]}"; do
+  echo "=== $platform ==="
+  set +e
+  run_platform "$platform" 2>&1 | tee "$logs/$platform.log"
+  results=("${PIPESTATUS[@]}")
+  set -e
+  result=${results[0]}
+  if ((results[1] != 0)); then result=1; fi
+  case $result in
+    0) summary+=("PASS  $platform") ;;
+    3) summary+=("BLOCKED  $platform"); if ((status == 0)); then status=3; fi ;;
+    *) summary+=("FAIL  $platform"); status=1 ;;
+  esac
+  counts=$(awk '
+    /^Tests and subtests: [0-9]+ passed, [0-9]+ failed, [0-9]+ skipped, [0-9]+ validation errors\r?$/ {
+      passed += $4; failed += $6; skipped += $8; errors += $10; found = 1
+    }
+    END { if (found) printf "  %d passed, %d failed, %d skipped, %d validation errors", passed, failed, skipped, errors }
+  ' "$logs/$platform.log")
+  if [[ -n $counts ]]; then summary+=("$counts"); fi
+  if [[ $platform == linux ]]; then
+    while IFS= read -r line; do summary+=("  $line"); done < <(
+      awk '/^=== Linux CI summary ===$/ { summary = 1; next } summary && /^NOT RUN  / { print }' "$logs/$platform.log"
+    )
+  fi
+done
+echo "=== Local CI summary ==="
+printf '%s\n' "${summary[@]}"
+echo "CI logs: $logs"
+if ((${#platforms[@]} == 1)); then exit "$result"; fi
+exit "$status"

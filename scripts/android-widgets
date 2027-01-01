@@ -9,10 +9,21 @@ trap 'rm -rf "$work"; adb shell rm -f "$remote"' EXIT
 GOOS=android GOARCH=arm64 CGO_ENABLED=0 go test -c -o "$work/widget.test" .
 adb push "$work/widget.test" "$remote"
 adb shell chmod 700 "$remote"
-adb shell "cd /data/local/tmp && TMPDIR=/data/local/tmp $remote -test.v -test.run '^TestDrawTree$'" | tee "$work/log"
-grep -q '^--- PASS: TestDrawTree ' "$work/log"
-if grep -q -- '--- SKIP:' "$work/log"; then exit 1; fi
+status=0
+adb shell "cd /data/local/tmp && TMPDIR=/data/local/tmp $remote -test.v -test.run '^TestDrawTree$'" | tee "$work/log" || status=$?
+awk '
+  /^[[:space:]]*--- PASS:/ { passed++ }
+  /^[[:space:]]*--- FAIL:/ { failed++ }
+  /^[[:space:]]*--- SKIP:/ { skipped++ }
+  /Validation Error:|vulkan error |SYNC-HAZARD-|Mesa: error:|Mesa: User error:|GL_INVALID_|GL_OUT_OF_MEMORY/ { errors++ }
+  END {
+    printf "Tests and subtests: %d passed, %d failed, %d skipped, %d validation errors\n", passed, failed, skipped, errors
+    if (!passed || failed || skipped || errors) exit 1
+  }
+' "$work/log" || status=1
+grep -q '^--- PASS: TestDrawTree ' "$work/log" || status=1
 for file in widgets/*/widget.go; do
   name=${file%/*}
-  grep -q -- "--- PASS: TestDrawTree/${name##*/} " "$work/log"
+  grep -q -- "--- PASS: TestDrawTree/${name##*/} " "$work/log" || status=1
 done
+exit "$status"

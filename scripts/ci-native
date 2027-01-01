@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -euo pipefail
+
+export CGO_ENABLED=0
+unset GOOS GOARCH
+case "$1" in
+  windows|linux) target=$1/amd64 ;;
+  macos) target=darwin/arm64 ;;
+  *) exit 2 ;;
+esac
+test_timeout=${RASM_MACOS_TEST_TIMEOUT:-90s}
+host=$(go env GOHOSTOS)/$(go env GOHOSTARCH)
+configured=$(go env GOOS)/$(go env GOARCH)
+if [[ $host != "$target" || $configured != "$target" ]]; then
+  echo "Expected native $target Go, found host $host and target $configured" >&2
+  exit 1
+fi
+
+status=0
+go version || status=1
+go build ./... || status=1
+if [[ $1 == macos ]]; then
+  GOARCH=amd64 go build ./... || status=1
+  RASM_GPU=software RASM_REQUIRED_TESTS=/cocoa/TestWindow_RunFor \
+    scripts/test -tags=integration -timeout="$test_timeout" ./host/cocoa ./host/selection || status=1
+  RASM_GPU=metal MTL_DEBUG_LAYER=1 \
+    RASM_REQUIRED_TESTS="/metal/TestBackend_ReadFrame /cocoa/TestWindow_DetachGPU /viewport/TestNewDemo" \
+    scripts/test -tags=integration,metaltest -timeout="$test_timeout" ./gpu/backends/metal ./host/cocoa ./cmd/viewport || status=1
+  go test -tags=integration -run '^TestBackend_Close$' -bench '^BenchmarkBackend_Sink$' \
+    -benchmem -benchtime=500ms -count=6 -v ./gpu/backends/metal || status=1
+fi
+scripts/test --headless -run '^TestDrawTree$' . || status=1
+scripts/test --headless ./widgets/... || status=1
+exit "$status"
