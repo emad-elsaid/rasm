@@ -25,6 +25,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/anim"
 	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/app/filedialog"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/gpu/imbuf/gif"
@@ -1556,11 +1557,7 @@ func (d *demo) editorsPage() rasm.Widget {
 				Label: "Path", Text: "/tmp/scene.blend",
 				OnChange: func(p string) { d.flashf("path → %s", p) },
 			},
-			OnBrowse: func() string {
-				d.flashf("path field: host picker would open here")
-
-				return ""
-			},
+			OnBrowse: filedialog.New(d.app).Browse,
 		}),
 	)
 

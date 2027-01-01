@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Package filebrowser provides a directory browser and a blocking file dialog.
+// Package filebrowser provides a directory browser with file selection controls.
 package filebrowser
 
 import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
@@ -21,7 +20,6 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/filelist"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/fsmenu"
-	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/panel"
 	"github.com/emad-elsaid/rasm/widgets/search"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -41,7 +39,7 @@ type Filebrowser struct {
 	Filters                   []string
 	Button                    string
 	OnChange                  func(directory string)
-	OnSubmit                  func(paths []string)
+	OnSubmit                  func(paths []string) // Empty paths indicate cancellation.
 	state                     *dialog
 }
 
@@ -212,69 +210,6 @@ func (w *Filebrowser) Child(i int) rasm.Widget {
 	}
 
 	return nil
-}
-
-// FileDialog requires the factory to return a non-nil window on success.
-func FileDialog(
-	newWindow func(string, *rasm.Context, int, int) (rasm.HostWindow, error),
-	title string,
-	mode FBMode,
-	dir, file string,
-	filters []string,
-	multiple bool,
-) ([]string, int, error) {
-	if newWindow == nil {
-		return nil, -1, rasm.ErrNoHost
-	}
-
-	fb := rasm.Init(&Filebrowser{
-		Directory:   dir,
-		InitialMode: mode,
-		MultiSelect: multiple,
-		Filters:     filters,
-		Filename:    file,
-	})
-	f := fb.state
-	ctx := rasm.NewContext(fb)
-	menu.Bind(ctx)
-
-	t := title
-	if t == "" {
-		t = [...]string{"Open", "Save As", "Select Folder"}[f.Mode]
-	}
-
-	w, h := fb.DialogSize()
-	win, err := newWindow(t, ctx, w, h)
-
-	if err == nil && win == nil {
-		err = rasm.ErrNoHost
-	}
-
-	if err != nil {
-		ctx.Free()
-		fb.Free()
-
-		return nil, -1, err
-	}
-
-	fbRunDialog(win, ctx, f)
-
-	count := 0
-	if f.State == FBStateChosen {
-		count = len(f.Result)
-	}
-
-	var paths []string
-
-	if count > 0 {
-		paths = append([]string(nil), f.Result...)
-	}
-
-	fbCloseDialog(win)
-	fb.Free()
-	ctx.Free()
-
-	return paths, count, nil
 }
 
 func fbBindHandlers(widget *Filebrowser) {
@@ -525,24 +460,6 @@ func (w *Filebrowser) Key(e *input.Event) int {
 	return w.state.Keymap(e)
 }
 
-func fbRunDialog(hostWin rasm.HostWindow, ctx *rasm.Context, f *dialog) {
-	hostWin.Show()
-
-	for hostWin.IsOpen() && f.State == FBStateBrowsing && hostWin.Pump() != 0 {
-		if !ctx.NeedsRender() {
-			time.Sleep(4 * time.Millisecond)
-		}
-	}
-}
-
-func fbCloseDialog(win rasm.HostWindow) {
-	if win.IsOpen() {
-		win.Close()
-	}
-
-	win.Free()
-}
-
 // expandUser replaces a leading tilde with the user's home directory.
 func expandUser(path string) string {
 	if !strings.HasPrefix(path, "~") {
@@ -780,7 +697,7 @@ func (w *Filebrowser) Execute() {
 	w.state.Submit()
 }
 
-// CancelDialog closes the dialog without accepting paths.
+// CancelDialog reports cancellation without accepting paths.
 func (w *Filebrowser) CancelDialog() {
 	w.Stale()
 	w.state.Finish(FBStateCancelled)

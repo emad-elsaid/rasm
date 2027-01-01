@@ -129,6 +129,8 @@ func widgetBoundaries(p string) []string {
 
 func prefixBoundaries(p string) []string {
 	switch {
+	case p == "app/filedialog":
+		return []string{"app", "widgets/filebrowser", "widgets/pathfield"}
 	case p == "gpu/backends":
 		return []string{"gpu", "gpu/backends/"}
 	case p == "host/selection":
@@ -168,8 +170,12 @@ func prefixBoundaries(p string) []string {
 			"cmd/internal/",
 			"docs/examples/",
 		}
-		if p == "cmd/viewport" {
+
+		switch p {
+		case "cmd/viewport":
 			return append(allowed, "gpu/backends/")
+		case "cmd/showcase", "docs/examples/editor":
+			return append(allowed, "app/filedialog")
 		}
 
 		return allowed
@@ -180,6 +186,8 @@ func prefixBoundaries(p string) []string {
 
 func lightweight(root, dep string) bool {
 	switch dep {
+	case module + "/widgets/filebrowser":
+		return root != "widgets/pathfield" && root != "app" && root != "docs/examples/hello"
 	case "image/gif", "github.com/srwiley/oksvg",
 		"golang.org/x/text/encoding/htmlindex", "golang.org/x/image/bmp", "golang.org/x/image/webp":
 		return false

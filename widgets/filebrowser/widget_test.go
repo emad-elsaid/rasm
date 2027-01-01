@@ -19,16 +19,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-type dialogWindow struct {
-	rasm.HostWindow
-
-	open   bool
-	shown  int
-	pumped int
-	closed int
-	freed  int
-}
-
 func TestFilebrowser_Layout(t *testing.T) {
 	fb := rasm.Init(&Filebrowser{Directory: t.TempDir()})
 	defer fb.Free()
@@ -413,58 +403,6 @@ func TestFilebrowser_List(t *testing.T) {
 	list.Browser().List = nil
 	require.Same(t, list, fb.List())
 	require.Same(t, list, fb.Child(9))
-}
-
-func TestFileDialog(t *testing.T) {
-	t.Run("FileDialogWithoutHost", func(t *testing.T) {
-		paths, count, err := FileDialog(nil, "open", FBModeOpen, "", "", nil, false)
-		require.ErrorIs(t, err, rasm.ErrNoHost)
-		require.Nil(t, paths)
-		require.Equal(t, -1, count)
-	})
-
-	t.Run("FileDialogPumpStops", func(t *testing.T) {
-		window := &dialogWindow{}
-		paths, count, err := FileDialog(func(title string, ctx *rasm.Context, w, h int) (rasm.HostWindow, error) {
-			require.Equal(t, "Open", title)
-			require.NotNil(t, ctx)
-			require.Positive(t, w)
-			require.Positive(t, h)
-
-			return window, nil
-		}, "", FBModeOpen, "", "", nil, false)
-		require.NoError(t, err)
-		require.Nil(t, paths)
-		require.Zero(t, count)
-		require.Equal(t, 1, window.shown)
-		require.Equal(t, 1, window.pumped)
-		require.Equal(t, 1, window.closed)
-		require.Equal(t, 1, window.freed)
-	})
-}
-
-func (w *dialogWindow) Show() {
-	w.open = true
-	w.shown++
-}
-
-func (w *dialogWindow) IsOpen() bool {
-	return w.open
-}
-
-func (w *dialogWindow) Pump() int {
-	w.pumped++
-
-	return 0
-}
-
-func (w *dialogWindow) Close() {
-	w.open = false
-	w.closed++
-}
-
-func (w *dialogWindow) Free() {
-	w.freed++
 }
 
 func TestExpandUser(t *testing.T) {

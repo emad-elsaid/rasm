@@ -17,14 +17,37 @@ Use `filebrowser.Filebrowser` from `widgets/filebrowser` to browse files inside 
 | `Disabled`, `Hidden` | `bool` | Block interaction with the widget or hide it. |
 | `Events`, `ViewEvents` | `bool` | Input and scroll events. |
 
-For a modal dialog that opens its own window and pumps it, use
-`filebrowser.FileDialog` from `widgets/filebrowser`.
-
 Use `browser.Dir()`, `browser.SetDir(path)`, `browser.File()`, `browser.SetFile(name)`,
 `browser.SetShowHidden(show)` and `browser.Refresh()` to control the listing.
-`browser.Execute()` and `browser.CancelDialog()` finish the dialog. Read the result
-with `browser.Result()` and `browser.State()`. State is `FBStateBrowsing`, `FBStateChosen`, or
-`FBStateCancelled`.
+`browser.Execute()` submits a choice and `browser.CancelDialog()` reports cancellation.
+Read the result with `browser.Result()` and `browser.State()`. State is
+`FBStateBrowsing`, `FBStateChosen`, or `FBStateCancelled`.
+
+## Open a separate window
+
+Import `github.com/emad-elsaid/rasm/app/filedialog` and create a picker for the
+parent `*app.Window`. The app opens the dialog on its event loop, so `Open`
+returns immediately.
+
+```go
+picker := filedialog.New(parent)
+picker.Open("Choose files", &filebrowser.Filebrowser{
+    MultiSelect: true,
+    OnSubmit: func(paths []string) {
+        if len(paths) > 0 {
+            openFiles(paths)
+        }
+    },
+})
+```
+
+Reuse the picker with a fresh browser for each request. `Open` returns the dialog
+window, or `nil` if the picker is busy, the parent has closed, or the browser is
+already mounted. Check `parent.App().Run()` for host errors.
+
+As the dialog closes, `OnSubmit` runs once with the selected paths.
+Canceling or closing either window without a selection gives an empty result.
+Closing the parent also closes its dialog.
 
 ## Examples
 

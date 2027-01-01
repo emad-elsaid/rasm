@@ -9,6 +9,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
@@ -36,6 +37,62 @@ func TestPathField_Init(t *testing.T) {
 }
 
 func TestPathField_Browse(t *testing.T) {
+	t.Run("mounted without picker never creates a window", func(t *testing.T) {
+		field := &PathField{Editor: textfield.TextField{Text: "/old"}, Directory: true}
+		s := coretest.New(field, 320, 40)
+
+		defer s.Close()
+
+		called := false
+
+		s.Ctx.NewWindow = func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
+			called = true
+
+			return nil, rasm.ErrNoHost
+		}
+		s.Frame()
+		s.Click(field.browse.X+field.browse.W/2, field.browse.Y+field.browse.H/2, 0)
+		require.False(t, called)
+		require.Equal(t, "/old", field.Value())
+	})
+
+	t.Run("deferred choice and cancellation", func(t *testing.T) {
+		field := &PathField{Editor: textfield.TextField{Text: "/old"}, Directory: true}
+		choose := &button.Button{String: "Choose"}
+		root := &column.Column{Content: []rasm.Widget{field, choose}}
+		s := coretest.New(root, 320, 100)
+
+		defer s.Close()
+
+		var (
+			pending *PathField
+			changes []string
+		)
+
+		field.OnBrowse = func(w *PathField) { pending = w }
+		choose.OnClick = func() { pending.SetValue("/chosen") }
+		field.Editor.OnChange = func(path string) { changes = append(changes, path) }
+
+		s.Frame()
+		s.Click(field.browse.X+field.browse.W/2, field.browse.Y+field.browse.H/2, 0)
+		require.Same(t, field, pending)
+		require.True(t, pending.IsDirectory())
+		require.Equal(t, "/old", field.Value())
+		require.Empty(t, changes)
+		require.False(t, s.Ctx.History.Undo())
+
+		s.Click(choose.X+choose.W/2, choose.Y+choose.H/2, 0)
+		require.Equal(t, []string{"/chosen"}, changes)
+		require.True(t, s.Ctx.History.Undo())
+		require.Equal(t, "/old", field.Value())
+		require.True(t, s.Ctx.History.Redo())
+		require.Equal(t, "/chosen", field.Value())
+
+		s.Click(field.browse.X+field.browse.W/2, field.browse.Y+field.browse.H/2, 0)
+		require.Equal(t, "/chosen", field.Value())
+		require.Equal(t, []string{"/chosen", "/old", "/chosen"}, changes)
+	})
+
 	var changed []string
 
 	picked := "/tmp/chosen"
@@ -58,7 +115,13 @@ func TestPathField_Browse(t *testing.T) {
 
 	defer s.Close()
 
-	field.OnBrowse = func() string { return picked }
+	field.OnBrowse = func(w *PathField) {
+		require.Same(t, field, w)
+
+		if picked != "" {
+			w.SetValue(picked)
+		}
+	}
 	field.Editor.OnChange = func(path string) { changed = append(changed, path) }
 
 	s.Click(browse.X+browse.W/2, browse.Y+browse.H/2, 0)
@@ -202,37 +265,5 @@ func TestPathField_Value(t *testing.T) {
 		require.Equal(t, []string{"b", "/b", "/start"}, changes)
 		require.True(t, s.Ctx.History.Redo())
 		require.Equal(t, []string{"b", "/b", "/start", "/b"}, changes)
-	})
-
-	for title, directory := range map[string]bool{"Open": false, "Select Folder": true} {
-		t.Run(title, func(t *testing.T) {
-			field := rasm.Init(&PathField{Editor: textfield.TextField{Text: "/old"}})
-			ctx := rasm.NewContext(rasm.Init(&column.Column{Content: []rasm.Widget{field}}))
-
-			defer ctx.Free()
-
-			var got string
-
-			ctx.NewWindow = func(name string, _ *rasm.Context, _, _ int) (rasm.HostWindow, error) {
-				got = name
-
-				return nil, rasm.ErrNoHost
-			}
-
-			field.Directory = directory
-			field.Browse()
-			require.Equal(t, title, got)
-			require.Equal(t, "/old", field.Value())
-		})
-	}
-
-	t.Run("PathFieldWithoutWindowFactory", func(t *testing.T) {
-		field := rasm.Init(&PathField{Editor: textfield.TextField{Text: "/old"}})
-		ctx := rasm.NewContext(rasm.Init(&column.Column{Content: []rasm.Widget{field}}))
-
-		defer ctx.Free()
-
-		field.Browse()
-		require.Equal(t, "/old", field.Value())
 	})
 }

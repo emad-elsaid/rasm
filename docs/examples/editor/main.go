@@ -15,6 +15,7 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
+	"github.com/emad-elsaid/rasm/app/filedialog"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/area"
@@ -36,6 +37,7 @@ import (
 
 type editor struct {
 	app       *app.Window
+	picker    *filedialog.Picker
 	screen    *screen.Screen
 	notice    *row.Row
 	message   *text.Text
@@ -98,6 +100,7 @@ func newEditor() *editor {
 		[2]int{1120, 720},
 		app.Opts{}, root,
 	)
+	e.picker = filedialog.New(e.app)
 	e.app.Ctx.SetTheme("dark")
 	e.app.Ctx.SetFont("monospace")
 	e.addPane(first)
@@ -321,32 +324,36 @@ func (e *editor) show(p *pane, d *document) {
 	e.app.Ctx.FocusNode(d.input)
 }
 
-func (e *editor) pick(p *pane, mode filebrowser.FBMode) {
+func (e *editor) pick(p *pane, mode filebrowser.FBMode) *app.Window {
+	d := p.doc
 	title, file, dir := "Open Text", "", ""
-	if p.doc.path != "" {
-		dir = filepath.Dir(p.doc.path)
+
+	if d.path != "" {
+		dir = filepath.Dir(d.path)
 	}
 
 	if mode == filebrowser.FBModeSave {
-		title, file = "Save As", p.doc.name
+		title, file = "Save As", d.name
 	}
 
-	paths, count, err := filebrowser.FileDialog(e.app.Ctx.NewWindow, title, mode, dir, file, nil, false)
-	if err != nil {
-		e.warn(err.Error(), false)
+	path := d.path
 
-		return
-	}
+	return e.picker.Open(title, &filebrowser.Filebrowser{
+		Directory: dir, Filename: file, InitialMode: mode,
+		OnSubmit: func(paths []string) {
+			if len(paths) == 0 {
+				return
+			}
 
-	if count == 0 || len(paths) == 0 {
-		return
-	}
-
-	if mode == filebrowser.FBModeOpen {
-		e.open(p, paths[0])
-	} else {
-		e.write(p.doc, paths[0])
-	}
+			if mode == filebrowser.FBModeOpen {
+				if e.panes[p.area] == p && p.doc == d {
+					e.open(p, paths[0])
+				}
+			} else if slices.Contains(e.docs, d) && d.path == path {
+				e.write(d, paths[0])
+			}
+		},
+	})
 }
 
 func (e *editor) find(path string) *document {
@@ -449,6 +456,8 @@ func (e *editor) write(d *document, path string) {
 	d.path, d.name, d.saved = path, filepath.Base(path), src
 
 	e.notice.SetVisible(false)
-	d.refresh()
-	e.show(d.pane, d)
+
+	if d.pane != nil {
+		d.refresh()
+	}
 }
