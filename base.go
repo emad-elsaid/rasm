@@ -709,7 +709,7 @@ func (n *Base) RequestFrame(delay time.Duration) {
 	}
 }
 
-// StepTransition starts a zero timestamp in Frame and requests frames until progress reaches one.
+// StepTransition starts on a zero timestamp and requests frames until done; without a [Framer] it returns 1.
 func (n *Base) StepTransition(start *time.Time, timing theme.Transition) float32 {
 	ctx := n.Ctx()
 	if ctx == nil || !ctx.AnimationsEnabled() || n.frame == nil {

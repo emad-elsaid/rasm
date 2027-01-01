@@ -839,6 +839,21 @@ func TestMeasureTabs(t *testing.T) {
 }
 
 func TestTabs_Press(t *testing.T) {
+	t.Run("zero duration pages before the next click", func(t *testing.T) {
+		n := overflowTabs(rasm.NewRenderer(), 190)
+		s := coretest.New(n, 190, 120)
+
+		defer s.Close()
+
+		s.Ctx.RD.Theme.Motion.Selection.Duration = 0
+		s.Frame()
+		s.Click(186, 10, 0)
+		require.Positive(t, n.ScrollX)
+
+		s.Click(50, 10, 0)
+		require.Equal(t, 2, n.Current)
+	})
+
 	t.Run("SelectSecondPage", func(t *testing.T) {
 		pageA, pageB := rasm.Init(&column.Column{}), rasm.Init(&column.Column{})
 		pageA.Add(rasm.Init(&text.Text{String: "A"}))

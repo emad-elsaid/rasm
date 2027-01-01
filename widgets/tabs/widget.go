@@ -723,15 +723,18 @@ func (n *Strip) PageStrip(field *int, arrow, total, view, cw int) {
 		return
 	}
 
+	ctx := n.owner.Ctx()
+	if ctx == nil || !ctx.AnimationsEnabled() || rasm.RendererOf(n.owner).Theme.Motion.Selection.Duration <= 0 {
+		n.SetStrip(field, next)
+
+		return
+	}
+
 	n.shown = n.DisplayOffset(*field)
 	n.origin = n.shown
 	n.start = time.Time{}
 	n.goal, *field = next, next
 	n.paging = arrow
-
-	if n.owner.Ctx() == nil {
-		n.paging = 0
-	}
 
 	n.owner.Invalidate()
 	n.owner.RequestFrame(0)

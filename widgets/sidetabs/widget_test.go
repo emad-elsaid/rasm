@@ -1395,6 +1395,21 @@ func TestSidetabs_Wheel(t *testing.T) {
 }
 
 func TestSidetabs_Press(t *testing.T) {
+	t.Run("disabled motion pages before the next click", func(t *testing.T) {
+		n := overflowSide(rasm.NewRenderer(), 140)
+		s := coretest.New(n, 200, 140)
+
+		defer s.Close()
+
+		s.Ctx.SetAnimations(false)
+		s.Frame()
+		rasm.Arrange(n, 0, 0, 200, 140, s.Ctx.RD)
+		s.Click(8, 136, 0)
+		require.Positive(t, n.Scroll)
+		s.Click(8, 50, 0)
+		require.Equal(t, 3, n.Current)
+	})
+
 	t.Run("release over chevron without a motion event", func(t *testing.T) {
 		n := rasm.Init(&Sidetabs{Tabs: make([]SideTab, 12)})
 		s := coretest.New(n, 200, 140)
