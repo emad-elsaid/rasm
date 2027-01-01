@@ -41,8 +41,8 @@ browser := &filebrowser.Filebrowser{
 browser.Open(ctx)
 ```
 
-`Open` returns false if another modal is active, the context is closed, or the
-browser is already mounted.
+`Open` returns false if another modal is active, the browser already belongs to
+a widget tree, or the context has closed.
 Rasm detaches the browser before calling `OnSubmit` with selected paths.
 Canceling or tearing down the context reports an empty result.
 
