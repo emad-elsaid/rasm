@@ -11,6 +11,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -22,6 +23,7 @@ type layerProbe struct {
 	keys     int
 	ups      int
 	releases int
+	wheels   int
 }
 
 func (p *layerProbe) Destroy() {
@@ -55,6 +57,8 @@ func (p *layerProbe) Placed(*rasm.Renderer) {
 }
 
 func (p *layerProbe) Wheel(*input.Event) int {
+	p.wheels++
+
 	return 1
 }
 
@@ -98,6 +102,169 @@ func TestLayerStack_Position(t *testing.T) {
 }
 
 func TestLayerStack_Mount(t *testing.T) {
+	t.Run("edit callback mounts modal", func(t *testing.T) {
+		field := &textfield.TextField{}
+		ctx := rasm.NewContext(field)
+
+		defer ctx.Free()
+
+		_, err := ctx.Render(gpu.NewRaster(160, 70), 160, 70, false)
+		require.NoError(t, err)
+		ctx.FocusNode(field)
+		ctx.Key("x", "x", 0)
+
+		inner := rasm.InitBase(&layerProbe{})
+
+		field.OnChange = func(string) {
+			require.True(
+				t,
+				ctx.Layers.Mount(rasm.Layer{Widget: inner, Position: rasm.AfterHeader, Input: rasm.LayerModal}),
+			)
+		}
+
+		outer := rasm.InitBase(&layerProbe{})
+		require.False(
+			t,
+			ctx.Layers.Mount(rasm.Layer{Widget: outer, Position: rasm.AfterHeader, Input: rasm.LayerModal}),
+		)
+		require.Same(t, inner, ctx.Layers.Modal())
+	})
+
+	t.Run("modal commits pending composition", func(t *testing.T) {
+		field := &textfield.TextField{}
+		ctx := rasm.NewContext(field)
+
+		defer ctx.Free()
+
+		_, err := ctx.Render(gpu.NewRaster(160, 70), 160, 70, false)
+		require.NoError(t, err)
+		ctx.FocusNode(field)
+		ctx.IME.Event(rasm.ImeCompositionStart, nil)
+		ctx.IME.Event(rasm.ImeComposition, &rasm.ImeEvent{Composite: "文"})
+
+		layer := rasm.InitBase(&layerProbe{})
+		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: layer, Position: rasm.AfterHeader, Input: rasm.LayerModal}))
+		require.Equal(t, "文", field.Text)
+	})
+
+	t.Run("modal isolates keyboard", func(t *testing.T) {
+		root := &layerProbe{}
+
+		root.Meta.Flags = rasm.FlagInteractive
+
+		ctx := rasm.NewContext(rasm.InitBase(root))
+
+		defer ctx.Free()
+
+		ctx.TakeFocus(root)
+
+		layer := &layerProbe{}
+		rasm.InitBase(layer)
+		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: layer, Position: rasm.AfterHeader, Input: rasm.LayerModal}))
+
+		_, err := ctx.Render(gpu.NewRaster(160, 70), 160, 70, false)
+		require.NoError(t, err)
+		require.Same(t, &layer.Base, ctx.Layers.Modal())
+		require.False(t, ctx.TakeFocus(root))
+		ctx.Key("", "Escape", 0)
+		ctx.KeyRelease("Escape", 0)
+		require.Zero(t, root.keys)
+		require.Equal(t, 1, layer.keys)
+		require.Zero(t, root.ups)
+
+		require.Equal(t, 1, layer.ups)
+
+		require.True(t, ctx.Layers.Remove(layer))
+		require.Nil(t, ctx.Layers.Modal())
+		require.True(t, ctx.TakeFocus(root))
+	})
+
+	t.Run("modal permits its children and anchored popup", func(t *testing.T) {
+		root := &button.Button{String: "Root"}
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		panel := rasm.Init(&column.Column{})
+		a, b := &button.Button{String: "A"}, &button.Button{String: "B"}
+		require.True(t, panel.Add(a))
+		require.True(t, panel.Add(b))
+
+		a.Meta.Flags |= rasm.FlagTabStop
+		b.Meta.Flags |= rasm.FlagTabStop
+
+		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: panel, Position: rasm.AfterHeader, Input: rasm.LayerModal}))
+
+		_, err := ctx.Render(gpu.NewRaster(160, 70), 160, 70, false)
+		require.NoError(t, err)
+		require.True(t, ctx.TakeFocus(a))
+		ctx.Key("", "Tab", 0)
+		require.Same(t, &b.Base, ctx.Focus)
+		require.Same(t, &a.Base, ctx.HitAt(a.X+1, a.Y+1))
+
+		popup := &popupProbe{placement: func() *rasm.PopupPlacement {
+			return &rasm.PopupPlacement{CaptureKeys: true}
+		}}
+		ctx.Popups.Open(rasm.InitBase(popup), b, nil)
+		ctx.Key("", "Down", 0)
+		require.Equal(t, 1, popup.keys)
+	})
+
+	t.Run("modal dismisses focused noncapturing popup", func(t *testing.T) {
+		ctx := rasm.NewContext(&button.Button{})
+		defer ctx.Free()
+
+		panel := rasm.Init(&column.Column{})
+		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: panel, Position: rasm.AfterHeader, Input: rasm.LayerModal}))
+
+		popup := rasm.Init(&button.Button{String: "popup"})
+
+		popup.Meta.Flags |= rasm.FlagTabStop
+		ctx.Popups.Open(popup, panel, nil)
+
+		_, err := ctx.Render(gpu.NewRaster(160, 70), 160, 70, false)
+		require.NoError(t, err)
+		require.True(t, ctx.TakeFocus(popup))
+		ctx.Key("", "Escape", 0)
+		require.Zero(t, ctx.Popups.Len())
+	})
+
+	t.Run("modal blocks old popup and global bindings", func(t *testing.T) {
+		root := &layerProbe{}
+
+		root.Meta.Flags = rasm.FlagInteractive
+
+		ctx := rasm.NewContext(rasm.InitBase(root))
+
+		defer ctx.Free()
+
+		popup := &popupProbe{placement: func() *rasm.PopupPlacement {
+			return &rasm.PopupPlacement{CaptureKeys: true}
+		}}
+		ctx.Popups.Open(rasm.InitBase(popup), root, nil)
+
+		calls := 0
+
+		ctx.Tap = func(e rasm.Event) {
+			if raw, ok := e.(rasm.RawEvent); ok && raw.Kind == rasm.EvCall {
+				calls++
+			}
+		}
+		ctx.Bind("ctrl+s", "save")
+
+		panel := rasm.Init(&column.Column{})
+		require.True(t, ctx.Layers.Mount(rasm.Layer{Widget: panel, Position: rasm.AfterHeader, Input: rasm.LayerModal}))
+
+		_, err := ctx.Render(gpu.NewRaster(160, 70), 160, 70, false)
+		require.NoError(t, err)
+		ctx.Key("s", "s", input.Ctrl)
+		ctx.Wheel(10, 10, 1, 0)
+		require.Zero(t, popup.keys)
+		require.Zero(t, root.keys)
+		require.Zero(t, root.wheels)
+		require.Zero(t, calls)
+	})
+
 	t.Run("reentrant header replacement", func(t *testing.T) {
 		ctx := rasm.NewContext(nil)
 		defer ctx.Free()

@@ -18,19 +18,20 @@ Read the path with `field.Value()`. Call `field.SetValue(path)` to notify listen
 `field.Browse()` runs `OnBrowse`. The callback can set the value immediately
 or later on the UI goroutine. Without a callback, the button does nothing.
 
-To use the [file browser](/components/file-browser#open-a-separate-window),
-import `github.com/emad-elsaid/rasm/app/filedialog` and connect the field to its window:
+To use the [file browser](/components/file-browser#open-in-the-current-window),
+assign its browse callback directly:
 
 ```go
+import "github.com/emad-elsaid/rasm/widgets/filebrowser"
+
 field := &pathfield.PathField{
     Editor: textfield.TextField{Label: "Project"},
+    OnBrowse: filebrowser.Browse,
 }
-window := app.New().NewWindow("Project", field)
-field.OnBrowse = filedialog.New(window).Browse
 ```
 
-The picker ignores a selection if you remove the field or edit its path
-while the dialog is open.
+The browser applies a choice only if the field still belongs to the same window
+and its path matches the value from when browsing opened.
 
 ## Examples
 

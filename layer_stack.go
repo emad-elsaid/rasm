@@ -38,6 +38,19 @@ func (s *LayerStack) GroupAt(group *LayerGroup, i int) *Base {
 	return nil
 }
 
+// Modal returns the frontmost modal layer root, or nil.
+func (s *LayerStack) Modal() *Base {
+	if s.owned() {
+		for _, item := range slices.Backward(s.items) {
+			if item.Input == LayerModal {
+				return item.root()
+			}
+		}
+	}
+
+	return nil
+}
+
 // Bounds returns the window-relative placement override, or zero for automatic placement.
 func (s *LayerStack) Bounds(w Widget) Rect {
 	if _, i := s.Position(w); i >= 0 {
@@ -81,6 +94,10 @@ func (s *LayerStack) Mount(l Layer) bool {
 		return false
 	}
 
+	if l.Input == LayerModal && s.ctx.Focus != nil && !s.acquireModal(n) {
+		return false
+	}
+
 	owner := BaseOf(l.Anchor)
 	if l.Anchor != nil && (owner == nil || !s.live(owner)) {
 		return false
@@ -103,6 +120,14 @@ func (s *LayerStack) Mount(l Layer) bool {
 
 	if !s.bound() || !s.contains(i, &l) || !s.live(n) {
 		return false
+	}
+
+	if l.Input == LayerModal && s.ctx.Grab != nil && !s.ctx.Grab.IsWithin(n) {
+		s.ctx.cancelPointer(0)
+
+		if !s.bound() || !s.contains(i, &l) || !s.live(n) {
+			return false
+		}
 	}
 
 	s.changed(false)
@@ -201,6 +226,23 @@ func (s *LayerStack) groupEntry(group *LayerGroup, i int) *Layer {
 	}
 
 	return nil
+}
+
+func (s *LayerStack) allows(n *Base) bool {
+	modal := s.Modal()
+
+	return modal == nil || n.IsWithin(modal)
+}
+
+func (s *LayerStack) acquireModal(n *Base) bool {
+	modal, tool := s.Modal(), s.ctx.Modal
+	s.ctx.EndEdit(true)
+
+	if !s.bound() || s.ctx.Focus != nil || s.Modal() != modal || s.ctx.Modal != tool {
+		return false
+	}
+
+	return n.parent == nil && n.ctxRoot == nil && !n.freed
 }
 
 func (s *LayerStack) owned() bool {

@@ -21,6 +21,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/fsmenu"
 	"github.com/emad-elsaid/rasm/widgets/panel"
+	"github.com/emad-elsaid/rasm/widgets/pathfield"
 	"github.com/emad-elsaid/rasm/widgets/search"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
@@ -73,8 +74,6 @@ type dialog struct {
 }
 
 const (
-	fbDialogW        = 50
-	fbDialogH        = 30
 	fbNaturalW       = 30
 	fbNaturalH       = 18
 	fbSideW          = 10
@@ -107,6 +106,96 @@ const (
 	// FBStateChosen makes the result paths available to the caller.
 	FBStateChosen FBState = 1
 )
+
+// Browse opens a file or directory picker for an attached path field.
+func Browse(field *pathfield.PathField) {
+	if field == nil || field.Ctx() == nil {
+		return
+	}
+
+	ctx := field.Ctx()
+
+	var value string
+
+	mode := FBModeOpen
+
+	if field.Directory {
+		mode = FBModeDirectory
+	}
+
+	w := &Filebrowser{InitialMode: mode}
+
+	w.OnSubmit = func(paths []string) {
+		if field.Ctx() != ctx || len(paths) == 0 || field.Value() != value {
+			return
+		}
+
+		if edit := field.Editor.ActiveEdit(); edit != nil && (edit.Text != value || edit.Ime.Composing) {
+			return
+		}
+
+		field.SetValue(paths[0])
+	}
+
+	if w.Open(ctx) {
+		value = field.Value()
+	}
+}
+
+// Open presents a detached browser over the whole context until it is dismissed.
+func (w *Filebrowser) Open(ctx *rasm.Context) bool {
+	if w == nil || ctx == nil {
+		return false
+	}
+
+	if ctx.Modal != nil || ctx.Layers.Modal() != nil || w.Ctx() != nil || w.Parent() != nil {
+		return false
+	}
+
+	previous := ctx.Focus
+	if !ctx.Layers.Mount(rasm.Layer{
+		Widget: w, Position: rasm.AfterHeader, Input: rasm.LayerModal,
+		OnDetach: func(*rasm.Base) {
+			var result []string
+
+			if w.state != nil && w.state.State == FBStateChosen {
+				result = append(result, w.state.Result...)
+			}
+
+			if previous != nil && previous.Ctx() == ctx {
+				if previous.Has(rasm.FlagTextInput) {
+					ctx.FocusNode(previous)
+				} else {
+					ctx.TakeFocus(previous)
+				}
+			}
+
+			if w.OnSubmit != nil {
+				w.OnSubmit(result)
+			}
+		},
+	}) {
+		return false
+	}
+
+	if w.state.State != FBStateBrowsing {
+		w.state.SelectNone()
+	}
+
+	w.state.State = FBStateBrowsing
+	w.state.Result = nil
+
+	ctx.Popups.CloseAll()
+	ctx.DismissHover()
+
+	if ctx.Layers.Modal() != &w.Base {
+		return false
+	}
+
+	ctx.TakeFocus(&w.state.listing)
+
+	return ctx.Layers.Modal() == &w.Base
+}
 
 // Init binds the filebrowser at its final address.
 func (w *Filebrowser) Init() {
@@ -220,6 +309,12 @@ func fbBindHandlers(widget *Filebrowser) {
 			}
 		},
 		Submit: func(_ rasm.Widget, accepted, _ float64) {
+			if ctx := widget.Ctx(); ctx != nil && ctx.Layers.Modal() == &widget.Base {
+				ctx.Layers.Remove(widget)
+
+				return
+			}
+
 			if widget.OnSubmit == nil {
 				return
 			}
@@ -729,13 +824,6 @@ func (w *Filebrowser) Count() int {
 	return w.state.VisibleCount()
 }
 
-// DialogSize returns the preferred dialog width and height in pixels.
-func (w *Filebrowser) DialogSize() (width, height int) {
-	unit := rasm.RendererOf(w).LayoutUnit()
-
-	return scalar.IRound(fbDialogW * unit), scalar.IRound(fbDialogH * unit)
-}
-
 // List returns the browser's fixed listing, or nil before initialization and after release.
 func (w *Filebrowser) List() *filelist.Filelist {
 	if w.state == nil {
@@ -770,6 +858,10 @@ func (f *dialog) UpdateExec() {
 // Finish records the dialog state, saves successful choices in recent places and emits a submit event.
 func (f *dialog) Finish(state FBState) {
 	f.State = state
+	if state != FBStateChosen {
+		f.Result = nil
+	}
+
 	if state == FBStateChosen {
 		f.Places().AddRecent(f.Dir())
 		f.SaveBookmarks()

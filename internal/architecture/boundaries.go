@@ -129,8 +129,6 @@ func widgetBoundaries(p string) []string {
 
 func prefixBoundaries(p string) []string {
 	switch {
-	case p == "app/filedialog":
-		return []string{"app", "widgets/filebrowser", "widgets/pathfield"}
 	case p == "gpu/backends":
 		return []string{"gpu", "gpu/backends/"}
 	case p == "host/selection":
@@ -171,11 +169,8 @@ func prefixBoundaries(p string) []string {
 			"docs/examples/",
 		}
 
-		switch p {
-		case "cmd/viewport":
+		if p == "cmd/viewport" {
 			return append(allowed, "gpu/backends/")
-		case "cmd/showcase", "docs/examples/editor":
-			return append(allowed, "app/filedialog")
 		}
 
 		return allowed

@@ -11,7 +11,6 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/app"
-	"github.com/emad-elsaid/rasm/app/filedialog"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
@@ -73,7 +72,6 @@ type loopWindow struct {
 	runErr        error
 	open, running bool
 	frees, quits  int
-	pumps         int
 	onRun         func()
 }
 
@@ -587,68 +585,47 @@ func TestWindow_Close(t *testing.T) {
 }
 
 func TestApp_Run(t *testing.T) {
-	for _, action := range []string{"submit", "cancel", "native close", "parent close"} {
-		t.Run("file dialog/"+action, func(t *testing.T) {
-			dir := t.TempDir()
-			t.Setenv("RASM_BOOKMARKS", filepath.Join(dir, "bookmarks"))
+	t.Run("file browser uses one host", func(t *testing.T) {
+		dir := t.TempDir()
+		t.Setenv("RASM_BOOKMARKS", filepath.Join(dir, "bookmarks"))
 
-			main, child := &loopWindow{}, &loopWindow{}
-			owner := app.New()
+		host := &loopWindow{}
+		parent := newFakeWindow(host)
+		owner := parent.App()
 
-			defer owner.Close()
+		defer owner.Close()
 
-			owner.WindowFactory = fakeWindowFactory(main, child)
+		_, err := parent.Open()
+		require.NoError(t, err)
 
-			parent := owner.NewWindow("main", &column.Column{})
-			picker := filedialog.New(parent)
+		calls := 0
 
-			var (
-				dialog  *app.Window
-				results [][]string
-			)
+		owner.WindowFactory = func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
+			calls++
 
-			browser := &filebrowser.Filebrowser{
-				Directory: dir, InitialMode: filebrowser.FBModeDirectory,
-				OnSubmit: func(paths []string) { results = append(results, paths) },
-			}
-			turn := 0
+			return nil, rasm.ErrNoHost
+		}
 
-			main.onRun = func() {
-				turn++
-				switch turn {
-				case 1:
-					dialog = picker.Open("", browser)
-					require.NotNil(t, dialog)
-					require.Nil(t, dialog.Host)
-				case 2:
-					require.Same(t, child, dialog.Host)
-					require.NoError(t, child.RenderNow())
+		var result []string
 
-					finishFileDialog(action, browser, parent, child)
+		browser := &filebrowser.Filebrowser{
+			Directory: dir, InitialMode: filebrowser.FBModeDirectory,
+			OnSubmit: func(paths []string) { result = paths },
+		}
 
-					require.Zero(t, child.frees)
-					require.Empty(t, results)
-				case 3:
-					require.Nil(t, dialog.Ctx)
-					require.True(t, main.open)
-					parent.Close()
-				default:
-					t.Fatal("unexpected dispatch")
-				}
-			}
+		host.onRun = func() {
+			require.True(t, browser.Open(parent.Ctx))
+			require.Same(t, browser.BaseWidget(), parent.Ctx.Layers.Modal())
+			require.NoError(t, host.RenderNow())
+			browser.Execute()
+			require.Equal(t, []string{dir}, result)
+			require.Nil(t, parent.Ctx.Layers.Modal())
+			parent.Close()
+		}
 
-			require.NoError(t, owner.Run())
-			require.Equal(t, 1, child.frees)
-			require.Zero(t, child.pumps)
-			require.Len(t, results, 1)
-
-			if action == "submit" {
-				require.Equal(t, []string{dir}, results[0])
-			} else {
-				require.Empty(t, results[0])
-			}
-		})
-	}
+		require.NoError(t, owner.Run())
+		require.Zero(t, calls)
+	})
 
 	t.Run("NilReceiver", func(t *testing.T) {
 		var a *app.App
@@ -749,7 +726,13 @@ func TestApp_Run(t *testing.T) {
 
 		main, child := &loopWindow{}, &loopWindow{}
 
-		a.WindowFactory = fakeWindowFactory(main, child)
+		a.WindowFactory = func(title string, _ *rasm.Context, _, _ int) (rasm.HostWindow, error) {
+			if title == "child" {
+				return child, nil
+			}
+
+			return main, nil
+		}
 		a.NewWindow("main", rasm.Init(&column.Column{}))
 
 		var secondary *app.Window
@@ -937,40 +920,18 @@ func TestWindow_Open(t *testing.T) {
 		require.Empty(t, got)
 	})
 
-	errDialog := errors.New("dialog host")
-	for _, tc := range []struct {
-		name             string
-		factoryErr, want error
-	}{
-		{"factory error", errDialog, errDialog},
-		{"missing host", nil, rasm.ErrNoHost},
-	} {
-		t.Run("FileDialogUsesAppWindowFactory/"+tc.name, func(t *testing.T) {
-			calls := 0
-			owner := app.New()
+	t.Run("WindowFactoryReturnsNoHost", func(t *testing.T) {
+		owner := app.New()
+		defer owner.Close()
 
-			defer owner.Close()
+		owner.WindowFactory = func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
+			return nil, nil
+		}
 
-			owner.WindowFactory = func(title string, _ *rasm.Context, _, _ int) (rasm.HostWindow, error) {
-				if title == "main" {
-					return &loopWindow{}, nil
-				}
-
-				calls++
-
-				return nil, tc.factoryErr
-			}
-
-			parent := owner.NewWindow("main", &column.Column{})
-			dialog := filedialog.New(parent).Open("open", &filebrowser.Filebrowser{Directory: t.TempDir()})
-			require.NotNil(t, dialog)
-			require.ErrorIs(t, owner.Run(), tc.want)
-			require.Equal(t, 1, calls)
-
-			_, err := dialog.Open()
-			require.ErrorIs(t, err, tc.want)
-		})
-	}
+		window := owner.NewWindow("test", rasm.Init(&column.Column{}))
+		_, err := window.Open()
+		require.ErrorIs(t, err, rasm.ErrNoHost)
+	})
 
 	t.Run("AppCustomWindowLifecycle", func(t *testing.T) {
 		window := &testHostWindow{}
@@ -1199,7 +1160,6 @@ func (*loopWindow) RequestFrame(bool) {}
 func (*loopWindow) SetCallbacks(rasm.WindowCallbacks) {}
 
 func (w *loopWindow) Pump() int {
-	w.pumps++
 	if w.open {
 		return 1
 	}
@@ -1245,44 +1205,16 @@ func (w *loopWindow) RunFor(d time.Duration) error {
 	return w.Run()
 }
 
-func (w *loopWindow) openWindow(_ string, ctx *rasm.Context, width, height int) (rasm.HostWindow, error) {
-	w.ctx = ctx
-	w.HeadlessSurface = rasm.NewHeadlessSurface(width, height)
-	ctx.SetHost(w)
-
-	return w, nil
-}
-
 func newFakeWindow(w *loopWindow) *app.Window {
 	owner := app.New()
 
-	owner.WindowFactory = w.openWindow
+	owner.WindowFactory = func(_ string, ctx *rasm.Context, width, height int) (rasm.HostWindow, error) {
+		w.ctx = ctx
+		w.HeadlessSurface = rasm.NewHeadlessSurface(width, height)
+		ctx.SetHost(w)
+
+		return w, nil
+	}
 
 	return owner.NewWindowWith("fake", [2]int{100, 100}, app.Opts{}, rasm.Init(&column.Column{}))
-}
-
-func fakeWindowFactory(main, child *loopWindow) func(string, *rasm.Context, int, int) (rasm.HostWindow, error) {
-	return func(title string, ctx *rasm.Context, width, height int) (rasm.HostWindow, error) {
-		if title == "main" {
-			return main.openWindow(title, ctx, width, height)
-		}
-
-		return child.openWindow(title, ctx, width, height)
-	}
-}
-
-func finishFileDialog(action string, browser *filebrowser.Filebrowser, parent *app.Window, child *loopWindow) {
-	switch action {
-	case "submit":
-		browser.Execute()
-		browser.CancelDialog()
-	case "cancel":
-		browser.CancelDialog()
-	case "native close":
-		child.open = false
-
-		child.ctx.OnHostClosed()
-	case "parent close":
-		parent.Close()
-	}
 }

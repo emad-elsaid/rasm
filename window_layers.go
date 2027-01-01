@@ -267,7 +267,7 @@ func (l *windowLayers) targetAt(
 func (l *windowLayers) targetPass(
 	x, y int, grab *Base, lift DragOverlay, mode hitMode, stop *Base, initial []*Layer,
 ) (target, blocker *Base, changed bool) {
-	ctx, items := l.Layers.ctx, l.Layers.items
+	ctx, items, modal := l.Layers.ctx, l.Layers.items, l.Layers.Modal()
 	reordered := func() bool {
 		current := l.Layers.items
 
@@ -276,6 +276,10 @@ func (l *windowLayers) targetPass(
 
 	for _, item := range slices.Backward(items) {
 		root := item.root()
+		if modal != nil && !root.IsWithin(modal) {
+			continue
+		}
+
 		switch {
 		case item.Input == LayerPassive, item.Input == LayerGrab && !grab.IsWithin(root):
 			continue
@@ -299,8 +303,8 @@ func (l *windowLayers) targetPass(
 			return nil, root, true
 		}
 
-		blocked := mode != inspectHit && item.Input == LayerBlock && root.Visible() &&
-			!root.clipExcludes(x, y) && root.Contains(x, y)
+		blocked := mode != inspectHit && (item.Input == LayerModal || item.Input == LayerBlock &&
+			root.Visible() && !root.clipExcludes(x, y) && root.Contains(x, y))
 		if blocked {
 			return target, root, false
 		}

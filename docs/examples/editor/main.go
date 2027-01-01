@@ -15,7 +15,6 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/app"
-	"github.com/emad-elsaid/rasm/app/filedialog"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/area"
@@ -37,7 +36,6 @@ import (
 
 type editor struct {
 	app       *app.Window
-	picker    *filedialog.Picker
 	screen    *screen.Screen
 	notice    *row.Row
 	message   *text.Text
@@ -100,7 +98,6 @@ func newEditor() *editor {
 		[2]int{1120, 720},
 		app.Opts{}, root,
 	)
-	e.picker = filedialog.New(e.app)
 	e.app.Ctx.SetTheme("dark")
 	e.app.Ctx.SetFont("monospace")
 	e.addPane(first)
@@ -324,23 +321,23 @@ func (e *editor) show(p *pane, d *document) {
 	e.app.Ctx.FocusNode(d.input)
 }
 
-func (e *editor) pick(p *pane, mode filebrowser.FBMode) *app.Window {
+func (e *editor) pick(p *pane, mode filebrowser.FBMode) {
 	d := p.doc
-	title, file, dir := "Open Text", "", ""
+	file, dir := "", ""
+
+	e.show(p, d)
 
 	if d.path != "" {
 		dir = filepath.Dir(d.path)
 	}
 
 	if mode == filebrowser.FBModeSave {
-		e.show(p, d)
-
-		title, file = "Save As", d.name
+		file = d.name
 	}
 
 	path := d.path
 
-	return e.picker.Open(title, &filebrowser.Filebrowser{
+	browser := &filebrowser.Filebrowser{
 		Directory: dir, Filename: file, InitialMode: mode,
 		OnSubmit: func(paths []string) {
 			if e.app.Ctx == nil || len(paths) == 0 {
@@ -355,7 +352,8 @@ func (e *editor) pick(p *pane, mode filebrowser.FBMode) *app.Window {
 				e.write(d, paths[0])
 			}
 		},
-	})
+	}
+	browser.Open(e.app.Ctx)
 }
 
 func (e *editor) find(path string) *document {

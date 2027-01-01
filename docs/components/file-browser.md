@@ -23,31 +23,28 @@ Use `browser.Dir()`, `browser.SetDir(path)`, `browser.File()`, `browser.SetFile(
 Read the result with `browser.Result()` and `browser.State()`. State is
 `FBStateBrowsing`, `FBStateChosen`, or `FBStateCancelled`.
 
-## Open a separate window
+## Open in the current window
 
-Import `github.com/emad-elsaid/rasm/app/filedialog` and create a picker for the
-parent `*app.Window`. The app opens the dialog on its event loop, so `Open`
-returns immediately.
+Call `Open` with the current context. Rasm covers the current window and blocks
+its underlying controls. Focus returns to the previous control when it remains
+available.
 
 ```go
-picker := filedialog.New(parent)
-picker.Open("Choose files", &filebrowser.Filebrowser{
+browser := &filebrowser.Filebrowser{
     MultiSelect: true,
     OnSubmit: func(paths []string) {
         if len(paths) > 0 {
             openFiles(paths)
         }
     },
-})
+}
+browser.Open(ctx)
 ```
 
-Reuse the picker with a fresh browser for each request. `Open` returns the dialog
-window, or `nil` if the picker is busy, the parent has closed, or the browser is
-already mounted. Check `parent.App().Run()` for host errors.
-
-As the dialog closes, `OnSubmit` runs once with the selected paths.
-Canceling or closing either window without a selection gives an empty result.
-Closing the parent also closes its dialog.
+`Open` returns false if another modal is active, the context is closed, or the
+browser is already mounted.
+Rasm detaches the browser before calling `OnSubmit` with selected paths.
+Canceling or tearing down the context reports an empty result.
 
 ## Examples
 

@@ -102,7 +102,6 @@ secondary clicks. `(*app.App).NewWindow` configures both by default.
 
 To connect a [path field](/components/path-field) to a custom picker, set
 `OnBrowse` and call `field.SetValue(path)` when the user chooses a path.
-The optional `app/filedialog` picker requires an `*app.Window`.
 
 ## The host seam
 

@@ -5,6 +5,7 @@ its behavior. Preserve attribution to [`BUI`](https://github.com/ppmpreetham/BUI
 in this repository, using `AGENTS.md` for project conventions.
 
 - Organize by ownership. Classify new package dependencies in `internal/architecture`.
+- Get Emad's explicit prior approval before adding any subpackage.
 - Build apps with `app` and widgets. Build extensions with `rasm.Base` and capabilities.
 - Review exported changes in the pull request API comparison. Prefer one canonical operation per behavior.
 - Keep state on its owner. Library Go files can't declare named package variables.

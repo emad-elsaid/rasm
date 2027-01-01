@@ -16,6 +16,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/filelist"
 	"github.com/emad-elsaid/rasm/widgets/fsmenu"
+	"github.com/emad-elsaid/rasm/widgets/pathfield"
 	"github.com/stretchr/testify/require"
 )
 
@@ -502,10 +503,6 @@ func TestFilebrowser_SetMode(t *testing.T) {
 
 	require.Equal(t, f.VisibleCount(), w.Count())
 
-	width, height := w.DialogSize()
-	require.Equal(t, fbDialogW*rasm.RendererOf(n).Unit(), width)
-	require.Equal(t, fbDialogH*rasm.RendererOf(n).Unit(), height)
-
 	t.Run("filters", func(t *testing.T) {
 		w.SetFilters([]string{"Text\t.txt", "All\t*"})
 		require.Equal(t, []string{"Text", "All"}, f.FilterDD.Items)
@@ -548,6 +545,261 @@ func TestFilebrowser_SetMode(t *testing.T) {
 		w.SetState(FBStateBrowsing)
 		require.Equal(t, FBStateBrowsing, f.State)
 	})
+}
+
+func TestFilebrowser_Open(t *testing.T) {
+	t.Run("reopen preserves updated filename", func(t *testing.T) {
+		dir := t.TempDir()
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "chosen.txt"), nil, 0o600))
+		t.Setenv("RASM_BOOKMARKS", filepath.Join(t.TempDir(), "bookmarks"))
+
+		s := coretest.New(&column.Column{}, 800, 480)
+
+		defer s.Close()
+
+		s.Frame()
+
+		fb := &Filebrowser{Directory: dir, InitialMode: FBModeSave, Filename: "first.txt"}
+		require.True(t, fb.Open(s.Ctx))
+		s.Frame()
+
+		row := fb.List().RowRect(1)
+		s.Click(row.Min.X+10, row.Min.Y+row.Dy()/2, 0)
+		require.Equal(t, 1, fb.SelectedCount())
+		fb.SetFile("first.txt")
+		fb.Execute()
+		fb.SetFile("next.txt")
+		require.True(t, fb.Open(s.Ctx))
+		s.Frame()
+		require.Equal(t, "next.txt", fb.File())
+
+		require.Empty(t, fb.Result())
+		require.Zero(t, fb.SelectedCount())
+	})
+	t.Run("legacy modal tool", func(t *testing.T) {
+		s := coretest.New(&column.Column{}, 800, 480)
+		defer s.Close()
+
+		s.Frame()
+		s.Ctx.BeginModal(rasm.Init(&column.Column{}))
+		require.NotNil(t, s.Ctx.Modal)
+		require.False(t, (&Filebrowser{}).Open(s.Ctx))
+	})
+	t.Run("manual detach uses current callback", func(t *testing.T) {
+		s := coretest.New(&column.Column{}, 800, 480)
+		defer s.Close()
+
+		s.Frame()
+
+		fb := &Filebrowser{Directory: t.TempDir(), OnSubmit: func([]string) { t.Fatal("stale callback") }}
+		require.True(t, fb.Open(s.Ctx))
+		s.Frame()
+
+		calls := 0
+
+		fb.OnSubmit = func(paths []string) {
+			calls++
+
+			require.Empty(t, paths)
+		}
+		require.True(t, s.Ctx.Layers.Remove(fb))
+		require.Equal(t, 1, calls)
+	})
+	t.Run("submit, resize and callback replacement", func(t *testing.T) {
+		dir := t.TempDir()
+		t.Setenv("RASM_BOOKMARKS", filepath.Join(dir, "bookmarks"))
+
+		root := &column.Column{}
+		s := coretest.New(root, 800, 480)
+
+		defer s.Close()
+
+		s.Frame()
+
+		var result []string
+
+		fb := &Filebrowser{Directory: dir, InitialMode: FBModeSave, Filename: "new.txt"}
+
+		fb.OnSubmit = func([]string) { t.Fatal("stale callback") }
+		require.True(t, fb.Open(s.Ctx))
+		require.False(t, (&Filebrowser{}).Open(s.Ctx))
+
+		fb.OnSubmit = func(paths []string) {
+			result = paths
+
+			require.Nil(t, s.Ctx.Layers.Modal())
+		}
+
+		s.Frame()
+		require.Equal(t, 800, fb.W)
+		require.Equal(t, 480, fb.H)
+
+		s.Resize(640, 360)
+		s.Frame()
+		require.Equal(t, 640, fb.W)
+		require.Equal(t, 360, fb.H)
+
+		b := &fb.state.BExec
+		s.Click(b.X+b.W/2, b.Y+b.H/2, 0)
+		require.Equal(t, []string{filepath.Join(dir, "new.txt")}, result)
+		require.Nil(t, s.Ctx.Layers.Modal())
+	})
+	t.Run("focus, cancellation and reopen", func(t *testing.T) {
+		dir := t.TempDir()
+		t.Setenv("RASM_BOOKMARKS", filepath.Join(dir, "bookmarks"))
+
+		field := &pathfield.PathField{}
+		s := coretest.New(&column.Column{Content: []rasm.Widget{field}}, 800, 480)
+
+		defer s.Close()
+
+		s.Frame()
+		require.True(t, s.Ctx.TakeFocus(field))
+
+		calls := 0
+		first := &Filebrowser{Directory: dir}
+
+		first.OnSubmit = func(paths []string) {
+			calls++
+
+			require.Empty(t, paths)
+			require.Same(t, &field.Base, s.Ctx.Focus)
+
+			if calls == 1 {
+				require.True(t, first.Open(s.Ctx))
+			}
+		}
+		require.True(t, first.Open(s.Ctx))
+		s.Frame()
+		require.True(t, s.Ctx.Focus.IsWithin(&first.Base))
+
+		s.Key("", "Escape", 0)
+		require.Equal(t, 1, calls)
+		require.Same(t, &first.Base, s.Ctx.Layers.Modal())
+		first.CancelDialog()
+		require.Nil(t, s.Ctx.Layers.Modal())
+		require.Equal(t, 2, calls)
+	})
+	t.Run("context teardown", func(t *testing.T) {
+		s := coretest.New(&column.Column{}, 800, 480)
+		calls := 0
+		fb := &Filebrowser{Directory: t.TempDir(), OnSubmit: func(paths []string) {
+			calls++
+
+			require.Empty(t, paths)
+		}}
+		require.True(t, fb.Open(s.Ctx))
+		s.Close()
+		require.Equal(t, 1, calls)
+		require.False(t, fb.Open(s.Ctx))
+	})
+}
+
+func TestBrowse(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "chosen.txt")
+	require.NoError(t, os.WriteFile(path, nil, 0o600))
+	t.Setenv("RASM_BOOKMARKS", filepath.Join(t.TempDir(), "bookmarks"))
+
+	for _, action := range []string{"file", "cancel", "directory"} {
+		t.Run("active edit "+action, func(t *testing.T) {
+			field := &pathfield.PathField{OnBrowse: Browse, Directory: action == "directory"}
+			s := coretest.New(&column.Column{Content: []rasm.Widget{field}}, 800, 480)
+
+			defer s.Close()
+
+			field.SetValueSilent("old")
+			s.Frame()
+			s.Ctx.FocusNode(&field.Editor)
+			s.Key("x", "x", 0)
+			require.Equal(t, "x", field.Editor.ActiveEdit().Text)
+			field.Browse()
+
+			browser := rasm.As[*Filebrowser](s.Ctx.Layers.Modal())
+			require.NotNil(t, browser)
+			browser.SetDir(dir)
+			s.Frame()
+
+			switch action {
+			case "cancel":
+				s.Key("", "Escape", 0)
+			default:
+				browser.SetFile("chosen.txt")
+
+				b := &browser.state.BExec
+				s.Click(b.X+b.W/2, b.Y+b.H/2, 0)
+			}
+
+			want := path
+
+			switch action {
+			case "cancel":
+				want = "x"
+			case "directory":
+				want = dir
+			}
+
+			require.Equal(t, want, field.Value())
+			require.Same(t, &field.Editor.Base, s.Ctx.Focus)
+			require.NotNil(t, field.Editor.ActiveEdit())
+			require.Equal(t, want, field.Editor.ActiveEdit().Text)
+			s.Key("z", "z", 0)
+			require.Contains(t, field.Editor.ActiveEdit().Text, "z")
+		})
+	}
+
+	for _, action := range []string{"file", "cancel", "detach", "replace"} {
+		t.Run(action, func(t *testing.T) {
+			field := &pathfield.PathField{OnBrowse: Browse}
+			root := &column.Column{Content: []rasm.Widget{field}}
+			s := coretest.New(root, 800, 480)
+
+			defer s.Close()
+
+			field.SetValueSilent("old")
+			s.Frame()
+
+			button := field.Child(1).BaseWidget()
+			s.Click(button.X+button.W/2, button.Y+button.H/2, 0)
+
+			browser := rasm.As[*Filebrowser](s.Ctx.Layers.Modal())
+			require.NotNil(t, browser)
+			browser.SetDir(dir)
+			s.Frame()
+
+			switch action {
+			case "cancel":
+				s.Key("", "Escape", 0)
+			case "detach":
+				root.Remove(field)
+				browser.SetFile("chosen.txt")
+				browser.Execute()
+			case "replace":
+				field.SetValueSilent("new")
+				browser.SetFile("chosen.txt")
+				browser.Execute()
+			default:
+				row := browser.List().RowRect(1)
+				s.Click(row.Min.X+10, row.Min.Y+row.Dy()/2, 0)
+
+				b := &browser.state.BExec
+				s.Click(b.X+b.W/2, b.Y+b.H/2, 0)
+			}
+
+			require.Nil(t, s.Ctx.Layers.Modal())
+
+			want := "old"
+
+			switch action {
+			case "file":
+				want = path
+			case "replace":
+				want = "new"
+			}
+
+			require.Equal(t, want, field.Value())
+		})
+	}
 }
 
 func dialogMenus(w *Filebrowser) []*fsmenu.Fsmenu {
