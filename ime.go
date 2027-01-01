@@ -164,23 +164,49 @@ func (m *IME) place(rd *Renderer) {
 		}
 	}
 
+	listeners := ctx.imeListeners
+	for _, listener := range listeners {
+		if ctx.closed || ctx.Focus != focus {
+			return
+		}
+
+		if listener == focus || !ctx.canInteract(listener) {
+			continue
+		}
+
+		placer := activeIMEPlacer(listener)
+		if placer != nil && ctx.Focus == focus && ctx.canInteract(listener) {
+			placeIME(listener, rd, placer.PlaceIME)
+		}
+	}
+
 	if ctx.closed || ctx.Focus != focus {
 		return
 	}
 
 	ctx.activeTouch()
 
-	for _, control := range ctx.imeControls {
+	for _, control := range listeners {
 		if ctx.closed || ctx.Focus != focus {
 			return
 		}
 
-		if ctx.canInteract(control) {
-			if observer, ok := control.widget.(IMEObserver); ok {
-				placeIME(control, rd, observer.PlaceIMEControls)
-			}
+		if observer, ok := control.widget.(IMEObserver); ok && ctx.canInteract(control) {
+			placeIME(control, rd, observer.PlaceIMEControls)
 		}
 	}
+}
+
+func activeIMEPlacer(n *Base) IMEPlacer {
+	editor, ok := n.widget.(interface {
+		IMEPlacer
+		ActiveEdit() *text.Editor
+	})
+	if !ok || editor.ActiveEdit() == nil {
+		return nil
+	}
+
+	return editor
 }
 
 func placeIME(n *Base, rd *Renderer, place func(*Renderer)) {

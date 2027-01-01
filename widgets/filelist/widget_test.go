@@ -56,11 +56,11 @@ func TestFilelist_BeginRename(t *testing.T) {
 		w := rasm.Init(&filelist.Filelist{})
 		w.Browser().Navigate(dir, false)
 
-		i := visIndex(w.Browser(), "a")
+		i := visIndex(w.Browser(), "h")
 		require.GreaterOrEqual(t, i, 0)
 		w.BeginRename(i, strings.Repeat("abcdefghij", 6))
 
-		s := coretest.New(w, 200, 120)
+		s := coretest.New(w, 460, 120)
 
 		defer s.Close()
 
@@ -71,6 +71,15 @@ func TestFilelist_BeginRename(t *testing.T) {
 		s.Frame()
 		require.Equal(t, row, w.RowRect(i))
 		require.True(t, w.Ime().CaretValid)
+		require.Nil(t, s.Ctx.Focus)
+
+		w.SetView(0, 0)
+		s.Ctx.Layout()
+		require.False(t, w.Ime().CaretValid)
+		w.Reveal(i)
+		s.Ctx.Layout()
+		require.True(t, w.Ime().CaretValid)
+		require.Equal(t, w.RowRect(i).Min.Y, w.Ime().CaretY)
 	})
 
 	t.Run("placement without paint", func(t *testing.T) {

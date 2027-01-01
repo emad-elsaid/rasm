@@ -305,6 +305,31 @@ func TestTextField_SetValueString(t *testing.T) {
 }
 
 func TestTextField_Press(t *testing.T) {
+	t.Run("edit opened before mount", func(t *testing.T) {
+		w := rasm.Init(&TextField{Text: "abcdefghij"})
+		w.SetMask("*")
+		w.Activate()
+
+		s := coretest.New(w, 300, 40)
+
+		defer s.Close()
+
+		require.Nil(t, s.Ctx.Focus)
+
+		endX := w.Edit.Ime.CaretX
+
+		s.Motion(10, 20, 0)
+		s.Key("", "Home", 0)
+		s.Ctx.Layout()
+		require.Zero(t, w.Edit.Caret)
+		require.Equal(t, s.Ctx.RD.Pad(), w.Edit.Ime.CaretX)
+
+		s.Click(290, 20, 0)
+		s.Frame()
+		require.Equal(t, len(w.Edit.Text), w.Edit.Caret)
+		require.Equal(t, endX, w.Edit.Ime.CaretX)
+	})
+
 	for _, tc := range []struct {
 		name        string
 		home, paint bool

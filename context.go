@@ -123,7 +123,7 @@ type contextFrame struct {
 	retryingLayout    bool
 	hasFrameListeners bool
 	firstWake         *Base
-	imeControls       []*Base
+	imeListeners      []*Base
 }
 
 type clippedViewport interface {
@@ -2057,8 +2057,9 @@ func (ctx *Context) mountTree(n *Base) {
 }
 
 func (ctx *Context) mountNodes(n *Base, pending []*anim.Player) []*anim.Player {
-	if _, ok := n.widget.(IMEObserver); ok && n.Ctx() == ctx && !slices.Contains(ctx.imeControls, n) {
-		ctx.imeControls = append(ctx.imeControls, n)
+	_, observer := n.widget.(IMEObserver)
+	if (observer || activeIMEPlacer(n) != nil) && n.Ctx() == ctx && !slices.Contains(ctx.imeListeners, n) {
+		ctx.imeListeners = append(ctx.imeListeners, n)
 	}
 
 	if c := n.frame; c != nil && n.Ctx() == ctx {
@@ -2373,9 +2374,9 @@ func walkFrames(n *Base, snapshot *Context, visit func(*Base)) {
 }
 
 func (ctx *Context) unmountListeners(n *Base) {
-	for i, control := range slices.Backward(ctx.imeControls) {
-		if control.IsWithin(n) {
-			ctx.imeControls = slices.Concat(ctx.imeControls[:i], ctx.imeControls[i+1:])
+	for i, listener := range slices.Backward(ctx.imeListeners) {
+		if listener.IsWithin(n) {
+			ctx.imeListeners = slices.Concat(ctx.imeListeners[:i], ctx.imeListeners[i+1:])
 		}
 	}
 

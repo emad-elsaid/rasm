@@ -9,8 +9,10 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/number"
+	"github.com/emad-elsaid/rasm/widgets/selectionhandles"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
 	"github.com/stretchr/testify/require"
 )
@@ -217,6 +219,44 @@ func TestIME_Event(t *testing.T) {
 		require.Equal(t, 0, ctx.IME.Event(rasm.ImeCompositionStart, nil))
 		require.False(t, ctx.IME.Composing())
 	})
+}
+
+func TestIME_Place(t *testing.T) {
+	field := rasm.Init(&textfield.TextField{Text: "one two"})
+	field.Activate()
+
+	handles := rasm.Init(&selectionhandles.SelectionHandles{Owner: field})
+	root := rasm.Init(&frame.Frame{Content: []rasm.Widget{handles, field}})
+	root.SetChildLayout(handles, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
+	root.SetChildLayout(field, frame.Item{Manager: frame.GeomPlace, Y: 80, Width: 300, Height: 24})
+
+	s := coretest.New(root, 400, 240)
+	defer s.Close()
+
+	s.Frame()
+
+	control := rasm.BaseOf(handles.Child(0))
+
+	require.Nil(t, s.Focus())
+	require.False(t, s.Ctx.IME.TextFocus())
+	require.True(t, control.Visible())
+
+	s.Motion(20, 90, 0)
+	s.Key("", "Home", 0)
+	s.Ctx.Layout()
+	require.False(t, control.Visible())
+
+	root.Remove(handles)
+	require.True(t, root.AddAt(handles, 0))
+	root.SetChildLayout(handles, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
+	s.Ctx.Layout()
+	require.False(t, control.Visible())
+
+	s.Key("", "A", input.Ctrl)
+	s.Ctx.Layout()
+	require.True(t, control.Visible())
+	require.Nil(t, s.Focus())
+	require.False(t, s.Ctx.IME.TextFocus())
 }
 
 func TestIME_State(t *testing.T) {

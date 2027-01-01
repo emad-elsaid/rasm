@@ -131,12 +131,12 @@ type IMEProvider interface {
 	Ime() *text.Composition
 }
 
-// IMEPlacer refreshes the focused editor's input geometry, even on clean frames.
+// IMEPlacer refreshes geometry for the focused editor and inline editors already open at mount.
 type IMEPlacer interface {
 	PlaceIME(rd *Renderer)
 }
 
-// IMEObserver updates controls after the focused editor's input geometry.
+// IMEObserver positions controls after editors publish their geometry.
 type IMEObserver interface {
 	PlaceIMEControls(rd *Renderer)
 }

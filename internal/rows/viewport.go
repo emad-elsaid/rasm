@@ -66,7 +66,7 @@ func (w *Viewport) SetRows(rows int) {
 	w.base.Relayout()
 }
 
-// SetScroll sets the first visible row, clamped on the next draw.
+// SetScroll sets the first visible row, clamped on the next placement.
 func (w *Viewport) SetScroll(first int) {
 	w.Scroll = first
 	w.base.Relayout()
@@ -85,6 +85,10 @@ func (w *Viewport) View(axis int) (first, vis, total int) {
 // SetView sets the first row on axis zero without clamping it.
 func (w *Viewport) SetView(axis, first int) {
 	if axis == 0 {
+		if w.Scroll != first {
+			w.base.Invalidate()
+		}
+
 		w.Scroll = first
 		if first < 0 || first > w.maxScroll() {
 			w.base.Relayout()

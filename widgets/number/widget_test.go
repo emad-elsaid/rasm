@@ -274,6 +274,22 @@ func TestField_Activate(t *testing.T) {
 }
 
 func TestField_Press(t *testing.T) {
+	t.Run("edit opened before mount", func(t *testing.T) {
+		w := rasm.Init(&Number{})
+
+		w.Value = 123456
+		w.Activate()
+
+		s := coretest.New(w, 300, 40)
+
+		defer s.Close()
+
+		require.Nil(t, s.Ctx.Focus)
+		s.Click(s.Ctx.RD.Pad(), 20, 0)
+		s.Ctx.Layout()
+		require.Zero(t, w.Edit.Caret)
+		require.Equal(t, s.Ctx.RD.Pad(), w.Edit.Ime.CaretX)
+	})
 	t.Run("CaretMatchesPaintedScroll", func(t *testing.T) {
 		click := func(paint bool) int {
 			w := rasm.Init(&Number{})

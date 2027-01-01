@@ -34,9 +34,10 @@ The deferred call releases the window and context once dispatch has stopped.
 3. **Layout.** Parents pass size limits to children and use the returned sizes
    to set child positions. Rasm converts those offsets to window coordinates
    and marks old and new bounds for repainting. View changes and frame callbacks
-   can require another layout before painting. When the selection moves without
-   a resize, `PlaceIME` updates the focused editor's caret and anchor before
-   the selection overlay positions its handles and toolbar.
+   can require another layout before painting. Before the selection overlay
+   positions its handles and toolbar, `PlaceIME` updates the focused editor
+   and inline editors already open when their widgets joined the tree.
+   This also happens when the selection changes without a resize.
 4. **Paint.** With no damage, return zero. Otherwise clip and paint each region:
    layers paint from back to front in stack order.
    Rasm can skip drawing a widget or draw it once per damaged region. Keep
