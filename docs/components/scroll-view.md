@@ -1,7 +1,10 @@
 # `scroll.Scroll`
 
-Clips a taller child to a fixed viewport. `Rows` sets viewport height
-in widget units. `Height` specifies viewport pixels.
+Clips content to a fixed-height viewport. Content uses the full available
+width when it fits vertically and gives up the scrollbar's width when it
+needs vertical scrolling. If narrowing content would remove overflow, the
+scrollbar overlays it. `HeightUnits` sets viewport height in widget units.
+`Height` specifies viewport pixels.
 
 ## Attributes
 

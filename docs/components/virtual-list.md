@@ -55,9 +55,11 @@ the list before layout. `Prepend` releases the old rows and rebuilds them
 at their new indices. The first visible row and its pixel inset anchor
 the viewport.
 
-Rows use their natural height at the assigned width, with a one-pixel minimum.
-A reserved scrollbar lane keeps wrapping stable. Layout measures visible
-rows again when their content changes. The list caches offscreen heights
+Rows use their natural height at the available width, with a one-pixel minimum.
+When the list needs vertical scrolling, rows give up the scrollbar's width.
+Otherwise, they use the full available width. If narrowing rows would remove
+overflow, the scrollbar overlays them. Layout measures visible rows again
+when their content changes. The list caches offscreen heights
 until a refresh or a change to width, scale, or font. It uses `Estimate`
 for unknown heights, so the scrollbar range adjusts as you scroll.
 

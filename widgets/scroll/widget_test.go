@@ -25,7 +25,105 @@ type wrapProbe struct {
 	fullW, fitH, wrapH int
 }
 
+type layoutProbe struct {
+	rasm.Base
+
+	layout              func(rasm.Constraints) (float32, float32)
+	width, narrowHeight float32
+	calls, narrowCalls  int
+	fitAfterRetry       bool
+}
+
 func TestScroll_Placed(t *testing.T) {
+	t.Run("fitting content overflows after reflow", func(t *testing.T) {
+		content := &layoutProbe{}
+
+		content.layout = content.growAfterReflow
+		rasm.InitBase(content)
+
+		view := rasm.Init(&Scroll{Content: content, Height: 100})
+		ctx := rasm.NewContext(view)
+
+		defer ctx.Free()
+
+		ctx.Configure(200, 100)
+		require.False(t, ctx.LayoutDirty)
+		require.Less(t, content.W, 200)
+		require.Positive(t, view.maxScroll())
+		require.Positive(t, view.laneWidth(ctx.RD))
+	})
+
+	for _, tc := range []struct {
+		name          string
+		narrowHeight  float32
+		fitAfterRetry bool
+		overlay       bool
+		minNarrow     int
+	}{
+		{"width changes settle after reflow", 0, false, false, 0},
+		{"overlay survives reflow", 80, false, true, 0},
+		{"retry drops a lane that no longer scrolls", 80, true, true, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			content := &layoutProbe{narrowHeight: tc.narrowHeight, fitAfterRetry: tc.fitAfterRetry}
+
+			content.layout = content.reflow
+			rasm.InitBase(content)
+
+			view := rasm.Init(&Scroll{Content: content, Height: 100})
+			ctx := rasm.NewContext(view)
+
+			defer ctx.Free()
+
+			ctx.Configure(200, 100)
+			require.False(t, ctx.LayoutDirty, "child layout calls: %d", content.calls)
+
+			require.Equal(t, tc.overlay, content.W == 200)
+			require.LessOrEqual(t, content.W, 200)
+			require.Positive(t, view.maxScroll())
+			require.Positive(t, view.laneWidth(ctx.RD))
+			require.GreaterOrEqual(t, content.narrowCalls, tc.minNarrow)
+		})
+	}
+
+	for _, tc := range []struct {
+		name         string
+		loose, fixed float32
+		scrolls      bool
+	}{
+		{"natural overflow but fixed fits", 150, 80, false},
+		{"natural fits but fixed overflows", 80, 150, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rd := rasm.NewRenderer()
+			content := rasm.InitBase(&layoutProbe{layout: func(limits rasm.Constraints) (float32, float32) {
+				if limits.MinWidth == limits.MaxWidth {
+					return limits.MaxWidth, tc.fixed
+				}
+
+				return 200, tc.loose
+			}})
+			content.SetEvents(true)
+
+			view := rasm.Init(&Scroll{Content: content, Height: 100})
+
+			settleScroll(rd, view, 200, 100)
+
+			width := 200
+			if tc.scrolls {
+				width -= int(math.RoundToEven(float64(BarWidth(rd))))
+			}
+
+			require.Equal(t, width, content.W)
+			require.Equal(t, tc.scrolls, view.maxScroll() > 0)
+			require.Equal(t, tc.scrolls, view.laneWidth(rd) > 0)
+			require.Equal(t, tc.scrolls, !view.thumbBounds(rd).Empty())
+			require.Equal(t, tc.scrolls, view.Hit(199, 10) == &view.Base)
+			settleScroll(rd, view, 200, 100)
+			require.Equal(t, width, content.W)
+		})
+	}
+
 	for _, tc := range []struct {
 		name   string
 		lines  int
@@ -211,12 +309,23 @@ func TestScroll_Placed(t *testing.T) {
 			content.Add(c)
 		}
 
-		ctx := rasm.NewContext(rasm.Init(&Scroll{Content: content, Height: 60}))
+		view := rasm.Init(&Scroll{Content: content, Height: 60})
+		ctx := rasm.NewContext(view)
+
 		defer ctx.Free()
 
 		ctx.Configure(100, 60)
 		require.False(t, ctx.LayoutDirty)
-		require.Less(t, content.W, 100)
+		require.Equal(t, 100, content.W)
+		require.Positive(t, view.maxScroll())
+		require.Positive(t, view.laneWidth(ctx.RD))
+		require.Same(t, &view.Base, view.Hit(99, 10))
+		require.False(t, view.thumbBounds(ctx.RD).Empty())
+
+		view.SetScroll(view.maxScroll())
+		rasm.Arrange(view, 0, 0, 100, 60, ctx.RD)
+		require.Equal(t, view.Y+view.H, content.Y+content.H)
+		require.Equal(t, 100, content.W)
 	})
 
 	content := rasm.Init(&flex.Flex{Wrap: flex.Wrap, DefaultItem: flex.Item{Basis: 60}})
@@ -233,6 +342,33 @@ func TestScroll_Placed(t *testing.T) {
 }
 
 func TestScroll_Layout(t *testing.T) {
+	t.Run("width follows constrained viewport height", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		sc, _ := newWrapProbe(t, 100, 200, 150, 150)
+
+		width, height := sc.Layout(rd, rasm.Constraints{MaxWidth: 200, MinHeight: 200, MaxHeight: 200})
+		require.InDelta(t, 200, width, 0)
+		require.InDelta(t, 100, height, 0)
+
+		sc.HeightUnits = 200 / float32(rasm.Unit())
+		width, height = sc.Layout(rd, rasm.Constraints{MaxWidth: 200, MaxHeight: 100})
+		require.InDelta(t, 200+BarWidth(rd), width, 0)
+		require.InDelta(t, 200, height, 0)
+	})
+
+	t.Run("fractional overflow without an extra pixel", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		sc, kid := newWrapProbe(t, 100, 200, 100, 100)
+		sc.SetExtent(100.2)
+
+		width, _ := rasm.Natural(sc, rd)
+		require.InDelta(t, 200, width, 0)
+		settleScroll(rd, sc, 200, 100)
+		require.Equal(t, 200, kid.W)
+		require.Zero(t, sc.maxScroll())
+		require.Zero(t, sc.laneWidth(rd))
+	})
+
 	t.Run("reserve the lane at the proposed width", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		sc, kid := newWrapProbe(t, 100, 200, 80, 120)
@@ -532,6 +668,42 @@ func (w *wrapProbe) Layout(_ *rasm.Renderer, limits rasm.Constraints) (width, he
 	}
 
 	return max(available, float32(w.fullW)), float32(h)
+}
+
+func (w *layoutProbe) Layout(_ *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
+	return w.layout(limits)
+}
+
+func (*layoutProbe) Metadata() rasm.Metadata {
+	return rasm.Metadata{Name: "scroll-layout-probe"}
+}
+
+func (w *layoutProbe) growAfterReflow(limits rasm.Constraints) (width, height float32) {
+	if limits.MinWidth == limits.MaxWidth && w.calls == 0 {
+		w.calls++
+		w.Reflow()
+
+		return 200, 80
+	}
+
+	return 200, 150
+}
+
+func (w *layoutProbe) reflow(limits rasm.Constraints) (width, height float32) {
+	if limits.MinWidth == limits.MaxWidth && w.width != limits.MaxWidth {
+		w.width = limits.MaxWidth
+		w.calls++
+		w.Reflow()
+	}
+
+	if limits.MinWidth == limits.MaxWidth && limits.MaxWidth < 200 && w.narrowHeight > 0 {
+		w.narrowCalls++
+		if !w.fitAfterRetry || w.narrowCalls > 1 {
+			return 200, w.narrowHeight
+		}
+	}
+
+	return 200, 150
 }
 
 func (w *wrapProbe) Metadata() rasm.Metadata {
