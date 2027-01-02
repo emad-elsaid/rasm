@@ -234,15 +234,15 @@ func publish(n *Base, x, y float32, rd *Renderer) {
 }
 
 func layoutSize(n *Base, rd *Renderer, c Constraints, font float32) (w, h float32) {
-	l, ok := n.widget.(Layouter)
-	if !ok {
-		return 4 * rd.LayoutUnit(), rd.LayoutUnit()
-	}
-
 	scale, probing := rd.TextScale, rd.probing
 	defer func() { rd.TextScale, rd.probing = scale, probing }()
 
 	rd.TextScale, rd.probing = font, c.MinWidth != c.MaxWidth
+
+	l, ok := n.widget.(Layouter)
+	if !ok {
+		return 4 * rd.LayoutUnit(), rd.LayoutUnit()
+	}
 
 	return l.Layout(rd, c)
 }

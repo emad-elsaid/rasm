@@ -24,6 +24,13 @@ func TestRadio_Layout(t *testing.T) {
 	rasm.Arrange(r, 0, 0, w, h, rd)
 
 	require.GreaterOrEqual(t, float32(r.Label.W), rd.TextWidth("Pick", false))
+
+	rasm.Arrange(r, 0, 0, w, h*4, rd)
+	require.GreaterOrEqual(t, float32(r.Label.W), rd.TextWidth("Pick", false))
+	require.LessOrEqual(t, r.Label.X, int(rd.LayoutUnit()+rd.LayoutPad()))
+
+	rasm.Arrange(r, 0, 0, 3, h*4, rd)
+	require.LessOrEqual(t, r.Label.X+r.Label.W, r.X+r.W)
 }
 
 func TestRadio_Press(t *testing.T) {

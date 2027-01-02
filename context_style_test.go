@@ -21,6 +21,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/logview"
+	"github.com/emad-elsaid/rasm/widgets/number"
 	"github.com/emad-elsaid/rasm/widgets/selectionhandles"
 	"github.com/emad-elsaid/rasm/widgets/sidetabs"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -52,6 +53,50 @@ func TestContext_Scale(t *testing.T) {
 	b.SetScale(0.1)
 	require.InDelta(t, float32(0.5), b.Scale(), 0)
 	require.InDelta(t, float32(2), a.Scale(), 0)
+}
+
+func TestContext_IconSize(t *testing.T) {
+	ctx := rasm.NewContext(nil)
+	defer ctx.Free()
+
+	for _, points := range []float32{11, 16, 24} {
+		ctx.SetFontSize(points)
+		require.Equal(t, 16, ctx.IconSize())
+		require.Equal(t, 16, ctx.RD.IconSize())
+	}
+
+	ctx.SetFontSize(6)
+	require.Equal(t, 10, ctx.IconSize())
+	require.Equal(t, 10, ctx.RD.IconSize())
+
+	ctx.RD.TextScale = 0.25
+	require.Equal(t, 2, ctx.RD.IconSize())
+}
+
+func TestContext_SetFontSize(t *testing.T) {
+	control := &number.Number{}
+	root := rasm.Init(&column.Column{Content: []rasm.Widget{control}})
+	s := coretest.New(root, 300, 200)
+
+	defer s.Close()
+
+	_, height := rasm.Natural(control, s.Ctx.RD)
+	require.InDelta(t, 28, height, 0)
+	s.Ctx.SetFontSize(11)
+
+	_, small := rasm.Natural(control, s.Ctx.RD)
+	require.InDelta(t, 19.875, small, 0)
+	require.Greater(t, small, s.Ctx.RD.LineHeight())
+	s.Ctx.SetFontSize(20)
+
+	_, large := rasm.Natural(control, s.Ctx.RD)
+	require.InDelta(t, 34.5, large, 0)
+	require.Greater(t, large, s.Ctx.RD.LineHeight())
+	control.SetGeometry(rasm.Geom{Reqh: 50})
+	s.Ctx.SetFontSize(11)
+
+	_, fixed := rasm.Natural(control, s.Ctx.RD)
+	require.InDelta(t, 50, fixed, 0)
 }
 
 func TestContext_ThemeSnapshot(t *testing.T) {
@@ -608,7 +653,7 @@ func TestContext_Render(t *testing.T) {
 
 	t.Run("RenderCommandsReplayMatchesCPU", func(t *testing.T) {
 		const (
-			width, height = 160, 120
+			width, height = 160, 200
 			mixed         = "Before \u202eone two three four five six seven eight nine ten\u202c after"
 		)
 
@@ -623,6 +668,10 @@ func TestContext_Render(t *testing.T) {
 		directContext := rasm.NewContext(directRoot)
 		_, drawErr := directContext.Render(directRaster, width, height, true)
 		require.NoError(t, drawErr)
+
+		wrapped := directRoot.Child(1).BaseWidget()
+		require.Greater(t, float32(wrapped.H), directContext.RD.LayoutUnit())
+		require.Less(t, wrapped.Y+wrapped.H, height)
 
 		recordingRoot := rasm.Init(&column.Column{})
 		recordingRoot.Add(rasm.Init(&text.Text{String: "Command replay"}))

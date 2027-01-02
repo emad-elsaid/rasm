@@ -3,6 +3,7 @@
 package dropdown
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -11,12 +12,70 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/enum"
+	"github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
+
+func TestDropdown_Layout(t *testing.T) {
+	for _, tc := range [][2]float32{{1.25, 1}, {1.25, 1.15}, {1.3, 1.15}} {
+		t.Run(fmt.Sprint(tc), func(t *testing.T) {
+			rd := rasm.NewRenderer()
+
+			rd.ViewScale, rd.TextScale = tc[0], tc[1]
+
+			dd := rasm.Init(&Dropdown{Label: "Mode", Items: []string{"Short", "Widest choice"}})
+			dd.SetIcons([]icons.Icon{{}, icons.Checkmark()})
+
+			w, _ := rasm.Natural(dd, rd)
+			caption := text.PlainWidth(rd, "Mode: Widest choice")
+			required := caption + float32(image.LabelInset(rd)+rd.Unit()+2*rd.Pad())
+			require.GreaterOrEqual(t, w, scalar.Ceil(required))
+
+			dd.SetIcons(nil)
+
+			w, _ = rasm.Natural(dd, rd)
+			require.GreaterOrEqual(t, w, scalar.Ceil(caption+float32(rd.Unit()+2*rd.Pad())))
+
+			dd.SetIconOnly(true)
+
+			w, h := rasm.Natural(dd, rd)
+			require.InDelta(t, 2*rd.LayoutUnit(), w, 0)
+			require.InDelta(t, rd.LayoutUnit(), h, 0)
+		})
+	}
+
+	t.Run("label without choices", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		dd := rasm.Init(&Dropdown{Label: "Mode"})
+		w, _ := rasm.Natural(dd, rd)
+		require.InDelta(t, scalar.Ceil(text.PlainWidth(rd, "Mode: ")+float32(rd.Unit()+2*rd.Pad())), w, 0)
+	})
+
+	t.Run("inherited icon size", func(t *testing.T) {
+		dd := rasm.Init(&Dropdown{FallbackIcon: icons.Checkmark()})
+		dd.SetIconOnly(true)
+
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{dd}})
+		root.SetFontScale(0.25)
+
+		rd := rasm.NewRenderer()
+		w, h := rasm.Natural(dd, rd)
+		rasm.Arrange(dd, 10.4, 10.4, w, h, rd)
+
+		rd.TextScale = 0.25
+
+		size := rd.IconSize()
+		require.LessOrEqual(t, size, dd.W-rd.Unit())
+		require.LessOrEqual(t, size, dd.H)
+		require.Less(t, size, 16)
+		require.InDelta(t, size, image.IconWidth(rd, icons.Checkmark(), ""), 0)
+	})
+}
 
 func TestDropdown_DrawTree(t *testing.T) {
 	rd := rasm.NewRenderer()
@@ -29,7 +88,9 @@ func TestDropdown_DrawTree(t *testing.T) {
 
 	w, h := rasm.Natural(dd, rd)
 	widest := text.PlainWidth(rd, "Beta") + 16*rd.Scale() + rd.LayoutUnit()/4
-	expected := int(widest + rd.TextWidth("Mode", false) + rd.TextWidth(": ", false) + 2.5*float32(rasm.Unit()))
+	expected := int(
+		widest + rd.TextWidth("Mode", false) + rd.TextWidth(": ", false) + 2*rd.LayoutPad() + rd.LayoutUnit(),
+	)
 	require.InDelta(t, expected, w, 1)
 	require.InDelta(t, rd.LayoutUnit(), h, 0)
 
@@ -38,7 +99,7 @@ func TestDropdown_DrawTree(t *testing.T) {
 
 	iconOnly.Items = []string{"A"}
 	w, h = rasm.Natural(iconOnly, rd)
-	require.InDelta(t, 1.6*rd.LayoutUnit(), w, 0)
+	require.InDelta(t, 2*rd.LayoutUnit(), w, 0)
 	require.InDelta(t, rd.LayoutUnit(), h, 0)
 
 	r := coretest.Frame(rd, 160, 40)

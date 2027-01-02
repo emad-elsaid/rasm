@@ -37,7 +37,8 @@ func TestProgress_Layout(t *testing.T) {
 
 	rd.TextScale = 4
 	require.InDelta(t, 6*rd.LayoutUnit(), width, 0)
-	require.InDelta(t, rd.LineHeight(), w.Text.LayoutRect.H(), 0)
+	require.InDelta(t, max(rd.LayoutUnit(), rd.LineHeight()), w.Text.LayoutRect.H(), 0)
+	require.InDelta(t, rd.LayoutPad(), w.Text.LayoutRect.Xmin, 0)
 }
 
 func TestProgress_Draw(t *testing.T) {

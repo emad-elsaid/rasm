@@ -71,8 +71,7 @@ func (w *ColorRamp) Init() {
 	})
 
 	w.position.Label.String = "Pos"
-	w.position.HasMin = true
-	w.position.Vmax = 1
+	w.position.HasMin, w.position.Vmax = true, 1
 	w.position.Step = 0.01
 	w.position.OnChange = func(pos float64) { w.SetActivePos(pos) }
 	w.swatch.OnChange = func(c colors.Color) { w.SetActiveColor(c) }
@@ -84,6 +83,8 @@ func (w *ColorRamp) Init() {
 	w.layout.Bind(w, nil)
 	w.tools.SetItem(&w.add, flex.Item{})
 	w.tools.SetItem(&w.remove, flex.Item{})
+	w.tools.SetItem(&w.interpolation, flex.Item{Shrink: 1})
+	w.details.SetItem(&w.position, flex.Item{Grow: 1, Shrink: 1})
 
 	// Sync the editor before band callbacks registered through rasm.On.
 	rasm.On(&w.band, rasm.Handlers{})

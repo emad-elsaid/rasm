@@ -11,13 +11,17 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/widgets/frame"
 	"github.com/emad-elsaid/rasm/widgets/vectorscope"
 	"github.com/stretchr/testify/require"
 )
 
 func TestVectorscope_SetImage(t *testing.T) {
 	w := rasm.Init(&vectorscope.Vectorscope{})
-	ctx := coretest.Bind(w)
+	root := rasm.Init(&frame.Frame{Content: []rasm.Widget{w}})
+	root.SetChildLayout(w, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
+
+	ctx := coretest.Bind(root)
 
 	defer ctx.Free()
 

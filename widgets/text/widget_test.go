@@ -17,6 +17,24 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestText_UseScale(t *testing.T) {
+	rd := rasm.NewRenderer()
+
+	rd.TextScale = 2
+
+	w := &Text{}
+	restore := w.UseScale(rd)
+	require.InDelta(t, 2, rd.TextScale, 0)
+	restore()
+	require.InDelta(t, 2, rd.TextScale, 0)
+
+	w.FontScale = 1
+	restore = w.UseScale(rd)
+	require.InDelta(t, 1, rd.TextScale, 0)
+	restore()
+	require.InDelta(t, 2, rd.TextScale, 0)
+}
+
 func TestText_Init(t *testing.T) {
 	ui := struct {
 		Root  column.Column
@@ -155,7 +173,7 @@ func TestText_Draw(t *testing.T) {
 	t.Run("discarded spaces do not consume continuation width", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		w := rasm.Init(&Text{String: "Delete the file", Wrap: true})
-		rasm.Arrange(w, 0, 0, 35, 100, rd)
+		rasm.Arrange(w, 0, 0, rd.TextWidth("the file", false)+1, 100, rd)
 
 		_, h := rasm.Natural(w, rd)
 		require.InDelta(t, 2*rd.LineHeight(), h, 0)
@@ -275,23 +293,30 @@ func TestText_Draw(t *testing.T) {
 
 		var marks []float32
 
-		r := gpu.NewRaster(90, 200)
+		const width = 130
+
+		r := gpu.NewRaster(width, 200)
 		r.AttachSink(&gpu.FuncSink{TextFunc: func(x, _ float32, s string, _ float32, _ [4]float32) {
 			if s == "_" {
 				marks = append(marks, x)
 			}
 		}})
-		rd.BeginFrame(r, 90, 200)
-		rasm.Arrange(w, 0, 0, 90, 200, rd)
+		rd.BeginFrame(r, width, 200)
+		rasm.Arrange(w, 0, 0, width, 200, rd)
 		w.Draw(rd)
 
 		line := rd.TextLayout(w.String, false).Line(w.Underline, strings.Index(w.String, "six"))
 		require.True(t, line.Contextual())
 		require.Len(t, marks, 1)
 
+		selected := false
 		for left, right := range line.Selection(0, 1) {
+			selected = true
+
 			require.InDelta(t, (left+right)/2, marks[0]+rd.TextWidth("_", false)/2, 0.5)
 		}
+
+		require.True(t, selected)
 	})
 
 	t.Run("Fractional inset fits at natural width", func(t *testing.T) {

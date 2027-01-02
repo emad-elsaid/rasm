@@ -689,13 +689,7 @@ func panelDrawHeader(rd *rasm.Renderer, n *Panel, hh int, uu float32, sub, open 
 	}
 
 	isz := float32(rasm.RendererOf(n).IconSize())
-	icy := float32(n.Y+hh) - float32(hh)*0.17 - isz*0.5
-
-	if open {
-		icy = float32(n.Y+hh) - float32(hh)*0.14 - isz*0.5
-	}
-
-	rd.DisclosureArrow("panel", open, wx+float32(hh)*0.2+isz*0.5, icy, rd.Theme.Text, alpha, 0)
+	rd.DisclosureArrow("panel", open, wx+float32(hh)*0.2+isz*0.5, panelIconY(n), rd.Theme.Text, alpha, 0)
 
 	tx := panelTitleX(rd, n)
 	if n.Title.Visible() && !n.Icon.IsZero() {

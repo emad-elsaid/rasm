@@ -831,7 +831,7 @@ func fbListLayout(rd *rasm.Renderer, n *Filelist) fbLayout {
 	l.padTop = 2 * l.borderY
 
 	l.tileH = scalar.IRound(scalar.Ceil(rd.FontSize()*1.25) * 1.4) // 1.4 times the font height
-	l.tileW = n.W - 2*l.borderX
+	l.tileW = max(0, n.W-2*l.borderX)
 	l.headerH = int(float32(l.tileH)*1.2) + 2*l.borderY
 	l.itemH = l.tileH + 2*l.borderY
 
@@ -839,6 +839,14 @@ func fbListLayout(rd *rasm.Renderer, n *Filelist) fbLayout {
 	l.colPad = int(0.5 * float32(u))
 	l.colW[fbColDate] = int(text.PlainWidth(rd, "30 Sep 2099 03:59") + 2*float32(l.colPad) + 0.5*float32(u))
 	l.colW[fbColSize] = int(text.PlainWidth(rd, "098.7 MiB") + 2*float32(l.colPad))
+
+	if available := max(0, l.tileW-4*u); l.colW[fbColDate]+l.colW[fbColSize] > available {
+		l.colPad = int(0.2 * float32(u))
+		available = min(available, int(text.PlainWidth(rd, "30 Sep 2099")+text.PlainWidth(rd, "098.7 MiB"))+4*l.colPad)
+		l.colW[fbColDate] = available * 55 / 100
+		l.colW[fbColSize] = available - l.colW[fbColDate]
+	}
+
 	l.colW[fbColName] = l.tileW - l.colW[fbColDate] - l.colW[fbColSize]
 
 	return l
@@ -1045,7 +1053,7 @@ func fbDrawRow(rd *rasm.Renderer, n *Filelist, l *fbLayout, i int) {
 
 	for c := fbColDate; c < fbColNum; c++ {
 		cr := rasm.Pixels(fbColumnX(n, l, c)+l.colPad, t.Min.Y, l.colW[c]-2*l.colPad, t.Dy())
-		if shown[c] {
+		if shown[c] && l.colW[c] > 0 {
 			n.caption.Paint(rd, cr, details[c], rd.Theme.FileText, columnInfo(c).align, 0)
 		}
 	}
@@ -1101,6 +1109,10 @@ func fbDrawColumnHeader(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 
 	dividerPad := 0.2 * float32(l.headerH)
 	for c := range fbColNum {
+		if l.colW[c] <= 0 {
+			continue
+		}
+
 		sx := fbColumnX(n, l, c)
 		if f.sort == columnInfo(c).sort { // the active sort triangle, 't' when inverted
 			dir := byte('v')
@@ -1113,7 +1125,17 @@ func fbDrawColumnHeader(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 		}
 
 		hr := rasm.Pixels(sx+l.colPad, n.Y+l.borderY, l.colW[c]-2*l.colPad, l.headerH-l.borderY)
-		n.caption.Paint(rd, hr, columnInfo(c).name, rd.Theme.FileText, rasm.AlignLeft, 0)
+		name := columnInfo(c).name
+
+		if c == fbColDate && text.PlainWidth(rd, name)+0.6*float32(rd.Unit()) > float32(hr.Dx()) {
+			name = "Date"
+		}
+
+		if f.sort == columnInfo(c).sort {
+			hr.Max.X = max(hr.Min.X, hr.Max.X-int(0.6*float32(rd.Unit())))
+		}
+
+		n.caption.Paint(rd, hr, name, rd.Theme.FileText, rasm.AlignLeft, 0)
 
 		if c != fbColName {
 			rd.R.Line(float32(sx-1), float32(n.Y)+dividerPad, float32(sx-1),

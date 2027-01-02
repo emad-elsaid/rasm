@@ -46,7 +46,7 @@ func TestWindow_Present(t *testing.T) {
 		ctx := rasm.NewContext(liveScene())
 		ctx.SetAnimations(false)
 
-		win, err := NewWindow("Rasm GL present", ctx, 96, 96)
+		win, err := NewWindow("Rasm GL present", ctx, 192, 160)
 		require.NoError(t, err)
 		require.NotNil(t, win)
 
@@ -74,7 +74,7 @@ func TestWindow_Present(t *testing.T) {
 
 		// the EGL window surface follows ConfigureNotify and the FBO follows the
 		// stream's viewport; both must still match software
-		win.SetSize(120, 100)
+		win.SetSize(200, 170)
 		win.sync()
 		require.NoError(t, win.RenderNow())
 		compareGL(t, win, back, "resized frame")
@@ -112,7 +112,7 @@ func TestWindow_Present(t *testing.T) {
 		ctx := rasm.NewContext(liveScene())
 		ctx.SetAnimations(false)
 
-		win, err := NewWindow("Rasm Vulkan present", ctx, 96, 96)
+		win, err := NewWindow("Rasm Vulkan present", ctx, 192, 160)
 		require.NoError(t, err)
 		require.NotNil(t, win)
 
@@ -140,7 +140,7 @@ func TestWindow_Present(t *testing.T) {
 		compareVK(t, win, back, "after pacing request")
 		require.True(t, win.SetVSync(true))
 
-		win.SetSize(120, 100)
+		win.SetSize(200, 170)
 		win.sync()
 		require.NoError(t, win.RenderNow())
 		compareVK(t, win, back, "resized frame")

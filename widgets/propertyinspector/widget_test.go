@@ -11,6 +11,43 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestPropertyInspector_Layout(t *testing.T) {
+	w := &PropertyInspector{Fields: []Field{
+		{Name: "Width", Values: []float64{1, 2}},
+		{Name: "Height", Values: []float64{3, 3}},
+		{Name: "A substantially longer field name", Values: []float64{1, 2}},
+	}}
+	s := coretest.New(w, 256, 100)
+
+	defer s.Close()
+
+	s.Frame()
+
+	for i := range w.rows {
+		r := &w.rows[i]
+		require.Positive(t, r.editor.W)
+		require.Positive(t, r.name.W)
+		require.Greater(t, r.name.X, r.mark.X+r.mark.W)
+		require.LessOrEqual(t, r.key.X+r.key.W, r.group.X+r.group.W)
+	}
+
+	for i := range 2 {
+		r := &w.rows[i]
+		require.GreaterOrEqual(t, r.editor.W, 120)
+		require.GreaterOrEqual(t, float32(r.name.W), s.Ctx.RD.TextWidth(r.name.String, false))
+	}
+
+	require.Equal(t, "Mixed", w.rows[0].editor.Label.String)
+
+	r := &w.rows[2]
+	require.Less(t, float32(r.name.W), s.Ctx.RD.TextWidth(r.name.String, false))
+	require.Equal(t, "Mixed", r.editor.Label.String)
+
+	s.Resize(600, 100)
+	s.Frame()
+	require.GreaterOrEqual(t, float32(r.name.W), s.Ctx.RD.TextWidth(r.name.String, false))
+}
+
 func TestPropertyInspector_Init(t *testing.T) {
 	t.Run("the inspector owns each row and its editors", func(t *testing.T) {
 		w := rasm.Init(&PropertyInspector{Fields: []Field{{Name: "X"}, {Name: "Y"}}})

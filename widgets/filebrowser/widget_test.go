@@ -30,16 +30,86 @@ func TestFilebrowser_Layout(t *testing.T) {
 	rasm.Arrange(fb, 0.25, 0.75, 800.5, 480.5, rd)
 
 	f := fb.state
-	require.InDelta(t, 245.25, f.List.LayoutRect.Xmin, 0.0001)
-	require.InDelta(t, 52.2, f.List.LayoutRect.Ymin, 0.0001)
+	require.InDelta(t, 0.25+fbSideWNarrow*rd.LayoutUnit(), f.List.LayoutRect.Xmin, 0.0001)
+	require.InDelta(t, f.RHeader.Ymax, f.List.LayoutRect.Ymin, 0.0001)
 	require.InDelta(t, f.RExec.Ymin, f.List.LayoutRect.Ymax, 0.0001)
 	require.InDelta(t, f.BPrev.LayoutRect.Xmax, f.BNext.LayoutRect.Xmin, 0.0001)
 	require.Equal(t, f.BPrev.X+f.BPrev.W, f.BNext.X)
 
 	u := rd.LayoutUnit()
-	rasm.Arrange(fb, 0, 0, 20*u, 18*u, rd)
-	require.InDelta(t, (20-fbMargin)*u, f.BHidden.LayoutRect.Xmax, 0.001)
+	rasm.Arrange(fb, 0, 0, 30*u, 18*u, rd)
+	require.InDelta(t, (30-fbMargin)*u, f.BHidden.LayoutRect.Xmax, 0.001)
 	require.InDelta(t, f.BHidden.LayoutRect.Xmin-fbSpace*u, f.SearchF.LayoutRect.Xmax, 0.001)
+
+	fb.SetFilters([]string{"All\t*", "Text\t*.txt"})
+
+	rd.ViewScale = 1
+	u = rd.LayoutUnit()
+
+	for _, width := range []float32{220, 256, 16*u - 1, 16 * u, 16*u + 1, 546} {
+		rasm.Arrange(fb, 0, 0, width, 480, rd)
+
+		for _, group := range [][]*rasm.Base{
+			{&f.BPrev.Base, &f.BNext.Base, &f.BParent.Base, &f.BRefresh.Base, &f.BNewDir.Base, &f.BHidden.Base},
+			{&f.Path.Base, &f.SearchF.Base},
+			{&f.Fname.Base, &f.FilterDD.Base},
+			{&f.BCancel.Base, &f.BExec.Base},
+		} {
+			for i, child := range group {
+				require.Positive(t, child.LayoutRect.W())
+				require.Positive(t, child.LayoutRect.H())
+				require.GreaterOrEqual(t, child.LayoutRect.Xmin, f.RHeader.Xmin)
+				require.LessOrEqual(t, child.LayoutRect.Xmax, f.RHeader.Xmax)
+				require.GreaterOrEqual(t, child.LayoutRect.Ymin, float32(0))
+				require.LessOrEqual(t, child.LayoutRect.Ymax, float32(480))
+
+				if i > 0 {
+					require.LessOrEqual(t, group[i-1].LayoutRect.Xmax, child.LayoutRect.Xmin)
+				}
+			}
+		}
+
+		require.InDelta(t, fbSpace*u, f.SearchF.LayoutRect.Ymin-f.BHidden.LayoutRect.Ymax, 0.001)
+		require.InDelta(t, fbSpace*u, f.BExec.LayoutRect.Ymin-f.Fname.LayoutRect.Ymax, 0.001)
+		require.Positive(t, f.List.LayoutRect.H())
+		require.InDelta(t, f.RExec.Ymin, f.List.LayoutRect.Ymax, 0.001)
+	}
+
+	t.Run("header breakpoint", func(t *testing.T) {
+		for _, width := range []float32{27*u - 1, 27 * u, 27*u + 1} {
+			rasm.Arrange(fb, 0, 0, width, 480, rd)
+
+			controls := []*rasm.Base{
+				&f.BPrev.Base, &f.BNext.Base, &f.BParent.Base, &f.BRefresh.Base,
+				&f.BNewDir.Base, &f.Path.Base, &f.SearchF.Base, &f.BHidden.Base,
+			}
+
+			for i, child := range controls {
+				require.GreaterOrEqual(t, child.LayoutRect.Xmin, f.RHeader.Xmin)
+				require.LessOrEqual(t, child.LayoutRect.Xmax, f.RHeader.Xmax)
+
+				for _, other := range controls[:i] {
+					a, b := child.LayoutRect, other.LayoutRect
+					require.True(t, a.Xmax <= b.Xmin || b.Xmax <= a.Xmin || a.Ymax <= b.Ymin || b.Ymax <= a.Ymin)
+				}
+			}
+		}
+	})
+
+	t.Run("directory footer", func(t *testing.T) {
+		fb.SetFilters(nil)
+		fb.SetMode(FBModeDirectory)
+		rasm.Arrange(fb, 0, 0, 256, 480, rd)
+		require.InDelta(t, (fbBarScale+2*fbMargin)*rd.LayoutUnit(), f.RExec.H(), 0.001)
+		require.InDelta(t, f.RExec.Ymin+fbMargin*rd.LayoutUnit(), f.BExec.LayoutRect.Ymin, 0.001)
+
+		fb.SetFilters([]string{"All\t*"})
+		rasm.Arrange(fb, 0, 0, 256, 480, rd)
+		require.False(t, f.Fname.Visible())
+		require.True(t, f.FilterDD.Visible())
+		require.InDelta(t, fbSpace*u, f.BExec.LayoutRect.Ymin-f.FilterDD.LayoutRect.Ymax, 0.001)
+		require.LessOrEqual(t, f.BExec.LayoutRect.Ymax, float32(480))
+	})
 }
 
 func TestFilebrowser_Init(t *testing.T) {

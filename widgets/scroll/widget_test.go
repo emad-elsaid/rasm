@@ -5,6 +5,7 @@ package scroll
 import (
 	"image"
 	"image/color"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -31,7 +32,7 @@ func TestScroll_Placed(t *testing.T) {
 		nested bool
 	}{
 		{"shrinking a clip clears the outer scrollbar", 20, true},
-		{"shrinking a clip at unchanged bounds clears the text", 3, false},
+		{"shrinking a clip at unchanged bounds clears the text", 2, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			title := rasm.Init(&text.Text{String: strings.Repeat("Line\n", tc.lines-1) + "End"})
@@ -265,7 +266,7 @@ func TestViewport_LaneWidth(t *testing.T) {
 		const w, h = 300, 200
 
 		rd := rasm.NewRenderer()
-		bar := int(BarWidth(rd))
+		bar := int(math.RoundToEven(float64(BarWidth(rd))))
 
 		tests := []struct {
 			name           string
@@ -318,7 +319,7 @@ func TestViewport_LaneWidth(t *testing.T) {
 		const w, h = 300, 200
 
 		rd := rasm.NewRenderer()
-		bar := int(BarWidth(rd))
+		bar := int(math.RoundToEven(float64(BarWidth(rd))))
 		sc, kid := newWrapProbe(t, h, w, h-20, h+80)
 
 		// previously squeezed under the lane: text wrapped and overflowed
@@ -344,7 +345,7 @@ func TestViewport_LaneWidth(t *testing.T) {
 		const w, h = 400, 200
 
 		rd := rasm.NewRenderer()
-		bar := int(BarWidth(rd))
+		bar := int(math.RoundToEven(float64(BarWidth(rd))))
 		sc, kid := newWrapProbe(t, h, 300, h-20, h+80)
 
 		settleScroll(rd, sc, w, h)
@@ -420,7 +421,7 @@ func TestViewport_MaxScroll(t *testing.T) {
 		const row = 10
 
 		rd := rasm.NewRenderer()
-		bar := int(BarWidth(rd))
+		bar := int(math.RoundToEven(float64(BarWidth(rd))))
 
 		tests := []struct {
 			name        string
@@ -479,7 +480,7 @@ func TestViewport_MaxScroll(t *testing.T) {
 		settleScroll(rd, sc, 100, 100)
 		require.Equal(t, 50, sc.Scroll)
 		require.Equal(t, -50, content.Y)
-		require.Equal(t, 300, content.H) // at least the content, not the view
+		require.Equal(t, 15*rd.Unit(), content.H)
 
 		// wheel scrolls down by 2 units per notch; clamps at the end
 		sc.Wheel(&input.Event{Delta: -1})

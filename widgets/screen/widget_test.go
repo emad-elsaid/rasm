@@ -1071,8 +1071,8 @@ func TestScreen_Layout(t *testing.T) {
 
 		require.Equal(t, rasm.R(10.25, 20.25, 600.5, 400.5), a.LayoutRect)
 		require.Equal(t, image.Rect(0, 0, 600, 400), a.Bounds)
-		require.Equal(t, rasm.NewRect(10.25, 20.25, 610.75, 46), hdr.LayoutRect)
-		require.Equal(t, rasm.NewRect(10.25, 46, 610.75, 420.75), main.LayoutRect)
+		require.Equal(t, rasm.NewRect(10.25, 20.25, 610.75, 54), hdr.LayoutRect)
+		require.Equal(t, rasm.NewRect(10.25, 54, 610.75, 420.75), main.LayoutRect)
 	})
 
 	t.Run("Arrange", func(t *testing.T) {
@@ -1084,8 +1084,8 @@ func TestScreen_Layout(t *testing.T) {
 
 		r.layout()
 		require.Equal(t, "areaheader", hdr.Type())
-		require.Equal(t, image.Rect(0, 0, 600, 26), rasm.NodeRect(hdr)) // header height at scale 1
-		require.Equal(t, image.Rect(0, 26, 600, 400), rasm.NodeRect(main))
+		require.Equal(t, image.Rect(0, 0, 600, 34), rasm.NodeRect(hdr)) // header height at scale 1
+		require.Equal(t, image.Rect(0, 34, 600, 400), rasm.NodeRect(main))
 		require.Equal(t, area.RgnHeader, area.RegionOf(hdr).Type)
 		require.Equal(t, area.RgnAlignTop, area.RegionOf(hdr).Alignment)
 
@@ -1105,23 +1105,23 @@ func TestScreen_Layout(t *testing.T) {
 			require.True(t, a.Add(sb))
 			r.layout()
 
-			require.Equal(t, image.Rect(0, 0, 600, 26), rasm.NodeRect(hdr))
+			require.Equal(t, image.Rect(0, 0, 600, 34), rasm.NodeRect(hdr))
 			// the sidebar overlaps the main region, so the main keeps its width
-			require.Equal(t, image.Rect(320, 26, 600, 400), rasm.NodeRect(sb))
-			require.Equal(t, image.Rect(0, 26, 600, 400), rasm.NodeRect(main))
+			require.Equal(t, image.Rect(320, 34, 600, 400), rasm.NodeRect(sb))
+			require.Equal(t, image.Rect(0, 34, 600, 400), rasm.NodeRect(main))
 
 			// flip the header to the bottom
 			require.True(t, area.RegionSetSide(hdr, "bottom"))
 			r.layout()
-			require.Equal(t, image.Rect(0, 374, 600, 400), rasm.NodeRect(hdr))
-			require.Equal(t, image.Rect(320, 0, 600, 374), rasm.NodeRect(sb))
-			require.Equal(t, image.Rect(0, 0, 600, 374), rasm.NodeRect(main))
+			require.Equal(t, image.Rect(0, 366, 600, 400), rasm.NodeRect(hdr))
+			require.Equal(t, image.Rect(320, 0, 600, 366), rasm.NodeRect(sb))
+			require.Equal(t, image.Rect(0, 0, 600, 366), rasm.NodeRect(main))
 
 			// flip the sidebar to the left
 			require.True(t, area.RegionSetSide(sb, "left"))
 			r.layout()
-			require.Equal(t, image.Rect(0, 0, 280, 374), rasm.NodeRect(sb))
-			require.Equal(t, image.Rect(0, 0, 600, 374), rasm.NodeRect(main))
+			require.Equal(t, image.Rect(0, 0, 280, 366), rasm.NodeRect(sb))
+			require.Equal(t, image.Rect(0, 0, 600, 366), rasm.NodeRect(main))
 
 			// hiding the sidebar gives the space back
 			require.True(t, area.RegionSetHidden(sb, true))
@@ -1134,7 +1134,7 @@ func TestScreen_Layout(t *testing.T) {
 			require.True(t, area.RegionSetSide(ch, "left"))
 			r.layout()
 			require.Equal(t, 200, ch.W)
-			require.Equal(t, image.Rect(200, 0, 600, 374), rasm.NodeRect(main))
+			require.Equal(t, image.Rect(200, 0, 600, 366), rasm.NodeRect(main))
 		})
 
 		t.Run("LoneArea", func(t *testing.T) {
@@ -1151,8 +1151,8 @@ func TestScreen_Layout(t *testing.T) {
 
 			rasm.Arrange(a, 10, 20, 300, 200, ctx.RD)
 			require.Equal(t, image.Rect(10, 20, 310, 220), rasm.NodeRect(a))
-			require.Equal(t, image.Rect(10, 20, 310, 46), rasm.NodeRect(hdr))
-			require.Equal(t, image.Rect(10, 46, 310, 220), rasm.NodeRect(main))
+			require.Equal(t, image.Rect(10, 20, 310, 54), rasm.NodeRect(hdr))
+			require.Equal(t, image.Rect(10, 54, 310, 220), rasm.NodeRect(main))
 
 			// no screen: area-only operations refuse
 			require.Nil(t, SplitArea(a, AxisV, 0.5))
@@ -1187,15 +1187,15 @@ func TestScreen_Layout(t *testing.T) {
 		require.Equal(t, "header", area.RegionName(hdr))
 		require.Nil(t, hdr.Geom)
 		require.Equal(t, "top", area.RegionSide(hdr))
-		require.Equal(t, 26, area.RegionSize(hdr))
+		require.Equal(t, 34, area.RegionSize(hdr))
 		require.False(t, area.RegionHidden(hdr))
 		require.False(t, area.RegionOverlap(hdr))
 
 		// a header is fixed height: "size" is accepted but not applied
-		require.True(t, area.RegionSetSize(hdr, 34))
-		require.Equal(t, 26, area.RegionSize(hdr))
+		require.True(t, area.RegionSetSize(hdr, 42))
+		require.Equal(t, 34, area.RegionSize(hdr))
 		r.layout()
-		require.Equal(t, 26, hdr.H)
+		require.Equal(t, 34, hdr.H)
 		require.False(t, area.RegionSetSize(hdr, -1))
 		require.False(t, area.RegionSetSize(hdr, 20000))
 
@@ -1259,13 +1259,13 @@ func TestScreen_Layout(t *testing.T) {
 		ev := r.take()
 		e := findEvent(ev, hdr, rasm.EvResize)
 		require.NotNil(t, e)
-		require.InDelta(t, 26.0, e.a, 0) // a = the region size
+		require.InDelta(t, 34.0, e.a, 0) // a = the region size
 		require.InDelta(t, 1.0, e.b, 0)  // b = hidden
 		require.NotNil(t, findEvent(ev, r.scr, rasm.EvChange))
 
 		require.Equal(t, 1, a.Key(&input.Event{Keysym: "n"}))
 		r.layout()
-		require.Equal(t, 26, hdr.H)
+		require.Equal(t, 34, hdr.H)
 	})
 }
 
@@ -1283,6 +1283,8 @@ func newScreenRig(t *testing.T, w int) *screenRig {
 	scr := testScreen()
 
 	const h = 400
+
+	scr.SetGeometry(rasm.Geom{Reqh: h})
 
 	require.True(t, scr.Add(newArea("editor")))
 
@@ -1365,7 +1367,7 @@ func checkHeaderProps(t *testing.T, r *screenRig, hdr *rasm.Base) {
 	require.Equal(t, 0, hdr.H)
 	require.True(t, area.RegionSetHidden(hdr, false))
 	r.layout()
-	require.Equal(t, 26, hdr.H)
+	require.Equal(t, 34, hdr.H)
 
 	// a header type never overlaps
 	require.False(t, area.RegionSetOverlap(hdr, true))

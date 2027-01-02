@@ -758,6 +758,23 @@ func TestNumber_MultiDrag(t *testing.T) {
 }
 
 func TestNumber_DrawTree(t *testing.T) {
+	t.Run("tall field keeps arrow zones and caption bounded", func(t *testing.T) {
+		w := rasm.Init(&Number{Label: text.Text{String: "Count"}, Value: 3, Integer: true})
+		s := coretest.New(w, 200, 200)
+
+		defer s.Close()
+
+		s.Frame()
+		require.Equal(t, int(float32(s.Ctx.RD.Unit())*0.7), w.arrowWidth())
+		require.Less(t, 2*w.arrowWidth()+int(text.PlainWidth(s.Ctx.RD, "Count 3"))+2*s.Ctx.RD.Pad(), w.W)
+		s.Click(10, 100, 0)
+		require.InDelta(t, 2, w.Value, 0)
+		s.Click(190, 100, 0)
+		require.InDelta(t, 3, w.Value, 0)
+		s.Click(30, 100, 0)
+		require.NotNil(t, w.Edit)
+	})
+
 	t.Run("label color invalidates its painted row", func(t *testing.T) {
 		w := rasm.Init(&Number{Label: text.Text{String: "Count"}, Value: 3})
 		ctx := coretest.Bind(w)

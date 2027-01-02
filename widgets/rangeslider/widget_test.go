@@ -58,14 +58,14 @@ func TestRangeSlider_Drag(t *testing.T) {
 
 	t.Run("track click eases but a drag takes over immediately", func(t *testing.T) {
 		w := rasm.Init(&RangeSlider{Low: .1, High: .9})
-		s := coretest.New(w, 210, 40)
+		s := coretest.New(w, 210, 56)
 
 		defer s.Close()
 
-		s.Motion(80, 30, 0)
+		s.Motion(80, 42, 0)
 
 		start := s.Frame()
-		s.Press(80, 30, 0)
+		s.Press(80, 42, 0)
 		require.Greater(t, w.ScalarValue(), .3)
 
 		first := s.Frame()
@@ -73,13 +73,13 @@ func TestRangeSlider_Drag(t *testing.T) {
 
 		middle := s.Frame()
 
-		const sample = 30*210 + 45
+		const sample = 42*210 + 45
 
 		require.Equal(t, start.Pixels()[sample], first.Pixels()[sample])
 		require.NotEqual(t, first.Pixels()[sample], middle.Pixels()[sample])
 
-		s.Motion(20, 30, 0)
-		s.Release(20, 30, 0)
+		s.Motion(20, 42, 0)
+		s.Release(20, 42, 0)
 		require.Less(t, w.ScalarValue(), .1)
 
 		end := s.Frame()

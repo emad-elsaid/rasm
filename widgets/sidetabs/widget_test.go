@@ -1403,7 +1403,7 @@ func TestSidetabs_Press(t *testing.T) {
 		}
 
 		n := rasm.Init(&Sidetabs{Tabs: pages})
-		n.SetGeometry(rasm.Geom{Reqw: 200, Reqh: 140})
+		n.SetGeometry(rasm.Geom{Reqw: 200, Reqh: 200})
 
 		s := coretest.New(rasm.Init(&zoomview.ZoomView{Content: n, Scale: 0.5}), 320, 240)
 
@@ -1425,17 +1425,17 @@ func TestSidetabs_Press(t *testing.T) {
 	})
 
 	t.Run("disabled motion pages before the next click", func(t *testing.T) {
-		n := overflowSide(rasm.NewRenderer(), 140)
-		s := coretest.New(n, 200, 140)
+		n := overflowSide(rasm.NewRenderer(), 200)
+		s := coretest.New(n, 200, 200)
 
 		defer s.Close()
 
 		s.Ctx.SetAnimations(false)
 		s.Frame()
-		rasm.Arrange(n, 0, 0, 200, 140, s.Ctx.RD)
-		s.Click(8, 136, 0)
+		rasm.Arrange(n, 0, 0, 200, 200, s.Ctx.RD)
+		s.Click(8, 196, 0)
 		require.Positive(t, n.Scroll)
-		s.Click(8, 50, 0)
+		s.Click(8, 70, 0)
 		require.Equal(t, 3, n.Current)
 	})
 
@@ -1482,16 +1482,16 @@ func TestSidetabs_Press(t *testing.T) {
 	})
 
 	rd := rasm.NewRenderer()
-	n := overflowSide(rd, 140)
-	s := coretest.New(n, 200, 140)
+	n := overflowSide(rd, 200)
+	s := coretest.New(n, 200, 200)
 
 	defer s.Close()
 
 	s.Frame()
-	rasm.Arrange(n, 0, 0, 200, 140, s.Ctx.RD)
+	rasm.Arrange(n, 0, 0, 200, 200, s.Ctx.RD)
 	s.Frame()
 	require.False(t, s.Ctx.Animating())
-	s.Click(8, 136, 0)
+	s.Click(8, 196, 0)
 
 	goal := n.Scroll
 	require.Positive(t, goal)
@@ -1505,11 +1505,11 @@ func TestSidetabs_Press(t *testing.T) {
 	require.Positive(t, shown)
 	require.Less(t, shown, goal)
 
-	y := sideTabY(n, 3) - shown + sideTabH(n)/2
-	require.NotEqual(t, 3, (y+goal-sideGap(n))/sideTabH(n))
+	y := sideTabY(n, 2) - shown + sideTabH(n)/2
+	require.NotEqual(t, 2, (y+goal-sideGap(n))/sideTabH(n))
 	s.Click(8, y, 0)
 
-	require.Equal(t, 3, n.Current)
+	require.Equal(t, 2, n.Current)
 	require.Equal(t, shown, n.Scroll)
 }
 

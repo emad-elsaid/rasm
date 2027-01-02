@@ -46,12 +46,14 @@ func TestTextarea_SetRows(t *testing.T) {
 	ta := textareaRig(t, 240, 200)
 	w, h := rasm.Natural(ta, rd)
 	require.InDelta(t, 12*rd.LayoutUnit(), w, 0)
-	require.InDelta(t, 112.4, h, 0.001, "eight default lines")
+
+	pitch := 1.2 * rd.FontSize()
+	require.InDelta(t, 8*pitch+max(0, rd.LayoutUnit()-pitch), h, 0.001, "eight default lines")
 
 	ta.SetRows(4)
 
 	_, h = rasm.Natural(ta, rd)
-	require.InDelta(t, 59.6, h, 0.001)
+	require.InDelta(t, 4*pitch+max(0, rd.LayoutUnit()-pitch), h, 0.001)
 	require.Equal(t, 4, ta.Rows)
 }
 
@@ -321,7 +323,7 @@ func TestTextarea_Layout(t *testing.T) {
 		rd.ViewScale = 1.5
 
 		_, h := rasm.NaturalAtWidth(field, rd, 300)
-		require.InDelta(t, 2*int(rd.FontSize()*1.2+0.5)+3+5, h, 0)
+		require.InDelta(t, rd.Unit()+int(rd.FontSize()*1.2+0.5)+3+5, h, 0)
 	})
 
 	ta := textareaRig(t, 200, 100)
@@ -603,8 +605,8 @@ func TestSetSpans(t *testing.T) {
 	ctx.Layout()
 	rasm.DrawTree(ta, rd)
 
-	sx := ta.X + rd.Pad() + 2
-	sy := ta.Y + rd.Pad()/2 + taLineH(rd)/2
+	sx := ta.X + taIns(rd, ta, 3) + int(rd.TextWidth("  ", false))
+	sy := ta.Y + taIns(rd, ta, 0) + taLineH(rd)/2
 	require.Equal(t, uint32(0xFF0000), coretest.Pixel(rd.R, sx, sy)&0xFFFFFF)
 }
 
@@ -718,8 +720,8 @@ func TestTaDrawLineSpans(t *testing.T) {
 		shadow int
 		hash   string
 	}{
-		{"snapped", text.TextSnap, 0, "3435c45fbf63b3edcb080e3977c85317bb469eef55c06da8b5e1c7eab15d0206"},
-		{"fractional shadow", 0, 3, "0931d850f96d24667c9ffa964d5a46632e7fc32bb4a2cfe0c316a9280f71840c"},
+		{"snapped", text.TextSnap, 0, "f0856488ab8fa3aa17ab5b92f03b0660eaf724daff0b717af1040513871cb846"},
+		{"fractional shadow", 0, 3, "23f553f5dbb4e5e17f2c2827a54d88d5e08b4b61edac8df6c51e6e781445dd76"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := textareaRig(t, 123, 32)
@@ -1015,7 +1017,8 @@ func TestTextarea_Press(t *testing.T) {
 			tail   = "abc ب"
 		)
 
-		n := textareaRig(t, 68, 160)
+		rd := rasm.NewRenderer()
+		n := textareaRig(t, int(rd.TextWidth(prefix, false))+2*rd.Pad()+2, 160)
 
 		n.HTML = true
 		SetText(n, prefix+tail+"\n"+tail)
@@ -1222,7 +1225,8 @@ func TestTextarea_Key(t *testing.T) {
 	t.Run("Arrow crosses opposite direction wrap", func(t *testing.T) {
 		const prefix = "سلامسلام "
 
-		n := textareaRig(t, 68, 160)
+		rd := rasm.NewRenderer()
+		n := textareaRig(t, int(rd.TextWidth(prefix, false))+2*rd.Pad()+2, 160)
 		n.SetHTML(true)
 		SetText(n, prefix+"abc")
 

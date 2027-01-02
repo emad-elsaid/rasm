@@ -72,6 +72,9 @@ func TestNormal_Drag(t *testing.T) {
 
 	t.Run("edit and undo use the live direction and callback", func(t *testing.T) {
 		n := rasm.Init(&Normal{})
+
+		n.HeightUnits = 100 / float32(rasm.Unit())
+
 		s := coretest.New(n, 100, 100)
 
 		defer s.Close()
@@ -97,6 +100,9 @@ func TestNormal_Drag(t *testing.T) {
 
 	t.Run("cancel restores the exact assigned direction", func(t *testing.T) {
 		n := rasm.Init(&Normal{})
+
+		n.HeightUnits = 100 / float32(rasm.Unit())
+
 		s := coretest.New(n, 100, 100)
 
 		defer s.Close()
@@ -115,6 +121,9 @@ func TestNormal_Drag(t *testing.T) {
 
 	t.Run("returning to the same color preserves redo", func(t *testing.T) {
 		n := rasm.Init(&Normal{})
+
+		n.HeightUnits = 94 / float32(rasm.Unit())
+
 		s := coretest.New(n, 94, 94)
 
 		defer s.Close()
@@ -164,6 +173,9 @@ func TestNormal_Drag(t *testing.T) {
 		var changes [][3]float64
 
 		n := rasm.Init(&Normal{Direction: start, OnChange: func(v [3]float64) { changes = append(changes, v) }})
+
+		n.HeightUnits = 100 / float32(rasm.Unit())
+
 		s := coretest.New(n, 100, 100)
 
 		defer s.Close()
@@ -197,6 +209,9 @@ func TestNormal_Drag(t *testing.T) {
 
 	t.Run("Detach ends tracking", func(t *testing.T) {
 		n := rasm.Init(&Normal{Direction: start})
+
+		n.HeightUnits = 100 / float32(rasm.Unit())
+
 		s := coretest.New(n, 100, 100)
 		s.Frame()
 		s.Press(50, 50, 0)

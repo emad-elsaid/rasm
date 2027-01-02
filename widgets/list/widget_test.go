@@ -42,17 +42,17 @@ func TestList_Init(t *testing.T) {
 
 		w, h := rasm.Natural(l, rd)
 		require.InDelta(t, 8*rasm.Unit(), w, 0)
-		require.InDelta(t, 5*l.RowHeight()+2*l.RowPad(), h, 0)
+		require.InDelta(t, 5.3*rd.LayoutUnit(), h, 0.0001)
 
 		l.SetRows(3)
 
 		_, h = rasm.Natural(l, rd)
-		require.InDelta(t, 3*l.RowHeight()+2*l.RowPad(), h, 0)
+		require.InDelta(t, 3.3*rd.LayoutUnit(), h, 0.0001)
 
 		l.SetHeaders([]string{"Name", "Kind"})
 
 		_, h = rasm.Natural(l, rd)
-		require.InDelta(t, 3*l.RowHeight()+2*l.RowPad()+rasm.Unit(), h, 0)
+		require.InDelta(t, 4.3*rd.LayoutUnit(), h, 0.0001)
 		require.Equal(t, rasm.Unit(), l.HeaderHeight())
 	})
 
@@ -203,7 +203,7 @@ func TestScroll(t *testing.T) {
 			rasm.Init(&List{}),
 			[]string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"},
 			200,
-			140,
+			2*rasm.Pad()+6*rasm.Unit(),
 		)
 		vis := l.VisibleRows()
 		require.Equal(t, 6, vis)

@@ -113,7 +113,12 @@ func (n *Image) Draw(rd *rasm.Renderer) {
 	}
 
 	rd.ClipPush(n.X, n.Y, n.W, n.H)
-	rd.Icon(n.Icon, float32(n.X)+float32(n.W)/2, float32(n.Y)+float32(n.H)/2, tint, rasm.AlphaOr(n, 1, 0.5), 0)
+
+	size := max(1, min(scalar.IRound(16*rd.Scale()), n.W, n.H))
+	rd.Icon(
+		n.Icon, float32(n.X)+float32(n.W)/2, float32(n.Y)+float32(n.H)/2,
+		tint, rasm.AlphaOr(n, 1, 0.5), float32(size),
+	)
 	rd.ClipPop()
 }
 
@@ -163,7 +168,7 @@ func IconLabel(id icons.Icon, label *text.Text) *row.Row {
 		mark.Tint = new(*label.Color)
 	}
 
-	return rasm.Init(&row.Row{Spacing: flex.NoGap, Items: []flex.Item{
+	return rasm.Init(&row.Row{Items: []flex.Item{
 		{Widget: mark},
 		{Widget: label, Grow: 1, Shrink: 1},
 	}})
@@ -213,9 +218,10 @@ func IconWidth(rd *rasm.Renderer, icon icons.Icon, label string) float32 {
 		return 0
 	}
 
-	width := 16 * rd.Scale()
+	width := float32(rd.IconSize())
+
 	if label != "" {
-		width += 0.25 * rd.LayoutUnit()
+		return max(width+0.25*rd.LayoutUnit(), float32(LabelInset(rd)))
 	}
 
 	return width

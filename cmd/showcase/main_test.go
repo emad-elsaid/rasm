@@ -105,6 +105,10 @@ func TestDemo_SetupTabs(t *testing.T) {
 
 		if want.PanelBack == theme.LightTheme().PanelBack {
 			require.Equal(t, "theme light", d.themeName.String)
+			require.GreaterOrEqual(t, d.status.X, 0)
+			require.GreaterOrEqual(t, d.status.Y, 0)
+			require.LessOrEqual(t, d.status.X+d.status.W, r.Width())
+			require.LessOrEqual(t, d.status.Y+d.status.H, r.Height())
 
 			ink := 0
 

@@ -157,7 +157,7 @@ func TestContext_TextShadow(t *testing.T) {
 	require.NoError(t, reg.LoadJSON([]byte(`{"themes":[{"name":"TextReplacement"}]}`)))
 	require.True(t, ctx.ApplyTheme(reg, "TextReplacement"))
 	require.Empty(t, ctx.FontFamily())
-	require.InDelta(t, float32(11), ctx.FontSizePoints(), 0)
+	require.InDelta(t, float32(16), ctx.FontSizePoints(), 0)
 	require.True(t, ctx.TextShadow())
 }
 
@@ -220,17 +220,20 @@ func TestContext_SetScale(t *testing.T) {
 	defer ctx.Free()
 
 	rd := ctx.RD
-	// scale 1: dpi 72, px 1, unit 20, pad 8, font 11, line height 16
-	require.Equal(t, 20, ctx.Unit())
+	// scale 1: dpi 72, px 1, unit 28, pad 11, font 16, line height 23
+	require.Equal(t, 28, ctx.Unit())
+	require.Equal(t, ctx.Unit(), Unit())
 	require.InDelta(t, 1.0, ctx.Px(), 0)
-	require.Equal(t, 8, ctx.Pad())
-	require.InDelta(t, 11.0, rd.FontSize(), 0)
-	require.InDelta(t, 16.0, rd.LineHeight(), 0)
+	require.Equal(t, 11, ctx.Pad())
+	require.InDelta(t, 16.0, rd.FontSize(), 0)
+	require.InDelta(t, 23.0, rd.LineHeight(), 0)
+	require.InDelta(t, 6.0, rd.SpaceY(), 0)
 
-	// scale 0.75: dpi 54, px max(1, 54/64) = 1, unit round(13.5)+2 = 16
+	// scale 0.75: dpi 54, px 1, unit round(19.5+2) = 22
 	ctx.SetScale(0.75)
-	require.Equal(t, 16, ctx.Unit())
+	require.Equal(t, 22, ctx.Unit())
 	require.InDelta(t, 1.0, ctx.Px(), 0)
+	require.InDelta(t, 4.5, rd.SpaceY(), 0)
 	// the clamp floor
 	ctx.SetScale(0.1)
 	require.InDelta(t, 0.5, ctx.Scale(), 0)

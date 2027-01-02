@@ -1708,12 +1708,12 @@ func TestContext_ScrollerRects(t *testing.T) {
 
 	area := Pixels(0, 0, 200, 100)
 	track, thumb := ctx.ScrollerRects(area, 0, 400, 255)
-	require.Equal(t, Pixels(187, 0, 11, 100), track)
-	require.Equal(t, Pixels(187, 0, 11, 30), thumb)
+	require.Equal(t, Pixels(184, 0, 14, 100), track)
+	require.Equal(t, Pixels(184, 0, 14, 30), thumb)
 
 	// at the end the thumb is pinned inside the track
 	_, thumb = ctx.ScrollerRects(area, 300, 400, 255)
-	require.Equal(t, Pixels(187, 70, 11, 30), thumb)
+	require.Equal(t, Pixels(184, 70, 14, 30), thumb)
 
 	// a faint scrollbar is narrower
 	track, _ = ctx.ScrollerRects(area, 0, 400, 0)

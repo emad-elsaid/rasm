@@ -34,6 +34,37 @@ func TestGraphNode_Add(t *testing.T) {
 	require.Equal(t, 3, node.ChildCount())
 }
 
+func TestGraphNode_GraphHeight(t *testing.T) {
+	n := rasm.Init(&GraphNode{})
+	require.InDelta(t, 52, n.GraphHeight(), 0.001)
+	require.InDelta(t, 32, n.HeaderHeight(), 0.001)
+	require.InDelta(t, 12, n.ContentInset(), 0.001)
+
+	n.Items = []string{"o|A|float", "o|B|float", "i|A|float", "i|B|float"}
+	n.State.BodyHeight = 40
+
+	body, inputs, bottom := nodeRows(n)
+	require.InDelta(t, 110, body, 0.001)
+	require.InDelta(t, 156, inputs, 0.001)
+	require.InDelta(t, 228, bottom, 0.001)
+	require.InDelta(t, bottom, n.GraphHeight(), 0.001)
+	require.InDelta(t, 56, n.SocketY(false, 0), 0.001)
+	require.InDelta(t, 90, n.SocketY(false, 1), 0.001)
+	require.InDelta(t, 170, n.SocketY(true, 0), 0.001)
+	require.InDelta(t, 204, n.SocketY(true, 1), 0.001)
+
+	n.Items = []string{"o||float", "i|A|float"}
+	body, inputs, bottom = nodeRows(n)
+	require.InDelta(t, 42, body, 0.001)
+	require.InDelta(t, 88, inputs, 0.001)
+	require.InDelta(t, 126, bottom, 0.001)
+	require.InDelta(t, 62, n.SocketY(false, 0), 0.001)
+
+	n.Collapsed = true
+	require.InDelta(t, 32, n.GraphHeight(), 0.001)
+	require.InDelta(t, 16, n.SocketY(false, 0), 0.001)
+}
+
 func TestGraphNode_Init(t *testing.T) {
 	t.Run("GraphNode", func(t *testing.T) {
 		a := rasm.Init(&GraphNode{

@@ -57,14 +57,16 @@ func headerItem(rd *rasm.Renderer, _, c, _ *rasm.Base, item flex.Item) flex.Item
 
 // Layout adds the scaled toolbar border.
 func (n *Areaheader) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	width, _ = n.layout.Measure(rd, 0)
+	width, height = n.layout.Measure(rd, 0)
 
-	return width + 16*rd.Scale(), 26 * rd.Scale()
+	return width + 16*rd.Scale(), max(rd.LayoutUnit(), height) + rd.SpaceY()
 }
 
 // Placed centers the toolbar between the header insets.
 func (n *Areaheader) Placed(rd *rasm.Renderer) {
-	r, u, p := n.LayoutRect, rd.LayoutUnit(), 8*rd.Scale()
+	r, p := n.LayoutRect, 8*rd.Scale()
+	_, height := n.layout.Measure(rd, 0)
+	u := min(r.H(), max(rd.LayoutUnit(), height))
 	n.layout.ArrangeIn(rd, rasm.R(r.Xmin+p, r.Ymin+(r.H()-u)/2, max(0, r.W()-2*p), u))
 }
 

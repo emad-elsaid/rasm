@@ -202,6 +202,28 @@ func TestSlider_Init(t *testing.T) {
 		sl.DrawTree(rd)
 		require.Equal(t, uint32(0x00545454), pixel(r, sl.X+10, sl.Y+3))
 	})
+
+	t.Run("TallSliderCaptionUsesTrackWidth", func(t *testing.T) {
+		render := func(label string) *gpu.Raster {
+			w := rasm.Init(&Slider{Label: text.Text{String: label}})
+			s := coretest.New(w, 200, 200)
+
+			defer s.Close()
+
+			return s.Frame()
+		}
+
+		with, without := render("Amount"), render("")
+		different := false
+
+		for y := 80; y < 120; y++ {
+			for x := range 40 {
+				different = different || pixel(with, x, y) != pixel(without, x, y)
+			}
+		}
+
+		require.True(t, different)
+	})
 }
 
 func pixel(r *gpu.Raster, x, y int) uint32 {

@@ -49,9 +49,9 @@ func contentMargins(rd *rasm.Renderer, prev, c, next *rasm.Base, item flex.Item)
 		return item
 	}
 
-	p := 0.4 * rd.LayoutUnit()
+	p := rd.LayoutPad()
 
-	item.Margin = flex.Insets{Left: p, Right: p, Top: 5 * rd.Scale()}
+	item.Margin = flex.Insets{Left: p, Right: p, Top: rd.SpaceY()}
 
 	if prev == nil || isSubpanel(prev) {
 		item.Margin.Top = p

@@ -340,9 +340,9 @@ func DrawButton(rd *rasm.Renderer, w *theme.WCol, rect *image.Rectangle, state, 
 		rd.R.WidgetBase(&p)
 	}
 
-	drawChevron(rd, *rect, w.Item)
+	drawChevron(rd, *rect, w.Text)
 
-	rect.Max.X -= (6 * rect.Dy()) / 10
+	rect.Max.X = max(rect.Min.X, rect.Max.X-rd.Unit())
 }
 
 // ValueContextItems builds the context menu for a value widget.
@@ -493,7 +493,7 @@ func (n *Menu) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height floa
 
 	w := textW + 2*rd.LayoutPad()
 	if menuHasIcons(items) {
-		w += 16*rd.Scale() + 0.3*uu
+		w += float32(rd.IconSize()) + 0.3*uu
 	}
 
 	if scW > 0 {
@@ -2411,19 +2411,15 @@ func (n *Menu) search() ([]Item, []*Item) {
 }
 
 func drawChevron(rd *rasm.Renderer, rect image.Rectangle, ink color.NRGBA) {
-	width, height := float32(rect.Dx()), float32(rect.Dy())
-	if width/height < 0.5 {
+	size := min(rect.Dx(), rect.Dy(), rd.Unit())
+	if size <= 0 {
 		return
 	}
 
-	centx := float32(rect.Min.X) + 0.52*height
-	centy := float32(rect.Max.Y) - 0.52*height
-
-	if width > height*1.1 {
-		centx = float32(rect.Max.X) - 0.32*height // wider buttons: align tighter right
-	}
-
-	rd.Chevron(centx, centy, 0.4*height*0.8, true, ink)
+	space := min(rect.Dx(), rd.Unit())
+	centx := float32(rect.Max.X) - float32(space)*0.5
+	centy := float32(rect.Min.Y) + float32(rect.Dy())*0.5
+	rd.Chevron(centx, centy, 0.32*float32(size), true, ink)
 }
 
 // itemColors returns menu row colors adjusted for hover, selection and disabled state.

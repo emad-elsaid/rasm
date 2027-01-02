@@ -132,7 +132,6 @@ func (w *Slider) DrawTree(rd *rasm.Renderer) {
 
 	factor := rd.Tween("fill", w.fraction(w.Value), timing)
 	drawSlider(rd, &style, r, st, w.Corners, factor)
-	number.Inset(&r)
 	text.Pair(rd, r, &w.Label, &w.ValueCaption, w.Display(), style.Text)
 }
 

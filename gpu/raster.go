@@ -1438,7 +1438,7 @@ func (r *Raster) lineKeep(x1, y1, x2, y2, width float32, rgba [4]float32, keep b
 	}
 
 	vx, vy := bx-ax, by-ay
-	len2 := vx*vx + vy*vy
+	len2 := float32(vx*vx) + float32(vy*vy)
 	slope := vx / vy
 	reach := (hw + 1) * (1 + absf(slope))
 
@@ -1456,9 +1456,9 @@ func (r *Raster) lineKeep(x1, y1, x2, y2, width float32, rgba [4]float32, keep b
 
 		for px := left; px < right; px++ {
 			wx := float32(px) + 0.5 - ax
-			t := scalar.Clamp((wx*vx+wy*vy)/len2, 0, 1)
-			ex, ey := wx-vx*t, wy-vy*t
-			d := sqrtf(ex*ex+ey*ey) - hw
+			t := scalar.Clamp((float32(wx*vx)+float32(wy*vy))/len2, 0, 1)
+			ex, ey := wx-float32(vx*t), wy-float32(vy*t)
+			d := sqrtf(float32(ex*ex)+float32(ey*ey)) - hw
 			putCov(&row[px], p, scalar.Clamp(0.5-d, 0, 1), keep)
 		}
 	}

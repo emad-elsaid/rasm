@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/selectionmenu"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textarea"
 	"github.com/stretchr/testify/require"
 )
@@ -82,6 +83,42 @@ func TestSelectionMenu_Init(t *testing.T) {
 				s.Frame()
 				require.NotNil(t, target)
 			}
+		})
+	}
+}
+
+func TestSelectionMenu_Layout(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		font, scale float32
+		height      int
+	}{
+		{"default", 16, 1, 40},
+		{"small font", 8, 1, 40},
+		{"large font", 40, 1, 79},
+		{"large font and scale", 40, 2, 158},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			field := rasm.Init(&textarea.Textarea{})
+			menu := rasm.Init(&selectionmenu.SelectionMenu{Editor: field})
+			s := coretest.New(menu, 1200, 300)
+
+			defer s.Close()
+
+			s.Ctx.SetFontSize(tc.font)
+			s.Ctx.SetScale(tc.scale)
+			s.Frame()
+
+			rd := s.Ctx.RD
+			width, height := rasm.NaturalAtWidth(menu, rd, 0)
+			wantWidth := 0
+
+			for _, caption := range []string{"Cut", "Copy", "Paste", "Select All"} {
+				wantWidth += int(text.PlainWidth(rd, caption)+0.5) + tc.height/2
+			}
+
+			require.InDelta(t, tc.height, height, 0)
+			require.InDelta(t, wantWidth, width, 0)
 		})
 	}
 }

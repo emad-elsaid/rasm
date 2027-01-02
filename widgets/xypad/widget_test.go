@@ -85,12 +85,12 @@ func TestXYPad_Drag(t *testing.T) {
 	})
 	t.Run("caption is outside the plot", func(t *testing.T) {
 		w := rasm.Init(&XYPad{Label: text.Text{String: "Position"}, XValue: .5, YValue: .5})
-		s := coretest.New(w, 200, 220)
+		s := coretest.New(w, 200, 280)
 
 		defer s.Close()
 
 		s.Frame()
-		s.Click(20, 218, 0)
+		s.Click(20, w.Y+w.H-2, 0)
 
 		x, y := w.Values()
 		require.InDelta(t, .5, x, 0)
@@ -117,12 +117,15 @@ func TestXYPad_Drag(t *testing.T) {
 	})
 	t.Run("keyboard selects accessible axis", func(t *testing.T) {
 		w := rasm.Init(&XYPad{Vertical: Axis{Max: 10, Step: 2}})
-		s := coretest.New(w, 200, 220)
+		s := coretest.New(w, 200, 280)
 
 		defer s.Close()
 
 		s.Frame()
-		s.Click(1, 195, 0)
+
+		r := w.plot(rasm.RendererOf(w))
+
+		s.Click(r.Min.X, r.Max.Y-1, 0)
 		s.Key("", "Up", 0)
 		require.InDelta(t, 2., w.ScalarValue(), 0)
 

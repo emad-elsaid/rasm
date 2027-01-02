@@ -60,22 +60,26 @@ func (b *Radio) SetValue(value float64) {
 
 // Layout reserves a square indicator and padding before the label.
 func (b *Radio) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	defer b.Label.UseScale(rd)()
+
 	if b.Label.Visible() {
 		width, height = rasm.NaturalAtWidth(&b.Label, rd, 0)
 	}
 
 	height = max(rd.LayoutUnit(), height)
 
-	return height + width + rd.LayoutPad(), height
+	return rd.LayoutUnit() + width + rd.LayoutPad(), height
 }
 
 // Placed reserves room for the radio indicator.
 func (b *Radio) Placed(rd *rasm.Renderer) {
-	checkbox.PlaceLabel(rd, &b.Base, &b.Label, rd.Pad())
+	checkbox.PlaceLabel(rd, &b.Base, &b.Label)
 }
 
 // Draw uses a dot instead of a checkmark for the selected option.
 func (b *Radio) Draw(rd *rasm.Renderer) {
+	defer b.Label.UseScale(rd)()
+
 	r := rasm.NodeRect(b)
 	st := 0
 
@@ -93,15 +97,14 @@ func (b *Radio) Draw(rd *rasm.Renderer) {
 
 	w.Roundness = 0.5 // round option box
 
-	box := r
-	checkbox.DrawOption(rd, &w, &box, st&^rasm.STSelect, 0) // no checkmark: a dot instead
+	box := checkbox.DrawOption(rd, &w, &r, st&^rasm.STSelect, 0)
 
 	if dotSize := rd.Tween("dot", float32(scalar.Btof(b.Value != 0)), rd.Theme.Motion.Selection); dotSize > 0 {
-		s := float32(r.Dy())
-		cx := float32(r.Min.X) + s*0.5 - (s-2*rd.Px())/6
-		cy := float32(r.Min.Y) + s*0.5
+		s := float32(box.Dy())
+		cx := float32(box.Min.X+box.Max.X) / 2
+		cy := float32(box.Min.Y+box.Max.Y) / 2
 		dot := colors.RGBA(w.Item)
-		rd.R.Circle(cx, cy, s*0.14*dotSize, 0, dot)
+		rd.R.Circle(cx, cy, s*0.21*dotSize, 0, dot)
 	}
 
 	rd.Foreground = rd.Theme.Option.Text

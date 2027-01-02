@@ -23,7 +23,7 @@ func (w *Box) Init() {
 	w.InitFor(w)
 
 	if w.Padding == 0 {
-		w.SetPaddingUnits(0.3)
+		w.SetPaddingUnits(0.4)
 	}
 }
 

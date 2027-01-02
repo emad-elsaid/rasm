@@ -89,7 +89,7 @@ func (w *SelectionMenu) SetSelected(selected bool) {
 
 // Layout reserves half a row of horizontal padding per caption.
 func (w *SelectionMenu) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
-	height = float32(scalar.IRound(40 * rd.Scale()))
+	height = float32(touchRow(rd))
 
 	_, row := limits.Clamp(0, height)
 
@@ -183,11 +183,15 @@ func Items(n *rasm.Base, x, y int) []rasm.MenuItem {
 
 func actionSize(rd *rasm.Renderer, _, child, _ *rasm.Base, item flex.Item) flex.Item {
 	caption := rasm.As[*button.Button](child).TextValue()
-	width := scalar.IRound(text.PlainWidth(rd, caption)) + scalar.IRound(40*rd.Scale())/2
+	width := scalar.IRound(text.PlainWidth(rd, caption)) + touchRow(rd)/2
 
 	item.Basis = float32(width)
 
 	return item
+}
+
+func touchRow(rd *rasm.Renderer) int {
+	return scalar.IRound(max(40*rd.Scale(), rd.LayoutUnit()+2*rd.SpaceY()))
 }
 
 func eligible(n *rasm.Base) bool {

@@ -73,6 +73,34 @@ func TestImage_Draw(t *testing.T) {
 				require.True(t, mark.Contains(i%60, i/60))
 			}
 		}
+
+		actual := append([]uint32(nil), frame.Pixels()...)
+		clear(frame.Pixels())
+		rd.Icon(mark.Icon, 30, 10, nil, 1, 4)
+		require.Equal(t, actual, frame.Pixels())
+	})
+
+	t.Run("standalone icon ignores text scale", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+
+		rd.TextScale = 0.25
+
+		frame := coretest.Frame(rd, 32, 32)
+		mark := rasm.Init(&Image{Icon: icons.Checkmark()})
+		w, h := rasm.Natural(mark, rd)
+		require.InDelta(t, 16, w, 0)
+		require.InDelta(t, 16, h, 0)
+
+		rasm.Arrange(mark, 0, 0, w, h, rd)
+		mark.Draw(rd)
+
+		small := append([]uint32(nil), frame.Pixels()...)
+		clear(frame.Pixels())
+
+		rd.TextScale = 1
+		mark.Draw(rd)
+		require.Equal(t, frame.Pixels(), small)
+		require.NotEqual(t, make([]uint32, 32*32), small)
 	})
 
 	t.Run("fit changes without replacing the pixels", func(t *testing.T) {

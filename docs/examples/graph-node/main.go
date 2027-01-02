@@ -28,12 +28,13 @@ func main() {
 		Kind:     "input",
 	})
 	math := rasm.Init(&graphnode.GraphNode{
-		Label:    text.Text{String: "Math"},
-		Inputs:   []graphnode.Socket{{Name: "A", Type: "float", Value: &value}},
-		Outputs:  []graphnode.Socket{{Name: "Value", Type: "float"}},
-		Location: [2]float64{180, 0},
-		Kind:     "converter",
-		Content:  rasm.Init(&dropdown.Dropdown{Label: "Mode", Items: []string{"Add", "Multiply"}, Initial: "Add"}),
+		Label:        text.Text{String: "Math"},
+		Inputs:       []graphnode.Socket{{Name: "A", Type: "float", Value: &value}},
+		Outputs:      []graphnode.Socket{{Name: "Value", Type: "float"}},
+		Location:     [2]float64{180, 0},
+		InitialWidth: 210,
+		Kind:         "converter",
+		Content:      rasm.Init(&dropdown.Dropdown{Label: "Mode", Items: []string{"Add", "Multiply"}, Initial: "Add"}),
 	})
 	// #endregion graph-node
 	editor := rasm.Init(&nodeeditor.NodeEditor{HeightUnits: 10.0, Nodes: []*graphnode.GraphNode{node, math}})

@@ -111,16 +111,16 @@ func TestVirtualList_Layout(t *testing.T) {
 	t.Run("fills the space assigned by a column", func(t *testing.T) {
 		v := trackedList(false)
 		parent := &column.Column{Items: []flex.Item{flex.Portion(1)}, Content: []rasm.Widget{v}}
-		s := coretest.New(parent, 240, 200)
+		s := coretest.New(parent, 240, 250)
 
 		defer s.Close()
 
 		require.Equal(t, parent.LayoutRect, v.LayoutRect)
-		require.Equal(t, 8, v.ChildCount())
-		s.Resize(320, 250)
+		require.Equal(t, 10, v.ChildCount())
+		s.Resize(320, 300)
 		s.Frame()
 		require.Equal(t, parent.LayoutRect, v.LayoutRect)
-		require.Equal(t, 10, v.ChildCount())
+		require.Equal(t, 12, v.ChildCount())
 	})
 
 	t.Run("a literal row binds before measurement", func(t *testing.T) {
@@ -333,10 +333,10 @@ func TestVirtualList_Layout(t *testing.T) {
 			FollowEnd: true,
 		})
 		rasm.Arrange(v, 0.25, 0.5, 200, 80, rd)
-		require.Equal(t, 4, v.ChildCount())
+		require.Equal(t, 3, v.ChildCount())
 
 		for i, row := range v.ChildBases() {
-			require.InDelta(t, 80.5-float32(4-i)*rd.LayoutUnit(), row.LayoutRect.Ymin, 0.001)
+			require.InDelta(t, 80.5-float32(v.ChildCount()-i)*rd.LayoutUnit(), row.LayoutRect.Ymin, 0.001)
 
 			if i > 0 {
 				prev := v.ChildBase(i - 1)

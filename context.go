@@ -828,7 +828,7 @@ func (ctx *Context) InheritResources(parent *Context) {
 
 // Unit returns the standard widget height in pixels at the current scale.
 func (ctx *Context) Unit() int {
-	return unitForScale(ctx.Scale())
+	return unitForScale(ctx.FontSizePoints(), ctx.Scale())
 }
 
 // Px returns the scaled stroke width in pixels, with a minimum of one.
@@ -843,7 +843,7 @@ func (ctx *Context) Pad() int {
 
 // IconSize returns the standard icon side length in pixels.
 func (ctx *Context) IconSize() int {
-	return scalar.IRound(16 * ctx.Scale())
+	return iconSize(ctx.Unit(), ctx.Scale())
 }
 
 // ThemeSnapshot returns the frame palette or the context's selected theme.
@@ -1793,7 +1793,7 @@ func (ctx *Context) FontSizePoints() float32 {
 		return d.FontSize
 	}
 
-	return 11
+	return defaultFontSize
 }
 
 // ThemeColor returns an active theme color as straight-alpha RGBA.

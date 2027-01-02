@@ -3,6 +3,7 @@
 package tabs
 
 import (
+	"image/color"
 	"testing"
 	"time"
 
@@ -764,6 +765,27 @@ func TestTabs_Wheel(t *testing.T) {
 }
 
 func TestMeasureTabs(t *testing.T) {
+	t.Run("text scale changes within a rounded font size", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}, {Title: "B"}}})
+		before := measureTabs(rd, n)
+		oldWidth, oldNatural := before.tabs[0].width, before.natural
+		size := rd.FontSize()
+
+		rd.TextScale = 1.025
+		require.InDelta(t, size, rd.FontSize(), 0)
+
+		fresh := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}, {Title: "B"}}})
+		want := measureTabs(rd, fresh)
+		got := measureTabs(rd, n)
+
+		require.Greater(t, want.tabs[0].width, oldWidth)
+		require.Greater(t, want.natural, oldNatural)
+		require.Equal(t, want.tabs, got.tabs)
+		require.Equal(t, want.total, got.total)
+		require.InDelta(t, want.natural, got.natural, 0)
+	})
+
 	t.Run("direct title edit moves the next tab", func(t *testing.T) {
 		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}, {Title: "B"}}})
 		rd := rasm.RendererOf(n)
@@ -825,10 +847,10 @@ func TestMeasureTabs(t *testing.T) {
 	})
 
 	rd := rasm.NewRenderer()
-	n := overflowTabs(rd, 150)
+	n := overflowTabs(rd, 280)
 	tx, tw := tabGeom(rd, n, 3)
 
-	n.ScrollX = tx - n.X - tw/2 // half off the left edge
+	n.ScrollX = tx - n.X - tw/2
 	tx, tw = tabGeom(rd, n, 3)
 	n.Press(&input.Event{X: tx + tw - 3, Y: n.Y + 5})
 	require.Equal(t, 3, n.Current)
@@ -890,18 +912,22 @@ func TestTabs_Press(t *testing.T) {
 	})
 
 	t.Run("zero duration pages before the next click", func(t *testing.T) {
-		n := overflowTabs(rasm.NewRenderer(), 190)
-		s := coretest.New(n, 190, 120)
+		n := overflowTabs(rasm.NewRenderer(), 280)
+		s := coretest.New(n, 280, 120)
 
 		defer s.Close()
 
 		s.Ctx.RD.Theme.Motion.Selection.Duration = 0
 		s.Frame()
-		s.Click(186, 10, 0)
+
+		x, _ := tabGeom(s.Ctx.RD, n, 3)
+		require.GreaterOrEqual(t, x, n.X+n.W)
+		s.Click(n.X+n.W-4, 10, 0)
 		require.Positive(t, n.ScrollX)
 
-		s.Click(50, 10, 0)
-		require.Equal(t, 2, n.Current)
+		x, w := tabGeom(s.Ctx.RD, n, 3)
+		s.Click(x+w/2, 10, 0)
+		require.Equal(t, 3, n.Current)
 	})
 
 	t.Run("SelectSecondPage", func(t *testing.T) {
@@ -1014,6 +1040,33 @@ func TestTabs_Press(t *testing.T) {
 	require.Equal(t, total-n.W, n.ScrollX)
 	n.Press(&input.Event{X: n.X + n.W - 2, Y: n.Y + 5}) // no right chevron at the end
 	require.Equal(t, len(tabLabels)-1, n.Current)
+}
+
+func TestDrawChevron(t *testing.T) {
+	for _, dir := range []byte{'l', 'h', 't', 'v'} {
+		for _, hot := range []bool{false, true} {
+			rd := rasm.NewRenderer()
+
+			rd.Theme.Tab.Inner = color.NRGBA{R: 180, G: 100, B: 60, A: 128}
+			rd.Theme.TabsBg = color.NRGBA{R: 40, G: 80, B: 120, A: 255}
+
+			var pixels [2]uint32
+
+			for i, shade := range []float32{0, 1} {
+				r := coretest.Frame(rd, 40, 40)
+				r.FillRect(0, 0, 40, 40, [4]float32{shade, shade, shade, 1})
+				DrawChevron(rd, 0, 0, 40, 40, dir, hot)
+
+				pixels[i] = pixel(r, 4, 4)
+			}
+
+			require.Equal(t, pixels[0], pixels[1], "dir=%c hot=%v", dir, hot)
+
+			if !hot {
+				require.Equal(t, uint32(0x6e5a5a), pixels[0])
+			}
+		}
+	}
 }
 
 func TestTabs_Draw(t *testing.T) {

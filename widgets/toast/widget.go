@@ -41,7 +41,6 @@ func (w *Toast) Init() {
 		return
 	}
 
-	w.label.Spacing = flex.NoGap
 	w.label.InitFixed(2, func(i int) rasm.Widget { return [...]rasm.Widget{&w.mark, &w.Message}[i] })
 	w.label.SetItem(&w.mark, flex.Item{})
 
@@ -62,7 +61,7 @@ func (w *Toast) Init() {
 	w.layout.Bind(w, nil)
 
 	w.layout.SetItem(&w.label, flex.Portion(1))
-	w.layout.SetPaddingUnits(0.25)
+	w.layout.SetPaddingUnits(0.4)
 }
 
 // ChildCount includes the icon, message and dismiss button.

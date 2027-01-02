@@ -20,7 +20,7 @@ include `dark`, `default`, `light`, and Blender-prefixed versions such as
 
 The light preset uses pale panels and number fields, with dark text inputs,
 dropdowns, and unchecked boxes. Standard buttons and number fields have a
-corner radius of `0.2 × Unit()`, or 4 px at a 20 px widget height.
+corner radius of `0.2 × Unit()`, or about 6 px with the default 28 px unit.
 For supporting text, use `text.Text{Muted: true}` so the label follows the
 window's theme when it changes. A fixed `Color` overrides this behavior.
 
@@ -81,9 +81,9 @@ pad := ctx.Pad()
 px := ctx.Px()
 ```
 
-`Unit` is Blender's widget unit at the current DPI and scale.
-`HeightUnits` uses this unit. `Padding` and `Spacing` use pixels.
-Changing the scale triggers a relayout.
+`Unit` is the standard sizing unit, based on the context's font size and scale.
+It's not a forced height. See [Units](/guide/layout#units) for the calculation
+and examples. Changing the scale triggers a relayout.
 
 ## Fonts
 
@@ -106,17 +106,26 @@ Changing modes requests layout and a redraw.
 
 ```go
 ctx.SetFont("Inter")
-ctx.SetFontSize(11)
+ctx.SetFontSize(16)
 
 family := ctx.FontFamily()
 points := ctx.FontSizePoints()
 ```
 
-An empty family uses the built-in default. Font lookup falls back through the
-registered and system fonts, including `.notdef` for missing glyphs. Changing
-the family or size resets measurement caches.
+The default size is 16 points. An empty family uses the built-in default.
+Font lookup falls back through the registered and system fonts, including
+`.notdef` for missing glyphs. Changing the family or size resets measurement
+caches.
+
+The context font size also sets the base widget unit. Inherited
+`Base.SetFontScale` changes local text sizing and the control's layout unit.
+A caption's `FontScale` can also resize its control. The renderer's view scale
+applies to the layout unit too.
 
 ## Icons
+
+Control icons use 16 pixels at scale 1. They follow the UI or view scale
+and shrink to fit when small text makes the control shorter.
 
 The light preset adds a one-pixel outline to automatically tinted SVG icons.
 `Theme.IconBorder` controls its opacity from 0 to 255. Explicit tint overrides

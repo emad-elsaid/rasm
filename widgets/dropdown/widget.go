@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -87,22 +88,21 @@ func (n *Dropdown) Press(e *input.Event) int {
 // Layout reserves space for the widest choice unless only icons are shown.
 func (n *Dropdown) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	if n.IconOnly {
-		return 1.6 * rd.LayoutUnit(), rd.LayoutUnit()
+		return 2 * rd.LayoutUnit(), rd.LayoutUnit()
 	}
 
 	widest := float32(0)
-	for i, title := range n.Items {
-		widest = max(widest, text.PlainWidth(rd, title)+image.IconWidth(rd, n.ItemIcon(i), title))
-	}
 
-	lw := float32(0)
-	if n.Label != "" {
-		lw = text.PlainWidth(rd, n.Label) + text.PlainWidth(rd, ": ")
+	for i := range max(1, len(n.Items)) {
+		icon := n.ItemIcon(i)
+		title := n.choiceCaption(i)
+
+		widest = max(widest, text.PlainWidth(rd, title)+image.IconWidth(rd, icon, title))
 	}
 
 	height = max(rd.LayoutUnit(), rd.LineHeight())
 
-	return widest + lw + 2.5*height, height
+	return scalar.Ceil(widest + float32(2*rd.Pad()+rd.Unit())), height
 }
 
 // DrawTree shows the current choice and highlights an open dropdown.
@@ -116,6 +116,9 @@ func (n *Dropdown) DrawTree(rd *rasm.Renderer) {
 
 	w := rd.WidgetState(&rd.Theme.Menu, st)
 	menu.DrawButton(rd, &w, &r, st, n.Corners)
+	rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
+
+	defer rd.ClipPop()
 
 	i := int(n.Value)
 	if n.IconOnly {
@@ -126,7 +129,7 @@ func (n *Dropdown) DrawTree(rd *rasm.Renderer) {
 
 		rd.Icon(
 			icon,
-			float32(n.X)+0.6*float32(rasm.RendererOf(n).Unit()),
+			float32(r.Min.X+r.Max.X)*0.5,
 			float32(n.Y)+float32(n.H)*0.5,
 			nil,
 			rasm.AlphaOr(n, 1, 0.5),
@@ -136,10 +139,7 @@ func (n *Dropdown) DrawTree(rd *rasm.Renderer) {
 		return
 	}
 
-	s := n.ItemText(i)
-	if n.Label != "" {
-		s = n.Label + ": " + s
-	}
+	s := n.choiceCaption(i)
 
 	r = image.DrawIcon(rd, r, n.ItemIcon(i), s, w.Text, rasm.AlphaOr(n, 1, 0.5))
 	n.caption.Paint(rd, r, s, w.Text, rasm.AlignLeft, rd.Pad())
@@ -157,4 +157,13 @@ func (n *Dropdown) Key(e *input.Event) int {
 // HTMLMode reports whether this dropdown uses browser selection behavior.
 func (n *Dropdown) HTMLMode() bool {
 	return n.HTML
+}
+
+func (n *Dropdown) choiceCaption(i int) string {
+	s := n.ItemText(i)
+	if n.Label != "" {
+		return n.Label + ": " + s
+	}
+
+	return s
 }

@@ -4,6 +4,7 @@ package nodeeditor
 
 import (
 	"fmt"
+	"image"
 	"image/color"
 	"testing"
 
@@ -19,10 +20,164 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/textfield"
+	"github.com/emad-elsaid/rasm/widgets/zoomview"
 	"github.com/stretchr/testify/require"
 )
 
 func TestNodeEditor_Layout(t *testing.T) {
+	t.Run("header-only viewport", func(t *testing.T) {
+		editor := rasm.Init(&NodeEditor{})
+		s := coretest.New(editor, 320, 240)
+
+		defer s.Close()
+
+		header := rasm.Init(&text.Text{String: "Header"})
+		header.SetGeometry(rasm.Geom{Reqh: 25})
+		s.Ctx.SetHeader(header)
+		s.Frame()
+		require.InDelta(t, 215, editor.LayoutRect.H(), 0.01)
+
+		s.Resize(320, 25)
+		s.Frame()
+		require.InDelta(t, 0, editor.LayoutRect.H(), 0.01)
+		require.Equal(t, 25, editor.Y)
+
+		s.Resize(320, 240)
+		s.Frame()
+		require.InDelta(t, 215, editor.LayoutRect.H(), 0.01)
+		require.Equal(t, 25, editor.Y)
+
+		_, h := rasm.Natural(editor, s.Ctx.RD)
+		require.InDelta(t, 14*s.Ctx.RD.LayoutUnit(), h, 0.01)
+
+		editor.HeightUnits = 20
+
+		s.Resize(320, 25)
+		s.Frame()
+		require.InDelta(t, 20*s.Ctx.RD.LayoutUnit(), editor.LayoutRect.H(), 0.01)
+	})
+
+	t.Run("initial header-only viewport", func(t *testing.T) {
+		ctx, editor := nodeRig(t, 320, 20)
+		defer ctx.Free()
+
+		header := rasm.Init(&text.Text{String: "Header"})
+		header.SetGeometry(rasm.Geom{Reqh: 25})
+		ctx.SetHeader(header)
+
+		node := nodeAdd(t, editor, "Value", 0, 0, []string{"o|Out|float"})
+		node.SetWidth(554)
+		ctx.Layout()
+		require.InDelta(t, 0, editor.LayoutRect.H(), 0.01)
+
+		ctx.Configure(320, 240)
+		require.InDelta(t, 0.5, editor.Zoom(), 0.01)
+
+		x, y, _, h := graphnode.ScreenRect(editor, node)
+		require.InDelta(t, 21.5, x, 0.01)
+		require.InDelta(t, editor.LayoutRect.Ymin+editor.LayoutRect.H()/2, y+h/2, 0.01)
+	})
+
+	t.Run("node spacing", func(t *testing.T) {
+		ctx, editor := nodeRig(t, 700, 500)
+		defer ctx.Free()
+
+		node := nodeAdd(t, editor, "Math", 20, 20, []string{
+			"o|A|float", "o|B|float", "i|A|float|0.500", "i|B|float|0.250",
+		})
+		body := rasm.Init(&checkbox.Checkbox{})
+		node.Add(body)
+		nodeLayout(t, ctx, editor, 0, 0, 1)
+
+		require.Equal(t, rasm.R(32, 130, 116, 28), body.LayoutRect)
+		require.InDelta(t, 216, node.GraphHeight(), 0.001)
+		require.InDelta(t, 76, node.SocketY(false, 0), 0.001)
+		require.InDelta(t, 110, node.SocketY(false, 1), 0.001)
+		require.InDelta(t, 178, node.SocketY(true, 0), 0.001)
+		require.InDelta(t, 212, node.SocketY(true, 1), 0.001)
+
+		_, _, ok := fieldAt(editor, 32, 178)
+		require.True(t, ok)
+
+		_, _, ok = fieldAt(editor, 31, 178)
+		require.False(t, ok)
+
+		_, _, ok = fieldAt(editor, 147, 178)
+		require.True(t, ok)
+
+		_, _, ok = fieldAt(editor, 148, 178)
+		require.False(t, ok)
+
+		_, _, ok = fieldAt(editor, 32, 164)
+		require.True(t, ok)
+
+		_, _, ok = fieldAt(editor, 32, 192)
+		require.False(t, ok)
+	})
+
+	t.Run("scaled graph rows", func(t *testing.T) {
+		ctx, editor := nodeRig(t, 700, 500)
+		defer ctx.Free()
+
+		node := nodeAdd(t, editor, "Math", 20, 20, []string{"o|Result|float", "i|A|float|0.500"})
+		body := rasm.Init(&checkbox.Checkbox{})
+		node.Add(body)
+		nodeLayout(t, ctx, editor, 0, 0, 1)
+
+		require.InDelta(t, 28, node.State.RowHeight, 0.001)
+		require.InDelta(t, 56, node.SocketY(false, 0)-node.State.Y, 0.001)
+
+		x, y := sx(editor, node.State.X+20), sy(editor, node.SocketY(true, 0))
+		_, _, ok := fieldAt(editor, int(x), int(y+9))
+		require.True(t, ok)
+
+		editor.SetFontScale(2)
+		ctx.Layout()
+		require.InDelta(t, 56, node.State.RowHeight, 0.001)
+		require.InDelta(t, 112, node.SocketY(false, 0)-node.State.Y, 0.001)
+
+		x = sx(editor, node.State.X+node.ContentInset()+1)
+		y = sy(editor, node.SocketY(true, 0))
+		_, _, ok = fieldAt(editor, int(x), int(y+18))
+		require.True(t, ok)
+
+		_, _, ok = fieldAt(editor, int(x), int(y+29))
+		require.False(t, ok)
+
+		node.SetFontScale(1.5)
+		ctx.Layout()
+		require.InDelta(t, 42, node.State.RowHeight, 0.001)
+		require.Equal(t, 41, body.H)
+		node.SocketLabel.SetFontScale(2)
+		ctx.Layout()
+		require.InDelta(t, 56, node.State.RowHeight, 0.001)
+		node.SocketLabel.SetFontScale(0)
+		node.SetCollapsed(true)
+
+		ctx.Layout()
+
+		require.InDelta(t, 48, node.GraphHeight(), 0.001)
+		node.SetCollapsed(false)
+		ctx.SetFontSize(24)
+		ctx.Layout()
+		require.InDelta(t, 63, node.State.RowHeight, 0.001)
+
+		height := node.GraphHeight()
+
+		ctx.SetScale(2)
+		editor.SetZoom(1.5)
+		ctx.Layout()
+		require.InDelta(t, 63, node.State.RowHeight, 0.001)
+		require.InDelta(t, height, node.GraphHeight(), 0.001)
+
+		_, _, _, screenHeight := graphnode.ScreenRect(editor, node)
+		require.InDelta(t, height*3, screenHeight, 0.001)
+
+		require.InDelta(t, 20, node.State.X, 0)
+		require.InDelta(t, 20, node.State.Y, 0)
+		require.InDelta(t, 140, node.State.Width, 0)
+	})
+
 	ctx, editor := nodeRig(t, 700, 500)
 	defer ctx.Free()
 
@@ -33,12 +188,69 @@ func TestNodeEditor_Layout(t *testing.T) {
 	editor.SetZoom(1.25)
 	rasm.Arrange(editor, 0.25, 0.125, 700, 500, ctx.RD)
 
-	want := rasm.R(37.875, 59.75, 150, 24.5)
+	want := rasm.R(40.375, 77.875, 145, 34.5)
 	require.Equal(t, want, body.LayoutRect)
 	require.Equal(t, want.Snap(), rasm.NodeRect(body))
 }
 
 func TestNodeEditor_Node(t *testing.T) {
+	t.Run("automatic and fixed widths", func(t *testing.T) {
+		ctx, editor := nodeRig(t, 700, 500)
+		defer ctx.Free()
+
+		body := rasm.Init(&checkbox.Checkbox{})
+		auto := rasm.Init(&graphnode.GraphNode{
+			Label: text.Text{String: "Principled"}, Location: [2]float64{20, 20}, Content: body,
+		})
+		initial := rasm.Init(&graphnode.GraphNode{InitialWidth: 140})
+		fixed := rasm.Init(&graphnode.GraphNode{})
+		minimum := rasm.Init(&graphnode.GraphNode{})
+
+		fixed.SetWidth(140)
+		minimum.SetWidth(10)
+
+		require.True(t, editor.Add(auto))
+		require.True(t, editor.Add(initial))
+		require.True(t, editor.Add(fixed))
+		require.True(t, editor.Add(minimum))
+		nodeLayout(t, ctx, editor, 0, 0, 1)
+
+		require.InDelta(t, 140, auto.Width(), 0)
+		require.InDelta(t, 116, body.LayoutRect.W(), 0)
+		ctx.SetFontSize(24)
+		ctx.Layout()
+
+		require.InDelta(t, 210, auto.Width(), 0)
+		require.InDelta(t, 174, body.LayoutRect.W(), 0)
+		require.Less(t, ctx.RD.TextWidth("Principled", false), float32(210-48-18))
+		require.InDelta(t, 140, initial.Width(), 0)
+		require.InDelta(t, 140, fixed.Width(), 0)
+		require.InDelta(t, 40, minimum.Width(), 0)
+
+		ctx.SetFontSize(12)
+		ctx.SetScale(2)
+		editor.SetZoom(1.5)
+		ctx.Layout()
+		require.InDelta(t, 105, auto.Width(), 0)
+		require.InDelta(t, 140, initial.Width(), 0)
+		require.InDelta(t, 140, fixed.Width(), 0)
+		require.InDelta(t, 40, minimum.Width(), 0)
+
+		require.InDelta(t, 20, auto.State.X, 0)
+		require.InDelta(t, 20, auto.State.Y, 0)
+
+		auto.SetFontScale(0.5)
+		ctx.SetFontSize(6)
+		ctx.Layout()
+		require.InDelta(t, 40, auto.Width(), 0)
+
+		auto.SetWidth(140)
+		auto.SetFontScale(0)
+		ctx.SetFontSize(24)
+		ctx.Layout()
+		require.InDelta(t, 140, auto.Width(), 0)
+	})
+
 	t.Run("GraphNodeAndNodeEditor", func(t *testing.T) {
 		root := rasm.Init(&column.Column{})
 		ctx := coretest.Bind(root)
@@ -157,6 +369,48 @@ func TestNodeEditor_Node(t *testing.T) {
 }
 
 func TestNodeEditor_DrawTree(t *testing.T) {
+	t.Run("zoomed socket centers", func(t *testing.T) {
+		ctx, editor := nodeRig(t, 700, 500)
+		defer ctx.Free()
+
+		node := nodeAdd(t, editor, "Math", 20, 80, []string{"o|Result|float", "i|A|float"})
+		nodeLayout(t, ctx, editor, 40, 30, 1.5)
+
+		r := gpu.NewRaster(700, 500)
+		_, err := ctx.Render(r, 700, 500, true)
+		require.NoError(t, err)
+
+		x, y, ok := graphnode.SocketPos(editor, node, false, 0)
+		require.True(t, ok)
+		require.True(t, nodeNear(nodePx(r, int(x), int(y)), color.NRGBA{161, 161, 161, 255}, 2),
+			"socket at %v,%v: %08x", x, y, nodePx(r, int(x), int(y)))
+	})
+
+	t.Run("socket centers in zoomview", func(t *testing.T) {
+		editor := rasm.Init(&NodeEditor{})
+		root := rasm.Init(&zoomview.ZoomView{Content: editor, Scale: 1.25})
+		ctx := rasm.NewContext(root)
+
+		defer ctx.Free()
+
+		ctx.SetScale(1)
+
+		ctx.WinW, ctx.WinH = 700, 500
+		ctx.Host = rasm.HostFuncs{RequestFunc: func() {}}
+
+		node := nodeAdd(t, editor, "Math", 20, 80, []string{"o|Result|float", "i|A|float"})
+		nodeLayout(t, ctx, editor, 40, 30, 1.5)
+
+		r := gpu.NewRaster(700, 500)
+		_, err := ctx.Render(r, 700, 500, true)
+		require.NoError(t, err)
+
+		x, y, ok := graphnode.SocketPos(editor, node, true, 0)
+		require.True(t, ok)
+		require.True(t, nodeNear(nodePx(r, int(x), int(y)), color.NRGBA{161, 161, 161, 255}, 2),
+			"socket at %v,%v: %08x", x, y, nodePx(r, int(x), int(y)))
+	})
+
 	t.Run("GraphBodyContextMenu", func(t *testing.T) {
 		ctx, editor := nodeRig(t, 700, 500)
 		n := nodeAdd(t, editor, "Math", 20, 20, nil)
@@ -242,6 +496,30 @@ func TestNodeEditor_DrawTree(t *testing.T) {
 	})
 }
 
+func TestFieldAt(t *testing.T) {
+	ctx, editor := nodeRig(t, 700, 500)
+	defer ctx.Free()
+
+	node := nodeAdd(t, editor, "Math", 20, 80, []string{"i|Value|float|0.500"})
+	nodeLayout(t, ctx, editor, 40.25, 30.25, 1.25)
+
+	s := scaleOf(editor)
+	row := socketRow(node, sx(editor, node.State.X), sy(editor, node.SocketY(true, 0)), s)
+
+	for _, tc := range []struct {
+		point image.Point
+		hit   bool
+	}{
+		{row.Min, true},
+		{image.Pt(row.Max.X-1, row.Max.Y-1), true},
+		{image.Pt(row.Max.X, row.Min.Y), false},
+		{image.Pt(row.Min.X, row.Max.Y), false},
+	} {
+		_, _, ok := fieldAt(editor, tc.point.X, tc.point.Y)
+		require.Equal(t, tc.hit, ok, "point %v in %v", tc.point, row)
+	}
+}
+
 func TestNodeEditor_Gesture(t *testing.T) {
 	t.Run("GraphBodyGestures", func(t *testing.T) {
 		ctx, editor := nodeRig(t, 700, 500)
@@ -297,6 +575,43 @@ func TestNodeEditor_Gesture(t *testing.T) {
 }
 
 func TestNodeEditor_Press(t *testing.T) {
+	t.Run("narrow header chevron", func(t *testing.T) {
+		for _, zoom := range []float32{0.2, 1.5} {
+			t.Run(fmt.Sprint(zoom), func(t *testing.T) {
+				ctx, editor := nodeRig(t, 600, 500)
+				defer ctx.Free()
+
+				ctx.SetFontSize(48)
+
+				n := nodeAdd(t, editor, "Value", 100, 100, []string{"o|Out|float", "i|In|float"})
+
+				n.SetWidth(40)
+				nodeLayout(t, ctx, editor, 0, 0, zoom)
+
+				x, y, w, _ := graphnode.ScreenRect(editor, n)
+				px, py := int(x+w/2), int(y+48*zoom)
+				ctx.Press(px, py, 0)
+				ctx.Release(px, py, 0)
+				require.True(t, n.Collapsed)
+
+				ctx.Layout()
+
+				for _, input := range []bool{false, true} {
+					sx, sy, ok := graphnode.SocketPos(editor, n, input, 0)
+					require.True(t, ok)
+					ctx.Press(int(sx), int(sy), 0)
+					require.Equal(t, modeLink, editor.data.mode)
+					require.Equal(t, !input, editor.data.linkFromOutput)
+					ctx.Release(int(sx), int(sy), 0)
+				}
+
+				ctx.Press(px, py, 0)
+				ctx.Release(px, py, 0)
+				require.False(t, n.Collapsed)
+			})
+		}
+	})
+
 	t.Run("NodeHeaderChevronHit", func(t *testing.T) {
 		ctx, editor := nodeRig(t, 400, 250)
 		t.Cleanup(ctx.Free)
@@ -312,7 +627,7 @@ func TestNodeEditor_Press(t *testing.T) {
 		}
 		click(22)
 		require.True(t, n.Collapsed)
-		click(24)
+		click(16)
 		require.False(t, n.Collapsed)
 
 		click(4)
@@ -929,6 +1244,38 @@ func TestRemoveNode(t *testing.T) {
 }
 
 func TestNodeEditor_ViewAll(t *testing.T) {
+	t.Run("root viewport", func(t *testing.T) {
+		ctx, editor := nodeRig(t, 256, 192)
+		defer ctx.Free()
+
+		node := nodeAdd(t, editor, "Value", 0, 0, []string{
+			"o|One|float", "o|Two|float", "o|Three|float",
+		})
+
+		ctx.Layout()
+
+		require.LessOrEqual(t, editor.Y+editor.H, 192)
+		require.InDelta(t, 1, editor.Zoom(), 0)
+
+		x, y, w, h := graphnode.ScreenRect(editor, node)
+		require.InDelta(t, editor.LayoutRect.Xmin+editor.LayoutRect.W()/2, x+w/2, 0.01)
+		require.InDelta(t, editor.LayoutRect.Ymin+editor.LayoutRect.H()/2, y+h/2, 0.01)
+		require.GreaterOrEqual(t, x, float32(0))
+		require.GreaterOrEqual(t, y, float32(0))
+		require.LessOrEqual(t, x+w, float32(256))
+		require.LessOrEqual(t, y+h, float32(192))
+	})
+
+	t.Run("explicit root height", func(t *testing.T) {
+		ctx, editor := nodeRig(t, 256, 192)
+		defer ctx.Free()
+
+		editor.HeightUnits = 20
+
+		ctx.Layout()
+		require.InDelta(t, 20*ctx.RD.LayoutUnit(), editor.LayoutRect.H(), 0.01)
+	})
+
 	t.Run("NodeEditorViewAll", func(t *testing.T) {
 		ctx, editor := nodeRig(t, 400, 300)
 		nodeAdd(t, editor, "A", 0, 0, []string{"o|Out|float"})
@@ -956,8 +1303,8 @@ func TestNodeEditor_ViewAll(t *testing.T) {
 		require.InDelta(t, float64(1), editor2.Zoom(), 0)
 
 		x, y := editor2.Pan()
-		require.InDelta(t, 200.0, x, 0)
-		require.InDelta(t, 150.0, y, 0)
+		require.InDelta(t, editor2.LayoutRect.W()/2, x, 0)
+		require.InDelta(t, editor2.LayoutRect.H()/2, y, 0)
 	})
 
 	t.Run("NodeEditorViewAllInvalidates", func(t *testing.T) {
@@ -1179,8 +1526,8 @@ func TestOutput(t *testing.T) {
 
 		require.True(t, ok)
 		require.InDelta(t, y, float64(field.Y)+float64(field.H)/2, 1)
-		require.Equal(t, 23, field.H)
-		require.Equal(t, 58, n.H)
+		require.Equal(t, 32, field.H)
+		require.InDelta(t, n.GraphHeight()*1.16, n.H, 1)
 	})
 }
 

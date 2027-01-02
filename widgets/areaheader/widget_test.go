@@ -32,7 +32,7 @@ func TestAreaheader_Layout(t *testing.T) {
 	w1, _ := rasm.Natural(b1, testRD)
 	w2, _ := rasm.Natural(b2, testRD)
 	require.InDelta(t, 16*testRD.Scale()+w1+w2+2*gap, w, 0)
-	require.InDelta(t, 26*testRD.Scale(), hh, 0)
+	require.InDelta(t, testRD.LayoutUnit()+testRD.SpaceY(), hh, 0)
 
 	rasm.Arrange(h, 10, 5, 400, hh, testRD)
 
@@ -46,6 +46,43 @@ func TestAreaheader_Layout(t *testing.T) {
 	require.Positive(t, sp.W) // the spacer takes the slack
 	require.Equal(t, sp.X+sp.W, b2.X)
 	require.Equal(t, testRD.Unit(), sp.H)
+
+	t.Run("scaled controls and bounded placement", func(t *testing.T) {
+		for _, tc := range []struct {
+			name       string
+			textScale  float32
+			viewScale  float32
+			childScale float32
+		}{
+			{"default", 1, 1, 0},
+			{"text", 2, 1, 0},
+			{"ui", 1, 1.5, 0},
+			{"child", 1, 1, 2},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				rd := rasm.NewRenderer()
+
+				rd.TextScale, rd.ViewScale = tc.textScale, tc.viewScale
+
+				child := rasm.Init(&button.Button{String: "View"})
+				child.SetFontScale(tc.childScale)
+
+				header := rasm.Init(&Areaheader{Content: []rasm.Widget{child}})
+				_, childHeight := rasm.Natural(child, rd)
+				_, height := rasm.Natural(header, rd)
+				contentHeight := max(rd.LayoutUnit(), childHeight)
+				require.InDelta(t, contentHeight+rd.SpaceY(), height, 0)
+
+				for _, assigned := range []float32{height, height / 2, height * 4} {
+					rasm.Arrange(header, 0, 0, 300, assigned, rd)
+
+					want := min(assigned, contentHeight)
+					require.InDelta(t, want, child.LayoutRect.H(), 0.001)
+					require.InDelta(t, (assigned-want)/2, child.LayoutRect.Ymin, 0.001)
+				}
+			})
+		}
+	})
 }
 
 func TestIsHeaderSpacer(t *testing.T) {

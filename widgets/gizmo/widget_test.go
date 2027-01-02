@@ -22,7 +22,7 @@ func TestGizmo_Drag(t *testing.T) {
 			Value:    Transform{},
 			OnChange: func(v Transform) { changes = append(changes, v.Translation) },
 		})
-		s := coretest.New(g, 200, 200)
+		s := setupGizmo(g)
 
 		defer s.Close()
 
@@ -70,7 +70,7 @@ func TestGizmo_Drag(t *testing.T) {
 
 	t.Run("projected Z rejects perpendicular drift", func(t *testing.T) {
 		g := rasm.Init(&Gizmo{Value: Transform{}, Axes: [3]complex128{1, -1i, -.5 + .5i}})
-		s := coretest.New(g, 200, 200)
+		s := setupGizmo(g)
 
 		defer s.Close()
 
@@ -83,7 +83,7 @@ func TestGizmo_Drag(t *testing.T) {
 
 	t.Run("rotation crosses the branch cut", func(t *testing.T) {
 		g := rasm.Init(&Gizmo{Value: Transform{}, Mode: Rotate, Snap: math.Pi / 4})
-		s := coretest.New(g, 200, 200)
+		s := setupGizmo(g)
 
 		defer s.Close()
 
@@ -100,7 +100,7 @@ func TestGizmo_Drag(t *testing.T) {
 		g := rasm.Init(
 			&Gizmo{Value: Transform{}, Mode: Rotate, Axes: [3]complex128{1, -.5i, .866i}, Snap: math.Pi / 12},
 		)
-		s := coretest.New(g, 200, 200)
+		s := setupGizmo(g)
 
 		defer s.Close()
 
@@ -113,7 +113,7 @@ func TestGizmo_Drag(t *testing.T) {
 
 	t.Run("projected depth face anchors its opposite", func(t *testing.T) {
 		g := rasm.Init(&Gizmo{Value: Transform{}, Mode: Bounds, Axes: [3]complex128{1, -1i, -.5 + .5i}})
-		s := coretest.New(g, 200, 200)
+		s := setupGizmo(g)
 
 		defer s.Close()
 
@@ -127,7 +127,7 @@ func TestGizmo_Drag(t *testing.T) {
 
 	t.Run("axis scale", func(t *testing.T) {
 		g := rasm.Init(&Gizmo{Value: Transform{}, Mode: Scale, Snap: .25})
-		s := coretest.New(g, 200, 200)
+		s := setupGizmo(g)
 
 		defer s.Close()
 
@@ -140,7 +140,7 @@ func TestGizmo_Drag(t *testing.T) {
 
 	t.Run("opposite corner stays fixed", func(t *testing.T) {
 		g := rasm.Init(&Gizmo{Value: Transform{}, Mode: Bounds})
-		s := coretest.New(g, 200, 200)
+		s := setupGizmo(g)
 
 		defer s.Close()
 
@@ -151,4 +151,10 @@ func TestGizmo_Drag(t *testing.T) {
 		require.Equal(t, [3]float64{1.25, .75, 1}, g.Transform().Scale)
 		require.Equal(t, [3]float64{10, -10}, g.Transform().Translation)
 	})
+}
+
+func setupGizmo(g *Gizmo) *coretest.Session {
+	g.HeightUnits = 200 / float32(rasm.Unit())
+
+	return coretest.New(g, 200, 200)
 }
