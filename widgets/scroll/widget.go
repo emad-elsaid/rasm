@@ -168,7 +168,7 @@ func (n *Scroll) Placed(rd *rasm.Renderer) {
 	}
 
 	n.probed = rasm.Rect{}
-	if n.scrollLimit(ch) > 0 {
+	if n.Ctx().Reflowing() && n.scrollLimit(ch) > 0 {
 		n.probed = r
 	}
 

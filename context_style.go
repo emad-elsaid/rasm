@@ -28,7 +28,9 @@ type contextStyle struct {
 const defaultFontSize = 16
 
 func layoutUnit(scale float32) float32 {
-	return 26*scale + 2*pxForScale(scale)
+	const baseUnitInterior = 26 // 28 px at 1× minus two 1 px strokes.
+
+	return baseUnitInterior*scale + 2*pxForScale(scale)
 }
 
 func unitForScale(scale float32) int {

@@ -83,6 +83,34 @@ func TestZoomView_Gesture(t *testing.T) {
 }
 
 func TestZoomView_Layout(t *testing.T) {
+	t.Run("caption scale sizes rulers without scaling scene", func(t *testing.T) {
+		child := rasm.Init(&button.Button{String: "Scene"})
+		v := rasm.Init(&ZoomView{Content: child, Rulers: true})
+		caption, ok := v.Child(v.ChildCount() - 1).(*text.Text)
+		require.True(t, ok)
+
+		caption.FontScale = 3
+
+		ctx := coretest.Bind(v)
+		t.Cleanup(ctx.Free)
+
+		rd := ctx.RD
+		scale := rd.TextScale
+		width, height := rasm.Natural(child, rd)
+		restore := caption.UseScale(rd)
+		rulerWidth, rulerHeight := caption.Width(rd, "888")+float32(2*rd.Pad()), rd.RowHeight()
+
+		restore()
+
+		rasm.Arrange(v, 0, 0, 700, 500, rd)
+
+		require.GreaterOrEqual(t, v.viewport.Xmin, rulerWidth)
+		require.GreaterOrEqual(t, v.viewport.Ymin, rulerHeight)
+		require.InDelta(t, width, child.LayoutRect.W(), 0)
+		require.InDelta(t, height, child.LayoutRect.H(), 0)
+		require.InDelta(t, scale, rd.TextScale, 0)
+	})
+
 	t.Run("font-sized rulers stay fixed while panning", func(t *testing.T) {
 		v := rasm.Init(&ZoomView{Rulers: true})
 		ctx := coretest.Bind(v)
@@ -209,6 +237,53 @@ func TestZoomView_Layout(t *testing.T) {
 }
 
 func TestZoomView_DrawTree(t *testing.T) {
+	t.Run("scaled caption labels do not overlap", func(t *testing.T) {
+		v := rasm.Init(&ZoomView{Rulers: true})
+		caption, ok := v.Child(v.ChildCount() - 1).(*text.Text)
+		require.True(t, ok)
+
+		caption.FontScale = 3
+
+		ctx := coretest.Bind(v)
+		t.Cleanup(ctx.Free)
+
+		rd := ctx.RD
+
+		rd.Shadow = 0
+
+		v.SetView(-1024, -1024, 1)
+		rasm.Arrange(v, 0, 0, 700, 500, rd)
+
+		scale := rd.TextScale
+
+		for _, across := range []bool{true, false} {
+			end, count := float32(-1), 0
+			r := gpu.NewRaster(700, 500)
+			r.AttachSink(&gpu.FuncSink{TextFunc: func(x, y float32, s string, _ float32, _ [4]float32) {
+				restore := caption.UseScale(rd)
+				pos, size := y, rd.RowHeight()
+
+				if across {
+					pos, size = x, caption.Width(rd, s)
+				} else {
+					require.LessOrEqual(t, x+caption.Width(rd, s)+float32(rd.Pad()), float32(v.content().Min.X))
+				}
+
+				restore()
+
+				require.GreaterOrEqual(t, pos, end)
+
+				end = pos + size
+				count++
+			}})
+			rd.BeginFrame(r, 700, 500)
+			v.ruler(rd, v.content(), across)
+			rd.EndFrame()
+			require.Positive(t, count)
+			require.InDelta(t, scale, rd.TextScale, 0)
+		}
+	})
+
 	for _, tc := range []struct {
 		name   string
 		pan    float64

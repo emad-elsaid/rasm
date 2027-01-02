@@ -89,8 +89,11 @@ Rasm uses a standard widget unit for default sizing:
 unit := ctx.Unit() // 28 pixels at scale 1
 ```
 
-The unit follows UI scale, not font size. At scale 1, it's 28 px for
-11, 16, and 24 point text. The default horizontal text inset is 11 px.
+The unit follows UI scale, not font size. Its size is the same for 11, 16,
+and 24 point text. The default horizontal text inset is 11 px.
+At scale 1, the 28 px unit includes a 26 px interior and two 1 px strokes.
+The interior scales continuously. `rd.Px()` gives the stroke width in whole
+pixels, so `rd.LayoutUnit()` is `26 × scale + 2 × rd.Px()`.
 
 The unit is a default, not a forced height. `HeightUnits` uses widget units.
 Explicit geometry still applies. `Padding` and `Spacing` use pixels.

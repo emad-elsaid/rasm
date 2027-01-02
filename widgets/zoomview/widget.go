@@ -126,7 +126,8 @@ func (v *ZoomView) Placed(rd *rasm.Renderer) {
 	v.inset = 0
 
 	if v.Rulers {
-		width := max(2*rd.LayoutUnit(), scalar.Ceil(text.PlainWidth(rd, "888"))+float32(2*rd.Pad()))
+		restore := v.caption.UseScale(rd)
+		width := max(2*rd.LayoutUnit(), scalar.Ceil(v.caption.Width(rd, "888"))+float32(2*rd.Pad()))
 
 		v.viewport.Xmin += min(v.viewport.W(), width)
 
@@ -140,12 +141,14 @@ func (v *ZoomView) Placed(rd *rasm.Renderer) {
 				continue
 			}
 
-			width := int(scalar.Ceil(text.PlainWidth(rd, label))) + 2*rd.Pad()
+			width := int(scalar.Ceil(v.caption.Width(rd, label))) + 2*rd.Pad()
 
 			v.inset = max(v.inset, width-(r.Min.X-v.X))
 		}
 
 		v.inset = min(v.inset, r.Dx())
+
+		restore()
 	}
 
 	child := v.contentChild()
@@ -464,6 +467,8 @@ func (v *ZoomView) ticks(rd *rasm.Renderer, offset float64, length int) iter.Seq
 }
 
 func (v *ZoomView) ruler(rd *rasm.Renderer, r image.Rectangle, across bool) {
+	defer v.caption.UseScale(rd)()
+
 	offset, length := v.offset.Y, r.Dy()
 	end := r.Min.Y
 
@@ -473,7 +478,7 @@ func (v *ZoomView) ruler(rd *rasm.Renderer, r image.Rectangle, across bool) {
 	}
 
 	for pos, label := range v.ticks(rd, offset, length) {
-		width := int(scalar.Ceil(text.PlainWidth(rd, label))) + 2*rd.Pad()
+		width := int(scalar.Ceil(v.caption.Width(rd, label))) + 2*rd.Pad()
 
 		if across {
 			x := r.Min.X + pos

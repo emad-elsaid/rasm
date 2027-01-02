@@ -3,6 +3,7 @@
 package virtuallist
 
 import (
+	"fmt"
 	"math"
 	"strings"
 	"testing"
@@ -32,6 +33,7 @@ type testRow struct {
 	shrinkNarrow  bool
 	narrowCount   int
 	onMeasure     func()
+	measureWidth  float32
 }
 
 type trackedRow struct {
@@ -79,6 +81,7 @@ func (r *testRow) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, hei
 	}
 
 	if r.onMeasure != nil {
+		r.measureWidth = available
 		r.onMeasure()
 	}
 
@@ -150,6 +153,35 @@ func TestVirtualList_Init(t *testing.T) {
 }
 
 func TestVirtualList_Placed(t *testing.T) {
+	for _, narrow := range []bool{false, true} {
+		t.Run(fmt.Sprintf("reflow revalidates full width after row shrinks narrow=%t", narrow), func(t *testing.T) {
+			v := &VirtualList{Count: 1, Build: rows(func(int) int { return 80 }, new(int))}
+			s := coretest.New(v, 105, 100)
+
+			defer s.Close()
+
+			row := rasm.As[*testRow](v.Child(0))
+			row.SetEvents(true)
+
+			row.height = 150
+			row.onMeasure = func() {
+				if (row.measureWidth < 100) != narrow {
+					return
+				}
+
+				row.onMeasure = nil
+				row.height = 80
+				row.Reflow()
+			}
+			row.Relayout()
+			s.Frame()
+			require.False(t, s.Ctx.LayoutDirty)
+			require.Same(t, &row.Base, v.ChildBase(0))
+			require.Equal(t, 105, row.W)
+			require.Same(t, &row.Base, s.Ctx.HitAt(104, 5))
+		})
+	}
+
 	t.Run("reflow detects overflow after a fitting full width", func(t *testing.T) {
 		v := &VirtualList{Count: 1, Build: rows(func(int) int { return 80 }, new(int))}
 		s := coretest.New(v, 200, 100)
@@ -1114,6 +1146,48 @@ func TestVirtualList_Mount(t *testing.T) {
 }
 
 func TestVirtualList_Prepend(t *testing.T) {
+	for _, phase := range []string{"build", "layout"} {
+		t.Run("discarded "+phase+" probe does not cache old index", func(t *testing.T) {
+			model := []int{70}
+			v := &VirtualList{Count: 1, Estimate: 20}
+			prepend := func() {
+				if len(model) == 1 {
+					model = append([]int{20}, model...)
+
+					v.Prepend(1)
+				}
+			}
+
+			v.Build = func(i int) rasm.Widget {
+				height := model[i]
+
+				if phase == "build" {
+					prepend()
+				}
+
+				row := &testRow{index: i, height: height, measures: new(int)}
+				if phase == "layout" {
+					row.onMeasure = prepend
+				}
+
+				rasm.InitBase(row)
+				row.SetEvents(true)
+
+				return row
+			}
+
+			s := coretest.New(v, 200, 100)
+			defer s.Close()
+
+			require.False(t, s.Ctx.LayoutDirty)
+			require.Equal(t, 2, v.ChildCount())
+			require.Equal(t, 20, v.ChildBase(0).H)
+			require.Equal(t, 70, v.ChildBase(1).H)
+			require.Equal(t, 200, v.ChildBase(0).W)
+			require.Same(t, v.ChildBase(0), s.Ctx.HitAt(199, 5))
+		})
+	}
+
 	t.Run("cached heights follow model rows", func(t *testing.T) {
 		for _, origin := range []int{0, math.MinInt + 2} {
 			v := rasm.Init(&VirtualList{Count: 6})
@@ -1250,6 +1324,70 @@ func TestVirtualList_Prepend(t *testing.T) {
 }
 
 func TestVirtualList_Refresh(t *testing.T) {
+	t.Run("prepend during refresh restores full width", func(t *testing.T) {
+		model := []int{150}
+		v := &VirtualList{Count: 1}
+
+		v.Build = func(i int) rasm.Widget {
+			row := rows(func(int) int { return model[i] }, new(int))(i)
+
+			if model[0] == 40 {
+				model = append([]int{20}, model...)
+
+				v.Prepend(1)
+			}
+
+			return row
+		}
+
+		s := coretest.New(v, 110, 100)
+		defer s.Close()
+
+		model[0] = 40
+
+		v.Refresh(0)
+		s.Frame()
+		require.Equal(t, 2, v.ChildCount())
+		require.Equal(t, 110, v.ChildBase(0).W)
+		require.Equal(t, 20, v.ChildBase(0).H)
+		require.Equal(t, 40, v.ChildBase(1).H)
+	})
+
+	for _, phase := range []string{"build", "layout"} {
+		t.Run("refresh during probe "+phase, func(t *testing.T) {
+			height := 150
+			v := &VirtualList{Count: 1}
+			refresh := func() {
+				if height == 150 {
+					height = 40
+
+					v.Refresh(0)
+				}
+			}
+
+			v.Build = func(i int) rasm.Widget {
+				row := rows(func(int) int { return height }, new(int))(i)
+
+				if phase == "build" {
+					refresh()
+				} else {
+					rasm.As[*testRow](row).onMeasure = refresh
+				}
+
+				return row
+			}
+
+			s := coretest.New(v, 200, 100)
+
+			defer s.Close()
+
+			require.False(t, s.Ctx.LayoutDirty)
+			require.Equal(t, 40, v.ChildBase(0).H)
+			require.Equal(t, 200, v.ChildBase(0).W)
+			require.Same(t, v.ChildBase(0), s.Ctx.HitAt(199, 5))
+		})
+	}
+
 	t.Run("a cleanup callback can request another refresh", func(t *testing.T) {
 		var freed []int
 

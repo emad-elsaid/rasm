@@ -38,6 +38,7 @@ type Pie struct {
 	cx, cy     float32
 	radius     float32
 	rowHeight  float32
+	compact    bool
 	atX, atY   int
 	initX      int // pointer position at open
 	initY      int
@@ -213,6 +214,37 @@ func pieThreshold(n *Pie) float32 {
 	return 12 * rasm.RendererOf(n).Scale()
 }
 
+func pieGridPitch(n *Pie, rd *rasm.Renderer) (x, y float32) {
+	gap := 2 * rd.Scale()
+	px := max(0, (n.LayoutRect.W()-2*gap)/3)
+	py := max(0, min((n.LayoutRect.H()-2*gap)/3, 2*px))
+
+	return min(px, 2*py), py
+}
+
+func pieGridRect(n *Pie, rd *rasm.Renderer, vec [2]float32, w, h float32) image.Rectangle {
+	gap := 2 * rd.Scale()
+	px, py := pieGridPitch(n, rd)
+
+	w = max(0, min(w, px-gap))
+	h = max(0, min(h, py-gap))
+
+	x := n.cx + float32(math.Round(float64(vec[0])))*px*n.Anim
+	y := n.cy - float32(math.Round(float64(vec[1])))*py*n.Anim
+
+	return rasm.R(x-w/2, y-h/2, w, h).Snap()
+}
+
+func pieTitleRect(n *Pie, rd *rasm.Renderer) image.Rectangle {
+	tw := text.PlainWidth(rd, n.Title) + 2*float32(rd.Pad())
+
+	if n.compact {
+		return pieGridRect(n, rd, [2]float32{}, tw, rd.RowHeight())
+	}
+
+	return rasm.Pixels(int(n.cx-tw*0.5), int(n.cy-pieTitleOffset(rd)), int(tw), int(rd.RowHeight()+0.5))
+}
+
 // Align button edges to the pie radius.
 func pieItemRect(rd *rasm.Renderer, n *Pie, i int) image.Rectangle {
 	if i < 0 || i >= len(n.Items) {
@@ -231,6 +263,10 @@ func pieItemRect(rd *rasm.Renderer, n *Pie, i int) image.Rectangle {
 	w = max(w, 3*uu) + 1.5*uu
 
 	h := n.rowHeight
+
+	if n.compact {
+		return pieGridRect(n, rd, pieRdirVec(pieDirection(i)), w, h)
+	}
 
 	vec := pieRdirVec(pieDirection(i))
 	left := n.cx - n.LayoutRect.Xmin - 2*metrics.Scale()
@@ -324,6 +360,12 @@ func pieIsectSeg(pd *Pie, i, mask int) bool {
 
 // pieDirHot finds the sector under the pointer outside the dead zone.
 func pieDirHot(n *Pie, x, y int) int {
+	if n.compact && n.Title != "" && image.Pt(x, y).In(pieTitleRect(n, rasm.CtxRenderer(n.Ctx()))) {
+		n.dirValid = false
+
+		return -1
+	}
+
 	count := len(n.Items)
 	dx := float32(x) - n.cx
 	dy := n.cy - float32(y) // y-up
@@ -334,6 +376,16 @@ func pieDirHot(n *Pie, x, y int) int {
 	if length > 0 {
 		n.dir[0] = dx / length
 		n.dir[1] = dy / length
+	}
+
+	if n.compact && n.Anim > 0 {
+		for i := range count {
+			if image.Pt(x, y).In(n.RowRect(i)) {
+				n.dirValid = true
+
+				return i
+			}
+		}
 	}
 
 	mask := 0
@@ -384,7 +436,14 @@ func (n *Pie) Placed(rd *rasm.Renderer) {
 		minRadius = max(minRadius, pieTitleOffset(rd))
 	}
 
-	n.radius = max(n.radius, min(minRadius, maxRadius))
+	n.compact = minRadius > maxRadius
+	if n.compact {
+		n.cx, n.cy = b.Xmin+b.W()/2, b.Ymin+b.H()/2
+
+		return
+	}
+
+	n.radius = max(n.radius, minRadius)
 
 	mx := min(b.W()*0.5, n.radius+6*uu)
 	my := min(b.H()*0.5, n.radius+2.5*uu)
@@ -614,11 +673,17 @@ func pieAccelRange(label string, accel rune) (start, end int) {
 // DrawTree paints the direction ring, title and animated radial buttons.
 func (n *Pie) DrawTree(rd *rasm.Renderer) {
 	uu := float32(rasm.RendererOf(n).Unit())
-	pieDrawCenter(rd, n)
-	pieDrawItems(rd, n, uu)
+	pad := rd.Pad()
+
+	if n.compact {
+		pad = int(rd.Px())
+	}
+
+	pieDrawCenter(rd, n, pad)
+	pieDrawItems(rd, n, uu, pad)
 }
 
-func pieDrawCenter(rd *rasm.Renderer, n *Pie) {
+func pieDrawCenter(rd *rasm.Renderer, n *Pie, pad int) {
 	var c [4]float32
 
 	// Highlight the pointer's sector inside the ring.
@@ -651,12 +716,11 @@ func pieDrawCenter(rd *rasm.Renderer, n *Pie) {
 	rd.R.Ellipse(n.cx, n.cy, rIn, rIn, 1, c)
 	rd.R.Ellipse(n.cx, n.cy, rOut, rOut, 1, c)
 
-	if n.Title != "" {
-		// Leave nine scaled pixels between the title and the selection threshold.
-		tw := text.PlainWidth(rd, n.Title) + 2*float32(rasm.RendererOf(n).Pad())
-		tr := rasm.Pixels(int(n.cx-tw*0.5), int(n.cy-pieTitleOffset(rd)), int(tw), int(rd.RowHeight()+0.5))
+	if n.Title != "" && (!n.compact || !n.dirValid) {
+		tr := pieTitleRect(n, rd)
+
 		menu.DrawBackground(rd, n, tr)
-		n.caption.Paint(rd, tr, n.Title, rd.Theme.MenuBack.Text, rasm.AlignCenter, rd.Pad())
+		n.caption.Paint(rd, tr, n.Title, rd.Theme.MenuBack.Text, rasm.AlignCenter, pad)
 	}
 }
 
@@ -664,7 +728,35 @@ func pieTitleOffset(rd *rasm.Renderer) float32 {
 	return 21*rd.Scale() + rd.RowHeight()
 }
 
-func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
+func pieDrawMixedItem(
+	rd *rasm.Renderer, n *Pie, it *rasm.MenuItem, r image.Rectangle, uu float32, pad int,
+) image.Rectangle {
+	is := float32(rasm.RendererOf(n).IconSize())
+	x0 := float32(r.Min.X) + 0.3*uu
+	textStart := int(x0 + is + 2*rd.Scale())
+
+	if n.compact {
+		width := text.PlainWidth(rd, it.Text) + 2*float32(pad)
+
+		if width <= float32(r.Dx()) && width > float32(r.Max.X-textStart) {
+			return r
+		}
+	}
+
+	alpha := float32(1)
+	if it.Enabled == 0 {
+		alpha = 0.5
+	}
+
+	rd.Icon(it.Icon, x0+4*rasm.RendererOf(n).Scale()+is*0.5,
+		float32(r.Min.Y)+float32(r.Dy())*0.5, nil, alpha, 0)
+
+	r.Min.X = textStart
+
+	return r
+}
+
+func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32, pad int) {
 	for i := range n.Items {
 		r := pieItemRect(rd, n, i)
 		it := &n.Items[i]
@@ -687,27 +779,7 @@ func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
 		n.caption.Underline, n.caption.UnderlineEnd = pieAccelRange(it.Text, n.accel[i])
 
 		if !it.Icon.IsZero() && it.Text != "" {
-			is := float32(rasm.RendererOf(n).IconSize())
-			x0 := float32(r.Min.X) + 0.3*uu
-			alpha := float32(1)
-
-			if it.Enabled == 0 {
-				alpha = 0.5
-			}
-
-			rd.Icon(
-				it.Icon,
-				x0+4*rasm.RendererOf(n).Scale()+is*0.5,
-				float32(r.Min.Y)+float32(r.Dy())*0.5,
-				nil,
-				alpha,
-				0,
-			)
-
-			tr := r
-
-			tr.Min.X = int(x0 + is + 2*rasm.RendererOf(n).Scale())
-			n.caption.Paint(rd, tr, it.Text, w.Text, rasm.AlignCenter, rd.Pad())
+			r = pieDrawMixedItem(rd, n, it, r, uu, pad)
 		} else {
 			alpha := rasm.AlphaOr(n, 1, 0.5)
 			if it.Enabled == 0 {
@@ -715,8 +787,9 @@ func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {
 			}
 
 			r = picture.DrawIcon(rd, r, it.Icon, it.Text, w.Text, alpha)
-			n.caption.Paint(rd, r, it.Text, w.Text, rasm.AlignCenter, rd.Pad())
 		}
+
+		n.caption.Paint(rd, r, it.Text, w.Text, rasm.AlignCenter, pad)
 
 		n.caption.Underline, n.caption.UnderlineEnd = 0, 0
 	}

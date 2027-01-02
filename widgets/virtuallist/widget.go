@@ -247,15 +247,13 @@ func (v *VirtualList) Placed(rd *rasm.Renderer) {
 	staged := make(map[int]*rasm.Base)
 	width := v.rowWidth(rd, h, staged)
 
-	v.probeRect = v.LayoutRect
-
-	rescaled := v.scale != rd.ViewScale || v.fontScale != rd.TextScale
-	if width != v.width || rescaled || v.epoch != rd.LayoutEpoch() || estimate != v.heights.estimate {
-		v.width, v.scale, v.fontScale, v.epoch = width, rd.ViewScale, rd.TextScale, rd.LayoutEpoch()
-		v.heights.reset(estimate)
+	if v.changed {
+		v.overflowCount = 0
+	} else {
+		v.probeRect = v.LayoutRect
+		v.resetHeights(rd, width, estimate)
+		v.mount(rd, h, staged)
 	}
-
-	v.mount(rd, h, staged)
 
 	for _, row := range staged {
 		row.Free()
@@ -282,10 +280,22 @@ func (v *VirtualList) Placed(rd *rasm.Renderer) {
 	v.following = v.FollowEnd && v.appliedScroll >= int(math.Round(total-float64(h)))
 }
 
+func (v *VirtualList) resetHeights(rd *rasm.Renderer, width, estimate float32) {
+	rescaled := v.scale != rd.ViewScale || v.fontScale != rd.TextScale
+	if width != v.width || rescaled || v.epoch != rd.LayoutEpoch() || estimate != v.heights.estimate {
+		v.width, v.scale, v.fontScale, v.epoch = width, rd.ViewScale, rd.TextScale, rd.LayoutEpoch()
+		v.heights.reset(estimate)
+	}
+}
+
 func (v *VirtualList) rowWidth(rd *rasm.Renderer, height float32, staged map[int]*rasm.Base) float32 {
 	full := v.LayoutRect.W()
 	narrow := max(1, full-scroll.BarWidth(rd))
 	sameRenderer := v.scale == rd.ViewScale && v.fontScale == rd.TextScale && v.epoch == rd.LayoutEpoch()
+
+	if !v.Ctx().Reflowing() {
+		v.overflowCount = 0
+	}
 
 	if v.probeRect.W() != full || !sameRenderer {
 		clear(v.fits)
@@ -316,7 +326,9 @@ func (v *VirtualList) rowWidth(rd *rasm.Renderer, height float32, staged map[int
 		return full
 	}
 
-	v.overflowCount = v.Count
+	if v.Ctx().Reflowing() {
+		v.overflowCount = v.Count
+	}
 
 	if v.probe(rd, height, narrow, staged, false) {
 		return narrow
@@ -359,9 +371,7 @@ func (v *VirtualList) probeHeight(r *rasm.Renderer, i int, width float32, rows m
 		h = fit.full
 	}
 
-	retry := width == v.width && v.Ctx().Reflowing()
-
-	if h > 0 && (!retry || !mounted) {
+	if h > 0 && (!v.Ctx().Reflowing() || !mounted) {
 		return h
 	}
 
@@ -373,28 +383,32 @@ func (v *VirtualList) probeHeight(r *rasm.Renderer, i int, width float32, rows m
 		}
 	}
 
-	h = cmp.Or(v.heights.rows[v.heights.origin+i], v.heights.estimate, 1)
-
-	if row.Parent() == nil || mounted {
-		c := rasm.Constraints{MinWidth: width, MaxWidth: width, MinHeight: 1, MaxHeight: rasm.Unbounded}
-
-		_, h = rasm.Layout(row, r, c)
-		h = max(1, h)
-
-		if full {
-			fit.full = h
-		} else {
-			fit.narrow = h
-		}
-
-		fit.revision = row.PaintRevision()
-
-		if v.fits == nil {
-			v.fits = make(map[int]rowFit)
-		}
-
-		v.fits[i] = fit
+	if row.Parent() != nil && !mounted {
+		return cmp.Or(v.heights.rows[v.heights.origin+i], v.heights.estimate, 1)
 	}
+
+	c := rasm.Constraints{MinWidth: width, MaxWidth: width, MinHeight: 1, MaxHeight: rasm.Unbounded}
+
+	_, h = rasm.Layout(row, r, c)
+	h = max(1, h)
+
+	if v.changed || v.discard {
+		return h
+	}
+
+	if full {
+		fit.full = h
+	} else {
+		fit.narrow = h
+	}
+
+	fit.revision = row.PaintRevision()
+
+	if v.fits == nil {
+		v.fits = make(map[int]rowFit)
+	}
+
+	v.fits[i] = fit
 
 	return h
 }

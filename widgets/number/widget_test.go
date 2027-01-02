@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
@@ -27,6 +28,36 @@ func TestClamp(t *testing.T) {
 }
 
 func TestField_Measure(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		field  Field
+		change func(*Number)
+	}{
+		{"suffix", Field{Suffix: " m"}, func(w *Number) { w.SetSuffix(" exceptionally long measurement unit") }},
+		{"precision", Field{Value: 1.23456789}, func(w *Number) { w.SetPrecision(18) }},
+		{"integer", Field{Value: 1, Integer: true, Precision: 18}, func(w *Number) { w.SetInteger(false) }},
+	} {
+		t.Run(tc.name+" changes mounted natural width", func(t *testing.T) {
+			w := &Number{Field: tc.field}
+			s := coretest.New(&flex.Flex{Content: []rasm.Widget{w}}, 1200, 100)
+
+			defer s.Close()
+
+			s.Ctx.SetFontSize(24)
+			s.Frame()
+
+			before := w.W
+
+			tc.change(w)
+			s.Frame()
+			require.Equal(t, w.Display(), w.ValueCaption.String)
+			require.Greater(t, w.W, before)
+
+			width, _ := rasm.Natural(w, s.Ctx.RD)
+			require.InDelta(t, width, w.W, 1)
+		})
+	}
+
 	rd := rasm.NewRenderer()
 
 	rd.TextScale = 3

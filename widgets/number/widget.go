@@ -278,22 +278,20 @@ func (w *Field) SetStep(value float64) {
 
 // SetInteger switches numeric input to whole values.
 func (w *Field) SetInteger(on bool) {
-	w.OwnerBase().UpdateStyle(&w.Integer, on, false)
+	w.OwnerBase().UpdateStyle(&w.Integer, on, true)
 }
 
 // SetPrecision sets the number of decimal places displayed.
 func (w *Field) SetPrecision(p int) {
-	w.OwnerBase().Stale()
-
 	w.Precision = p
+	w.OwnerBase().Relayout()
 	w.OwnerBase().Invalidate()
 }
 
 // SetSuffix sets the text appended to the displayed value.
 func (w *Field) SetSuffix(s string) {
-	w.OwnerBase().Stale()
-
 	w.Suffix = s
+	w.OwnerBase().Relayout()
 	w.OwnerBase().Invalidate()
 }
 

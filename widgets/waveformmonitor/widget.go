@@ -143,9 +143,13 @@ func (w *WaveformMonitor) graticule(rd *rasm.Renderer) image.Rectangle {
 	labelsFit := true
 
 	if margin > 0 {
+		restore := w.caption.UseScale(rd)
+
 		labelHeight = max(u, int(scalar.Ceil(rd.FontSize())))
 
 		width := int(scalar.Ceil(w.caption.Width(rd, "100")))
+
+		restore()
 
 		labelsFit = width <= w.W-u && labelHeight <= w.H-2*u
 

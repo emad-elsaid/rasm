@@ -120,8 +120,9 @@ func (w *Vectorscope) targets(rd *rasm.Renderer, x, y, r float32) {
 			continue
 		}
 
-		width := int(scalar.Ceil(w.caption.Width(rd, name)))
-		height := max(u, int(scalar.Ceil(rd.LineHeight())))
+		lineWidth, lineHeight := w.caption.LineSize(rd, name)
+		width := int(scalar.Ceil(lineWidth))
+		height := max(u, int(scalar.Ceil(lineHeight)))
 
 		if float32(max(width, height)+1) > 0.4*r {
 			continue

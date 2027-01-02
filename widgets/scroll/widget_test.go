@@ -3,6 +3,7 @@
 package scroll
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 	"math"
@@ -35,6 +36,27 @@ type layoutProbe struct {
 }
 
 func TestScroll_Placed(t *testing.T) {
+	for _, narrow := range []bool{false, true} {
+		t.Run(fmt.Sprintf("reflow revalidates full width after content shrinks narrow=%t", narrow), func(t *testing.T) {
+			content := &layoutProbe{}
+
+			content.layout = shrinkingLayout(content, narrow)
+			rasm.InitBase(content)
+			content.SetEvents(true)
+
+			view := rasm.Init(&Scroll{Content: content, Height: 100})
+			ctx := rasm.NewContext(view)
+
+			defer ctx.Free()
+
+			ctx.Configure(105, 100)
+			require.False(t, ctx.LayoutDirty)
+			require.Equal(t, 105, content.W)
+			require.Zero(t, view.laneWidth(ctx.RD))
+			require.Same(t, &content.Base, ctx.HitAt(104, 5))
+		})
+	}
+
 	t.Run("fitting content overflows after reflow", func(t *testing.T) {
 		content := &layoutProbe{}
 
@@ -109,10 +131,7 @@ func TestScroll_Placed(t *testing.T) {
 
 			settleScroll(rd, view, 200, 100)
 
-			width := 200
-			if tc.scrolls {
-				width -= int(math.RoundToEven(float64(BarWidth(rd))))
-			}
+			width := scrollTestWidth(rd, tc.scrolls)
 
 			require.Equal(t, width, content.W)
 			require.Equal(t, tc.scrolls, view.maxScroll() > 0)
@@ -628,6 +647,33 @@ func TestViewport_MaxScroll(t *testing.T) {
 		require.Equal(t, sc.maxScroll(), sc.Scroll)
 		require.Zero(t, sc.wheelRem)
 	})
+}
+
+func scrollTestWidth(rd *rasm.Renderer, scrolls bool) int {
+	if scrolls {
+		return 200 - int(math.RoundToEven(float64(BarWidth(rd))))
+	}
+
+	return 200
+}
+
+func shrinkingLayout(content *layoutProbe, narrow bool) func(rasm.Constraints) (float32, float32) {
+	height := float32(150)
+
+	return func(limits rasm.Constraints) (float32, float32) {
+		h := height
+		if height == 150 && (limits.MaxWidth < 100) == narrow {
+			height = 80
+
+			content.Reflow()
+		}
+
+		if limits.MaxWidth < 100 {
+			h *= 2
+		}
+
+		return limits.MaxWidth, h
+	}
 }
 
 func traceDamage(ctx *rasm.Context) *image.Rectangle {

@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/frame"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/waveformmonitor"
 	"github.com/stretchr/testify/require"
 )
@@ -112,4 +113,33 @@ func TestWaveformMonitor_DrawTree(t *testing.T) {
 	}
 
 	require.Equal(t, []string{"100", "80", "60", "40", "20", "0"}, labels)
+
+	caption, ok := w.Child(0).(*text.Text)
+	require.True(t, ok)
+	caption.SetFontScale(2)
+	buf.Reset()
+
+	_, err = ctx.Render(r, 256, 192, true)
+	require.NoError(t, err)
+
+	childCommands := slices.Clone(buf.Commands())
+
+	caption.SetFontScale(0)
+	ctx.SetFontSize(48)
+	buf.Reset()
+
+	_, err = ctx.Render(r, 256, 192, true)
+	require.NoError(t, err)
+	require.Equal(t, childCommands, buf.Commands())
+
+	var enlarged []string
+
+	for _, cmd := range buf.Commands() {
+		if cmd.Kind == gpu.CommandText {
+			enlarged = append(enlarged, cmd.Text)
+		}
+	}
+
+	require.Greater(t, len(enlarged), 1)
+	require.NotEqual(t, labels, enlarged)
 }

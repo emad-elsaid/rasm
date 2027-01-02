@@ -4,6 +4,7 @@
 package dial
 
 import (
+	"image"
 	"math"
 	"strconv"
 	"strings"
@@ -33,6 +34,7 @@ type Dial struct {
 	NoUndo                  bool
 	start, angle            float64
 	dragging                bool
+	face                    image.Rectangle
 	placedRow, placedRadius int
 }
 
@@ -140,9 +142,8 @@ func (w *Dial) SetInteger(on bool) {
 
 // SetSuffix sets the unit displayed beside the value.
 func (w *Dial) SetSuffix(s string) {
-	w.Stale()
-
 	w.Suffix = s
+	w.Relayout()
 	w.Invalidate()
 }
 
@@ -273,7 +274,10 @@ func (w *Dial) Release(e *input.Event) int {
 		w.Drag(e)
 	}
 
-	w.dragging = false
+	if w.dragging {
+		w.dragging = false
+		w.Relayout()
+	}
 
 	return 1
 }
@@ -283,6 +287,14 @@ func (w *Dial) Cancel() {
 	if w.dragging {
 		w.dragging = false
 		w.SetValue(w.start)
+		w.Relayout()
+	}
+}
+
+// ForgetDrag ends tracking when the dial loses its grab on detach.
+func (w *Dial) ForgetDrag(subtree *rasm.Base) {
+	if w.IsWithin(subtree) {
+		w.dragging = false
 	}
 }
 
@@ -291,6 +303,10 @@ func (w *Dial) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height floa
 	width, valueHeight, rowHeight := w.metrics(rd)
 
 	width = max(5*rd.LayoutUnit(), scalar.Ceil(width+2*float32(rd.Pad())))
+	if w.dragging {
+		width = max(width, float32(w.face.Dx()))
+	}
+
 	height = max(5*rd.LayoutUnit(), valueHeight) + rowHeight
 
 	return width, height
@@ -312,7 +328,14 @@ func (w *Dial) Placed(rd *rasm.Renderer) {
 		faceHeight = min(faceHeight, 5*rd.LayoutUnit())
 	}
 
-	w.placedRadius = scalar.IRound(max(0, min(float32(w.W), faceHeight)/2-3*rd.Scale()))
+	region := rasm.NodeRect(w)
+
+	region.Max.Y -= w.placedRow
+
+	if !w.dragging || w.face.Empty() || !w.face.In(region) {
+		w.face = region
+		w.placedRadius = scalar.IRound(max(0, min(float32(w.W), faceHeight)/2-3*rd.Scale()))
+	}
 }
 
 // DrawTree paints a graduated arc, a radial needle and the numeric readout.
@@ -362,9 +385,7 @@ func (w *Dial) LabelValue() string {
 }
 
 func (w *Dial) geometry() (x, y, r float64) {
-	h := w.H - w.placedRow
-
-	return float64(w.X + w.W/2), float64(w.Y + h/2), float64(w.placedRadius)
+	return float64(w.face.Min.X + w.face.Dx()/2), float64(w.face.Min.Y + w.face.Dy()/2), float64(w.placedRadius)
 }
 
 func (w *Dial) metrics(rd *rasm.Renderer) (width, valueHeight, rowHeight float32) {

@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/frame"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/vectorscope"
 	"github.com/stretchr/testify/require"
 )
@@ -90,4 +91,16 @@ func TestVectorscope_DrawTree(t *testing.T) {
 	}
 
 	require.Equal(t, []string{"R", "Yl", "G", "Cy", "B", "Mg"}, labels)
+
+	caption, ok := w.Child(0).(*text.Text)
+	require.True(t, ok)
+	caption.SetFontScale(3)
+	buf.Reset()
+
+	_, err = ctx.Render(r, 320, 320, true)
+	require.NoError(t, err)
+
+	for _, cmd := range buf.Commands() {
+		require.NotEqual(t, gpu.CommandText, cmd.Kind)
+	}
 }
