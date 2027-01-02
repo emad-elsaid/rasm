@@ -21,8 +21,12 @@ func TestTimeline_Init(t *testing.T) {
 		child := rasm.Init(&button.Button{String: "Event"})
 		w := rasm.Init(&timeline.Timeline{Rows: 2})
 		w.SetEvents([]timeline.Event{{Start: 0.25, Duration: 0.5, Track: 1, Child: child}})
-		rasm.Arrange(w, 0.25, 0.125, 202, 101, rasm.NewRenderer())
-		require.Equal(t, rasm.R(50.5, 62.625, 100.5, 36.5), child.LayoutRect)
+
+		rd := rasm.NewRenderer()
+		rasm.Arrange(w, 0.25, 0.125, 202, 101, rd)
+
+		top := 0.125 + rd.LayoutUnit() + (101-rd.LayoutUnit())/2
+		require.Equal(t, rasm.R(50.5, top+2, 100.5, (101-rd.LayoutUnit())/2-4), child.LayoutRect)
 	})
 
 	t.Run("fractional grid includes the first tick and excludes the end", func(t *testing.T) {
@@ -44,7 +48,7 @@ func TestTimeline_Init(t *testing.T) {
 
 		defer ctx.Free()
 
-		_, drawErr := ctx.Render(gpu.NewRaster(401, 80), 401, 80, true)
+		_, drawErr := ctx.Render(gpu.NewRaster(561, 80), 561, 80, true)
 		require.NoError(t, drawErr)
 		require.Equal(t, []string{"0.07", "0.08", "0.09", "0.10"}, ticks)
 	})
@@ -62,18 +66,18 @@ func TestTimeline_Init(t *testing.T) {
 
 		defer ctx.Free()
 
-		dst := gpu.NewRaster(401, 80)
-		_, drawErr := ctx.Render(dst, 401, 80, true)
+		dst := gpu.NewRaster(561, 80)
+		_, drawErr := ctx.Render(dst, 561, 80, true)
 		require.NoError(t, drawErr)
 
-		row := dst.Pixels()[50*401 : 51*401]
-		for j, x := range []int{103, 206, 309} {
+		row := dst.Pixels()[50*561 : 51*561]
+		for j, x := range []int{144, 288, 432} {
 			line := row[x]
 			require.NotEqual(t, row[x-1], line)
 			ctx.Press(x, 5, 0)
 			ctx.Release(x, 5, 0)
 
-			_, drawErr := ctx.Render(dst, 401, 80, false)
+			_, drawErr := ctx.Render(dst, 561, 80, false)
 			require.NoError(t, drawErr)
 			require.InDelta(t, float64(9*(j+1)), seek, 0)
 			require.NotEqual(t, line, row[x])
@@ -228,7 +232,7 @@ func TestTimeline_Init(t *testing.T) {
 		_, drawErr := ctx.Render(frame, 401, 140, true)
 		require.NoError(t, drawErr)
 		require.Positive(t, a.X)
-		require.Equal(t, 2*(b.H+4), a.H+4)
+		require.InDelta(t, 2*(b.LayoutRect.H()+4), a.LayoutRect.H()+4, 1e-5)
 
 		width := a.W
 

@@ -333,20 +333,16 @@ func (d *demo) buildHeader() rasm.Widget {
 		Tooltip:         tooltip.Text("Frames presented per second · idle when no continuous redraw is needed"),
 	})
 
-	return rasm.Init(&row.Row{
-		Items:   []flex.Item{{}, {}, flex.Portion(6), {}},
-		Spacing: 8,
-		Content: []rasm.Widget{
-			title,
-			version,
-			rasm.Init(&separator.Separator{Factor: 1.0}),
-			d.inspectorButton("Inspector"),
-			theme,
-			motion,
-			d.vsync,
-			d.fps,
-		},
-	})
+	return fixedRow(
+		title,
+		version,
+		rasm.Init(&separator.Separator{Factor: 1.0}),
+		d.inspectorButton("Inspector"),
+		theme,
+		motion,
+		d.vsync,
+		d.fps,
+	)
 }
 
 func (d *demo) buildFooter() rasm.Widget {
@@ -462,7 +458,7 @@ func (d *demo) setupTabs(startTab int, size [2]int, opts app.Opts) {
 	d.tabs = tabBar
 	root.Add(d.buildHeader())
 	root.Add(tabBar)
-	root.SetItem(tabBar, flex.Item{Grow: 1})
+	root.SetItem(tabBar, flex.Portion(1))
 	root.Add(d.buildFooter())
 
 	if startTab > 0 && startTab < len(d.pages) {
@@ -858,7 +854,6 @@ func (d *demo) overviewHeader() rasm.Widget {
 			rasm.Init(&row.Row{
 				Items:   []flex.Item{{}, {}},
 				Spacing: 8,
-				Align:   true,
 				Content: []rasm.Widget{rasm.Init(&text.Text{String: "rasm " + rasm.Version, Bold: true}), d.themeName},
 			}),
 		},
@@ -973,12 +968,10 @@ func (d *demo) buttonsPage() rasm.Widget {
 					},
 				}),
 			}),
-			rasm.Init(
-				&checkbox.Checkbox{
-					Label:   text.Text{String: "Toggle me"},
-					Tooltip: tooltip.Text("Booleans take tooltips too"),
-				},
-			),
+			rasm.Init(&checkbox.Checkbox{
+				Label:   text.Text{String: "Toggle me"},
+				Tooltip: tooltip.Text("Booleans take tooltips too"),
+			}),
 			rasm.Init(&tooltip.Tooltip{Content: tooltip.Text("Save changes\nCtrl+S")}),
 		),
 	)
@@ -1244,20 +1237,16 @@ func (d *demo) choicesPage() rasm.Widget {
 				OnChange: func(v string) { d.flashf("mode → %s", v) },
 			}),
 		),
-		rasm.Init(&row.Row{
-			Items:   []flex.Item{flex.Portion(1), {}},
-			Spacing: 8,
-			Content: []rasm.Widget{
-				rasm.Init(&enum.Enum{Label: "Axis", Items: []string{"X", "Y", "Z"}, Initial: "Y", Vertical: true}),
-				rasm.Init(&enum.Enum{
-					Label:     "Snap",
-					Items:     []string{"GRID", "VERTEX", "FACE"},
-					Initial:   "VERTEX",
-					IconOnly:  true,
-					ItemIcons: []icons.Icon{icons.SnapGrid(), icons.SnapVertex(), icons.SnapFace()},
-				}),
-			},
-		}),
+		fixedRow(
+			rasm.Init(&enum.Enum{Label: "Axis", Items: []string{"X", "Y", "Z"}, Initial: "Y", Vertical: true}),
+			rasm.Init(&enum.Enum{
+				Label:     "Snap",
+				Items:     []string{"GRID", "VERTEX", "FACE"},
+				Initial:   "VERTEX",
+				IconOnly:  true,
+				ItemIcons: []icons.Icon{icons.SnapGrid(), icons.SnapVertex(), icons.SnapFace()},
+			}),
+		),
 	)
 
 	return page("Selection widgets: dropdowns, enum rows and color fields.", dropdowns, d.colorInputs())
@@ -1571,9 +1560,10 @@ func (d *demo) editorsPage() rasm.Widget {
 
 func (d *demo) nodeGraph() rasm.Widget {
 	tools := rasm.Init(&graphnode.GraphNode{
-		Label:    text.Text{String: "Inspector"},
-		Location: [2]float64{-460, 20},
-		Content:  d.inspectorButton("Open inspector"),
+		Label:        text.Text{String: "Inspector"},
+		Location:     [2]float64{-460, 20},
+		InitialWidth: 190,
+		Content:      d.inspectorButton("Open inspector"),
 	})
 	in := 0.5
 	value := rasm.Init(&graphnode.GraphNode{
@@ -1584,7 +1574,8 @@ func (d *demo) nodeGraph() rasm.Widget {
 		Kind:     "input",
 	})
 	mathNode := rasm.Init(&graphnode.GraphNode{
-		Label: text.Text{String: "Math"},
+		Label:        text.Text{String: "Math"},
+		InitialWidth: 200,
 		Inputs: []graphnode.Socket{
 			{Name: "A", Type: "float", Value: &in},
 			{Name: "B", Type: "float", Value: &in},

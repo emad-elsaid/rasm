@@ -104,7 +104,7 @@ func TestPanel_Layout(t *testing.T) {
 	require.Positive(t, w)
 	rasm.Arrange(p, 0, 0, w, h, rd)
 
-	require.Equal(t, 5, second.Y-first.Y-first.H)
+	require.Equal(t, 6, second.Y-first.Y-first.H)
 	require.InDelta(t, h, second.LayoutRect.Ymax+rd.LayoutPad(), 0.0001)
 	require.True(t, rasm.Is[*Panel](p))
 
@@ -112,7 +112,7 @@ func TestPanel_Layout(t *testing.T) {
 	w, h = rasm.Natural(p, rd)
 	rasm.Arrange(p, 0.25, 0.75, w, h, rd)
 	require.InDelta(t, rd.LayoutPad(), first.LayoutRect.Xmin-body.LayoutRect.Xmin, 0.0001)
-	require.InDelta(t, 31.375, body.LayoutRect.Ymin, 0.0001)
+	require.InDelta(t, 43.875, body.LayoutRect.Ymin, 0.0001)
 	require.InDelta(t, p.LayoutRect.Ymax, body.LayoutRect.Ymax, 0.0001)
 	require.Equal(t, body.Y, p.Y+panelHeaderH(p))
 }
@@ -169,24 +169,22 @@ func TestPanel_Draw(t *testing.T) {
 
 			require.Equal(t, pixel(x-7, y-1), pixel(x-1, y-1))
 
-			stroke := false
-
-			for j := y - 5; j <= y+5; j++ {
-				for i := x - 5; i <= x+5; i++ {
-					stroke = stroke || pixel(i, j) != pixel(x-7, j)
-				}
-			}
-
-			require.True(t, stroke)
+			top, bottom := disclosureBounds(r, x, p.Y, h)
+			require.Less(t, top, bottom)
+			require.InDelta(t, panelIconY(p), float32(top+bottom+1)/2, 2)
 			s.Advance(time.Second)
-			s.Frame()
+
+			top, bottom = disclosureBounds(s.Frame(), x, p.Y, h)
+			require.Less(t, top, bottom)
+			require.InDelta(t, panelIconY(p), float32(top+bottom+1)/2, 2)
 		}
 	})
 
 	t.Run("PanelDrawsBackdrop", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		r := coretest.Frame(rd, 200, 120)
-		p := rasm.Init(&Panel{Title: text.Text{String: "Panel"}, Icon: icons.Pinned()})
+		p := rasm.Init(
+			&Panel{Title: text.Text{String: "Panel"}, Icon: icons.Pinned()})
 		p.Body.Add(labelNode("body content"))
 
 		root := rasm.Init(&column.Column{})
@@ -246,7 +244,7 @@ func TestPanel_Draw(t *testing.T) {
 		}
 
 		got := hex.EncodeToString(h.Sum(nil))
-		require.Equal(t, "4cf1676cc3f626f3aa99f7c22ef89a3e0d3c497c5939b948ab9e2d314c0114a7", got)
+		require.Equal(t, "4a531245e9b82050897d5569b469bf3d0fc3ce0fe324d99bfb829896afc6c2d7", got)
 	})
 }
 
@@ -1373,6 +1371,20 @@ func TestPanel_Press(t *testing.T) {
 		require.False(t, opened)
 		require.True(t, p.Collapsed)
 	})
+}
+
+func disclosureBounds(r *gpu.Raster, x, y, h int) (top, bottom int) {
+	top, bottom = y+h, y
+
+	for py := y + 3; py < y+h-3; py++ {
+		for i := x - 5; i <= x+5; i++ {
+			if pixel(r, i, py) != pixel(r, x-7, py) {
+				top, bottom = min(top, py), max(bottom, py)
+			}
+		}
+	}
+
+	return top, bottom
 }
 
 func labelNode(s string) *rasm.Base {

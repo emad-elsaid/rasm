@@ -33,7 +33,7 @@ func TestNodeEditor_Layout(t *testing.T) {
 	editor.SetZoom(1.25)
 	rasm.Arrange(editor, 0.25, 0.125, 700, 500, ctx.RD)
 
-	want := rasm.R(37.875, 59.75, 150, 24.5)
+	want := rasm.R(37.875, 59.75, 150, 34.5)
 	require.Equal(t, want, body.LayoutRect)
 	require.Equal(t, want.Snap(), rasm.NodeRect(body))
 }
@@ -956,8 +956,8 @@ func TestNodeEditor_ViewAll(t *testing.T) {
 		require.InDelta(t, float64(1), editor2.Zoom(), 0)
 
 		x, y := editor2.Pan()
-		require.InDelta(t, 200.0, x, 0)
-		require.InDelta(t, 150.0, y, 0)
+		require.InDelta(t, editor2.LayoutRect.W()/2, x, 0)
+		require.InDelta(t, editor2.LayoutRect.H()/2, y, 0)
 	})
 
 	t.Run("NodeEditorViewAllInvalidates", func(t *testing.T) {
@@ -1179,8 +1179,8 @@ func TestOutput(t *testing.T) {
 
 		require.True(t, ok)
 		require.InDelta(t, y, float64(field.Y)+float64(field.H)/2, 1)
-		require.Equal(t, 23, field.H)
-		require.Equal(t, 58, n.H)
+		require.Equal(t, 32, field.H)
+		require.InDelta(t, n.GraphHeight()*1.16, n.H, 1)
 	})
 }
 

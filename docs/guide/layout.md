@@ -74,21 +74,23 @@ Release the grip to drop the panel into the new slot.
 
 ## Alignment
 
-`Align` on rows and columns, or `Join` on flex containers, removes the gap
-and rounds only the outer corners:
+Unaligned flex layouts use 8 px horizontal and 6 px vertical gaps at scale 1.
+Grid uses the same defaults. `Align` on rows and columns, or `Join` on flex
+containers, removes the gap and rounds only the outer corners:
 
 ::: example layout-align
 :::
 
 ## Units
 
-Rasm uses Blender's theme unit to size widgets:
+Rasm uses a widget-height unit to size widgets:
 
 ```go
-unit := ctx.Unit() // 20 pixels at scale 1
+unit := ctx.Unit() // 28 pixels at scale 1
 ```
 
-`HeightUnits` uses widget units. `Padding` and `Spacing` use pixels.
+`HeightUnits` uses widget units. `Padding` and `Spacing` use pixels. The default
+horizontal text inset is 11 px at scale 1.
 `ctx.SetScale` changes the unit and triggers a relayout.
 
 ## Next

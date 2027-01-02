@@ -36,7 +36,7 @@ func Px() float32 {
 
 // Unit returns the default widget height in pixels.
 func Unit() int {
-	return 20
+	return unitForScale(1)
 }
 
 // Pad returns the horizontal text margin in pixels.

@@ -35,8 +35,8 @@ func TestOpenPie(t *testing.T) {
 
 	ctx.Layout()
 
-	require.InDelta(t, float32(220), pie.cx, 0.01) // 100 * scale + 6 units
-	require.InDelta(t, float32(150), pie.cy, 0.01)
+	require.InDelta(t, pieRadius(rasm.RendererOf(pie))+6*rasm.RendererOf(pie).LayoutUnit(), pie.cx, 0.01)
+	require.InDelta(t, pieRadius(rasm.RendererOf(pie))+2.5*rasm.RendererOf(pie).LayoutUnit(), pie.cy, 0.01)
 
 	rW, rE, rS, rN := menu.RowRect(
 		pie,

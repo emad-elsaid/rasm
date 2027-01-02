@@ -321,13 +321,18 @@ func (r *fieldRow) init(w *PropertyInspector, i int) {
 
 		w.changed(i)
 	}
-	r.label.Spacing = flex.NoGap
 	r.label.InitFixed(2, func(j int) rasm.Widget { return [...]rasm.Widget{&r.mark, &r.name}[j] })
+
+	r.label.GapUnits = 0.14
 	r.label.SetItem(&r.mark, flex.Item{})
 	r.mark.Meta.SetDecorative()
 
 	r.group.InitFixed(3, func(j int) rasm.Widget {
 		return [...]rasm.Widget{&r.label, &r.editor, &r.key}[j]
 	})
+
+	r.group.GapUnits = 0.14
+	r.group.SetItem(&r.label, flex.Item{Shrink: 1})
+	r.group.SetItem(&r.editor, flex.Item{Grow: 1, Shrink: 1})
 	r.group.SetItem(&r.key, flex.Item{})
 }

@@ -87,7 +87,7 @@ func (n *Dropdown) Press(e *input.Event) int {
 // Layout reserves space for the widest choice unless only icons are shown.
 func (n *Dropdown) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	if n.IconOnly {
-		return 1.6 * rd.LayoutUnit(), rd.LayoutUnit()
+		return 2 * rd.LayoutUnit(), rd.LayoutUnit()
 	}
 
 	widest := float32(0)
@@ -102,7 +102,7 @@ func (n *Dropdown) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 
 	height = max(rd.LayoutUnit(), rd.LineHeight())
 
-	return widest + lw + 2.5*height, height
+	return widest + lw + 2*rd.LayoutPad() + rd.LayoutUnit(), height
 }
 
 // DrawTree shows the current choice and highlights an open dropdown.
@@ -116,6 +116,9 @@ func (n *Dropdown) DrawTree(rd *rasm.Renderer) {
 
 	w := rd.WidgetState(&rd.Theme.Menu, st)
 	menu.DrawButton(rd, &w, &r, st, n.Corners)
+	rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
+
+	defer rd.ClipPop()
 
 	i := int(n.Value)
 	if n.IconOnly {
@@ -126,7 +129,7 @@ func (n *Dropdown) DrawTree(rd *rasm.Renderer) {
 
 		rd.Icon(
 			icon,
-			float32(n.X)+0.6*float32(rasm.RendererOf(n).Unit()),
+			float32(r.Min.X+r.Max.X)*0.5,
 			float32(n.Y)+float32(n.H)*0.5,
 			nil,
 			rasm.AlphaOr(n, 1, 0.5),

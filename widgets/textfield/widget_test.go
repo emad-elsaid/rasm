@@ -964,7 +964,7 @@ func TestTextField_DrawTree(t *testing.T) {
 		PlaceEdit(te, rd, &rect)
 		DrawEdit(te, rd, &rect, ink)
 
-		p := coretest.Pixel(r, 20, 14)
+		p := coretest.Pixel(r, rect.Min.X+rd.Pad()+2, rect.Min.Y+5)
 		require.Greater(t, int(p&0xFF), int((p>>16)&0xFF)+20, "the selection is blue")
 
 		r = coretest.Frame(rd, 120, 40)

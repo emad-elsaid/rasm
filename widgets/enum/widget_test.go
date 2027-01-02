@@ -3,13 +3,16 @@
 package enum
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -30,10 +33,10 @@ func TestPickerEnumSegment(t *testing.T) {
 		var expected float32
 
 		for i := range e.Items {
-			expected += pickerEnumSegW(rd, e, i)
+			expected = max(expected, pickerEnumSegW(rd, e, i))
 		}
 
-		require.InDelta(t, expected, w, 0)
+		require.GreaterOrEqual(t, w, expected*float32(len(e.Items)))
 		require.InDelta(t, rasm.Unit(), h, 0)
 
 		// horizontal segments split the width evenly
@@ -117,6 +120,45 @@ func TestPickerEnumSegment(t *testing.T) {
 		require.True(t, a11y.Action(ctx, &a11y.Request{ID: high.ID, Action: a11y.Click}))
 		require.InDelta(t, 2.0, enum.Value, 0)
 	})
+}
+
+func TestEnum_Layout(t *testing.T) {
+	for _, scale := range []float32{1, 1.25, 1.5} {
+		t.Run(fmt.Sprint(scale), func(t *testing.T) {
+			rd := rasm.NewRenderer()
+
+			rd.ViewScale = scale
+
+			horizontal := rasm.Init(&Enum{Items: []string{"Dark", "Light"}})
+			w, h := rasm.Natural(horizontal, rd)
+			rasm.Arrange(horizontal, 0, 0, w, h, rd)
+
+			for i := range horizontal.Items {
+				segment := pickerEnumSegment(rd, horizontal, i)
+				require.GreaterOrEqual(t, float32(segment.Dx()), pickerEnumSegW(rd, horizontal, i))
+				require.Equal(t, pickerEnumSegment(rd, horizontal, 0).Dx(), segment.Dx())
+			}
+
+			labeled := rasm.Init(&Enum{Label: "Axis", Items: []string{"Dark", "Light"}})
+
+			w, h = rasm.Natural(labeled, rd)
+			rasm.Arrange(labeled, 0, 0, w, h, rd)
+			require.GreaterOrEqual(t, float32(pickerEnumSegment(rd, labeled, 0).Min.X),
+				text.PlainWidth(rd, "Axis")+2*float32(rd.Pad()))
+			require.GreaterOrEqual(t, float32(pickerEnumSegment(rd, labeled, 1).Dx()), pickerEnumSegW(rd, labeled, 1))
+
+			vertical := rasm.Init(&Enum{Label: "Axis", Items: []string{"X", "Y", "Z"}, Vertical: true})
+
+			w, h = rasm.Natural(vertical, rd)
+			rasm.Arrange(vertical, 0, 0, w, h, rd)
+			require.GreaterOrEqual(t, float32(vertical.W), text.PlainWidth(rd, "Axis")+2*float32(rd.Pad()))
+
+			icons := rasm.Init(&Enum{Items: []string{"Dark", "Light"}, IconOnly: true})
+
+			w, _ = rasm.Natural(icons, rd)
+			require.InDelta(t, 2*scalar.Ceil(rd.LayoutUnit()), w, 0)
+		})
+	}
 }
 
 func TestEnum_Press(t *testing.T) {

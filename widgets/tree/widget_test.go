@@ -28,13 +28,13 @@ func TestTreeIndent(t *testing.T) {
 	require.Equal(t, scalar.IRound(0.7*float32(rasm.Unit())), treeIndent(tr))
 
 	_, h := rasm.Natural(tr, rd)
-	require.InDelta(t, 8*tr.RowHeight()+2*tr.RowPad(), h, 0)
+	require.InDelta(t, 8.3*rd.LayoutUnit(), h, 0.0001)
 
 	tr.SetRowHeight(24)
 	require.Equal(t, 24, tr.RowHeight())
 
 	_, h = rasm.Natural(tr, rd)
-	require.InDelta(t, 8*24+2*tr.RowPad(), h, 0)
+	require.InDelta(t, 8*24+0.3*rd.LayoutUnit(), h, 0)
 
 	tr.SetIndent(22)
 	require.Equal(t, 22, treeIndent(tr))

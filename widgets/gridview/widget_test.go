@@ -24,33 +24,33 @@ func TestGridview_Layout(t *testing.T) {
 	require.InDelta(t, float32(2), g.HeightUnits, 0)
 
 	_, h := rasm.Natural(g, rd)
-	require.InDelta(t, 2*(tilePx(g)+rasm.Pad())+rasm.Pad(), h, 0)
+	require.InDelta(t, 2*(4*rd.LayoutUnit()+rd.LayoutPad())+rd.LayoutPad(), h, 0)
 
 	g.SetTile(2)
 
 	_, h = rasm.Natural(g, rd)
-	require.InDelta(t, 2*(40+rasm.Pad())+rasm.Pad(), h, 0)
+	require.InDelta(t, 2*(2*rd.LayoutUnit()+rd.LayoutPad())+rd.LayoutPad(), h, 0)
 
 	ctx := rasm.NewContext(g)
 
 	ctx.WinW, ctx.WinH = 200, 200
 	ctx.Layout()
-	require.Equal(t, 4, gridCols(g)) // (200-8)/(40+8)
+	require.Equal(t, 2, gridCols(g))
 
 	r0, r1 := gridTile(g, 0), gridTile(g, 1)
 	require.Equal(t, r0.Min.Y, r1.Min.Y)
 	require.Greater(t, r1.Min.X, r0.Max.X-1)
-	require.Equal(t, 40, r0.Dx())
-	require.Equal(t, 40, r0.Dy())
+	require.Equal(t, 2*rd.Unit(), r0.Dx())
+	require.Equal(t, 2*rd.Unit(), r0.Dy())
 
-	r4 := gridTile(g, 4)
-	require.Equal(t, r0.Min.X, r4.Min.X)
-	require.Equal(t, r0.Min.Y+40+rasm.Pad(), r4.Min.Y)
+	r2 := gridTile(g, 2)
+	require.Equal(t, r0.Min.X, r2.Min.X)
+	require.Equal(t, r0.Min.Y+2*rd.Unit()+rasm.Pad(), r2.Min.Y)
 }
 
 func TestGridview_Wheel(t *testing.T) {
 	t.Run("shrink after scrolling", func(t *testing.T) {
-		ctx, g := listRig(t, rasm.Init(&Gridview{}), []string{"a", "b", "c", "d", "e", "f"}, 220, 200)
+		ctx, g := listRig(t, rasm.Init(&Gridview{}), []string{"a", "b", "c", "d", "e", "f"}, 260, 250)
 		defer ctx.Free()
 
 		ctx.Wheel(100, 100, -1, 0)
@@ -61,7 +61,7 @@ func TestGridview_Wheel(t *testing.T) {
 	})
 
 	t.Run("GridSelectionHitKeysWheel", func(t *testing.T) {
-		ctx, g := listRig(t, rasm.Init(&Gridview{}), []string{"a", "b", "c", "d", "e", "f"}, 220, 200)
+		ctx, g := listRig(t, rasm.Init(&Gridview{}), []string{"a", "b", "c", "d", "e", "f"}, 260, 250)
 		require.Equal(t, 0, int(g.Value))
 
 		var activates []float64
@@ -110,7 +110,7 @@ func TestGridview_Wheel(t *testing.T) {
 			items[i] = "tile"
 		}
 
-		ctx, g := listRig(t, rasm.Init(&Gridview{}), items, 220, 200)
+		ctx, g := listRig(t, rasm.Init(&Gridview{}), items, 260, 250)
 		cols := gridCols(g)
 		require.Equal(t, 2, cols)
 		require.Equal(t, 20, gridContentRows(g))

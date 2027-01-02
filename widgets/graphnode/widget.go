@@ -526,6 +526,8 @@ func (n *GraphNode) SocketY(input bool, k int) float32 {
 
 	if input {
 		extra = heightBeforeInputs(n)
+	} else if inlineOutput(n) {
+		extra = (n.State.BodyHeight - nodeDY) / 2
 	}
 
 	return g.Y + nodeDY + nodeDYS/2 + float32(k)*(nodeDY+nodeItemSpacingY) +

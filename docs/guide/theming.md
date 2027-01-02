@@ -20,7 +20,7 @@ include `dark`, `default`, `light`, and Blender-prefixed versions such as
 
 The light preset uses pale panels and number fields, with dark text inputs,
 dropdowns, and unchecked boxes. Standard buttons and number fields have a
-corner radius of `0.2 × Unit()`, or 4 px at a 20 px widget height.
+corner radius of `0.2 × Unit()`, or about 6 px at the default 28 px widget height.
 For supporting text, use `text.Text{Muted: true}` so the label follows the
 window's theme when it changes. A fixed `Color` overrides this behavior.
 
@@ -81,9 +81,9 @@ pad := ctx.Pad()
 px := ctx.Px()
 ```
 
-`Unit` is Blender's widget unit at the current DPI and scale.
-`HeightUnits` uses this unit. `Padding` and `Spacing` use pixels.
-Changing the scale triggers a relayout.
+`Unit` is the widget-height unit at the current scale: 28 px at scale 1.
+`HeightUnits` uses this unit. `Padding` and `Spacing` use pixels. The default
+horizontal text inset is 11 px at scale 1. Changing the scale triggers a relayout.
 
 ## Fonts
 
@@ -106,13 +106,13 @@ Changing modes requests layout and a redraw.
 
 ```go
 ctx.SetFont("Inter")
-ctx.SetFontSize(11)
+ctx.SetFontSize(16)
 
 family := ctx.FontFamily()
 points := ctx.FontSizePoints()
 ```
 
-An empty family uses the built-in default. Font lookup falls back through the
+The default size is 16 points. An empty family uses the built-in default. Font lookup falls back through the
 registered and system fonts, including `.notdef` for missing glyphs. Changing
 the family or size resets measurement caches.
 

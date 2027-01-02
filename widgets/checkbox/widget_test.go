@@ -3,6 +3,7 @@
 package checkbox
 
 import (
+	"image"
 	"strings"
 	"testing"
 
@@ -14,6 +15,31 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
+
+func TestOptionRect(t *testing.T) {
+	rd := rasm.NewRenderer()
+	unit := rd.Unit()
+	labeled, _ := optionRect(rd, image.Rect(0, 0, unit*2, unit))
+	unlabeled, _ := optionRect(rd, image.Rect(0, 0, int(0.7*float32(unit)), unit))
+	require.InDelta(t, labeled.Dx(), unlabeled.Dx(), 1)
+
+	for _, scale := range []float32{1, 1.5} {
+		rd.ViewScale = scale
+
+		unit := int(rd.LayoutUnit())
+		normal, normalX := optionRect(rd, image.Rect(10, 20, 200, 20+unit))
+		tall, tallX := optionRect(rd, image.Rect(10, 20, 200, 20+unit*4))
+		require.Equal(t, normal.Size(), tall.Size())
+		require.Equal(t, normalX, tallX)
+		require.InDelta(t, 20+unit*2, float64(tall.Min.Y+tall.Max.Y)/2, 0.5)
+		require.Equal(t, normal.Max.X+rd.Pad(), normalX)
+
+		narrow, x := optionRect(rd, image.Rect(10, 20, 13, 20+unit*4))
+		require.LessOrEqual(t, narrow.Max.X, 13)
+		require.LessOrEqual(t, x, 13)
+		require.Equal(t, narrow.Dx(), narrow.Dy())
+	}
+}
 
 func TestCheckbox_Init(t *testing.T) {
 	t.Run("ValueCallback", func(t *testing.T) {
@@ -56,9 +82,9 @@ func TestCheckbox_Init(t *testing.T) {
 		// checked and unchecked boxes draw different colors
 		cb.SetValue(1)
 
-		r := gpu.NewRaster(240, 24)
+		r := gpu.NewRaster(240, rasm.Unit())
 		whites := func() int {
-			_, drawErr := ctx.Render(r, 240, 24, true)
+			_, drawErr := ctx.Render(r, 240, rasm.Unit(), true)
 			require.NoError(t, drawErr)
 
 			n := 0

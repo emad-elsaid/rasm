@@ -179,7 +179,9 @@ func DrawChevron(rd *rasm.Renderer, x, y, w, h int, dir byte, hot bool) {
 	}
 
 	wc = rd.ItemState(dir, wc, scalar.Btoi(hot)*rasm.STHover)
-	rd.RoundBox(float32(x), float32(y), float32(w), float32(h), 0, 0, colors.RGBA(wc.Inner))
+
+	bg := colors.Over(wc.Inner, rd.Theme.TabsBg)
+	rd.RoundBox(float32(x), float32(y), float32(w), float32(h), 0, 0, colors.RGBA(bg))
 
 	size := rd.Tween(dir, float32(scalar.Btoi(hot)), rd.Theme.Motion.Hover)
 	rd.Tria(

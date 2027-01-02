@@ -68,27 +68,22 @@ func (*Enum) Metadata() rasm.Metadata {
 	}
 }
 
-// Layout sums horizontal segment widths or stacks unit-height rows.
+// Layout measures equal-width horizontal segments or stacked unit-height rows.
 func (n *Enum) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	labels := n.Items
-	if n.Vertical {
-		var widest float32
 
-		if n.Label != "" {
-			widest = text.PlainWidth(rd, n.Label)
-		}
+	var widest float32
 
-		for i := range labels {
-			widest = max(widest, pickerEnumSegW(rd, n, i))
-		}
-
-		return widest, pickerEnumLabelH(rd, n) + float32(len(labels))*rd.LayoutUnit()
-	}
-
-	w := pickerEnumLabelW(rd, n)
 	for i := range labels {
-		w += pickerEnumSegW(rd, n, i)
+		widest = max(widest, pickerEnumSegW(rd, n, i))
 	}
+
+	widest = scalar.Ceil(widest)
+	if n.Vertical {
+		return max(widest, pickerEnumLabelW(rd, n)), pickerEnumLabelH(rd, n) + float32(len(labels))*rd.LayoutUnit()
+	}
+
+	w := pickerEnumLabelW(rd, n) + float32(len(labels))*widest
 
 	return w, rd.LayoutUnit()
 }
@@ -246,8 +241,10 @@ func (n *Enum) A11yDo(item, action int) int {
 }
 
 func pickerEnumLabelW(rd *rasm.Renderer, n *Enum) float32 {
-	if n.Label != "" && !n.Vertical {
-		return text.PlainWidth(rd, n.Label) + 2*rd.LayoutPad()
+	if n.Label != "" {
+		padding := max(rd.LayoutPad(), float32(rd.Pad()))
+
+		return scalar.Ceil(text.PlainWidth(rd, n.Label) + 2*padding)
 	}
 
 	return 0
@@ -266,7 +263,9 @@ func pickerEnumSegW(rd *rasm.Renderer, n *Enum, i int) float32 {
 		return rd.LayoutUnit()
 	}
 
-	return text.PlainWidth(rd, n.Items[i]) + picture.IconWidth(rd, n.ItemIcon(i), n.Items[i]) + 2*rd.LayoutPad()
+	padding := max(rd.LayoutPad(), float32(rd.Pad()))
+
+	return text.PlainWidth(rd, n.Items[i]) + picture.IconWidth(rd, n.ItemIcon(i), n.Items[i]) + 2*padding
 }
 
 func pickerEnumSegment(rd *rasm.Renderer, n *Enum, i int) image.Rectangle {

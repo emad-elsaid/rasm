@@ -169,12 +169,12 @@ func TestColumn_Init(t *testing.T) {
 		_, hb := rasm.Natural(b, rd)
 
 		require.GreaterOrEqual(t, w, wa)
-		require.GreaterOrEqual(t, h, ha+hb+2)
+		require.InDelta(t, ha+hb+rd.SpaceY(), h, 0)
 
 		// arrangement places children top to bottom at full width
 		rasm.Arrange(col, 0, 0, 200, h, rd)
 		require.Equal(t, 0, a.X)
-		require.Equal(t, b.Y, a.Y+a.H+2)
+		require.InDelta(t, rd.SpaceY(), b.LayoutRect.Ymin-a.LayoutRect.Ymax, 0)
 		require.Equal(t, 200, a.W)
 		require.Equal(t, 200, b.W)
 
@@ -202,8 +202,8 @@ func TestColumn_Init(t *testing.T) {
 
 		rasm.Arrange(col, 0, 0, 100, fh+nh+100, rd)
 
-		spare := float32(100 - 2)                 // minus the one inter-child gap
-		require.InDelta(t, fh+spare, filler.H, 2) // the filler takes the spare
+		spare := 100 - rd.SpaceY()
+		require.InDelta(t, fh+spare, filler.LayoutRect.H(), 0.001)
 		require.InDelta(t, nh, plain.LayoutRect.H(), 0)
 	})
 

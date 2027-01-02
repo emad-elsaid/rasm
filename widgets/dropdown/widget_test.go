@@ -29,7 +29,9 @@ func TestDropdown_DrawTree(t *testing.T) {
 
 	w, h := rasm.Natural(dd, rd)
 	widest := text.PlainWidth(rd, "Beta") + 16*rd.Scale() + rd.LayoutUnit()/4
-	expected := int(widest + rd.TextWidth("Mode", false) + rd.TextWidth(": ", false) + 2.5*float32(rasm.Unit()))
+	expected := int(
+		widest + rd.TextWidth("Mode", false) + rd.TextWidth(": ", false) + 2*rd.LayoutPad() + rd.LayoutUnit(),
+	)
 	require.InDelta(t, expected, w, 1)
 	require.InDelta(t, rd.LayoutUnit(), h, 0)
 
@@ -38,7 +40,7 @@ func TestDropdown_DrawTree(t *testing.T) {
 
 	iconOnly.Items = []string{"A"}
 	w, h = rasm.Natural(iconOnly, rd)
-	require.InDelta(t, 1.6*rd.LayoutUnit(), w, 0)
+	require.InDelta(t, 2*rd.LayoutUnit(), w, 0)
 	require.InDelta(t, rd.LayoutUnit(), h, 0)
 
 	r := coretest.Frame(rd, 160, 40)

@@ -3,6 +3,7 @@
 package menu
 
 import (
+	"image"
 	"image/color"
 	"io/fs"
 	"os"
@@ -40,6 +41,42 @@ type pickOwner struct {
 }
 
 type contextProvider struct{ rasm.Base }
+
+func TestDrawButton(t *testing.T) {
+	rd := rasm.NewRenderer()
+	palette := theme.LightTheme().Menu
+	w := rasm.WidgetState(&palette, 0)
+	require.Greater(t, w.Text.R, w.Item.R)
+
+	frame := coretest.Frame(rd, 160, 100)
+	rect := image.Rect(10, 10, 150, 90)
+	content := rect
+	DrawButton(rd, &w, &content, rasm.STNoEmboss, rasm.CnrAll)
+	require.Equal(t, rect.Max.X-rd.Unit(), content.Max.X)
+
+	left, right, top, bottom := rect.Max.X, rect.Min.X, rect.Max.Y, rect.Min.Y
+
+	var brightness uint32
+
+	for y := rect.Min.Y; y < rect.Max.Y; y++ {
+		for x := rect.Min.X; x < rect.Max.X; x++ {
+			pixel := coretest.Pixel(frame, x, y)
+			if pixel == 0 {
+				continue
+			}
+
+			brightness = max(brightness, (pixel>>16)&255)
+			left, right = min(left, x), max(right, x)
+			top, bottom = min(top, y), max(bottom, y)
+		}
+	}
+
+	require.Greater(t, brightness, (uint32(w.Text.R)+uint32(w.Item.R))/2)
+	require.LessOrEqual(t, brightness, uint32(w.Text.R))
+	require.GreaterOrEqual(t, left, content.Max.X)
+	require.InDelta(t, float64(content.Max.X+rect.Max.X)/2, float64(left+right+1)/2, 2)
+	require.InDelta(t, float64(rect.Min.Y+rect.Max.Y)/2, float64(top+bottom+1)/2, 3)
+}
 
 func TestMenu_Layout(t *testing.T) {
 	rd := rasm.NewRenderer()
@@ -438,6 +475,7 @@ func TestMenuPick(t *testing.T) {
 
 func TestMenuChildRow(t *testing.T) {
 	ctx, root := coretest.MenuRig(t, rasm.Init(&column.Column{}))
+	ctx.Configure(800, 300)
 
 	var picked string
 
@@ -455,7 +493,7 @@ func TestMenuChildRow(t *testing.T) {
 
 	sub := ctx.Popups.At(1)
 	require.Same(t, &menu.Base, sub.Parent())
-	require.Equal(t, menu.X+menu.W, sub.X) // beside the row
+	require.Equal(t, menu.X+menu.W, sub.X)
 	require.Equal(t, 0, rasm.As[*Menu](sub).fromRow)
 	require.Equal(t, 0, menuChildRow(menu))
 

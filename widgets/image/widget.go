@@ -163,7 +163,7 @@ func IconLabel(id icons.Icon, label *text.Text) *row.Row {
 		mark.Tint = new(*label.Color)
 	}
 
-	return rasm.Init(&row.Row{Spacing: flex.NoGap, Items: []flex.Item{
+	return rasm.Init(&row.Row{Items: []flex.Item{
 		{Widget: mark},
 		{Widget: label, Grow: 1, Shrink: 1},
 	}})

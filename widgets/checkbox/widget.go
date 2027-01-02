@@ -79,7 +79,7 @@ func (b *Checkbox) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 	width, height = rasm.NaturalAtWidth(&b.Label, rd, 0)
 	height = max(rd.LayoutUnit(), height)
 
-	return height + width + rd.LayoutPad(), height
+	return rd.LayoutUnit() + width + rd.LayoutPad(), height
 }
 
 // Placed reserves the square and its trailing gap before the label.
@@ -90,9 +90,10 @@ func (b *Checkbox) Placed(rd *rasm.Renderer) {
 // PlaceLabel positions the label after a checkbox or radio indicator.
 func PlaceLabel(rd *rasm.Renderer, p *rasm.Base, label *text.Text, pad int) {
 	_, x := optionRect(rd, rasm.NodeRect(p))
-	width := max(0, p.X+p.W-x-pad)
 
-	x += pad - pad/2
+	x = min(p.X+p.W, x+pad)
+
+	width := max(0, p.X+p.W-x)
 
 	rasm.Arrange(label, float32(x), float32(p.Y), float32(width), float32(p.H), rd)
 }
@@ -273,8 +274,8 @@ func (b *Boolean) Activate() {
 	b.SetValue(scalar.Btof(b.Value == 0))
 }
 
-// DrawOption paints an option indicator and advances the caption bounds.
-func DrawOption(rd *rasm.Renderer, w *theme.WCol, rect *image.Rectangle, state int, check float32) {
+// DrawOption paints and returns the indicator and advances the caption bounds.
+func DrawOption(rd *rasm.Renderer, w *theme.WCol, rect *image.Rectangle, state int, check float32) image.Rectangle {
 	rt, textX := optionRect(rd, *rect)
 
 	if state&Indeterminate != 0 {
@@ -291,6 +292,8 @@ func DrawOption(rd *rasm.Renderer, w *theme.WCol, rect *image.Rectangle, state i
 	}
 
 	rect.Min.X = textX
+
+	return rt
 }
 
 // Sweep samples a stroke at two-pixel intervals, skipping the owner and disabled controls.
@@ -322,15 +325,15 @@ func Sweep(owner *rasm.Base, x0, y0, x, y int, apply func(*rasm.Base) bool) bool
 }
 
 func optionRect(rd *rasm.Renderer, rect image.Rectangle) (image.Rectangle, int) {
-	delta := int((float32(rect.Dy()) - 2*rd.Px()) / 6)
+	size := max(0, min(rect.Dy(), rd.Unit()))
+	delta := max(0, int((float32(size)-2*rd.Px())/6))
 
-	rect.Max.X = rect.Min.X + rect.Dy() - 2*delta
+	size = max(0, min(size-2*delta, rect.Dx()))
 
-	rect.Min.Y += delta
+	y := rect.Min.Y + (rect.Dy()-size)/2
+	box := image.Rect(rect.Min.X, y, rect.Min.X+size, y+size)
 
-	rect.Max.Y -= delta
-
-	return rect, rect.Max.X + int(float32(delta)*0.9)
+	return box, min(rect.Max.X, box.Max.X+rd.Pad())
 }
 
 func drawCheck(rd *rasm.Renderer, rect image.Rectangle, ink [4]float32, check float32) {

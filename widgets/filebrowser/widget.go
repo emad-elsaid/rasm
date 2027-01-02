@@ -79,7 +79,8 @@ const (
 	fbSideW          = 10
 	fbSideWNarrow    = 7
 	fbSideAreaWide   = 24
-	fbSideAreaNarrow = 14
+	fbSideAreaNarrow = 16
+	fbCompactBar     = 17
 	fbBarScale       = 1.3
 	fbMargin         = 0.4
 	fbSpace          = 0.25
@@ -445,8 +446,25 @@ func fbArrangeHeader(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 
 	r := barContent(rd, f.RHeader)
 	size := fbBarScale * u
-	square := flex.Item{Basis: size}
 
+	if w < fbCompactBar*u {
+		f.RHeader.Ymax += size + fbSpace*u
+
+		top := rasm.R(r.Xmin, r.Ymin, r.W(), size)
+
+		compact := flex.Item{Basis: min(size, top.W()/6)}
+		flex.Arrange(rd, top, flex.Layouter{Align: true, DefaultItem: compact}, visibleControls(
+			&f.BPrev.Base, &f.BNext.Base, &f.BParent.Base, &f.BRefresh.Base, &f.BNewDir.Base, &f.BHidden.Base)...)
+
+		bottom := rasm.R(r.Xmin, r.Ymin+size+fbSpace*u, r.W(), size)
+
+		flex.Arrange(rd, bottom, flex.Layouter{GapUnits: fbSpace, DefaultItem: flex.Portion(1)},
+			visibleControls(&f.Path.Base, &f.SearchF.Base)...)
+
+		return
+	}
+
+	square := flex.Item{Basis: size}
 	nav := visibleControls(&f.BPrev.Base, &f.BNext.Base, &f.BParent.Base, &f.BRefresh.Base)
 	flex.Arrange(rd, r, flex.Layouter{Align: true, DefaultItem: square}, nav...)
 
@@ -491,8 +509,31 @@ func fbArrangeExec(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	f.RExec = rasm.R(x, y, w, (fbBarScale+2*fbMargin)*u)
 
 	r := barContent(rd, f.RExec)
-	buttonItem := flex.Item{MinWidth: fbButtonMinW * u}
+	f.Fname.SetLayoutVisible(f.Mode != FBModeDirectory)
+	f.FilterDD.SetLayoutVisible(len(f.FilterDD.Items) > 0)
 
+	if w < fbCompactBar*u {
+		if f.Fname.Visible() || f.FilterDD.Visible() {
+			f.RExec.Ymin -= (fbBarScale + fbSpace) * u
+		}
+
+		r = barContent(rd, f.RExec)
+
+		top := rasm.R(r.Xmin, r.Ymin, r.W(), max(0, r.H()-(fbBarScale+fbSpace)*u))
+		bottom := rasm.R(r.Xmin, r.Ymax-fbBarScale*u, r.W(), fbBarScale*u)
+
+		flex.Arrange(rd, top, flex.Layouter{GapUnits: fbSpace, DefaultItem: flex.Portion(1)},
+			visibleControls(&f.Fname.Base, &f.FilterDD.Base)...)
+		flex.Arrange(
+			rd,
+			bottom,
+			flex.Layouter{GapUnits: fbSpace, DefaultItem: flex.Portion(1)},
+			visibleControls(&f.BCancel.Base, &f.BExec.Base)...)
+
+		return
+	}
+
+	buttonItem := flex.Item{MinWidth: fbButtonMinW * u}
 	name := flex.Portion(1)
 
 	name.MinWidth = 2 * u
@@ -500,9 +541,6 @@ func fbArrangeExec(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	minW := fbFilterMinW * u
 	filter := flex.Item{MinWidth: minW, MaxWidth: max(minW, w/3)}
 	o := flex.Layouter{GapUnits: fbSpace, Justify: flex.End, Items: []flex.Item{name, filter, buttonItem, buttonItem}}
-
-	f.Fname.SetLayoutVisible(f.Mode != FBModeDirectory)
-	f.FilterDD.SetLayoutVisible(len(f.FilterDD.Items) > 0)
 	flex.Arrange(rd, r, o, visibleControls(&f.Fname.Base, &f.FilterDD.Base, &f.BCancel.Base, &f.BExec.Base)...)
 }
 
@@ -543,7 +581,7 @@ func (w *Filebrowser) Placed(rd *rasm.Renderer) {
 	mx, mw := r.Xmin+sideW, r.W()-sideW
 	fbArrangeHeader(rd, f, mx, r.Ymin, mw)
 
-	fbArrangeExec(rd, f, mx, r.Ymax-f.RHeader.H(), mw)
+	fbArrangeExec(rd, f, mx, r.Ymax-(fbBarScale+2*fbMargin)*u, mw)
 
 	rasm.Arrange(&f.listing, mx, f.RHeader.Ymax, mw, max(0, f.RExec.Ymin-f.RHeader.Ymax), rd)
 }

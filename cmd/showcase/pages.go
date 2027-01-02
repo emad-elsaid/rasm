@@ -24,11 +24,13 @@ func page(intro string, content ...rasm.Widget) rasm.Widget {
 	col := rasm.Init(
 		&column.Column{Spacing: 10, Content: []rasm.Widget{rasm.Init(&text.Text{String: intro, Muted: true})}},
 	)
+	col.SetItem(col.Child(0), flex.Item{Margin: flex.Insets{Top: 8}})
+
 	for _, c := range content {
 		col.Add(c)
 	}
 
-	return rasm.Init(&scroll.Scroll{Content: col, HeightUnits: 30.0})
+	return rasm.Init(&scroll.Scroll{Content: col})
 }
 
 func section(title, blurb string, content ...rasm.Widget) rasm.Widget {
@@ -43,7 +45,7 @@ func section(title, blurb string, content ...rasm.Widget) rasm.Widget {
 }
 
 func fixedRow(children ...rasm.Widget) rasm.Widget {
-	group := rasm.Init(&row.Row{Spacing: 8, Content: children})
+	group := rasm.Init(&row.Row{Spacing: 8, AlignItems: flex.Start, Content: children})
 	for _, c := range children {
 		if c != nil && c.BaseWidget().Type() != "separator" {
 			group.SetItem(c, flex.Item{})

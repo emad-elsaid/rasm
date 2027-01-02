@@ -1793,7 +1793,7 @@ func (ctx *Context) FontSizePoints() float32 {
 		return d.FontSize
 	}
 
-	return 11
+	return 16
 }
 
 // ThemeColor returns an active theme color as straight-alpha RGBA.

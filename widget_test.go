@@ -309,7 +309,7 @@ func TestBase_ChildBases(t *testing.T) {
 
 		r := s.Frame()
 		width, height := rasm.Natural(&w.Base, s.Ctx.RD)
-		require.InDelta(t, 100, width, 0)
+		require.InDelta(t, 4*s.Ctx.RD.LayoutUnit(), width, 0)
 		require.InDelta(t, 30+s.Ctx.RD.LayoutUnit(), height, 0)
 		require.Equal(t, w.title.Y+30, top.Y)
 		require.Equal(t, bottom.LayoutRect, top.LayoutRect)

@@ -86,7 +86,7 @@ func (*Popover) Metadata() rasm.Metadata {
 func (n *Popover) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	unit := rd.LayoutUnit()
 
-	return max(n.Width(rd, n.String)+image.IconWidth(rd, n.Icon, n.String)+2*unit, 2*unit), unit
+	return max(n.Width(rd, n.String)+image.IconWidth(rd, n.Icon, n.String)+2*rd.LayoutPad()+unit, 2*unit), unit
 }
 
 // Press toggles the popup containing the first child.
@@ -124,6 +124,9 @@ func (n *Popover) DrawTree(rd *rasm.Renderer) {
 
 	w := rd.WidgetState(&rd.Theme.Menu, st)
 	menu.DrawButton(rd, &w, &r, st, n.Corners)
+	rd.ClipPush(r.Min.X, r.Min.Y, r.Dx(), r.Dy())
+
+	defer rd.ClipPop()
 
 	r = image.DrawIcon(rd, r, n.Icon, n.String, w.Text, rasm.AlphaOr(n, 1, 0.5))
 	n.Paint(rd, r, n.String, w.Text, rasm.AlignLeft, rd.Pad())

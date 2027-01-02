@@ -608,7 +608,7 @@ func TestContext_Render(t *testing.T) {
 
 	t.Run("RenderCommandsReplayMatchesCPU", func(t *testing.T) {
 		const (
-			width, height = 160, 120
+			width, height = 160, 200
 			mixed         = "Before \u202eone two three four five six seven eight nine ten\u202c after"
 		)
 
@@ -623,6 +623,10 @@ func TestContext_Render(t *testing.T) {
 		directContext := rasm.NewContext(directRoot)
 		_, drawErr := directContext.Render(directRaster, width, height, true)
 		require.NoError(t, drawErr)
+
+		wrapped := directRoot.Child(1).BaseWidget()
+		require.Greater(t, float32(wrapped.H), directContext.RD.LayoutUnit())
+		require.Less(t, wrapped.Y+wrapped.H, height)
 
 		recordingRoot := rasm.Init(&column.Column{})
 		recordingRoot.Add(rasm.Init(&text.Text{String: "Command replay"}))

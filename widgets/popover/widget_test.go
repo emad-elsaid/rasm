@@ -143,7 +143,7 @@ func TestPopover_Press(t *testing.T) {
 
 		// the panel measures around the body with its padding
 		pw, _ := rasm.Natural(pop, rd)
-		require.GreaterOrEqual(t, pw, float32(10*rasm.Unit()+2*popoverPad()))
+		require.GreaterOrEqual(t, pw, 10*rd.LayoutUnit()+2*rd.LayoutPad())
 
 		// the panel's hit test finds the body, else itself
 		rasm.Arrange(pop, 0, 0, pw, rd.LayoutUnit()+2*float32(popoverPad()), rd)

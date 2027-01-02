@@ -82,13 +82,14 @@ func TestRichtext_Drag(t *testing.T) {
 		)
 
 		w := rasm.Init(&Richtext{Runs: []Run{{Text: prefix + tail + "\n" + tail}}})
-		ctx, _ := render(t, w, 56)
+		width := int(rasm.NewRenderer().TextWidth(prefix, false) + 1)
+		ctx, _ := render(t, w, width)
 		require.Len(t, w.page.lines, 3)
 
 		y := int(w.page.lines[1].top) + 2
 		ctx.Press(0, y, 0)
-		ctx.Motion(54, y, 0)
-		ctx.Release(54, y, 0)
+		ctx.Motion(width-1, y, 0)
+		ctx.Release(width-1, y, 0)
 		require.Equal(t, tail, w.SelectedText())
 		require.Equal(t, len(prefix+tail), w.anchor)
 	})
@@ -173,8 +174,8 @@ func TestRichtext_Drag(t *testing.T) {
 					{Text: "café", Code: true},
 				},
 			})
-			ctx, r := render(t, w, 48)
-			require.Greater(t, w.HeightForWidth(ctx.RD, 48), w.HeightForWidth(ctx.RD, 240))
+			ctx, r := render(t, w, 80)
+			require.Greater(t, w.HeightForWidth(ctx.RD, 80), w.HeightForWidth(ctx.RD, 240))
 
 			before := slices.Clone(r.Pixels())
 			a, b := 0, 150
@@ -189,7 +190,7 @@ func TestRichtext_Drag(t *testing.T) {
 			ctx.Key("", "c", input.Ctrl)
 			require.Equal(t, "Title\n\none two three café", ctx.Clipboard.Get())
 
-			_, drawErr := ctx.Render(r, 48, 160, false)
+			_, drawErr := ctx.Render(r, 80, 160, false)
 			require.NoError(t, drawErr)
 			require.False(t, slices.Equal(before, r.Pixels()))
 		})

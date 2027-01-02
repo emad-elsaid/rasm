@@ -105,8 +105,12 @@ func TestZoomView_Layout(t *testing.T) {
 
 		rd := rasm.NewRenderer()
 		width, height := rasm.Natural(child, rd)
+
 		rasm.Arrange(v, 0.125, 0.5, 200, 100, rd)
-		require.Equal(t, rasm.R(40.375, 20.375, width*1.125, height*1.125), child.LayoutRect)
+
+		want := rasm.R(0.375+2*rd.LayoutUnit(), 0.375+rd.LayoutUnit(), width*1.125, height*1.125)
+
+		require.Equal(t, want, child.LayoutRect)
 	})
 
 	t.Run("SVG raster stays bounded while layout grows", func(t *testing.T) {

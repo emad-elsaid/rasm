@@ -142,13 +142,13 @@ func TestVectorField_Init(t *testing.T) {
 		require.Same(t, hint, x.Tooltip)
 		require.Equal(t, "Position", x.TooltipText())
 		require.Equal(t, "Position", y.TooltipText())
-		require.Equal(t, 2, x.Y-title.Y-title.H)
+		require.Equal(t, int(rasm.RendererOf(w).SpaceY()), x.Y-title.Y-title.H)
 		require.Equal(t, x.Y+x.H, y.Y)
 
 		s.Ctx.SetScale(2)
 		s.Resize(480, 200)
 		s.Frame()
-		require.Equal(t, 4, x.Y-title.Y-title.H)
+		require.Equal(t, int(rasm.RendererOf(w).SpaceY()), x.Y-title.Y-title.H)
 		require.Equal(t, x.Y+x.H, y.Y)
 
 		title.SetText("")
@@ -157,7 +157,7 @@ func TestVectorField_Init(t *testing.T) {
 		require.Equal(t, rasm.CnrTL|rasm.CnrTR, x.Corners)
 		title.SetText("Position")
 		s.Frame()
-		require.Equal(t, 4, x.Y-title.Y-title.H)
+		require.Equal(t, int(rasm.RendererOf(w).SpaceY()), x.Y-title.Y-title.H)
 		require.Equal(t, rasm.CnrTL|rasm.CnrTR, x.Corners)
 	})
 }

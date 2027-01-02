@@ -47,6 +47,40 @@ func TestFilelist_Key(t *testing.T) {
 }
 
 func TestFilelist_BeginRename(t *testing.T) {
+	t.Run("narrow list keeps names usable", func(t *testing.T) {
+		for _, width := range []int{256, 350, 800} {
+			w := rasm.Init(&filelist.Filelist{})
+			w.Browser().Navigate(t.TempDir(), false)
+
+			s := coretest.New(w, width, 200)
+			s.Frame()
+			w.Browser().SetSort(filelist.FBSortSize)
+			s.Click(60, 10, 0)
+			require.Equal(t, filelist.FBSortAlpha, w.Browser().Sort())
+
+			w.BeginRename(0, "example.txt")
+			s.Ctx.Layout()
+			require.True(t, w.Ime().CaretValid)
+			s.Close()
+		}
+	})
+
+	t.Run("compact metadata columns remain sortable", func(t *testing.T) {
+		for _, width := range []int{256, 350} {
+			w := rasm.Init(&filelist.Filelist{})
+			w.Browser().Navigate(t.TempDir(), false)
+
+			s := coretest.New(w, width, 200)
+
+			s.Frame()
+			s.Click(width/2+8, 10, 0)
+			require.Equal(t, filelist.FBSortTime, w.Browser().Sort())
+			s.Click(width-35, 10, 0)
+			require.Equal(t, filelist.FBSortSize, w.Browser().Sort())
+			s.Close()
+		}
+	})
+
 	t.Run("before mount", func(t *testing.T) {
 		dir := t.TempDir()
 		for _, entry := range []string{"a", "b", "c", "d", "e", "f", "g", "h"} {

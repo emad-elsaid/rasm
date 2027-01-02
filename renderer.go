@@ -800,7 +800,7 @@ func (rd *Renderer) SpaceX() float32 {
 
 // SpaceY returns vertical widget spacing at this renderer's scale.
 func (rd *Renderer) SpaceY() float32 {
-	return max(1, 2*rd.Scale())
+	return max(1, 6*rd.Scale())
 }
 
 // ThemeSnapshot returns the renderer context's immutable theme, or its theme

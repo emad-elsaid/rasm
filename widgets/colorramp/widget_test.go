@@ -25,6 +25,19 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestColorRamp_Layout(t *testing.T) {
+	w := &ColorRamp{}
+	s := coretest.New(w, 256, 150)
+
+	defer s.Close()
+
+	s.Frame()
+	require.GreaterOrEqual(t, w.interpolation.W, 100)
+	require.GreaterOrEqual(t, w.position.W, 140)
+	require.Positive(t, w.swatch.W)
+	require.LessOrEqual(t, w.interpolation.X+w.interpolation.W, w.tools.X+w.tools.W)
+}
+
 func TestColorRamp_Stops(t *testing.T) {
 	t.Run("replace and extend large gradient", func(t *testing.T) {
 		stops := make([]ColorStop, 33)

@@ -244,7 +244,7 @@ func TestSplit_InitFor(t *testing.T) {
 
 	s.Frame()
 	require.Equal(t, s.Ctx.Unit()/2, grip.W)
-	require.Equal(t, 234, ui.Left.W)
+	require.Equal(t, 232, ui.Left.W)
 	require.Same(t, &grip.Base, s.Ctx.HitAt(grip.X+1, 25))
 
 	ui.SetResizable(false)
@@ -265,7 +265,7 @@ func TestSplit_SetResizable(t *testing.T) {
 
 		s.Press(505, 40, 0)
 		s.Motion(605, 40, 0)
-		require.InDelta(t, 0.6, w.Factor(), 1e-6)
+		require.InDelta(t, 0.5+100.0/float32(w.W-w.Divider().W), w.Factor(), 1e-6)
 
 		grip := w.Divider()
 		panel := &popoverpanel.PopoverPanel{Owner: &w.Base, Body: &grip.Base}
@@ -348,7 +348,7 @@ func TestSplit_SetResizable(t *testing.T) {
 
 		s.Press(505, 40, 0)
 		s.Motion(605, 40, 0)
-		require.InDelta(t, 0.6, w.Factor(), 1e-6)
+		require.InDelta(t, 0.5+100.0/float32(w.W-w.Divider().W), w.Factor(), 1e-6)
 
 		reentered := false
 
@@ -396,7 +396,7 @@ func TestSplit_SetResizable(t *testing.T) {
 
 		s.Press(505, 10, 0)
 		s.Motion(605, 10, 0)
-		require.InDelta(t, 0.6, w.Factor(), 1e-6)
+		require.InDelta(t, 0.5+100.0/float32(w.W-w.Divider().W), w.Factor(), 1e-6)
 		root.Remove(w)
 		require.Nil(t, s.Ctx.Grab)
 
@@ -507,8 +507,8 @@ func TestSplit_Move(t *testing.T) {
 		require.Same(t, s.Ctx.Popups.At(0), left.Parent())
 		s.Ctx.Popups.CloseAll()
 		s.Frame()
-		require.Equal(t, 300, right.W)
-		require.Equal(t, 100, left.W)
+		require.Equal(t, 297, right.W)
+		require.Equal(t, 99, left.W)
 	})
 
 	t.Run("Move after adding the second pane before layout", func(t *testing.T) {
@@ -544,7 +544,7 @@ func TestSplit_Move(t *testing.T) {
 		require.Same(t, &left.Base, s.Focus())
 		require.Same(t, grip, w.Child(1))
 		require.Same(t, right, w.Child(0))
-		require.Equal(t, 100, left.W)
+		require.Equal(t, 99, left.W)
 		require.Equal(t, right.X+right.W, grip.X)
 
 		require.True(t, w.Move(left, 0))
@@ -571,7 +571,7 @@ func TestSplit_Detach(t *testing.T) {
 		require.True(t, w.Add(right))
 		s.Frame()
 		require.InDelta(t, 0.75, w.Factor(), 1e-6)
-		require.Equal(t, 300, left.W)
+		require.Equal(t, 297, left.W)
 	})
 
 	for _, action := range []string{"remove", "replace"} {
@@ -584,7 +584,7 @@ func TestSplit_Detach(t *testing.T) {
 
 			s.Press(505, 40, 0)
 			s.Motion(605, 40, 0)
-			require.InDelta(t, 0.6, w.Factor(), 1e-6)
+			require.InDelta(t, 0.5+100.0/float32(w.W-w.Divider().W), w.Factor(), 1e-6)
 
 			if action == "remove" {
 				w.Remove(right)
@@ -592,7 +592,7 @@ func TestSplit_Detach(t *testing.T) {
 				require.Zero(t, w.Divider().W)
 			} else {
 				require.False(t, w.ReplacePane(right, w))
-				require.InDelta(t, 0.6, w.Factor(), 1e-6)
+				require.InDelta(t, 0.5+100.0/float32(w.W-w.Divider().W), w.Factor(), 1e-6)
 				require.True(t, w.ReplacePane(right, rasm.Init(&text.Text{String: "C"})))
 			}
 
@@ -719,7 +719,7 @@ func TestSplit_ReplacePane(t *testing.T) {
 
 			s.Press(505, 40, input.Ctrl)
 			s.Motion(605, 40, input.Ctrl)
-			require.InDelta(t, 0.6, w.Factor(), 1e-6)
+			require.InDelta(t, 0.5+100.0/float32(w.W-w.Divider().W), w.Factor(), 1e-6)
 			s.Ctx.Popups.Open(&popoverpanel.PopoverPanel{Owner: &w.Base, Body: w.ChildBase(tc.pane)}, w, nil)
 
 			if tc.frame {
@@ -759,7 +759,7 @@ func TestSplit_ReplacePane(t *testing.T) {
 		require.InDelta(t, 0.75, w.Factor(), 1e-6)
 		require.Equal(t, flex.Portion(3), w.Item(left))
 		require.Equal(t, flex.Portion(1), w.Item(next))
-		require.Equal(t, 100, next.W)
+		require.Equal(t, 99, next.W)
 	})
 
 	t.Run("The standalone owner replaces an unbound pane in its logical slot", func(t *testing.T) {
@@ -834,7 +834,7 @@ func TestSplit_Layout(t *testing.T) {
 		w.Relayout()
 		s.Frame()
 		require.NotNil(t, w.Divider())
-		require.Equal(t, x+2, next.X)
+		require.Equal(t, x+s.Ctx.Unit()/2-int(s.Ctx.RD.SpaceX()), next.X)
 		require.False(t, s.Ctx.LayoutDirty)
 
 		w.Resizable = false
@@ -893,13 +893,13 @@ func TestSplit_Resize(t *testing.T) {
 		w.MinPaneUnits = 5
 
 		s.Motion(5, 40, 0)
-		require.InDelta(t, 0.25, w.Factor(), 1e-6)
+		require.InDelta(t, 5*float32(s.Ctx.Unit())/float32(w.W-w.Divider().W), w.Factor(), 1e-6)
 
 		w.MinPaneUnits = 0
 
 		s.Motion(0, 40, 0)
 		s.Release(0, 40, 0)
-		require.InDelta(t, 1.0/400, w.Factor(), 1e-6)
+		require.InDelta(t, 1.0/float32(w.W-w.Divider().W), w.Factor(), 1e-6)
 	})
 
 	t.Run("Swipe on disabled divider scrolls parent", func(t *testing.T) {

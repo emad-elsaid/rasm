@@ -15,7 +15,6 @@ import (
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
-	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/expr"
 	"github.com/emad-elsaid/rasm/internal/scalar"
@@ -779,7 +778,9 @@ func (w *Number) DrawTree(rd *rasm.Renderer) {
 	st := rasm.StateOf(w)
 
 	ink := drawBackground(rd, r, w.Hot, w.Corners, st)
-	Inset(&r)
+	pad := min(rd.Pad(), arrowWidth(rd, r.Dx(), r.Dy()))
+
+	r.Min.X, r.Max.X = r.Min.X+pad, r.Max.X-pad
 	text.Pair(rd, r, &w.Label, &w.ValueCaption, w.Display(), ink)
 }
 
@@ -958,7 +959,7 @@ func (w *Number) multiDrag(e *input.Event) bool {
 }
 
 func (w *Number) arrowWidth() int {
-	return min(w.W/3, int(float32(w.H)*0.7))
+	return arrowWidth(rasm.RendererOf(w), w.W, w.H)
 }
 
 // Placed updates an unfocused editor after its bounds are assigned.
@@ -1200,17 +1201,20 @@ func calcFloatPrecision(prec int, value float64) int {
 	return scalar.Clamp(prec, first+extra, maxPrecision)
 }
 
+func arrowWidth(rd *rasm.Renderer, width, height int) int {
+	return max(0, min(width/3, int(float32(min(height, rd.Unit()))*0.7)))
+}
+
 func drawArrow(rd *rasm.Renderer, rect image.Rectangle, side byte, ink color.NRGBA) {
-	h := float32(rect.Dy())
-	cx := float32(rect.Min.X) + 0.4*h
-	size := -0.3 * h
+	h := float32(min(rect.Dy(), rd.Unit()))
+	cx := float32(rect.Min.X+rect.Max.X) / 2
+	size := -min(0.3*h, float32(rect.Dx())*0.4)
 
 	if side == 'r' {
-		cx = float32(rect.Max.X) - 0.4*h
 		size = -size
 	}
 
-	rd.Chevron(cx, float32(rect.Min.Y)+0.5*h, size, false, ink)
+	rd.Chevron(cx, float32(rect.Min.Y+rect.Max.Y)/2, size, false, ink)
 }
 
 func drawBackground(rd *rasm.Renderer, rect image.Rectangle, hot, corners, state int) color.NRGBA {
@@ -1232,8 +1236,6 @@ func drawBackground(rd *rasm.Renderer, rect image.Rectangle, hot, corners, state
 		return w.Text
 	}
 
-	colors.CopyRGB(&w.Item, w.Text)
-
 	draw := func(r image.Rectangle, mask int, radius float32, side byte, hover bool) {
 		palette := w
 		if hover {
@@ -1246,12 +1248,12 @@ func drawBackground(rd *rasm.Renderer, rect image.Rectangle, hot, corners, state
 		rd.R.WidgetBase(&zone)
 
 		if side != 0 {
-			drawArrow(rd, r, side, palette.Item)
+			drawArrow(rd, r, side, w.Text)
 		}
 	}
 
 	px := int(rd.Px())
-	width := min(rect.Dx()/3, int(float32(rect.Dy())*0.7))
+	width := arrowWidth(rd, rect.Dx(), rect.Dy())
 	left, right := rect, rect
 
 	left.Max.X = rect.Min.X + width + px
