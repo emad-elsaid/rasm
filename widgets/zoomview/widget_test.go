@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/button"
 	"github.com/emad-elsaid/rasm/widgets/image"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
@@ -82,6 +83,27 @@ func TestZoomView_Gesture(t *testing.T) {
 }
 
 func TestZoomView_Layout(t *testing.T) {
+	t.Run("font-sized rulers stay fixed while panning", func(t *testing.T) {
+		v := rasm.Init(&ZoomView{Rulers: true})
+		ctx := coretest.Bind(v)
+		t.Cleanup(ctx.Free)
+
+		ctx.SetFontSize(24)
+
+		rd := ctx.RD
+
+		rasm.Arrange(v, 0, 0, 500, 300, rd)
+
+		require.GreaterOrEqual(t, v.viewport.Xmin, text.PlainWidth(rd, "128")+float32(2*rd.Pad()))
+		require.InDelta(t, rd.RowHeight(), v.viewport.Ymin, 0)
+
+		before := v.viewport
+
+		v.SetView(-128, -128, 1)
+		rasm.Arrange(v, 0, 0, 500, 300, rd)
+		require.Equal(t, before, v.viewport)
+	})
+
 	t.Run("late content receives clicks", func(t *testing.T) {
 		v := rasm.Init(&ZoomView{})
 		s := coretest.New(v, 320, 160)
@@ -187,6 +209,71 @@ func TestZoomView_Layout(t *testing.T) {
 }
 
 func TestZoomView_DrawTree(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		pan    float64
+		x, y   float32
+		across bool
+		label  string
+	}{
+		{"positive pan", -1024, 0, 0, false, "1024"},
+		{"negative pan", 128, 0, 0, false, "-128"},
+		{"negative vertical origin", -128, 10, -40, false, "128"},
+		{"negative horizontal origin", -128, -80, 10, true, "128"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			v := rasm.Init(&ZoomView{Rulers: true})
+			ctx := coretest.Bind(v)
+			t.Cleanup(ctx.Free)
+			ctx.SetFontSize(24)
+
+			rd := ctx.RD
+
+			rd.Shadow = 0
+			rasm.Arrange(v, tc.x, tc.y, 700, 500, rd)
+
+			world := v.World(200, 150)
+			window, _ := v.Window(Point{X: 20})
+			v.SetView(0, tc.pan, 1)
+
+			if tc.across {
+				v.SetView(tc.pan, tc.pan, 1)
+			}
+
+			rasm.Arrange(v, tc.x, tc.y, 700, 500, rd)
+
+			if !tc.across {
+				require.InDelta(t, world.X, v.World(200, 150).X, 0)
+
+				x, _ := v.Window(Point{X: 20})
+				require.Equal(t, window, x)
+			}
+
+			var labels []string
+
+			end := float32(-10000)
+			r := gpu.NewRaster(700, 500)
+			r.AttachSink(&gpu.FuncSink{TextFunc: func(x, y float32, s string, _ float32, _ [4]float32) {
+				pos, size := y, rd.RowHeight()
+				if tc.across {
+					pos, size = x, text.PlainWidth(rd, s)
+				} else {
+					require.LessOrEqual(t, x+text.PlainWidth(rd, s)+float32(rd.Pad()), float32(v.content().Min.X))
+				}
+
+				require.GreaterOrEqual(t, pos, end)
+
+				end = pos + size
+
+				labels = append(labels, s)
+			}})
+			rd.BeginFrame(r, 700, 500)
+			v.ruler(rd, v.content(), tc.across)
+			rd.EndFrame()
+			require.Contains(t, labels, tc.label)
+		})
+	}
+
 	child := rasm.Init(&button.Button{String: "Overflow"})
 	v := rasm.Init(&ZoomView{Content: child, Rulers: true})
 	ctx, r := mount(t, v)

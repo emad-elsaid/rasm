@@ -246,6 +246,46 @@ func TestSelectionHandles_PlaceIMEControls(t *testing.T) {
 }
 
 func TestSelectionHandles_Release(t *testing.T) {
+	t.Run("long press menu fits and recovers", func(t *testing.T) {
+		field := rasm.Init(&textfield.TextField{Text: "one two", Live: true})
+		s := coretest.New(rasm.Init(&column.Column{Padding: 70, Content: []rasm.Widget{field}}), 256, 192)
+
+		defer s.Close()
+
+		s.Frame()
+		s.Touch(1, input.TouchDown, 85, 80, 0)
+		s.Advance(600 * time.Millisecond)
+		s.Touch(1, input.TouchUp, 85, 80, 0)
+		s.Frame()
+		require.True(t, field.HasSelection())
+
+		menu := s.Ctx.TouchLayer().ChildBase(0)
+		require.True(t, menu.Visible())
+		s.Resize(150, 192)
+		s.Frame()
+		require.False(t, menu.Visible())
+
+		s.Resize(256, 192)
+		s.Frame()
+		require.True(t, menu.Visible())
+		require.GreaterOrEqual(t, menu.X, 0)
+		require.LessOrEqual(t, menu.X+menu.W, 256)
+
+		for i := range menu.ChildCount() {
+			b := menu.ChildBase(i)
+			require.GreaterOrEqual(t, b.W, 40)
+			require.LessOrEqual(t, b.X+b.W, 256)
+		}
+
+		copyButton := menu.ChildBase(1)
+		x, y := float32(copyButton.X+copyButton.W/2), float32(copyButton.Y+copyButton.H/2)
+		require.Same(t, copyButton, rasm.Hit(s.Ctx.TouchLayer(), int(x), int(y)))
+		s.Touch(2, input.TouchDown, x, y, 0)
+		s.Touch(2, input.TouchUp, x, y, 0)
+		require.Equal(t, "one", s.Clipboard())
+		require.Same(t, &field.Base, s.Ctx.Focus)
+	})
+
 	for _, tc := range []struct {
 		name                string
 		mask, frame, unmask bool

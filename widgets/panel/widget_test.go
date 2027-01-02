@@ -63,6 +63,22 @@ var dragCases = []struct {
 }
 
 func TestPanel_Layout(t *testing.T) {
+	t.Run("large title preserves UI dimensions", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		n := rasm.Init(&Panel{})
+
+		n.Title.String = "Heading"
+		n.Title.SetFontScale(3)
+
+		tw, th := n.Title.CaptionSize(rd)
+		width, h := rasm.Natural(n, rd)
+		require.GreaterOrEqual(t, width, tw+3*rd.LayoutUnit())
+		require.GreaterOrEqual(t, h, th)
+		rasm.Arrange(n, 0, 0, 300, h, rd)
+		require.GreaterOrEqual(t, float32(panelHeaderH(n)), th)
+		require.InDelta(t, float32(n.Y)+float32(panelHeaderH(n))/2, panelIconY(n), 0)
+		require.Equal(t, &n.Base, n.Hit(1, panelHeaderH(n)-1))
+	})
 	t.Run("narrow body fits above the next panel", func(t *testing.T) {
 		label := &text.Text{String: "one two three four five six seven eight", Wrap: true}
 		p := rasm.Init(&Panel{})

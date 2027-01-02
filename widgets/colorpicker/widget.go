@@ -57,6 +57,8 @@ func (p *ColorPicker) Init() {
 
 	p.place.Reset()
 
+	p.place.FitWindow = true
+
 	color := p.Swatch.ColorValue()
 
 	p.alpha = color[3]
@@ -111,26 +113,13 @@ func (p *ColorPicker) Placement() *rasm.PopupPlacement {
 	return &p.place
 }
 
-func pickerAreaH(rd *rasm.Renderer) float32 {
-	return 7.5 * rd.LayoutUnit()
-}
-
 // Layout includes extra height for the optional alpha row and horizontal hue strip.
-func (p *ColorPicker) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	uu := rd.LayoutUnit()
+func (p *ColorPicker) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	pad := rd.LayoutPad()
-	rows := float32(5)
 
-	if p.Swatch.AlphaEnabled() {
-		rows++
-	}
+	width = 10*rd.LayoutUnit() + 2*pad
 
-	h := pickerAreaH(rd) + (rows+1)*uu
-	if p.Swatch.SquarePicker() {
-		h += 1.2 * uu
-	}
-
-	return 10*uu + 2*pad, h + 2*pad
+	return width, p.pickerAreaH(rd, min(width, limits.MaxWidth)-2*pad) + p.controlsHeight(rd) + 2*pad
 }
 
 // Placed positions the color area and strip above the numeric and hex controls.
@@ -157,16 +146,19 @@ func (p *ColorPicker) Placed(rd *rasm.Renderer) {
 	flex.Arrange(
 		rd,
 		content,
-		flex.Layouter{Direction: flex.Column, Align: true, DefaultItem: flex.Item{Basis: u}},
+		flex.Layouter{Direction: flex.Column, Align: true, DefaultItem: flex.Item{Basis: rd.RowHeight()}},
 		sliders...)
 
 	bottom = sliders[len(sliders)-1].LayoutRect.Ymax
 
-	footer := rasm.R(content.Xmin, bottom+0.2*u, content.W(), u)
+	footer := rasm.R(content.Xmin, bottom+0.2*u, content.W(), rd.RowHeight())
 	flex.Arrange(
 		rd,
 		footer,
-		flex.Layouter{GapUnits: 0.2, Items: []flex.Item{flex.Portion(1), {Basis: u}}},
+		flex.Layouter{
+			GapUnits: 0.2,
+			Items:    []flex.Item{flex.Portion(1), {Basis: u, MinHeight: u, MaxHeight: u, AlignSelf: flex.Center}},
+		},
 		&p.Hex.Base,
 		&p.Dropper.Base,
 	)
@@ -215,6 +207,31 @@ func (p *ColorPicker) SetHSV(h, s, v float32) {
 	p.hsv[1] = scalar.Clamp(s, 0, 1)
 	p.hsv[2] = scalar.Clamp(v, 0, 1)
 	p.apply()
+}
+
+func (p *ColorPicker) pickerAreaH(rd *rasm.Renderer, innerWidth float32) float32 {
+	u := rd.LayoutUnit()
+	if p.Swatch.SquarePicker() {
+		return 7.5 * u
+	}
+
+	return min(7.5*u, max(1, innerWidth-1.4*u))
+}
+
+func (p *ColorPicker) controlsHeight(rd *rasm.Renderer) float32 {
+	uu := rd.LayoutUnit()
+	rows := float32(5)
+
+	if p.Swatch.AlphaEnabled() {
+		rows++
+	}
+
+	h := rows*rd.RowHeight() + uu
+	if p.Swatch.SquarePicker() {
+		h += 1.2 * uu
+	}
+
+	return h
 }
 
 func (p *ColorPicker) rgba() colors.Color {
@@ -362,8 +379,10 @@ func (p *ColorPicker) selectorModes() {
 }
 
 func (p *ColorPicker) arrangeSelector(rd *rasm.Renderer, r rasm.Rect) float32 {
-	u, h := rd.LayoutUnit(), pickerAreaH(rd)
-	tabs := flex.Item{Basis: u, Margin: flex.Insets{Top: 0.4 * u}}
+	u := rd.LayoutUnit()
+	h := min(p.pickerAreaH(rd, r.W()), max(u, r.H()-p.controlsHeight(rd)))
+
+	tabs := flex.Item{Basis: rd.RowHeight(), Margin: flex.Insets{Top: 0.4 * u}}
 
 	if p.Area.Mode == hsvcontrol.Square {
 		hue := flex.Item{Basis: 0.8 * u, Margin: flex.Insets{Top: 0.3 * u}}
@@ -381,12 +400,14 @@ func (p *ColorPicker) arrangeSelector(rd *rasm.Renderer, r rasm.Rect) float32 {
 	}
 
 	sw := 0.9 * u
+	margin := sw + 0.5*u
+
 	wheel := flex.Item{
 		Basis:     h,
 		MinWidth:  h,
 		MaxWidth:  h,
 		AlignSelf: flex.Center,
-		Margin:    flex.Insets{Right: sw + 0.5*u},
+		Margin:    flex.Insets{Right: margin},
 	}
 	flex.Arrange(
 		rd,

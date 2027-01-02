@@ -67,13 +67,12 @@ func (*Progress) Bounds() (lo, hi, step float64, hasMin, hasMax bool) {
 	return 0, 1, 0, true, true
 }
 
-// Layout reserves six units of width and at least one caption line of height.
+// Layout reserves a minimum width and room for a visible caption.
 func (w *Progress) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
-	defer w.UseScale(rd)()
-
 	unit := rd.LayoutUnit()
+	captionWidth, captionHeight := w.CaptionSize(rd)
 
-	width, height = 6*unit, max(unit, rd.LineHeight())
+	width, height = max(6*unit, captionWidth+2*rd.LayoutPad()), max(unit, captionHeight)
 
 	cw, ch := c.Clamp(width, height)
 	pad := rd.LayoutPad()

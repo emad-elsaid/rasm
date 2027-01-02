@@ -11,6 +11,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/internal/scope"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
@@ -138,7 +139,25 @@ func (w *WaveformMonitor) graticule(rd *rasm.Renderer) image.Rectangle {
 		margin, pad = 2*u, u/2
 	}
 
+	labelHeight := u
+	labelsFit := true
+
+	if margin > 0 {
+		labelHeight = max(u, int(scalar.Ceil(rd.FontSize())))
+
+		width := int(scalar.Ceil(w.caption.Width(rd, "100")))
+
+		labelsFit = width <= w.W-u && labelHeight <= w.H-2*u
+
+		if labelsFit {
+			margin = max(margin, width)
+			pad = max(pad, (labelHeight+1)/2)
+		}
+	}
+
 	area := rasm.Pixels(w.X+margin, w.Y+pad, w.W-margin, w.H-2*pad)
+	lastLabel := w.Y - labelHeight
+
 	for i := range 11 {
 		y := area.Min.Y + (area.Dy()-1)*i/10
 		col := color.NRGBA{53, 69, 81, 255}
@@ -149,16 +168,21 @@ func (w *WaveformMonitor) graticule(rd *rasm.Renderer) image.Rectangle {
 
 		rd.Fill(float32(area.Min.X), float32(y), float32(area.Dx()), 1, col)
 
-		if margin > 0 && (i%2 == 0 || area.Dy() >= 10*u) {
-			label := rasm.Pixels(w.X, y-u/2, margin, u)
+		labelY := y - labelHeight/2
+		fits := labelsFit && labelY >= lastLabel+labelHeight && labelY >= w.Y && labelY+labelHeight <= w.Y+w.H
+
+		if margin > 0 && (i%2 == 0 || area.Dy() >= 10*u) && fits {
+			label := rasm.Pixels(w.X, labelY, margin, labelHeight)
 			w.caption.Paint(
 				rd,
 				label,
 				strconv.Itoa(100-10*i),
 				color.NRGBA{170, 192, 203, 255},
 				rasm.AlignCenter,
-				rd.Pad(),
+				0,
 			)
+
+			lastLabel = labelY
 		}
 	}
 

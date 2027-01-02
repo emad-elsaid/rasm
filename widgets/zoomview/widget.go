@@ -6,6 +6,7 @@ package zoomview
 import (
 	"fmt"
 	"image"
+	"iter"
 	"math"
 	"slices"
 	"strconv"
@@ -38,6 +39,7 @@ type ZoomView struct {
 	Scale              float64
 	offset             Point
 	viewport           rasm.Rect
+	inset              int
 	mode               tool
 	start, end, before Point
 	path               Selection
@@ -121,9 +123,29 @@ func (v *ZoomView) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 // Placed scales both child bounds and renderer-local widget metrics.
 func (v *ZoomView) Placed(rd *rasm.Renderer) {
 	v.viewport = v.LayoutRect
+	v.inset = 0
+
 	if v.Rulers {
-		v.viewport.Xmin += min(v.viewport.W(), 2*rd.LayoutUnit())
-		v.viewport.Ymin += min(v.viewport.H(), rd.LayoutUnit())
+		width := max(2*rd.LayoutUnit(), scalar.Ceil(text.PlainWidth(rd, "888"))+float32(2*rd.Pad()))
+
+		v.viewport.Xmin += min(v.viewport.W(), width)
+
+		v.viewport.Ymin += min(v.viewport.H(), rd.RowHeight())
+
+		r := v.viewport.Snap()
+		for pos, label := range v.ticks(rd, v.offset.Y, r.Dy()) {
+			y := r.Min.Y + pos
+
+			if y < r.Min.Y || y+int(scalar.Ceil(rd.RowHeight())) > r.Max.Y {
+				continue
+			}
+
+			width := int(scalar.Ceil(text.PlainWidth(rd, label))) + 2*rd.Pad()
+
+			v.inset = max(v.inset, width-(r.Min.X-v.X))
+		}
+
+		v.inset = min(v.inset, r.Dx())
 	}
 
 	child := v.contentChild()
@@ -417,46 +439,72 @@ func (v *ZoomView) contentChild() *rasm.Base {
 }
 
 func (v *ZoomView) content() image.Rectangle {
-	return v.viewport.Snap()
+	r := v.viewport.Snap()
+
+	r.Min.X += v.inset
+
+	return r
 }
 
-func (v *ZoomView) ruler(rd *rasm.Renderer, r image.Rectangle, across bool) {
-	offset, length := v.offset.Y, r.Dy()
-	if across {
-		offset, length = v.offset.X, r.Dx()
-	}
-
+func (v *ZoomView) ticks(rd *rasm.Renderer, offset float64, length int) iter.Seq2[int, string] {
 	step := math.Exp2(math.Ceil(math.Log2(float64(3*rd.Unit()) / v.Scale)))
 	first := math.Ceil(-offset / (step * v.Scale))
 	count := int(float64(length)/(step*v.Scale)) + 1
 
-	for i := range count {
-		value := (first + float64(i)) * step
-		pos := int(math.Round(offset + value*v.Scale))
-		label := strconv.FormatFloat(value, 'f', 0, 64)
+	return func(yield func(int, string) bool) {
+		for i := range count {
+			value := (first + float64(i)) * step
+			pos := int(math.Round(offset + value*v.Scale))
+
+			if !yield(pos, strconv.FormatFloat(value, 'f', 0, 64)) {
+				return
+			}
+		}
+	}
+}
+
+func (v *ZoomView) ruler(rd *rasm.Renderer, r image.Rectangle, across bool) {
+	offset, length := v.offset.Y, r.Dy()
+	end := r.Min.Y
+
+	if across {
+		offset, length = v.offset.X-float64(v.inset), r.Dx()
+		end = r.Min.X
+	}
+
+	for pos, label := range v.ticks(rd, offset, length) {
+		width := int(scalar.Ceil(text.PlainWidth(rd, label))) + 2*rd.Pad()
 
 		if across {
 			x := r.Min.X + pos
+
 			rd.Fill(float32(x), float32(r.Min.Y-6), 1, 6, rd.Theme.Text)
-			v.caption.Paint(
-				rd,
-				rasm.Pixels(x+2, v.Y, 3*rd.Unit(), r.Min.Y-v.Y),
-				label,
-				rd.Theme.Text,
-				rasm.AlignLeft,
-				rd.Pad(),
-			)
+
+			left := x + 2
+
+			if left < end || left+width > r.Max.X {
+				continue
+			}
+
+			box := rasm.Pixels(left, v.Y, width, r.Min.Y-v.Y)
+			v.caption.Paint(rd, box, label, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
+
+			end = left + width
 		} else {
 			y := r.Min.Y + pos
+
 			rd.Fill(float32(r.Min.X-6), float32(y), 6, 1, rd.Theme.Text)
-			v.caption.Paint(
-				rd,
-				rasm.Pixels(v.X, y, r.Min.X-v.X, rd.Unit()),
-				label,
-				rd.Theme.Text,
-				rasm.AlignLeft,
-				rd.Pad(),
-			)
+
+			height := int(scalar.Ceil(rd.RowHeight()))
+
+			if width > r.Min.X-v.X || y < end || y+height > r.Max.Y {
+				continue
+			}
+
+			box := rasm.Pixels(v.X, y, r.Min.X-v.X, height)
+			v.caption.Paint(rd, box, label, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
+
+			end = y + height
 		}
 	}
 }
@@ -527,7 +575,7 @@ func (v *ZoomView) distance(rd *rasm.Renderer, r image.Rectangle, a, b Point) {
 	rd.Fill(float32(u-3), float32(w-3), 6, 6, rd.Theme.NodeSelected)
 
 	title := fmt.Sprintf("%.2f px", math.Hypot(b.X-a.X, b.Y-a.Y))
-	width, height := int(text.PlainWidth(rd, title))+12, rd.Unit()
+	width, height := int(text.PlainWidth(rd, title))+12, scalar.IRound(rd.RowHeight())
 	left, top := (x+u-width)/2, (y+w)/2-height-5
 
 	if left+width < r.Min.X || left >= r.Max.X || top+height < r.Min.Y || top >= r.Max.Y {

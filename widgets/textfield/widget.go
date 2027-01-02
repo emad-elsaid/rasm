@@ -379,7 +379,7 @@ func (w *TextField) CursorAt(x, y int) int {
 
 // Layout reserves seven widget units by one.
 func (w *TextField) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
-	width, height = 7*rd.LayoutUnit(), max(rd.LayoutUnit(), rd.LineHeight())
+	width, height = 7*rd.LayoutUnit(), rd.RowHeight()
 
 	cw, ch := c.Clamp(width, height)
 	left := float32(w.inset(rd))

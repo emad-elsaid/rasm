@@ -10,10 +10,114 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
 func TestOpenPie(t *testing.T) {
+	t.Run("large font keeps actions selectable", func(t *testing.T) {
+		s := coretest.New(rasm.Init(&column.Column{}), 800, 600)
+		defer s.Close()
+
+		s.Ctx.SetAnimations(false)
+		s.Ctx.SetFontSize(32)
+
+		picked := -1
+		items := []rasm.MenuItem{
+			{Text: "West", Enabled: 1, Fn: func(any) { picked = 0 }},
+			{Text: "East", Enabled: 1, Fn: func(any) { picked = 1 }},
+		}
+		OpenPie(s.Ctx, items, "Title", 400, 300)
+
+		n := rasm.As[*Pie](s.Ctx.Popups.At(0))
+		s.Frame()
+
+		for i := range items {
+			r := n.RowRect(i)
+			require.GreaterOrEqual(t, float32(r.Dy()), s.Ctx.RD.LineHeight())
+			s.Motion((r.Min.X+r.Max.X)/2, (r.Min.Y+r.Max.Y)/2, 0)
+			require.Equal(t, i, n.Hot)
+		}
+
+		r := n.RowRect(1)
+		s.Click((r.Min.X+r.Max.X)/2, (r.Min.Y+r.Max.Y)/2, 0)
+		require.Equal(t, 1, picked)
+	})
+
+	for _, tc := range []struct {
+		name                string
+		width, height, x, y int
+		labels              []string
+		title               string
+		scale               float32
+	}{
+		{"small centered", 256, 192, 128, 96, []string{"Open", "Save"}, "", 1},
+		{"edge", 400, 300, 0, 0, []string{"Item", "Item", "A very long south label", "A very long north label", "Item", "Item", "Item", "Item"}, "", 1},
+		{"short titled", 256, 192, 128, 96, []string{"Tool", "Tool", "Tool", "Tool"}, "Mode", 1},
+		{"short eight", 256, 192, 128, 96, []string{"Item", "Item", "Item", "Item", "Item", "Item", "Item", "Item"}, "", 1},
+		{"short eight 2x", 512, 384, 256, 192, []string{"Item", "Item", "Item", "Item", "Item", "Item", "Item", "Item"}, "", 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := coretest.New(rasm.Init(&column.Column{}), tc.width, tc.height)
+			defer s.Close()
+
+			s.Ctx.SetAnimations(false)
+			s.Ctx.SetScale(tc.scale)
+
+			picked := -1
+			items := make([]rasm.MenuItem, len(tc.labels))
+
+			for i, label := range tc.labels {
+				items[i] = rasm.MenuItem{Text: label, Enabled: 1, Fn: func(any) { picked = i }}
+			}
+
+			OpenPie(s.Ctx, items, tc.title, tc.x, tc.y)
+
+			n := rasm.As[*Pie](s.Ctx.Popups.At(0))
+			s.Frame()
+
+			if len(items) == 2 {
+				require.InDelta(t, tc.x, n.cx, 1)
+				require.InDelta(t, tc.y, n.cy, 1)
+			}
+
+			rd := rasm.CtxRenderer(n.Ctx())
+			center := rasm.R(n.cx-19*rd.Scale(), n.cy-19*rd.Scale(), 38*rd.Scale(), 38*rd.Scale()).Snap()
+			titleWidth := text.PlainWidth(rd, tc.title) + 2*float32(rd.Pad())
+			title := rasm.Pixels(
+				int(n.cx-titleWidth*0.5), int(n.cy-21*rd.Scale()-float32(rd.Unit())),
+				int(titleWidth), rd.Unit(),
+			)
+			s.Motion(int(n.cx), int(n.cy), 0)
+			require.Equal(t, -1, n.Hot)
+
+			for i := range items {
+				r := n.RowRect(i)
+				require.True(t, r.In(n.LayoutRect.Snap()), "%v", r)
+				require.False(t, r.Overlaps(center), "%v and %v", r, center)
+
+				if tc.title != "" {
+					require.False(t, r.Overlaps(title), "%v and title %v", r, title)
+				}
+
+				if len(items) == 2 || i < 2 || i >= 4 {
+					require.GreaterOrEqual(t, float32(r.Dx()), text.PlainWidth(rd, items[i].Text)+2*rd.LayoutPad())
+				}
+
+				for j := range i {
+					require.False(t, r.Overlaps(n.RowRect(j)), "%v and %v", r, n.RowRect(j))
+				}
+
+				s.Motion((r.Min.X+r.Max.X)/2, (r.Min.Y+r.Max.Y)/2, 0)
+				require.Equal(t, i, n.Hot)
+			}
+
+			r := n.RowRect(1)
+			s.Click((r.Min.X+r.Max.X)/2, (r.Min.Y+r.Max.Y)/2, 0)
+			require.Equal(t, 1, picked)
+		})
+	}
+
 	ctx, _ := coretest.MenuRig(t, rasm.Init(&column.Column{}))
 
 	ctx.PointerX, ctx.PointerY = 200, 150
@@ -35,8 +139,8 @@ func TestOpenPie(t *testing.T) {
 
 	ctx.Layout()
 
-	require.InDelta(t, pieRadius(rasm.RendererOf(pie))+6*rasm.RendererOf(pie).LayoutUnit(), pie.cx, 0.01)
-	require.InDelta(t, pieRadius(rasm.RendererOf(pie))+2.5*rasm.RendererOf(pie).LayoutUnit(), pie.cy, 0.01)
+	require.InDelta(t, 200, pie.cx, 0.01)
+	require.InDelta(t, 150, pie.cy, 0.01)
 
 	rW, rE, rS, rN := menu.RowRect(
 		pie,

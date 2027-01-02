@@ -441,22 +441,25 @@ func barContent(rd *rasm.Renderer, r rasm.Rect) rasm.Rect {
 
 func fbArrangeHeader(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	u := rd.LayoutUnit()
+	iconSize := fbBarScale * u
+	size := max(iconSize, rd.RowHeight())
 
-	f.RHeader = rasm.R(x, y, w, (fbBarScale+2*fbMargin)*u)
+	f.RHeader = rasm.R(x, y, w, size+2*fbMargin*u)
 
 	r := barContent(rd, f.RHeader)
-	size := fbBarScale * u
 
 	if w < fbCompactBar*u {
-		f.RHeader.Ymax += size + fbSpace*u
+		f.RHeader.Ymax += iconSize + fbSpace*u
 
-		top := rasm.R(r.Xmin, r.Ymin, r.W(), size)
+		top := rasm.R(r.Xmin, r.Ymin, r.W(), iconSize)
 
-		compact := flex.Item{Basis: min(size, top.W()/6)}
+		compact := flex.Item{
+			Basis: min(iconSize, top.W()/6), MinHeight: iconSize, MaxHeight: iconSize, AlignSelf: flex.Center,
+		}
 		flex.Arrange(rd, top, flex.Layouter{Align: true, DefaultItem: compact}, visibleControls(
 			&f.BPrev.Base, &f.BNext.Base, &f.BParent.Base, &f.BRefresh.Base, &f.BNewDir.Base, &f.BHidden.Base)...)
 
-		bottom := rasm.R(r.Xmin, r.Ymin+size+fbSpace*u, r.W(), size)
+		bottom := rasm.R(r.Xmin, r.Ymin+iconSize+fbSpace*u, r.W(), size)
 
 		flex.Arrange(rd, bottom, flex.Layouter{GapUnits: fbSpace, DefaultItem: flex.Portion(1)},
 			visibleControls(&f.Path.Base, &f.SearchF.Base)...)
@@ -464,7 +467,7 @@ func fbArrangeHeader(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 		return
 	}
 
-	square := flex.Item{Basis: size}
+	square := flex.Item{Basis: iconSize, MinHeight: iconSize, MaxHeight: iconSize, AlignSelf: flex.Center}
 	nav := visibleControls(&f.BPrev.Base, &f.BNext.Base, &f.BParent.Base, &f.BRefresh.Base)
 	flex.Arrange(rd, r, flex.Layouter{Align: true, DefaultItem: square}, nav...)
 
@@ -476,12 +479,9 @@ func fbArrangeHeader(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 
 	searchW := min(fbSearchMaxW*u, max(fbSearchMinW*u, w/5))
 	trailing := visibleControls(&f.SearchF.Base, &f.BHidden.Base)
-	flex.Arrange(
-		rd,
-		r,
-		flex.Layouter{GapUnits: fbSpace, Justify: flex.End, Items: []flex.Item{{Basis: searchW}, square}},
-		trailing...,
-	)
+	flex.Arrange(rd, r, flex.Layouter{
+		GapUnits: fbSpace, Justify: flex.End, Items: []flex.Item{{Basis: searchW}, square},
+	}, trailing...)
 
 	for _, child := range trailing {
 		if child != nil {
@@ -505,8 +505,9 @@ func fbArrangeHeader(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 // fbArrangeExec places Cancel before the execution button.
 func fbArrangeExec(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 	u := rd.LayoutUnit()
+	size := max(fbBarScale*u, rd.RowHeight())
 
-	f.RExec = rasm.R(x, y, w, (fbBarScale+2*fbMargin)*u)
+	f.RExec = rasm.R(x, y, w, size+2*fbMargin*u)
 
 	r := barContent(rd, f.RExec)
 	f.Fname.SetLayoutVisible(f.Mode != FBModeDirectory)
@@ -514,13 +515,13 @@ func fbArrangeExec(rd *rasm.Renderer, f *dialog, x, y, w float32) {
 
 	if w < fbCompactBar*u {
 		if f.Fname.Visible() || f.FilterDD.Visible() {
-			f.RExec.Ymin -= (fbBarScale + fbSpace) * u
+			f.RExec.Ymin -= size + fbSpace*u
 		}
 
 		r = barContent(rd, f.RExec)
 
-		top := rasm.R(r.Xmin, r.Ymin, r.W(), max(0, r.H()-(fbBarScale+fbSpace)*u))
-		bottom := rasm.R(r.Xmin, r.Ymax-fbBarScale*u, r.W(), fbBarScale*u)
+		top := rasm.R(r.Xmin, r.Ymin, r.W(), max(0, r.H()-size-fbSpace*u))
+		bottom := rasm.R(r.Xmin, r.Ymax-size, r.W(), size)
 
 		flex.Arrange(rd, top, flex.Layouter{GapUnits: fbSpace, DefaultItem: flex.Portion(1)},
 			visibleControls(&f.Fname.Base, &f.FilterDD.Base)...)
@@ -581,7 +582,7 @@ func (w *Filebrowser) Placed(rd *rasm.Renderer) {
 	mx, mw := r.Xmin+sideW, r.W()-sideW
 	fbArrangeHeader(rd, f, mx, r.Ymin, mw)
 
-	fbArrangeExec(rd, f, mx, r.Ymax-(fbBarScale+2*fbMargin)*u, mw)
+	fbArrangeExec(rd, f, mx, r.Ymax-max(fbBarScale*u, rd.RowHeight())-2*fbMargin*u, mw)
 
 	rasm.Arrange(&f.listing, mx, f.RHeader.Ymax, mw, max(0, f.RExec.Ymin-f.RHeader.Ymax), rd)
 }

@@ -61,13 +61,11 @@ func (*Badge) Metadata() rasm.Metadata {
 
 // Layout reserves space for the text and both rounded ends.
 func (n *Badge) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
-	defer n.UseScale(rd)()
-
 	pad := rd.LayoutPad()
 
 	width, height = n.CaptionSize(rd)
 	height = max(rd.LayoutUnit(), height)
-	width = max(width+2*pad, height)
+	width = max(width+2*pad, rd.LayoutUnit())
 
 	cw, ch := c.Clamp(width, height)
 

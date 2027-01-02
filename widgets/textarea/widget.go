@@ -772,9 +772,7 @@ func (w *Textarea) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, he
 		return 12 * rd.LayoutUnit(), contentHeight
 	}
 
-	pitch := max(1, 1.2*rd.FontSize())
-
-	return 12 * rd.LayoutUnit(), float32(w.Rows)*pitch + max(0, rd.LayoutUnit()-pitch)
+	return 12 * rd.LayoutUnit(), float32(w.Rows*taLineH(rd) + taIns(rd, w, 0) + taIns(rd, w, 2))
 }
 
 // Placed wraps text and clamps scrolling to the final viewport.
@@ -1408,9 +1406,9 @@ func taIns(rd *rasm.Renderer, n *Textarea, side int) int {
 	case 1, 3:
 		base = rd.Pad()
 	case 0:
-		base = (max(0, rd.Unit()-taLineH(rd)) + 1) / 2
+		base = (scalar.IRound(9*rd.Scale()) + 1) / 2
 	default:
-		base = max(0, rd.Unit()-taLineH(rd)) / 2
+		base = scalar.IRound(9*rd.Scale()) / 2
 	}
 
 	if t.grow {

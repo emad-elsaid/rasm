@@ -126,7 +126,7 @@ func TestNaturalAtWidth(t *testing.T) {
 		}
 	})
 
-	t.Run("inherited scale changes control unit", func(t *testing.T) {
+	t.Run("inherited scale changes text row but not geometry", func(t *testing.T) {
 		control := &number.Number{}
 		parent := rasm.Init(&column.Column{Content: []rasm.Widget{control}})
 		ctx := rasm.NewContext(parent)
@@ -136,28 +136,28 @@ func TestNaturalAtWidth(t *testing.T) {
 		ctx.SetScale(1.25)
 
 		_, initial := rasm.NaturalAtWidth(control, ctx.RD, 500)
-		require.InDelta(t, 24.34375, initial, 0.001)
+		require.InDelta(t, 34.5, initial, 0.001)
 		parent.SetFontScale(2)
 
 		_, scaled := rasm.NaturalAtWidth(control, ctx.RD, 500)
-		require.InDelta(t, 46.6875, scaled, 0.001)
+		require.InDelta(t, 41, scaled, 0.001)
 		require.Greater(t, scaled, initial)
 
 		control.SetFontScale(0.75)
 
 		_, local := rasm.NaturalAtWidth(control, ctx.RD, 500)
-		require.InDelta(t, 18.7578125, local, 0.001)
+		require.InDelta(t, 34.5, local, 0.001)
 	})
 
-	t.Run("fallback size inherits font scale", func(t *testing.T) {
+	t.Run("fallback size ignores font scale", func(t *testing.T) {
 		child := &eyedropper.Eyedropper{}
 		parent := rasm.Init(&column.Column{Content: []rasm.Widget{child}})
 		parent.SetFontScale(1.5)
 
 		rd := rasm.NewRenderer()
 		w, h := rasm.Natural(child, rd)
-		require.InDelta(t, 164, w, 0)
-		require.InDelta(t, 41, h, 0)
+		require.InDelta(t, 112, w, 0)
+		require.InDelta(t, 28, h, 0)
 		require.InDelta(t, 1, rd.TextScale, 0)
 
 		child.SetFontScale(1)

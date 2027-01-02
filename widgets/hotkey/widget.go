@@ -77,9 +77,8 @@ func (w *Hotkey) TextValue() string {
 
 // SetTextValue updates the shortcut silently.
 func (w *Hotkey) SetTextValue(value string) {
-	w.Stale()
-
 	w.Text = value
+	w.Relayout()
 	w.Invalidate()
 }
 
@@ -180,6 +179,7 @@ func (w *Hotkey) Activate() {
 	}
 
 	w.capturing = true
+	w.Relayout()
 	w.Invalidate()
 }
 
@@ -195,6 +195,7 @@ func (w *Hotkey) Press(e *input.Event) int {
 // FinishEdit stops capture without changing the stored shortcut.
 func (w *Hotkey) FinishEdit(bool) {
 	w.capturing = false
+	w.Relayout()
 	w.Invalidate()
 }
 
@@ -225,12 +226,15 @@ func (w *Hotkey) Key(e *input.Event) int {
 	return 1
 }
 
-// Layout reserves six widget units by one.
+// Layout reserves a minimum width and fits the displayed shortcut.
 func (w *Hotkey) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
-	width, height = 6*rd.LayoutUnit(), max(rd.LayoutUnit(), rd.LineHeight())
+	measured, lineHeight := w.caption.LineSize(rd, w.displayText())
+	pad := rd.LayoutPad()
+
+	width = max(6*rd.LayoutUnit(), measured+2*pad)
+	height = max(rd.LayoutUnit(), lineHeight)
 
 	cw, ch := c.Clamp(width, height)
-	pad := rd.LayoutPad()
 
 	rasm.Layout(&w.caption, rd, rasm.Tight(max(0, cw-2*pad), ch))
 	rd.Position(&w.caption, pad, 0)
@@ -251,10 +255,23 @@ func (w *Hotkey) DrawTree(rd *rasm.Renderer) {
 	colors := rd.WidgetState(&rd.Theme.Regular, st)
 	button.DrawBackground(rd, &colors, r, st, w.Corners)
 
+	w.caption.Paint(rd, rasm.NodeRect(&w.caption), w.displayText(), colors.Text, w.caption.Align, 0)
+}
+
+// Metadata identifies a key capture field with IME disabled.
+func (*Hotkey) Metadata() rasm.Metadata {
+	return rasm.Metadata{
+		Name:     "hotkey",
+		A11yRole: a11y.RoleTextInput,
+		Flags:    rasm.FlagInteractive | rasm.FlagBoundedTree,
+	}
+}
+
+func (w *Hotkey) displayText() string {
 	v := "None"
 
 	switch {
-	case capturing:
+	case w.capturing:
 		v = "Press a key"
 	case w.Text != "":
 		v = w.Text
@@ -266,14 +283,5 @@ func (w *Hotkey) DrawTree(rd *rasm.Renderer) {
 		v = w.Label + ": " + v
 	}
 
-	w.caption.Paint(rd, rasm.NodeRect(&w.caption), v, colors.Text, w.caption.Align, 0)
-}
-
-// Metadata identifies a key capture field with IME disabled.
-func (*Hotkey) Metadata() rasm.Metadata {
-	return rasm.Metadata{
-		Name:     "hotkey",
-		A11yRole: a11y.RoleTextInput,
-		Flags:    rasm.FlagInteractive | rasm.FlagBoundedTree,
-	}
+	return v
 }

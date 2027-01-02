@@ -100,12 +100,12 @@ func (w *Viewport) SetView(axis, first int) {
 func (w *Viewport) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	row := float32(w.model.RowH())
 	if row <= 0 {
-		row = rd.LayoutUnit()
+		row = rd.RowHeight()
 	}
 
 	height = float32(w.Rows)*row + 0.3*rd.LayoutUnit()
 	if len(w.Headers) > 0 {
-		height += rd.LayoutUnit()
+		height += rd.RowHeight()
 	}
 
 	return 8 * rd.LayoutUnit(), min(height, math.MaxInt32)
@@ -450,20 +450,24 @@ func (w *Viewport) A11yDo(item, action int) int {
 	return 1
 }
 
-// RowHeight returns the configured row height or one widget unit by default.
+// RowHeight returns the configured row height or a text-fitting default.
 func (w *Viewport) RowHeight() int {
 	h := w.model.RowH()
 	if h > 0 {
 		return h
 	}
 
-	return rasm.RendererOf(w.base).Unit()
+	rd := rasm.RendererOf(w.base)
+
+	return scalar.IRound(rd.RowHeight())
 }
 
 // HeaderHeight returns the space reserved for column labels.
 func (w *Viewport) HeaderHeight() int {
 	if len(w.Headers) > 0 {
-		return rasm.RendererOf(w.base).Unit()
+		rd := rasm.RendererOf(w.base)
+
+		return scalar.IRound(rd.RowHeight())
 	}
 
 	return 0

@@ -103,7 +103,9 @@ func Pair(rd *rasm.Renderer, r image.Rectangle, name, value *Text, s string, ink
 
 	left := r
 
-	left.Max.X = int(float32(r.Max.X) - PlainWidth(rd, s) - float32(rd.Pad()))
+	width, _ := value.LineSize(rd, s)
+
+	left.Max.X = int(float32(r.Max.X) - width - float32(rd.Pad()))
 	name.Paint(rd, left, name.String, ink, rasm.AlignLeft, rd.Pad())
 	value.Paint(rd, r, s, ink, rasm.AlignRight, rd.Pad())
 }
@@ -259,6 +261,8 @@ func (w *Text) Paint(rd *rasm.Renderer, box image.Rectangle, s string, ink color
 
 // DrawIn paints the current caption without changing its alignment or padding.
 func (w *Text) DrawIn(rd *rasm.Renderer, box image.Rectangle, ink color.NRGBA, align, pad int) {
+	defer w.UseScale(rd)()
+
 	rasm.DrawFragment(w, rd, func() {
 		if !rd.ClipVisible(w.paintBounds(rd, box)) {
 			return
@@ -308,11 +312,20 @@ func (w *Text) UseScale(rd *rasm.Renderer) func() {
 	return func() { rd.TextScale = scale }
 }
 
-// CaptionSize measures one line at the caption's font scale without padding.
+// CaptionSize measures a visible, nonempty line at the caption's font scale without padding.
 func (w *Text) CaptionSize(rd *rasm.Renderer) (width, height float32) {
+	return w.LineSize(rd, w.String)
+}
+
+// LineSize measures a visible, nonempty line in the caption's style without padding.
+func (w *Text) LineSize(rd *rasm.Renderer, s string) (width, height float32) {
+	if !w.Visible() || s == "" {
+		return 0, 0
+	}
+
 	defer w.UseScale(rd)()
 
-	width, height = w.Width(rd, w.String), rd.LineHeight()
+	width, height = w.Width(rd, s), rd.LineHeight()
 
 	return width, height
 }

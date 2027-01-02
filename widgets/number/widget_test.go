@@ -3,6 +3,7 @@
 package number
 
 import (
+	"fmt"
 	"image/color"
 	"strings"
 	"testing"
@@ -23,6 +24,36 @@ func TestClamp(t *testing.T) {
 	require.Panics(t, func() { Clamp(0, .2, .8, true, true, true) })
 	require.InDelta(t, 8, Clamp(8, 0, 1, true, false, false), 0)
 	require.InDelta(t, -8, Clamp(-8, 0, 1, false, true, false), 0)
+}
+
+func TestField_Measure(t *testing.T) {
+	rd := rasm.NewRenderer()
+
+	rd.TextScale = 3
+
+	w := rasm.Init(&Number{Value: 123456})
+	width, height := w.Measure(rd)
+	require.InDelta(t, rd.RowHeight(), height, 0)
+	require.InDelta(t, max(text.PlainWidth(rd, w.Display())+2*rd.LayoutUnit(), 5*rd.LayoutUnit()), width, 0)
+
+	for _, scales := range [][2]float32{{1, 1}, {4, 1}, {1, 4}, {0, 0}} {
+		t.Run(fmt.Sprint(scales), func(t *testing.T) {
+			w.Label.String = "Long numeric label"
+			w.Label.FontScale, w.ValueCaption.FontScale = scales[0], scales[1]
+			w.ValueCaption.Bold = true
+
+			restore := w.ValueCaption.UseScale(rd)
+			vw, vh := w.ValueCaption.Width(rd, w.Display()), rd.LineHeight()
+
+			restore()
+
+			lw, lh := w.Label.CaptionSize(rd)
+			width, height := w.Measure(rd)
+			require.InDelta(t, max(lw+vw+text.PlainWidth(rd, ": ")+2*rd.LayoutUnit(), 5*rd.LayoutUnit()), width, 0)
+			require.InDelta(t, max(rd.LayoutUnit(), lh, vh), height, 0)
+			require.InDelta(t, 3, rd.TextScale, 0)
+		})
+	}
 }
 
 func TestCalcFloatPrecision(t *testing.T) {

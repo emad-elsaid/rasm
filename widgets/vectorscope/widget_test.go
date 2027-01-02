@@ -61,3 +61,33 @@ func TestVectorscope_SetImage(t *testing.T) {
 		})
 	}
 }
+
+func TestVectorscope_DrawTree(t *testing.T) {
+	w := rasm.Init(&vectorscope.Vectorscope{})
+	root := rasm.Init(&frame.Frame{Content: []rasm.Widget{w}})
+	root.SetChildLayout(w, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
+
+	ctx := coretest.Bind(root)
+
+	defer ctx.Free()
+
+	ctx.SetFontSize(24)
+	ctx.SetTextShadow(false)
+
+	r := gpu.NewRaster(320, 320)
+	buf := gpu.NewCommandBuffer()
+	r.AttachSink(buf)
+
+	_, err := ctx.Render(r, 320, 320, true)
+	require.NoError(t, err)
+
+	var labels []string
+
+	for _, cmd := range buf.Commands() {
+		if cmd.Kind == gpu.CommandText {
+			labels = append(labels, cmd.Text)
+		}
+	}
+
+	require.Equal(t, []string{"R", "Yl", "G", "Cy", "B", "Mg"}, labels)
+}

@@ -749,9 +749,14 @@ func (rd *Renderer) Scale() float32 {
 	return 1
 }
 
-// LayoutUnit returns the widget height before pixel snapping.
+// LayoutUnit returns the UI-scaled geometry unit before pixel snapping, independent of text size.
 func (rd *Renderer) LayoutUnit() float32 {
-	return layoutUnit(rd.fontSizeUnrounded(1), rd.Scale())
+	return layoutUnit(rd.Scale())
+}
+
+// RowHeight returns the minimum height for a text-bearing row before pixel snapping.
+func (rd *Renderer) RowHeight() float32 {
+	return max(rd.LayoutUnit(), rd.LineHeight())
 }
 
 // Unit returns the pixel height for drawing a standard widget.
@@ -761,9 +766,7 @@ func (rd *Renderer) Unit() int {
 
 // Px is the renderer-context equivalent of Px.
 func (rd *Renderer) Px() float32 {
-	dpi := int(72*rd.Scale() + 1e-4)
-
-	return float32(max(1, dpi/64))
+	return pxForScale(rd.Scale())
 }
 
 // LayoutPad returns unrounded padding for measurement and placement.
@@ -778,7 +781,7 @@ func (rd *Renderer) Pad() int {
 
 // IconSize is the renderer-context equivalent of IconSize.
 func (rd *Renderer) IconSize() int {
-	return iconSize(rd.Unit(), rd.Scale())
+	return iconSize(rd.Scale())
 }
 
 // WidgetRadius returns a widget's corner radius at this renderer's scale.

@@ -110,7 +110,7 @@ func sidebarActive(n *Sidebar, cats []string) string {
 // sidebarTabsW reserves one unit when there is more than one category.
 func sidebarTabsW(rd *rasm.Renderer, n *Sidebar) float32 {
 	if len(sidebarCategories(n)) > 1 {
-		return rd.LayoutUnit()
+		return max(rd.LayoutUnit(), rd.LineHeight()+3)
 	}
 
 	return 0

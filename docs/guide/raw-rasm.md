@@ -217,7 +217,8 @@ Text inherits the parent's `FontScale` during layout and drawing.
 Use `SetFontScale(1)` for the default font size or `SetFontScale(0)` to
 inherit the parent's scale.
 
-Use `rd.LayoutUnit()` and `rd.LayoutPad()` for scaled sizes.
+Use `rd.LayoutUnit()` and `rd.LayoutPad()` for UI-scaled sizes.
+For a standard row with text, use `rd.RowHeight()` to fit the line height.
 Rasm rounds the edges of each `rasm.Rect` to get `X`, `Y`, `W`, and `H`
 for drawing and input. Adjacent children share the same rounded edge.
 Call `rect.Snap()` when you need an `image.Rectangle` for custom drawing.

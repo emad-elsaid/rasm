@@ -105,8 +105,6 @@ func (n *Menubutton) Key(e *input.Event) int {
 
 // Layout adds horizontal padding to the icon and text width.
 func (n *Menubutton) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
-	defer n.UseScale(rd)()
-
 	pad := rd.LayoutPad()
 
 	w, h := n.CaptionSize(rd)
@@ -129,8 +127,6 @@ func (n *Menubutton) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, heigh
 
 // Placed accounts for the icon extending beyond a narrow control.
 func (n *Menubutton) Placed(rd *rasm.Renderer) {
-	defer n.UseScale(rd)()
-
 	n.Meta.Overhang = 0
 	if !n.Icon.IsZero() {
 		n.Meta.Overhang = image.IconOverhang(rd, n.W, n.H)
@@ -139,8 +135,6 @@ func (n *Menubutton) Placed(rd *rasm.Renderer) {
 
 // Draw highlights the label while hovered or open.
 func (n *Menubutton) Draw(rd *rasm.Renderer) {
-	defer n.UseScale(rd)()
-
 	r := rasm.Pixels(n.X, n.Y, n.W, n.H)
 	open := menu.OwnsPopup(&n.Base)
 	st := 0

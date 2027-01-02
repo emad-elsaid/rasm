@@ -56,6 +56,29 @@ func TestList_Init(t *testing.T) {
 		require.Equal(t, rasm.Unit(), l.HeaderHeight())
 	})
 
+	t.Run("large font rows and header", func(t *testing.T) {
+		l := rasm.Init(&List{})
+		l.SetHeaders([]string{"Name"})
+		l.SetItems([]string{"one", "two", "three"})
+
+		s := coretest.New(l, 300, 240)
+
+		defer s.Close()
+
+		s.Ctx.SetFontSize(40)
+		s.Frame()
+
+		rd := s.Ctx.RD
+		require.Greater(t, l.RowHeight(), rd.Unit())
+		require.GreaterOrEqual(t, float32(l.RowHeight()), rd.LineHeight())
+		require.Equal(t, l.RowHeight(), l.HeaderHeight())
+		require.Equal(t, 1, l.RowAt(l.RowY(1)+l.RowHeight()/2))
+
+		width, height := rasm.Natural(l, rd)
+		require.InDelta(t, 8*rd.LayoutUnit(), width, 0)
+		require.InDelta(t, float32(l.Rows+1)*rd.RowHeight()+0.3*rd.LayoutUnit(), height, 0.001)
+	})
+
 	t.Run("ListSelectionKeyboardAndWheel", func(t *testing.T) {
 		ctx, l := listRig(t, rasm.Init(&List{}), []string{
 			"Alpha", "Beta", "Gamma", "Delta", "Epsilon",

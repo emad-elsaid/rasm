@@ -145,7 +145,7 @@ func (w *DiffView) SetMode(mode Mode) {
 
 // Layout requests the preferred row count and room for two columns.
 func (w *DiffView) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	return 24 * rd.LayoutUnit(), float32(w.Rows) * rd.LayoutUnit()
+	return 24 * rd.LayoutUnit(), float32(w.Rows) * rd.RowHeight()
 }
 
 // Placed keeps the first visible line in range after a resize.
@@ -172,7 +172,9 @@ func (w *DiffView) Wheel(e *input.Event) int {
 
 // Press toggles the hunk under a header click.
 func (w *DiffView) Press(e *input.Event) int {
-	i := w.first + (e.Y-w.Y)/rasm.RendererOf(w).Unit()
+	rd := rasm.RendererOf(w)
+	i := w.first + (e.Y-w.Y)/scalar.IRound(rd.RowHeight())
+
 	if i < 0 || i >= len(w.lines) || w.lines[i].header == 0 {
 		return 0
 	}
@@ -189,22 +191,22 @@ func (w *DiffView) DrawTree(rd *rasm.Renderer) {
 
 	defer rd.ClipPop()
 
-	y := w.Y
+	y, h := w.Y, scalar.IRound(rd.RowHeight())
 	for i := w.first; i < len(w.lines) && y < w.Y+w.H; i++ {
 		r := w.lines[i]
 		if r.split {
-			w.drawCell(rd, rasm.Pixels(w.X, y, w.W/2, rd.Unit()), r.left, false)
-			w.drawCell(rd, rasm.Pixels(w.X+w.W/2, y, w.W-w.W/2, rd.Unit()), r.right, false)
+			w.drawCell(rd, rasm.Pixels(w.X, y, w.W/2, h), r.left, false)
+			w.drawCell(rd, rasm.Pixels(w.X+w.W/2, y, w.W-w.W/2, h), r.right, false)
 		} else {
-			w.drawCell(rd, rasm.Pixels(w.X, y, w.W, rd.Unit()), r.left, r.header != 0)
+			w.drawCell(rd, rasm.Pixels(w.X, y, w.W, h), r.left, r.header != 0)
 		}
 
-		y += rd.Unit()
+		y += h
 	}
 }
 
 func (w *DiffView) maxScroll(rd *rasm.Renderer) int {
-	return max(0, len(w.lines)-max(1, w.H/rd.Unit()))
+	return max(0, len(w.lines)-max(1, w.H/scalar.IRound(rd.RowHeight())))
 }
 
 func (w *DiffView) rebuild() {

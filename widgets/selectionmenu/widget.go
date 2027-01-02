@@ -106,7 +106,7 @@ func (w *SelectionMenu) DrawTree(rd *rasm.Renderer) {
 		float32(w.Y),
 		float32(w.W),
 		float32(w.H),
-		float32(w.H)/5,
+		float32(touchPaddingRow(rd))/5,
 		rasm.CnrAll,
 		colors.RGBA(rd.Theme.MenuBack.Inner),
 	)
@@ -183,14 +183,22 @@ func Items(n *rasm.Base, x, y int) []rasm.MenuItem {
 
 func actionSize(rd *rasm.Renderer, _, child, _ *rasm.Base, item flex.Item) flex.Item {
 	caption := rasm.As[*button.Button](child).TextValue()
-	width := scalar.IRound(text.PlainWidth(rd, caption)) + touchRow(rd)/2
+	textWidth := text.PlainWidth(rd, caption)
+	row := touchPaddingRow(rd)
+	width := scalar.IRound(textWidth) + row/2
 
 	item.Basis = float32(width)
+	item.Shrink = 1
+	item.MinWidth = min(item.Basis, max(float32(row), scalar.Ceil(textWidth+4*rd.Scale())))
 
 	return item
 }
 
 func touchRow(rd *rasm.Renderer) int {
+	return max(touchPaddingRow(rd), scalar.IRound(rd.RowHeight()+2*rd.SpaceY()))
+}
+
+func touchPaddingRow(rd *rasm.Renderer) int {
 	return scalar.IRound(max(40*rd.Scale(), rd.LayoutUnit()+2*rd.SpaceY()))
 }
 

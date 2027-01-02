@@ -36,6 +36,8 @@ type Pie struct {
 	Items      []rasm.MenuItem
 	Title      string
 	cx, cy     float32
+	radius     float32
+	rowHeight  float32
 	atX, atY   int
 	initX      int // pointer position at open
 	initY      int
@@ -228,16 +230,28 @@ func pieItemRect(rd *rasm.Renderer, n *Pie, i int) image.Rectangle {
 
 	w = max(w, 3*uu) + 1.5*uu
 
-	h := 1.5 * uu
+	h := n.rowHeight
 
 	vec := pieRdirVec(pieDirection(i))
+	left := n.cx - n.LayoutRect.Xmin - 2*metrics.Scale()
+	right := n.LayoutRect.Xmax - n.cx - 2*metrics.Scale()
 	fx := float32(-0.5)
 
-	if vec[0] > 0.01 {
+	switch {
+	case vec[0] > 0.01:
 		fx = 0
-	} else if vec[0] < -0.01 {
+		w = min(w, right-vec[0]*n.radius, 2*left)
+	case vec[0] < -0.01:
 		fx = -1
+		w = min(w, left+vec[0]*n.radius, 2*right)
+	default:
+		w = min(w, 2*left, 2*right)
+		if len(n.Items) > 4 && h/2 > n.radius*(1-1/math.Sqrt2) {
+			w = min(w, 2*n.radius/math.Sqrt2)
+		}
 	}
+
+	w = max(0, w)
 
 	fy := float32(-0.5)
 	if vec[1] > 0.99 {
@@ -248,7 +262,7 @@ func pieItemRect(rd *rasm.Renderer, n *Pie, i int) image.Rectangle {
 
 	// the item's center moves out from the pie center by n.anim
 	fac := n.Anim
-	radius := pieRadius(metrics)
+	radius := n.radius
 	x := n.cx + (vec[0]*radius+(fx+0.5)*w)*fac - 0.5*w
 	yUp := (vec[1]*radius+(fy+0.5)*h)*fac - 0.5*h
 
@@ -338,15 +352,43 @@ func pieDirHot(n *Pie, x, y int) int {
 
 // Layout clamps the menu center to leave room for radial items.
 func (n *Pie) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	return 4 * rd.LayoutUnit(), rd.LayoutUnit()
+	return 4 * rd.LayoutUnit(), rd.RowHeight()
 }
 
 // Placed clamps the menu center to leave room for radial items.
 func (n *Pie) Placed(rd *rasm.Renderer) {
 	b := n.LayoutRect
-	r := pieRadius(rd)
 	uu := rd.LayoutUnit()
-	mx, my := r+6*uu, r+2.5*uu
+	margin := 2 * rd.Scale()
+	gap := 2 * rd.Scale()
+
+	n.rowHeight = max(1.5*uu, rd.RowHeight())
+	if len(n.Items) > 4 {
+		n.rowHeight = min(
+			n.rowHeight,
+			max(rd.RowHeight(), (b.H()*0.5-margin-float32(math.Sqrt2)*gap)/(1+float32(math.Sqrt2))),
+		)
+	}
+
+	maxRadius := max(0, min(b.W()*0.5-margin, b.H()*0.5-n.rowHeight-margin))
+
+	n.radius = max(0, min(pieRadius(rd), b.W()*0.5-3*uu-margin, maxRadius))
+
+	minRadius := 20 * rd.Scale()
+
+	if len(n.Items) > 4 {
+		minRadius = max(minRadius, float32(math.Sqrt2)*(n.rowHeight+gap))
+	}
+
+	if n.Title != "" {
+		minRadius = max(minRadius, pieTitleOffset(rd))
+	}
+
+	n.radius = max(n.radius, min(minRadius, maxRadius))
+
+	mx := min(b.W()*0.5, n.radius+6*uu)
+	my := min(b.H()*0.5, n.radius+2.5*uu)
+
 	ax := b.Xmin + b.W()*0.5
 
 	if n.atX > rasm.PlaceNone {
@@ -354,6 +396,7 @@ func (n *Pie) Placed(rd *rasm.Renderer) {
 	}
 
 	ay := b.Ymin + b.H()*0.5
+
 	if n.atY > rasm.PlaceNone {
 		ay = float32(n.atY)
 	}
@@ -571,11 +614,11 @@ func pieAccelRange(label string, accel rune) (start, end int) {
 // DrawTree paints the direction ring, title and animated radial buttons.
 func (n *Pie) DrawTree(rd *rasm.Renderer) {
 	uu := float32(rasm.RendererOf(n).Unit())
-	pieDrawCenter(rd, n, uu)
+	pieDrawCenter(rd, n)
 	pieDrawItems(rd, n, uu)
 }
 
-func pieDrawCenter(rd *rasm.Renderer, n *Pie, uu float32) {
+func pieDrawCenter(rd *rasm.Renderer, n *Pie) {
 	var c [4]float32
 
 	// Highlight the pointer's sector inside the ring.
@@ -611,10 +654,14 @@ func pieDrawCenter(rd *rasm.Renderer, n *Pie, uu float32) {
 	if n.Title != "" {
 		// Leave nine scaled pixels between the title and the selection threshold.
 		tw := text.PlainWidth(rd, n.Title) + 2*float32(rasm.RendererOf(n).Pad())
-		tr := rasm.Pixels(int(n.cx-tw*0.5), int(n.cy-(12+9)*rasm.RendererOf(n).Scale()-uu), int(tw), int(uu))
+		tr := rasm.Pixels(int(n.cx-tw*0.5), int(n.cy-pieTitleOffset(rd)), int(tw), int(rd.RowHeight()+0.5))
 		menu.DrawBackground(rd, n, tr)
 		n.caption.Paint(rd, tr, n.Title, rd.Theme.MenuBack.Text, rasm.AlignCenter, rd.Pad())
 	}
+}
+
+func pieTitleOffset(rd *rasm.Renderer) float32 {
+	return 21*rd.Scale() + rd.RowHeight()
 }
 
 func pieDrawItems(rd *rasm.Renderer, n *Pie, uu float32) {

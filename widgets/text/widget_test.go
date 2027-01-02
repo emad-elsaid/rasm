@@ -17,6 +17,49 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestPair(t *testing.T) {
+	for _, scales := range [][2]float32{{1, 4}, {4, 1}, {0, 0}} {
+		t.Run(fmt.Sprint(scales), func(t *testing.T) {
+			rd := rasm.NewRenderer()
+
+			rd.TextScale = 2
+			rd.Shadow = 0
+
+			name := rasm.Init(&Text{String: "Label"})
+			value := rasm.Init(&Text{})
+
+			name.FontScale, value.FontScale = scales[0], scales[1]
+
+			var (
+				sizes        []float32
+				stringsDrawn []string
+				positions    []float32
+			)
+
+			r := gpu.NewRaster(500, 100)
+			r.AttachSink(&gpu.FuncSink{TextFunc: func(x, _ float32, s string, size float32, _ [4]float32) {
+				stringsDrawn = append(stringsDrawn, s)
+				sizes = append(sizes, size)
+				positions = append(positions, x)
+			}})
+			rd.BeginFrame(r, 500, 100)
+			Pair(rd, image.Rect(0, 0, 500, 100), name, value, "123456", color.NRGBA{A: 255})
+			require.Equal(t, []string{"Label", "123456"}, stringsDrawn)
+
+			nameWidth, _ := name.CaptionSize(rd)
+			require.LessOrEqual(t, positions[0]+nameWidth, positions[1])
+
+			for i, caption := range []*Text{name, value} {
+				restore := caption.UseScale(rd)
+				require.InDelta(t, rd.FontSize(), sizes[i], 0)
+				restore()
+			}
+
+			require.InDelta(t, 2, rd.TextScale, 0)
+		})
+	}
+}
+
 func TestText_UseScale(t *testing.T) {
 	rd := rasm.NewRenderer()
 
@@ -33,6 +76,55 @@ func TestText_UseScale(t *testing.T) {
 	require.InDelta(t, 1, rd.TextScale, 0)
 	restore()
 	require.InDelta(t, 2, rd.TextScale, 0)
+}
+
+func TestText_CaptionSize(t *testing.T) {
+	rd := rasm.NewRenderer()
+	w := rasm.Init(&Text{})
+
+	rd.TextScale = 2
+
+	width, height := w.CaptionSize(rd)
+	require.Zero(t, width)
+	require.Zero(t, height)
+
+	_, height = rasm.Natural(w, rd)
+	require.InDelta(t, rd.LineHeight(), height, 0)
+
+	w.String = "Label"
+	w.FontScale = 1
+	width, height = w.CaptionSize(rd)
+	rd.TextScale = 1
+	require.InDelta(t, rd.TextWidth("Label", false), width, 0)
+	require.InDelta(t, rd.LineHeight(), height, 0)
+	w.SetVisible(false)
+
+	width, height = w.CaptionSize(rd)
+	require.Zero(t, width)
+	require.Zero(t, height)
+}
+
+func TestText_LineSize(t *testing.T) {
+	rd := rasm.NewRenderer()
+	w := rasm.Init(&Text{String: "unchanged"})
+
+	w.FontScale = 3
+
+	width, height := w.LineSize(rd, "value")
+	require.Positive(t, width)
+	require.Positive(t, height)
+
+	require.Equal(t, "unchanged", w.String)
+
+	width, height = w.LineSize(rd, "")
+	require.Zero(t, width)
+	require.Zero(t, height)
+
+	w.SetVisible(false)
+
+	width, height = w.LineSize(rd, "value")
+	require.Zero(t, width)
+	require.Zero(t, height)
 }
 
 func TestText_Init(t *testing.T) {

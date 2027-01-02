@@ -22,17 +22,18 @@ type Dial struct {
 	rasm.Base
 	rasm.ChangeHook
 
-	OnChange            func(float64)
-	Label, valueCaption text.Text
-	Value, Defval       float64
-	Vmin, Vmax          float64
-	HasMin, HasMax      bool
-	Step                float64
-	Suffix              string
-	Integer             bool
-	NoUndo              bool
-	start, angle        float64
-	dragging            bool
+	OnChange                func(float64)
+	Label, valueCaption     text.Text
+	Value, Defval           float64
+	Vmin, Vmax              float64
+	HasMin, HasMax          bool
+	Step                    float64
+	Suffix                  string
+	Integer                 bool
+	NoUndo                  bool
+	start, angle            float64
+	dragging                bool
+	placedRow, placedRadius int
 }
 
 const halfSweep = 3 * math.Pi / 4
@@ -225,7 +226,7 @@ func (w *Dial) Wheel(e *input.Event) int {
 
 // Press picks an absolute angle on the dial, ignoring its center and caption.
 func (w *Dial) Press(e *input.Event) int {
-	x, y, r := w.geometry(rasm.RendererOf(w))
+	x, y, r := w.geometry()
 	if math.Hypot(float64(e.X)-x, float64(e.Y)-y) > r {
 		return 0
 	}
@@ -243,7 +244,7 @@ func (w *Dial) Drag(e *input.Event) int {
 		return 0
 	}
 
-	x, y, r := w.geometry(rasm.RendererOf(w))
+	x, y, r := w.geometry()
 	dx, dy := float64(e.X)-x, y-float64(e.Y)
 
 	if math.Hypot(dx, dy) < max(1, r*.12) {
@@ -287,13 +288,37 @@ func (w *Dial) Cancel() {
 
 // Layout reserves a round face above the caption.
 func (w *Dial) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	return 5 * rd.LayoutUnit(), 6 * rd.LayoutUnit()
+	width, valueHeight, rowHeight := w.metrics(rd)
+
+	width = max(5*rd.LayoutUnit(), scalar.Ceil(width+2*float32(rd.Pad())))
+	height = max(5*rd.LayoutUnit(), valueHeight) + rowHeight
+
+	return width, height
+}
+
+// Placed caches geometry that depends on the arranged bounds.
+func (w *Dial) Placed(rd *rasm.Renderer) {
+	_, valueHeight, rowHeight := w.metrics(rd)
+
+	w.placedRow = scalar.IRound(rowHeight)
+
+	if float32(w.H) < max(5*rd.LayoutUnit(), valueHeight)+rowHeight {
+		w.placedRow = min(w.H/3, w.placedRow)
+	}
+
+	faceHeight := float32(w.H - w.placedRow)
+
+	if valueHeight > 5*rd.LayoutUnit() {
+		faceHeight = min(faceHeight, 5*rd.LayoutUnit())
+	}
+
+	w.placedRadius = scalar.IRound(max(0, min(float32(w.W), faceHeight)/2-3*rd.Scale()))
 }
 
 // DrawTree paints a graduated arc, a radial needle and the numeric readout.
 func (w *Dial) DrawTree(rd *rasm.Renderer) {
 	c := rd.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
-	x, y, r := w.geometry(rd)
+	x, y, r := w.geometry()
 	cx, cy, rad := float32(x), float32(y), float32(r)
 	rd.R.Circle(cx, cy, rad*.78, 0, colors.RGBA(c.Inner))
 
@@ -323,10 +348,11 @@ func (w *Dial) DrawTree(rd *rasm.Renderer) {
 
 	box := rasm.NodeRect(w)
 
-	box.Max.Y -= min(w.H/3, rd.Unit())
+	box.Max.Y -= w.placedRow
 	w.valueCaption.Paint(rd, box, w.Display(), c.Text, rasm.AlignCenter, rd.Pad())
 
 	box.Min.Y, box.Max.Y = box.Max.Y, w.Y+w.H
+
 	w.Label.Paint(rd, box, w.Label.String, c.Text, rasm.AlignCenter, rd.Pad())
 }
 
@@ -335,8 +361,15 @@ func (w *Dial) LabelValue() string {
 	return w.Label.String
 }
 
-func (w *Dial) geometry(rd *rasm.Renderer) (x, y, r float64) {
-	h := w.H - min(w.H/3, rd.Unit())
+func (w *Dial) geometry() (x, y, r float64) {
+	h := w.H - w.placedRow
 
-	return float64(w.X + w.W/2), float64(w.Y + h/2), max(0, float64(min(w.W, h))/2-3*float64(rd.Scale()))
+	return float64(w.X + w.W/2), float64(w.Y + h/2), float64(w.placedRadius)
+}
+
+func (w *Dial) metrics(rd *rasm.Renderer) (width, valueHeight, rowHeight float32) {
+	labelWidth, labelHeight := w.Label.CaptionSize(rd)
+	valueWidth, valueHeight := w.valueCaption.LineSize(rd, w.Display())
+
+	return max(labelWidth, valueWidth), valueHeight, max(rd.LayoutUnit(), labelHeight)
 }

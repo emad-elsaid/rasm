@@ -22,6 +22,19 @@ import (
 )
 
 func TestDropdown_Layout(t *testing.T) {
+	t.Run("empty captions keep row height", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		base := rasm.Init(&Dropdown{})
+		emptyItem := rasm.Init(&Dropdown{Items: []string{""}})
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{base, emptyItem}})
+		root.SetFontScale(4)
+
+		_, baseHeight := rasm.Natural(base, rd)
+		_, emptyHeight := rasm.Natural(emptyItem, rd)
+		require.InDelta(t, rd.LayoutUnit(), baseHeight, 0)
+		require.InDelta(t, baseHeight, emptyHeight, 0)
+	})
+
 	for _, tc := range [][2]float32{{1.25, 1}, {1.25, 1.15}, {1.3, 1.15}} {
 		t.Run(fmt.Sprint(tc), func(t *testing.T) {
 			rd := rasm.NewRenderer()
@@ -72,7 +85,7 @@ func TestDropdown_Layout(t *testing.T) {
 		size := rd.IconSize()
 		require.LessOrEqual(t, size, dd.W-rd.Unit())
 		require.LessOrEqual(t, size, dd.H)
-		require.Less(t, size, 16)
+		require.Equal(t, 16, size)
 		require.InDelta(t, size, image.IconWidth(rd, icons.Checkmark(), ""), 0)
 	})
 }

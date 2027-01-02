@@ -16,6 +16,18 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestTimeline_Layout(t *testing.T) {
+	rd := rasm.NewRenderer()
+	w := rasm.Init(&timeline.Timeline{Rows: 2})
+	width, _ := w.Layout(rd, rasm.Constraints{})
+
+	rd.TextScale = 4
+
+	largeWidth, height := w.Layout(rd, rasm.Constraints{})
+	require.InDelta(t, width, largeWidth, 0)
+	require.GreaterOrEqual(t, height-rd.RowHeight(), 2*(rd.LineHeight()+4))
+}
+
 func TestTimeline_Init(t *testing.T) {
 	t.Run("event edges follow fractional time and track divisions", func(t *testing.T) {
 		child := rasm.Init(&button.Button{String: "Event"})

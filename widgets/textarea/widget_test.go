@@ -41,19 +41,53 @@ func TestTaReflowWords(t *testing.T) {
 }
 
 func TestTextarea_SetRows(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		font  float32
+		scale float32
+	}{
+		{"default", 16, 1},
+		{"large", 24, 1},
+		{"inherited", 16, 1.5},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			field := rasm.Init(&Textarea{})
+			parent := rasm.Init(&column.Column{Content: []rasm.Widget{field}})
+			parent.SetFontScale(tc.scale)
+
+			s := coretest.New(parent, 400, 400)
+
+			defer s.Close()
+
+			s.Ctx.SetFontSize(tc.font)
+
+			rd := s.Ctx.RD
+			width, height := rasm.Natural(field, rd)
+			rasm.Arrange(field, 0, 0, width, height, rd)
+
+			rd = rasm.RendererOf(field)
+
+			require.Equal(t, field.Rows, visibleLines(rd, field))
+			require.Equal(t, 5, taIns(rd, field, 0))
+			require.Equal(t, 4, taIns(rd, field, 2))
+			require.Equal(t, rd.Pad(), taIns(rd, field, 3))
+			require.Equal(t, rd.Pad(), taIns(rd, field, 1))
+		})
+	}
+
 	rd := rasm.NewRenderer()
 
 	ta := textareaRig(t, 240, 200)
 	w, h := rasm.Natural(ta, rd)
 	require.InDelta(t, 12*rd.LayoutUnit(), w, 0)
 
-	pitch := 1.2 * rd.FontSize()
-	require.InDelta(t, 8*pitch+max(0, rd.LayoutUnit()-pitch), h, 0.001, "eight default lines")
+	pitch := taLineH(rd)
+	require.InDelta(t, 8*pitch+9, h, 0, "eight default lines")
 
 	ta.SetRows(4)
 
 	_, h = rasm.Natural(ta, rd)
-	require.InDelta(t, 4*pitch+max(0, rd.LayoutUnit()-pitch), h, 0.001)
+	require.InDelta(t, 4*pitch+9, h, 0)
 	require.Equal(t, 4, ta.Rows)
 }
 
@@ -323,7 +357,7 @@ func TestTextarea_Layout(t *testing.T) {
 		rd.ViewScale = 1.5
 
 		_, h := rasm.NaturalAtWidth(field, rd, 300)
-		require.InDelta(t, rd.Unit()+int(rd.FontSize()*1.2+0.5)+3+5, h, 0)
+		require.InDelta(t, 2*taLineH(rd)+14+3+5, h, 0)
 	})
 
 	ta := textareaRig(t, 200, 100)
@@ -720,8 +754,8 @@ func TestTaDrawLineSpans(t *testing.T) {
 		shadow int
 		hash   string
 	}{
-		{"snapped", text.TextSnap, 0, "f0856488ab8fa3aa17ab5b92f03b0660eaf724daff0b717af1040513871cb846"},
-		{"fractional shadow", 0, 3, "23f553f5dbb4e5e17f2c2827a54d88d5e08b4b61edac8df6c51e6e781445dd76"},
+		{"snapped", text.TextSnap, 0, "e65815cea737bddbde3b442552ca89d8242dddbc42e9e64da72bf5cbcadce6c9"},
+		{"fractional shadow", 0, 3, "0cb41fdd695f56716ec3fb09d1662c857b3995e57df577b174d979e522a06600"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := textareaRig(t, 123, 32)

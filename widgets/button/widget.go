@@ -142,8 +142,6 @@ func (b *Button) Key(e *input.Event) int {
 
 // DrawRow paints the caption on a list row supplied by the parent.
 func (b *Button) DrawRow(rd *rasm.Renderer, ink color.NRGBA) {
-	defer b.UseScale(rd)()
-
 	r := picture.DrawIcon(rd, rasm.NodeRect(b), b.Icon, b.String, ink, rasm.AlphaOr(b, 1, 0.5))
 	b.DrawIn(rd, r, ink, rasm.AlignLeft, rd.Pad())
 }
@@ -155,8 +153,6 @@ func (b *Button) DrawCaption(rd *rasm.Renderer, ink color.NRGBA) {
 
 // Draw paints the button surface and selects the caption and icon color.
 func (b *Button) Draw(rd *rasm.Renderer) {
-	defer b.UseScale(rd)()
-
 	r := rasm.NodeRect(b)
 	st := rasm.StateOf(b)
 
@@ -204,8 +200,6 @@ func (b *Button) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height fl
 
 // Placed reserves a leading icon slot before positioning the text.
 func (b *Button) Placed(rd *rasm.Renderer) {
-	defer b.UseScale(rd)()
-
 	r := rasm.NodeRect(b)
 	if b.HasImage() {
 		r = image.Rectangle{}
@@ -246,8 +240,6 @@ func (b *Button) click() {
 
 // Measure sizes a button or toggle to its label and icon.
 func Measure(rd *rasm.Renderer, caption *text.Text, icon icons.Icon) (width, height float32) {
-	defer caption.UseScale(rd)()
-
 	unit := rd.LayoutUnit()
 	if !caption.Visible() || caption.String == "" {
 		return unit, unit

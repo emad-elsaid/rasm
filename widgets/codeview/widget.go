@@ -125,7 +125,7 @@ func (w *Codeview) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 
 	rows := max(1, min(limit, len(w.lines)))
 
-	return max(6*rd.LayoutUnit(), w.width+w.gutter+rd.LayoutPad()), rd.LayoutUnit() + float32(rows)*rd.LineHeight()
+	return max(6*rd.LayoutUnit(), w.width+w.gutter+rd.LayoutPad()), rd.RowHeight() + float32(rows)*rd.LineHeight()
 }
 
 // Placed anchors the copy button and clamps offsets after resizing.
@@ -134,7 +134,7 @@ func (w *Codeview) Placed(rd *rasm.Renderer) {
 
 	r := w.LayoutRect
 	width := min(rasm.NaturalW(&w.copyButton, rd), max(0, r.W()))
-	rasm.Arrange(&w.copyButton, r.Xmax-width, r.Ymin, width, min(r.H(), rd.LayoutUnit()), rd)
+	rasm.Arrange(&w.copyButton, r.Xmax-width, r.Ymin, width, min(r.H(), rd.RowHeight()), rd)
 
 	w.clamp(rd)
 }
@@ -176,24 +176,25 @@ func (w *Codeview) DrawTree(rd *rasm.Renderer) {
 	w.measureLines(rd)
 	rd.Fill(float32(w.X), float32(w.Y), float32(w.W), float32(w.H), rd.Theme.HeaderBg)
 
+	header := scalar.IRound(rd.RowHeight())
 	w.caption.Paint(
 		rd,
-		rasm.Pixels(w.X, w.Y, w.W-w.copyButton.W, rd.Unit()),
+		rasm.Pixels(w.X, w.Y, w.W-w.copyButton.W, header),
 		w.Language,
 		rd.Theme.Text,
 		rasm.AlignLeft,
 		rd.Pad(),
 	)
 
-	y := w.Y + rd.Unit()
-	if w.H <= rd.Unit() || w.W <= 0 {
+	y := w.Y + header
+	if w.H <= header || w.W <= 0 {
 		return
 	}
 
 	style := styles.Get("dracula")
 	bg := style.Get(chroma.Background).Background
-	rd.Fill(float32(w.X), float32(y), float32(w.W), float32(w.H-rd.Unit()), rgb(bg))
-	rd.ClipPush(w.X, y, w.W, w.H-rd.Unit())
+	rd.Fill(float32(w.X), float32(y), float32(w.W), float32(w.H-header), rgb(bg))
+	rd.ClipPush(w.X, y, w.W, w.H-header)
 
 	lh := int(rd.LineHeight())
 	first := max(0, (rd.Clip.Min.Y-y+w.Scroll)/lh)
@@ -212,7 +213,7 @@ func (w *Codeview) DrawTree(rd *rasm.Renderer) {
 
 	gutter := scalar.IRound(w.LayoutRect.Xmin+w.gutter) - w.X
 	if w.W > gutter {
-		rd.ClipPush(w.X+gutter, y, w.W-gutter, w.H-rd.Unit())
+		rd.ClipPush(w.X+gutter, y, w.W-gutter, w.H-header)
 
 		for i := first; i < end; i++ {
 			w.drawLine(rd, style, i, rd.TextBaseline(rasm.Pixels(w.X, y+i*lh-w.Scroll, w.W, lh)))
@@ -265,7 +266,7 @@ func (w *Codeview) drawLine(rd *rasm.Renderer, style *chroma.Style, i int, base 
 }
 
 func (w *Codeview) clamp(rd *rasm.Renderer) {
-	height := len(w.lines)*int(rd.LineHeight()) + rd.Unit()
+	height := len(w.lines)*int(rd.LineHeight()) + scalar.IRound(rd.RowHeight())
 
 	w.Scroll = scalar.Clamp(w.Scroll, 0, max(0, height-w.H))
 	w.ScrollX = scalar.Clamp(w.ScrollX, 0, max(0, scalar.IRound(w.width+w.gutter+rd.LayoutPad()-w.LayoutRect.W())))

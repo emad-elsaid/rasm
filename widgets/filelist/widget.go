@@ -830,9 +830,9 @@ func fbListLayout(rd *rasm.Renderer, n *Filelist) fbLayout {
 	l.borderY = int(0.05 * float32(u))
 	l.padTop = 2 * l.borderY
 
-	l.tileH = scalar.IRound(scalar.Ceil(rd.FontSize()*1.25) * 1.4) // 1.4 times the font height
+	l.tileH = scalar.IRound(rd.RowHeight())
 	l.tileW = max(0, n.W-2*l.borderX)
-	l.headerH = int(float32(l.tileH)*1.2) + 2*l.borderY
+	l.headerH = l.tileH + u/5 + 2*l.borderY
 	l.itemH = l.tileH + 2*l.borderY
 
 	l.prvW = int(float32(u) * 0.8)
@@ -1065,10 +1065,11 @@ func fbDrawHint(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 	if msg := f.ConfirmText(); msg != "" {
 		h := l.tileH
 		rd.Fill(float32(n.X), float32(n.Y+n.H-h), float32(n.W), float32(h), colors.Shade(rd.Theme.FileBack, 11))
+
 		n.caption.PaintAt(
 			rd,
 			float32(n.X+rd.Unit()),
-			float32(n.Y+n.H-h)+0.7*float32(rd.Unit()),
+			rd.TextBaseline(rasm.Pixels(n.X, n.Y+n.H-h, n.W, h)),
 			msg,
 			rd.Theme.FileText,
 			false,
@@ -1096,7 +1097,7 @@ func fbDrawHint(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 		msg = "No results match the search filter"
 	}
 
-	n.caption.PaintAt(rd, float32(t.Min.X+rd.Unit()), float32(t.Min.Y)+0.7*float32(rd.Unit()), msg, c, false)
+	n.caption.PaintAt(rd, float32(t.Min.X+rd.Unit()), rd.TextBaseline(t), msg, c, false)
 }
 
 // fbDrawColumnHeader draws the fixed header last.
@@ -1107,7 +1108,7 @@ func fbDrawColumnHeader(rd *rasm.Renderer, n *Filelist, l *fbLayout) {
 	divc, tc := colors.RGBA(div), colors.RGBA(rd.Theme.FileText)
 	rd.Fill(float32(n.X), float32(n.Y), float32(n.W), float32(l.headerH), back)
 
-	dividerPad := 0.2 * float32(l.headerH)
+	dividerPad := 0.2 * float32(rd.Unit()+l.headerH-l.tileH)
 	for c := range fbColNum {
 		if l.colW[c] <= 0 {
 			continue

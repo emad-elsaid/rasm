@@ -29,6 +29,8 @@ type RangeSlider struct {
 	upper, dragging, joined     bool
 	tracking                    bool
 	startLow, startHigh, offset float64
+	trackStart, trackSpan, pad  int
+	row                         int
 }
 
 // Init binds the rangeslider at its final address.
@@ -113,6 +115,8 @@ func (w *RangeSlider) SetValues(low, high float64) {
 	}
 
 	w.Low, w.High = low, high
+	w.Relayout()
+
 	rasm.Changed(w)
 }
 
@@ -213,7 +217,7 @@ func (w *RangeSlider) Wheel(e *input.Event) int {
 
 // Press selects the closest handle and preserves the grab offset on its thumb.
 func (w *RangeSlider) Press(e *input.Event) int {
-	v := w.at(e.Lx)
+	v := w.at(e.X)
 
 	w.upper = v > w.Low+(w.High-w.Low)/2
 	w.startLow, w.startHigh = w.Values()
@@ -222,8 +226,7 @@ func (w *RangeSlider) Press(e *input.Event) int {
 	w.tracking = false
 	w.Invalidate()
 
-	pad, span := w.track()
-	if math.Abs(w.offset)*float64(span)/(w.Max-w.Min) > float64(pad) {
+	if math.Abs(w.offset)*float64(w.trackSpan)/(w.Max-w.Min) > float64(w.pad) {
 		w.offset = 0
 		w.joined = false
 
@@ -256,6 +259,7 @@ func (w *RangeSlider) Release(e *input.Event) int {
 		rasm.RecordUndoPair(w, w.startLow, w.startHigh)
 
 		w.dragging = false
+		w.Relayout()
 	}
 
 	return 1
@@ -280,7 +284,30 @@ func (w *RangeSlider) ForgetDrag(subtree *rasm.Base) {
 
 // Layout reserves a caption row above the track.
 func (w *RangeSlider) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	return 10 * rd.LayoutUnit(), 2 * rd.LayoutUnit()
+	captionWidth, row := w.captionSize(rd)
+
+	width = max(10*rd.LayoutUnit(), captionWidth)
+	height = rd.LayoutUnit() + row
+
+	return width, height
+}
+
+// Placed fixes the track geometry until the next placement.
+func (w *RangeSlider) Placed(rd *rasm.Renderer) {
+	captionWidth, row := w.captionSize(rd)
+	base := scalar.IRound(10 * rd.LayoutUnit())
+	excess := max(0, int(captionWidth)-base)
+	width := max(min(w.W, base), w.W-excess)
+
+	w.pad = min(width/4, w.H/5, rd.Unit()/3)
+
+	if !w.dragging || w.trackStart-w.pad < w.X || w.trackStart+w.trackSpan+w.pad > w.X+w.W {
+		w.trackStart, w.trackSpan = w.X+(w.W-width)/2+w.pad, max(1, width-2*w.pad)
+	}
+
+	half := w.H - w.H/2
+
+	w.row = min(max(half, scalar.IRound(row)), max(half, w.H-rd.Unit()))
 }
 
 // DrawTree paints the selected interval and rings the active thumb.
@@ -288,17 +315,22 @@ func (w *RangeSlider) DrawTree(rd *rasm.Renderer) {
 	c := rd.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
 	r := rasm.NodeRect(w)
 
-	r.Max.Y -= w.H / 2
+	half := w.H - w.H/2
+	row := w.row
+
+	r.Max.Y = r.Min.Y + row
 
 	value := w.Display()
 	w.valueCaption.Paint(rd, r, value, c.Text, rasm.AlignRight, rd.Pad())
 
-	r.Max.X -= int(text.PlainWidth(rd, value)) + 2*rd.Pad()
+	valueWidth, _ := w.valueCaption.LineSize(rd, value)
+
+	r.Max.X -= int(scalar.Ceil(valueWidth)) + 2*rd.Pad()
+
 	w.Label.Paint(rd, r, w.Label.String, c.Text, rasm.AlignLeft, rd.Pad())
 
-	pad, span := w.track()
-	x, y := float32(w.X+pad), float32(w.Y)+float32(w.H)*.75
-	width := float32(span)
+	x, y := float32(w.trackStart), float32(w.Y)+float32(w.H)*.75+float32(row-half)*.5
+	width := float32(w.trackSpan)
 	timing := rd.Theme.Motion.Color
 
 	if w.tracking {
@@ -307,7 +339,7 @@ func (w *RangeSlider) DrawTree(rd *rasm.Renderer) {
 
 	a := x + width*rd.Tween("low", float32((w.Low-w.Min)/(w.Max-w.Min)), timing)
 	b := x + width*rd.Tween("high", float32((w.High-w.Min)/(w.Max-w.Min)), timing)
-	rad := float32(pad) * .8
+	rad := float32(w.pad) * .8
 	rd.R.Line(x, y, x+width, y, rad, colors.RGBA(c.Inner))
 	rd.R.Line(a, y, b, y, rad, colors.RGBA(c.Item))
 
@@ -325,8 +357,15 @@ func (w *RangeSlider) LabelValue() string {
 	return w.Label.String
 }
 
+func (w *RangeSlider) captionSize(rd *rasm.Renderer) (width, height float32) {
+	lw, lh := w.Label.CaptionSize(rd)
+	vw, vh := w.valueCaption.LineSize(rd, w.Display())
+
+	return scalar.Ceil(lw + vw + 4*float32(rd.Pad())), max(rd.LayoutUnit(), lh, vh)
+}
+
 func (w *RangeSlider) move(e *input.Event) int {
-	v := w.at(e.Lx) - w.offset
+	v := w.at(e.X) - w.offset
 	if w.joined && v != w.startLow {
 		w.upper = v > w.startLow
 		w.joined = false
@@ -341,14 +380,6 @@ func (w *RangeSlider) move(e *input.Event) int {
 	return 1
 }
 
-func (w *RangeSlider) track() (inset, width int) {
-	pad := min(w.W/4, w.H/5, rasm.RendererOf(w).Unit()/3)
-
-	return pad, max(1, w.W-2*pad)
-}
-
 func (w *RangeSlider) at(x int) float64 {
-	pad, span := w.track()
-
-	return w.Min + float64(x-pad)/float64(span)*(w.Max-w.Min)
+	return w.Min + float64(x-w.trackStart)/float64(w.trackSpan)*(w.Max-w.Min)
 }

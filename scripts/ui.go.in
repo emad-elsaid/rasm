@@ -51,7 +51,7 @@ func saveProbe(t *testing.T, ctx *rasm.Context, steps coretest.Recording) {
 	}
 	frame := renderSample(t, ctx, width, height)
 	dir := os.Getenv("RASM_OUTPUT")
-	for name, value := range map[string]any{"tree": probeNode(ctx, ctx.Root), "recording": steps} {
+	for name, value := range map[string]any{"tree": probeNode(ctx, ctx.Root()), "recording": steps} {
 		data, err := json.MarshalIndent(value, "", "  ")
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(dir, name+".json"), append(data, '\n'), 0o600))

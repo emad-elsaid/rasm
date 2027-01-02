@@ -751,14 +751,16 @@ func (w *Number) Leave() int {
 
 // Measure includes the label and formatted value in the preferred width.
 func (w *Field) Measure(rd *rasm.Renderer) (width, height float32) {
-	tw := text.PlainWidth(rd, w.Display())
-	if w.Label.Visible() && w.Label.String != "" {
-		tw += w.Label.Width(rd, w.Label.String) + text.PlainWidth(rd, ": ")
+	tw, vh := w.ValueCaption.LineSize(rd, w.Display())
+	lw, lh := w.Label.CaptionSize(rd)
+
+	if lh > 0 {
+		tw += lw + text.PlainWidth(rd, ": ")
 	}
 
-	height = max(rd.LayoutUnit(), rd.LineHeight())
+	height = max(rd.LayoutUnit(), vh, lh)
 
-	return max(tw+2*height, 5*rd.LayoutUnit()), height
+	return max(tw+2*rd.LayoutUnit(), 5*rd.LayoutUnit()), height
 }
 
 // Layout measures the label and formatted value.

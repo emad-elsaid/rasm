@@ -133,41 +133,48 @@ func TestNodeEditor_Layout(t *testing.T) {
 
 		editor.SetFontScale(2)
 		ctx.Layout()
-		require.InDelta(t, 56, node.State.RowHeight, 0.001)
-		require.InDelta(t, 112, node.SocketY(false, 0)-node.State.Y, 0.001)
+		require.Greater(t, node.State.RowHeight, float32(28))
+		require.Greater(t, node.HeaderHeight(), float32(32))
+		require.InDelta(t, 12, node.ContentInset(), 0)
 
 		x = sx(editor, node.State.X+node.ContentInset()+1)
 		y = sy(editor, node.SocketY(true, 0))
-		_, _, ok = fieldAt(editor, int(x), int(y+18))
+		_, _, ok = fieldAt(editor, int(x), int(y+node.State.RowHeight/2-2))
 		require.True(t, ok)
 
-		_, _, ok = fieldAt(editor, int(x), int(y+29))
+		_, _, ok = fieldAt(editor, int(x), int(y+node.State.RowHeight/2+2))
 		require.False(t, ok)
 
 		node.SetFontScale(1.5)
 		ctx.Layout()
-		require.InDelta(t, 42, node.State.RowHeight, 0.001)
-		require.Equal(t, 41, body.H)
+
+		row := node.State.RowHeight
+		header := node.HeaderHeight()
+
+		require.Greater(t, row, float32(28))
 		node.SocketLabel.SetFontScale(2)
 		ctx.Layout()
-		require.InDelta(t, 56, node.State.RowHeight, 0.001)
+		require.Greater(t, node.State.RowHeight, row)
+		require.InDelta(t, header, node.HeaderHeight(), 0)
 		node.SocketLabel.SetFontScale(0)
 		node.SetCollapsed(true)
 
 		ctx.Layout()
 
-		require.InDelta(t, 48, node.GraphHeight(), 0.001)
+		require.InDelta(t, header, node.GraphHeight(), 0.001)
 		node.SetCollapsed(false)
 		ctx.SetFontSize(24)
 		ctx.Layout()
-		require.InDelta(t, 63, node.State.RowHeight, 0.001)
+		require.Greater(t, node.State.RowHeight, row)
 
 		height := node.GraphHeight()
+
+		row = node.State.RowHeight
 
 		ctx.SetScale(2)
 		editor.SetZoom(1.5)
 		ctx.Layout()
-		require.InDelta(t, 63, node.State.RowHeight, 0.001)
+		require.InDelta(t, row, node.State.RowHeight, 0.001)
 		require.InDelta(t, height, node.GraphHeight(), 0.001)
 
 		_, _, _, screenHeight := graphnode.ScreenRect(editor, node)
@@ -176,6 +183,34 @@ func TestNodeEditor_Layout(t *testing.T) {
 		require.InDelta(t, 20, node.State.X, 0)
 		require.InDelta(t, 20, node.State.Y, 0)
 		require.InDelta(t, 140, node.State.Width, 0)
+	})
+
+	t.Run("caption geometry is independent", func(t *testing.T) {
+		ctx, editor := nodeRig(t, 700, 500)
+		defer ctx.Free()
+
+		node := nodeAdd(t, editor, "Title", 20, 20, []string{"o||float", "o|Named|float", "i|Value|float|1"})
+		nodeLayout(t, ctx, editor, 0, 0, 1)
+
+		node.Label.SetFontScale(3)
+		ctx.Layout()
+		require.Greater(t, node.HeaderHeight(), float32(32))
+		require.InDelta(t, 28, node.State.RowHeight, 0)
+		require.InDelta(t, 34, node.SocketY(false, 1)-node.SocketY(false, 0), 0)
+		require.InDelta(t, 140, node.Width(), 0)
+		require.InDelta(t, 12, node.ContentInset(), 0)
+
+		header := node.HeaderHeight()
+		node.SocketLabel.SetFontScale(3)
+		ctx.Layout()
+		require.InDelta(t, header, node.HeaderHeight(), 0)
+
+		empty, _ := node.Socket(false, 0)
+		named, _ := node.Socket(false, 1)
+		require.InDelta(t, 28, empty.RowHeight(node.State.RowHeight), 0)
+		require.Greater(t, named.RowHeight(node.State.RowHeight), float32(28))
+		require.InDelta(t, 6, node.SocketY(false, 1)-named.RowHeight(node.State.RowHeight)/2-
+			(node.SocketY(false, 0)+14), 0.001)
 	})
 
 	ctx, editor := nodeRig(t, 700, 500)
@@ -220,9 +255,9 @@ func TestNodeEditor_Node(t *testing.T) {
 		ctx.SetFontSize(24)
 		ctx.Layout()
 
-		require.InDelta(t, 210, auto.Width(), 0)
-		require.InDelta(t, 174, body.LayoutRect.W(), 0)
-		require.Less(t, ctx.RD.TextWidth("Principled", false), float32(210-48-18))
+		require.GreaterOrEqual(t, auto.Width(), float64(140))
+		require.InDelta(t, auto.Width()-24, body.LayoutRect.W(), 0.001)
+		require.LessOrEqual(t, ctx.RD.TextWidth("Principled", false)+44, float32(auto.Width()))
 		require.InDelta(t, 140, initial.Width(), 0)
 		require.InDelta(t, 140, fixed.Width(), 0)
 		require.InDelta(t, 40, minimum.Width(), 0)
@@ -231,7 +266,7 @@ func TestNodeEditor_Node(t *testing.T) {
 		ctx.SetScale(2)
 		editor.SetZoom(1.5)
 		ctx.Layout()
-		require.InDelta(t, 105, auto.Width(), 0)
+		require.InDelta(t, 140, auto.Width(), 0)
 		require.InDelta(t, 140, initial.Width(), 0)
 		require.InDelta(t, 140, fixed.Width(), 0)
 		require.InDelta(t, 40, minimum.Width(), 0)
@@ -242,13 +277,49 @@ func TestNodeEditor_Node(t *testing.T) {
 		auto.SetFontScale(0.5)
 		ctx.SetFontSize(6)
 		ctx.Layout()
-		require.InDelta(t, 40, auto.Width(), 0)
+		require.InDelta(t, 140, auto.Width(), 0)
 
 		auto.SetWidth(140)
 		auto.SetFontScale(0)
 		ctx.SetFontSize(24)
 		ctx.Layout()
 		require.InDelta(t, 140, auto.Width(), 0)
+	})
+
+	t.Run("automatic width follows socket captions and edited values", func(t *testing.T) {
+		ctx, editor := nodeRig(t, 900, 600)
+		defer ctx.Free()
+
+		auto := rasm.Init(&graphnode.GraphNode{Label: text.Text{String: "N"}})
+		auto.SetItems([]string{"o|A very long output caption|float", "i|Factor|float|1"})
+		auto.SocketLabel.SetFontScale(3)
+
+		fixed := rasm.Init(&graphnode.GraphNode{InitialWidth: 140})
+		fixed.SetItems([]string{"i|Factor|float|1"})
+		fixed.SocketLabel.SetFontScale(3)
+		require.True(t, editor.Add(auto))
+		require.True(t, editor.Add(fixed))
+		nodeLayout(t, ctx, editor, 0, 0, 1)
+
+		rd := rasm.RendererOf(editor)
+
+		rd.TextScale = 3
+
+		require.GreaterOrEqual(t, float32(auto.Width()), rd.TextWidth("A very long output caption", false)+24)
+
+		before := auto.Width()
+		setInputValue(auto, 0, 123456789012345)
+		ctx.Layout()
+
+		value, _ := auto.Socket(true, 0)
+		want := rd.TextWidth(value.Name, false) + rd.TextWidth(value.Value, false) + 3*float32(rd.Pad()) + 24
+
+		require.Greater(t, auto.Width(), before)
+		require.GreaterOrEqual(t, float32(auto.Width()), want)
+
+		setInputValue(fixed, 0, 123456789012345)
+		ctx.Layout()
+		require.InDelta(t, 140, fixed.Width(), 0)
 	})
 
 	t.Run("GraphNodeAndNodeEditor", func(t *testing.T) {
@@ -504,7 +575,8 @@ func TestFieldAt(t *testing.T) {
 	nodeLayout(t, ctx, editor, 40.25, 30.25, 1.25)
 
 	s := scaleOf(editor)
-	row := socketRow(node, sx(editor, node.State.X), sy(editor, node.SocketY(true, 0)), s)
+	socket, _ := node.Socket(true, 0)
+	row := socketRow(node, socket, sx(editor, node.State.X), sy(editor, node.SocketY(true, 0)), s)
 
 	for _, tc := range []struct {
 		point image.Point
@@ -588,8 +660,8 @@ func TestNodeEditor_Press(t *testing.T) {
 				n.SetWidth(40)
 				nodeLayout(t, ctx, editor, 0, 0, zoom)
 
-				x, y, w, _ := graphnode.ScreenRect(editor, n)
-				px, py := int(x+w/2), int(y+48*zoom)
+				x, y, _, _ := graphnode.ScreenRect(editor, n)
+				px, py := int(x+16*zoom), int(y+n.HeaderHeight()*zoom/2)
 				ctx.Press(px, py, 0)
 				ctx.Release(px, py, 0)
 				require.True(t, n.Collapsed)

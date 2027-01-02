@@ -8,11 +8,32 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/stretchr/testify/require"
 )
+
+func TestMenubutton_Layout(t *testing.T) {
+	rd := rasm.NewRenderer()
+	w := rasm.Init(&Menubutton{Icon: icons.File()})
+	width, height := rasm.Natural(w, rd)
+
+	rd.TextScale = 2
+
+	cw, ch := rasm.Natural(w, rd)
+	require.InDelta(t, width, cw, 0)
+	require.InDelta(t, height, ch, 0)
+	w.SetText("Menu")
+
+	_, ch = rasm.Natural(w, rd)
+	require.Greater(t, ch, height)
+	w.Text.SetVisible(false)
+
+	_, ch = rasm.Natural(w, rd)
+	require.InDelta(t, height, ch, 0)
+}
 
 func TestMenubutton_Draw(t *testing.T) {
 	rd := rasm.NewRenderer()

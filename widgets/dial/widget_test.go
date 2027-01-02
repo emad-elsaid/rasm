@@ -11,6 +11,67 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestDial_Layout(t *testing.T) {
+	rd := rasm.NewRenderer()
+	w := rasm.Init(&Dial{Label: text.Text{String: "Gain"}})
+	width, height := w.Layout(rd, rasm.Constraints{})
+
+	rd.TextScale = 4
+
+	largeWidth, largeHeight := w.Layout(rd, rasm.Constraints{})
+	require.GreaterOrEqual(t, largeWidth, width)
+	require.InDelta(t, height-rd.LayoutUnit()+rd.RowHeight(), largeHeight, 0)
+	require.GreaterOrEqual(t, largeHeight-5*rd.LayoutUnit(), rd.LineHeight())
+
+	w.Label.FontScale = 5
+
+	_, scaledHeight := w.Layout(rd, rasm.Constraints{})
+	require.Greater(t, scaledHeight, largeHeight)
+	require.InDelta(t, 4, rd.TextScale, 0)
+
+	w.Label.String = ""
+	rd.TextScale = 1
+	width, height = w.Layout(rd, rasm.Constraints{})
+	rasm.Arrange(w, 0, 0, width, height, rd)
+
+	x, y, radius := w.geometry()
+
+	w.SetValue(w.Vmax)
+
+	largeX, largeY, largeRadius := w.geometry()
+	require.InDelta(t, x, largeX, 0)
+	require.InDelta(t, y, largeY, 0)
+	require.InDelta(t, radius, largeRadius, 0)
+
+	rd.TextScale = 4
+	largeWidth, largeHeight = w.Layout(rd, rasm.Constraints{})
+	require.GreaterOrEqual(t, largeWidth, width)
+	require.InDelta(t, height, largeHeight, 0)
+
+	value, ok := w.Child(1).(*text.Text)
+	require.True(t, ok)
+
+	value.FontScale = 7
+
+	_, valueHeight := value.LineSize(rd, w.Display())
+	_, tallHeight := w.Layout(rd, rasm.Constraints{})
+
+	require.Greater(t, valueHeight, 5*rd.LayoutUnit())
+	require.GreaterOrEqual(t, tallHeight, valueHeight)
+
+	rasm.Arrange(w, 0, 0, width, tallHeight, rd)
+
+	_, _, tallRadius := w.geometry()
+	require.InDelta(t, float64(5*rd.LayoutUnit())/2-3*float64(rd.Scale()), tallRadius, .5)
+
+	rasm.Arrange(w, 0, 0, width, 2, rd)
+	require.LessOrEqual(t, w.placedRow, w.H/3)
+
+	_, centerY, _ := w.geometry()
+
+	require.InDelta(t, float64(w.Y+(w.H-w.placedRow)/2), centerY, 0)
+}
+
 func TestDial_Drag(t *testing.T) {
 	t.Run("step set after initialization", func(t *testing.T) {
 		w := &Dial{Vmax: 10}

@@ -79,6 +79,24 @@ func TestDrawButton(t *testing.T) {
 }
 
 func TestMenu_Layout(t *testing.T) {
+	t.Run("large font rows and fixed separator", func(t *testing.T) {
+		ctx, root := coretest.MenuRig(t, &column.Column{})
+		defer ctx.Free()
+
+		ctx.SetFontSize(32)
+
+		m := rasm.Init(&Menu{Title: "Title", Items: []Item{{Text: "First"}, {Text: "-"}, {Text: "Second"}}})
+		ctx.Popups.Open(m, root, nil)
+		ctx.Layout()
+
+		rd := ctx.RD
+		require.InDelta(t, rd.RowHeight(), float32(m.RowRect(0).Min.Y-m.Y-menuPad(m)), 1)
+		require.InDelta(t, rd.RowHeight(), float32(m.RowRect(0).Dy()), 1)
+		require.InDelta(t, 0.5*rd.LayoutUnit(), float32(m.RowRect(1).Dy()), 1)
+		require.InDelta(t, rd.RowHeight(), float32(m.RowRect(2).Dy()), 1)
+		require.Equal(t, 2, menuRowAt(m, m.RowRect(2).Min.Y))
+	})
+
 	rd := rasm.NewRenderer()
 
 	rd.ViewScale = 1.25
@@ -114,6 +132,20 @@ func TestMenu_Layout(t *testing.T) {
 	// icons widen the rows' text start; the check row still measures to the title.
 	require.Equal(t, 4, RowCount(menu))
 	require.Equal(t, "Gamma", RowText(menu, 3))
+}
+
+func TestMenuPathWidth(t *testing.T) {
+	ctx, _ := coretest.MenuRig(t, &column.Column{})
+	defer ctx.Free()
+
+	for _, size := range []float32{16, 32} {
+		ctx.SetFontSize(size)
+
+		rd := ctx.RD
+		arrow := menuPathWidth(rd, "A"+pathSeparator+"B") -
+			text.PlainWidth(rd, "A") - text.PlainWidth(rd, "B") - 2*text.PlainWidth(rd, " ")
+		require.InDelta(t, pathArrowSize*rd.Scale(), arrow, 0.001)
+	}
 }
 
 func TestMenu_OpenAt(t *testing.T) {

@@ -276,13 +276,7 @@ func (w *SelectionHandles) placeMenu(rd *rasm.Renderer, caret, anchor image.Rect
 	}
 
 	mw, mh := rasm.NaturalAtWidth(&w.menu, rd, 0)
-	width, h := int(mw), int(mh)
-
-	if width > ctx.WinW {
-		w.menu.SetLayoutVisible(false)
-
-		return
-	}
+	width, h := int(min(mw, float32(ctx.WinW))), int(mh)
 
 	x := scalar.Clamp((caret.Min.X+anchor.Min.X-width)/2, 0, ctx.WinW-width)
 	y := min(caret.Min.Y, anchor.Min.Y) - h - h/4
@@ -297,8 +291,17 @@ func (w *SelectionHandles) placeMenu(rd *rasm.Renderer, caret, anchor image.Rect
 		return
 	}
 
+	rasm.Arrange(&w.menu, float32(x), float32(y), float32(width), mh, rd)
+
+	for _, child := range w.menu.ChildBases() {
+		if child.Visible() && child.X+child.W > x+width {
+			w.menu.SetLayoutVisible(false)
+
+			return
+		}
+	}
+
 	w.menu.SetLayoutVisible(true)
-	rasm.Arrange(&w.menu, float32(x), float32(y), mw, mh, rd)
 }
 
 // place positions the handles below the endpoints in window pixels.

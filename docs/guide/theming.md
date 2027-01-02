@@ -81,7 +81,7 @@ pad := ctx.Pad()
 px := ctx.Px()
 ```
 
-`Unit` is the standard sizing unit, based on the context's font size and scale.
+`Unit` is the standard sizing unit, based on UI scale rather than font size.
 It's not a forced height. See [Units](/guide/layout#units) for the calculation
 and examples. Changing the scale triggers a relayout.
 
@@ -117,15 +117,13 @@ Font lookup falls back through the registered and system fonts, including
 `.notdef` for missing glyphs. Changing the family or size resets measurement
 caches.
 
-The context font size also sets the base widget unit. Inherited
-`Base.SetFontScale` changes local text sizing and the control's layout unit.
-A caption's `FontScale` can also resize its control. The renderer's view scale
-applies to the layout unit too.
+Inherited `Base.SetFontScale` changes local text sizing without changing the
+layout unit. Controls can grow to fit their captions. Padding, margins, and
+other geometry that doesn't contain text follow UI or view scale instead.
 
 ## Icons
 
-Control icons use 16 pixels at scale 1. They follow the UI or view scale
-and shrink to fit when small text makes the control shorter.
+Control icons use 16 pixels at scale 1. They follow the UI or view scale.
 
 The light preset adds a one-pixel outline to automatically tinted SVG icons.
 `Theme.IconBorder` controls its opacity from 0 to 255. Explicit tint overrides

@@ -28,6 +28,26 @@ func TestProgress_SetFactor(t *testing.T) {
 }
 
 func TestProgress_Layout(t *testing.T) {
+	t.Run("empty and hidden captions", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		w := rasm.Init(&Progress{})
+		width, height := rasm.Natural(w, rd)
+
+		rd.TextScale = 2
+
+		cw, ch := rasm.Natural(w, rd)
+		require.InDelta(t, width, cw, 0)
+		require.InDelta(t, height, ch, 0)
+		w.SetText("Loading")
+
+		_, ch = rasm.Natural(w, rd)
+		require.Greater(t, ch, height)
+		w.Text.SetVisible(false)
+
+		_, ch = rasm.Natural(w, rd)
+		require.InDelta(t, height, ch, 0)
+	})
+
 	w := rasm.Init(&Progress{String: "60%"})
 	w.Text.SetFontScale(4)
 
@@ -39,6 +59,15 @@ func TestProgress_Layout(t *testing.T) {
 	require.InDelta(t, 6*rd.LayoutUnit(), width, 0)
 	require.InDelta(t, max(rd.LayoutUnit(), rd.LineHeight()), w.Text.LayoutRect.H(), 0)
 	require.InDelta(t, rd.LayoutPad(), w.Text.LayoutRect.Xmin, 0)
+
+	w.SetText("Downloading files")
+	w.Text.SetFontScale(0)
+
+	rd.TextScale = 2
+	width, _ = rasm.Natural(w, rd)
+
+	measured, _ := w.CaptionSize(rd)
+	require.GreaterOrEqual(t, width, measured+2*rd.LayoutPad())
 }
 
 func TestProgress_Draw(t *testing.T) {

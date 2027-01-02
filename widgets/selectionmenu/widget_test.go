@@ -95,8 +95,8 @@ func TestSelectionMenu_Layout(t *testing.T) {
 	}{
 		{"default", 16, 1, 40},
 		{"small font", 8, 1, 40},
-		{"large font", 40, 1, 79},
-		{"large font and scale", 40, 2, 158},
+		{"large font", 40, 1, 70},
+		{"large font and scale", 40, 2, 140},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			field := rasm.Init(&textarea.Textarea{})
@@ -114,7 +114,7 @@ func TestSelectionMenu_Layout(t *testing.T) {
 			wantWidth := 0
 
 			for _, caption := range []string{"Cut", "Copy", "Paste", "Select All"} {
-				wantWidth += int(text.PlainWidth(rd, caption)+0.5) + tc.height/2
+				wantWidth += int(text.PlainWidth(rd, caption)+0.5) + int(40*tc.scale)/2
 			}
 
 			require.InDelta(t, tc.height, height, 0)
