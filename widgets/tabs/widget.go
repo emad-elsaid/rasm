@@ -193,12 +193,18 @@ func DrawChevron(rd *rasm.Renderer, x, y, w, h int, dir byte, hot bool) {
 	)
 }
 
+func tabHeight(rd *rasm.Renderer) float32 {
+	return max(1.25*rd.LayoutUnit(), rd.LineHeight()+2)
+}
+
 func tabH(n *Tabs) int {
-	return scalar.IRound(n.LayoutRect.Ymin+1.25*rasm.RendererOf(n).LayoutUnit()) - n.Y
+	rd := rasm.RendererOf(n)
+
+	return scalar.IRound(n.LayoutRect.Ymin+tabHeight(rd)) - n.Y
 }
 
 func tabChevronW(n *Tabs) int {
-	return tabH(n)
+	return scalar.IRound(1.25 * rasm.RendererOf(n).LayoutUnit())
 }
 
 func (g *tabLayout) valid(rd *rasm.Renderer, labels []string) bool {
@@ -274,13 +280,13 @@ func (n *Tabs) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height
 
 	tabsW := measureTabs(rd, n).natural
 
-	return max(min(tabsW, 12*rd.LayoutUnit()), pw), 1.25*rd.LayoutUnit() + ph
+	return max(min(tabsW, 12*rd.LayoutUnit()), pw), tabHeight(rd) + ph
 }
 
 // Placed shows only the current page below the strip.
 func (n *Tabs) Placed(rd *rasm.Renderer) {
 	r := n.LayoutRect
-	th := 1.25 * rd.LayoutUnit()
+	th := tabHeight(rd)
 
 	if off := Offset(n.ScrollX, measureTabs(rd, n).total, n.W); off != n.ScrollX {
 		n.SetStrip(&n.ScrollX, off)

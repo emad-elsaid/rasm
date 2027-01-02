@@ -68,6 +68,47 @@ func TestSwatch_Layout(t *testing.T) {
 	w, _ = sw.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	require.InDelta(t, rd.TextWidth("Color", false)+2*rd.LayoutPad()+3*rd.LayoutUnit(), w, 0)
 
+	rd.TextScale = 3
+	w, h = sw.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
+	require.InDelta(t, rd.RowHeight(), h, 0)
+	require.InDelta(t, 3*rd.LayoutUnit(), w-sw.Label.Width(rd, sw.Label.String)-2*rd.LayoutPad(), 0.001)
+	sw.Label.SetText("")
+
+	_, h = sw.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
+	require.InDelta(t, rd.LayoutUnit(), h, 0)
+
+	t.Run("explicit caption scale", func(t *testing.T) {
+		labelled := rasm.Init(&Swatch{Color: colors.Color{1, 0, 0, 1}})
+		labelled.Label.SetText("Color")
+		labelled.Label.SetFontScale(2)
+
+		rd := rasm.NewRenderer()
+		width, height := rasm.Natural(labelled, rd)
+		scaled := rasm.NewRenderer()
+
+		scaled.TextScale = 2
+		require.InDelta(t, scaled.TextWidth("Color", false)+2*rd.LayoutPad()+3*rd.LayoutUnit(), width, 0)
+		require.InDelta(t, max(rd.LayoutUnit(), scaled.LineHeight()), height, 0)
+		rasm.Arrange(labelled, 0, 0, width, height, rd)
+
+		frame := coretest.Frame(rd, labelled.W, labelled.H)
+		labelled.DrawTree(rd)
+
+		red := pixel(frame, labelled.W-rasm.Unit()/2, labelled.H/2)
+		above := pixel(frame, labelled.W-rasm.Unit()/2, labelled.H/2-rasm.Unit()/2-1)
+
+		require.Greater(t, (red>>16)&0xFF, uint32(240), "centered well remains red")
+		require.Less(t, (above>>16)&0xFF, uint32(240), "well does not extend above its natural height")
+
+		got := append([]uint32(nil), frame.Pixels()...)
+
+		labelled.Label.SetFontScale(0)
+
+		frame = coretest.Frame(scaled, labelled.W, labelled.H)
+		labelled.DrawTree(scaled)
+		require.Equal(t, got, frame.Pixels())
+	})
+
 	s, ok := sw.ToText()
 	require.True(t, ok)
 	require.Equal(t, "#ffffffff", s)

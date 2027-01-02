@@ -68,7 +68,7 @@ func (*Enum) Metadata() rasm.Metadata {
 	}
 }
 
-// Layout measures equal-width horizontal segments or stacked unit-height rows.
+// Layout measures equal-width horizontal segments or stacked rows.
 func (n *Enum) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
 	labels := n.Items
 
@@ -80,12 +80,13 @@ func (n *Enum) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height floa
 
 	widest = scalar.Ceil(widest)
 	if n.Vertical {
-		return max(widest, pickerEnumLabelW(rd, n)), pickerEnumLabelH(rd, n) + float32(len(labels))*rd.LayoutUnit()
+		return max(widest, pickerEnumLabelW(rd, n)),
+			pickerEnumLabelH(rd, n) + float32(len(labels))*pickerEnumRowH(rd, n)
 	}
 
 	w := pickerEnumLabelW(rd, n) + float32(len(labels))*widest
 
-	return w, rd.LayoutUnit()
+	return w, max(pickerEnumRowH(rd, n), pickerEnumLabelH(rd, n))
 }
 
 // Placed recycles a caption for each item and the label.
@@ -193,7 +194,7 @@ func pickerEnumDrawLabel(rd *rasm.Renderer, n *Enum) {
 	var lr image.Rectangle
 
 	if n.Vertical {
-		lr = rasm.Pixels(n.X, n.Y, n.W, rasm.RendererOf(n).Unit())
+		lr = rasm.Pixels(n.X, n.Y, n.W, scalar.IRound(pickerEnumLabelH(rd, n)))
 	} else {
 		lr = rasm.Pixels(n.X, n.Y, scalar.IRound(pickerEnumLabelW(rd, n)), n.H)
 	}
@@ -251,11 +252,19 @@ func pickerEnumLabelW(rd *rasm.Renderer, n *Enum) float32 {
 }
 
 func pickerEnumLabelH(rd *rasm.Renderer, n *Enum) float32 {
-	if n.Label != "" && n.Vertical {
-		return rd.LayoutUnit()
+	if n.Label != "" {
+		return rd.RowHeight()
 	}
 
 	return 0
+}
+
+func pickerEnumRowH(rd *rasm.Renderer, n *Enum) float32 {
+	if !n.IconOnly && len(n.Items) > 0 {
+		return rd.RowHeight()
+	}
+
+	return rd.LayoutUnit()
 }
 
 func pickerEnumSegW(rd *rasm.Renderer, n *Enum, i int) float32 {
@@ -270,9 +279,9 @@ func pickerEnumSegW(rd *rasm.Renderer, n *Enum, i int) float32 {
 
 func pickerEnumSegment(rd *rasm.Renderer, n *Enum, i int) image.Rectangle {
 	if n.Vertical {
-		y := float32(n.Y) + pickerEnumLabelH(rd, n) + float32(i)*rd.LayoutUnit()
+		y := float32(n.Y) + pickerEnumLabelH(rd, n) + float32(i)*pickerEnumRowH(rd, n)
 
-		return rasm.R(float32(n.X), y, float32(n.W), rd.LayoutUnit()).Snap()
+		return rasm.R(float32(n.X), y, float32(n.W), pickerEnumRowH(rd, n)).Snap()
 	}
 
 	x0 := float32(n.X) + pickerEnumLabelW(rd, n)

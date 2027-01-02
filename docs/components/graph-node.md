@@ -12,7 +12,7 @@ optional change callbacks.
 | `Inputs` | `[]graphnode.Socket` | Name, type, optional input value. |
 | `Outputs` | `[]graphnode.Socket` | Name and type. |
 | `Location` | `[2]float64` | Canvas position. |
-| `InitialWidth` | `float64` | Fixed width in graph units. With zero, the width follows the font size. |
+| `InitialWidth` | `float64` | Fixed width in graph units. Zero selects automatic width. |
 | `Kind` | `string` | Header color key. Unknown keys use the fallback color. |
 | `BackgroundColor` | `color.NRGBA` | Header fill. `Init` uses `Kind` when this field is zero. |
 | `Collapsed` | `bool` | Starts with the node collapsed. |
@@ -23,10 +23,15 @@ Use `column.Column` to stack several widgets in the body. Each widget uses its
 own callbacks. The editor fits the body to the node width, measures its
 height and hides it when the node collapses. Drag the header to move the node.
 
-Header and socket row heights follow the text size, while zoom scales their display.
-The default width is five socket rows, or 140 graph units at 16 points.
-`InitialWidth` and `SetWidth` fix the width in graph units, with a minimum of 40.
-Zoom leaves the node's canvas position and graph width unchanged.
+With `InitialWidth` zero, the node is at least 140 graph units wide and grows
+to fit its title and socket names and values. A positive `InitialWidth` or a
+call to `SetWidth` fixes the width at a minimum of 40 graph units. Text can
+exceed the available space at a fixed width.
+The header is at least 32 graph units high. Socket rows are at least 28 units
+high, or taller for larger text, with 6-unit gaps. The body has a 12-unit
+horizontal inset and 10-unit vertical padding.
+Zoom scales the node's display, but leaves its graph position and width
+unchanged.
 
 Helpers include
 `node.Pos()`, `node.SetPos(x, y)`, `graphnode.Inputs`,

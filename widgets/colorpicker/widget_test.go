@@ -307,6 +307,103 @@ func TestColorPicker_SetRGB(t *testing.T) {
 }
 
 func TestColorPicker_Layout(t *testing.T) {
+	t.Run("large font expands only text rows", func(t *testing.T) {
+		for _, square := range []bool{false, true} {
+			sw := rasm.Init(&swatch.Swatch{Color: colors.Color{1, 0, 0, 1}})
+			sw.SetSquare(square)
+
+			s := coretest.New(rasm.Init(&column.Column{Content: []rasm.Widget{sw}}), 600, 800)
+
+			defer s.Close()
+
+			p := openPicker(t, s.Ctx, sw)
+			s.Frame()
+
+			area, strip, width := p.Area.LayoutRect, p.Strip.LayoutRect, p.W
+
+			s.Ctx.SetFontSize(32)
+			s.Frame()
+
+			rd := s.Ctx.RD
+
+			require.Equal(t, width, p.W)
+			require.InDelta(t, area.W(), p.Area.LayoutRect.W(), 0.01)
+			require.InDelta(t, area.H(), p.Area.LayoutRect.H(), 0.01)
+			require.InDelta(t, strip.W(), p.Strip.LayoutRect.W(), 0.01)
+			require.InDelta(t, strip.H(), p.Strip.LayoutRect.H(), 0.01)
+			require.InDelta(t, rd.RowHeight(), p.Tabs.LayoutRect.H(), 0.01)
+			require.InDelta(t, rd.RowHeight(), p.Sliders[0].LayoutRect.H(), 0.01)
+			require.InDelta(t, rd.RowHeight(), p.Hex.LayoutRect.H(), 0.01)
+
+			require.InDelta(t, rd.LayoutUnit(), p.Dropper.LayoutRect.W(), 0.01)
+			require.InDelta(t, rd.LayoutUnit(), p.Dropper.LayoutRect.H(), 0.01)
+
+			require.LessOrEqual(t, p.Hex.Y+p.Hex.H, s.Ctx.WinH)
+		}
+	})
+
+	t.Run("narrow embedded picker scrolls only when necessary", func(t *testing.T) {
+		sw := rasm.Init(&swatch.Swatch{Color: colors.Color{1, 0, 0, 1}})
+		p := rasm.Init(&colorpicker.ColorPicker{Swatch: sw})
+		s := coretest.New(p, 180, 360)
+
+		defer s.Close()
+
+		s.Wheel(1, 1, -1, 0)
+		s.Frame()
+		require.Zero(t, p.Y)
+
+		s.Resize(180, 200)
+		s.Frame()
+		s.Wheel(1, 1, -1, 0)
+		s.Frame()
+		require.Negative(t, p.Y)
+	})
+
+	for _, tc := range []struct {
+		name          string
+		width, height int
+		square, alpha bool
+		footer        bool
+	}{
+		{"wheel alpha", 440, 440, false, true, true},
+		{"square", 440, 440, true, false, true},
+		{"square alpha", 440, 400, true, true, true},
+		{"narrow tall wheel", 180, 480, false, true, true},
+		{"small wheel", 160, 200, false, true, false},
+		{"small square", 160, 200, true, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sw := rasm.Init(&swatch.Swatch{Color: colors.Color{1, 0, 0, 1}})
+			sw.SetSquare(tc.square)
+			sw.SetAlpha(tc.alpha)
+
+			s := coretest.New(rasm.Init(&column.Column{Padding: 16, Content: []rasm.Widget{sw}}), tc.width, tc.height)
+
+			defer s.Close()
+
+			p := openPicker(t, s.Ctx, sw)
+			s.Frame()
+			require.Greater(t, p.Area.LayoutRect.H(), float32(0))
+			require.Greater(t, p.Area.LayoutRect.W(), float32(0))
+			require.GreaterOrEqual(t, p.Area.LayoutRect.Xmin, p.LayoutRect.Xmin)
+			require.LessOrEqual(t, p.Area.LayoutRect.Xmax, p.LayoutRect.Xmax)
+			require.LessOrEqual(t, p.Area.LayoutRect.Ymax, p.Tabs.LayoutRect.Ymin)
+			s.Click(p.Area.X+p.Area.W/2, p.Area.Y+p.Area.H/2, 0)
+			require.NotEqual(t, colors.Color{1, 0, 0, 1}, sw.Color)
+
+			if tc.footer {
+				require.GreaterOrEqual(t, p.X, 0)
+				require.GreaterOrEqual(t, p.Y, 0)
+				require.LessOrEqual(t, p.X+p.W, tc.width)
+				require.LessOrEqual(t, p.Y+p.H, tc.height)
+				require.LessOrEqual(t, p.Hex.Y+p.Hex.H, tc.height)
+				s.Click(p.Hex.X+5, p.Hex.Y+5, 0)
+				require.Same(t, &p.Hex.Base, s.Focus())
+			}
+		})
+	}
+
 	for i, name := range []string{"area", "strip", "tabs", "hue", "saturation", "value", "alpha", "hex", "dropper"} {
 		t.Run(name+" keeps its bounds after a popup request", func(t *testing.T) {
 			sw := &swatch.Swatch{Color: colors.Color{1, 0, 0, 1}}

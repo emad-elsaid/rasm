@@ -664,6 +664,21 @@ func TestTabs_Layout(t *testing.T) {
 }
 
 func TestTabH(t *testing.T) {
+	t.Run("large text grows the strip, not the chevron width", func(t *testing.T) {
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "One"}}})
+		s := coretest.New(n, 300, 200)
+
+		defer s.Close()
+
+		s.Ctx.SetFontSize(48)
+		s.Frame()
+
+		rd := rasm.RendererOf(n)
+		require.GreaterOrEqual(t, float32(tabH(n)-2), rd.LineHeight())
+		require.Equal(t, int(1.25*rd.LayoutUnit()), tabChevronW(n))
+		require.Equal(t, 0, tabsTabAt(rd, n, 2, n.Y+tabH(n)-1))
+	})
+
 	tabs := rasm.Init(&Tabs{
 		Tabs: []Tab{
 			{Title: "One", Page: labelNode("Page1")},
@@ -779,8 +794,8 @@ func TestMeasureTabs(t *testing.T) {
 		want := measureTabs(rd, fresh)
 		got := measureTabs(rd, n)
 
-		require.Greater(t, want.tabs[0].width, oldWidth)
-		require.Greater(t, want.natural, oldNatural)
+		require.Equal(t, oldWidth, want.tabs[0].width)
+		require.InDelta(t, want.natural, oldNatural, 0)
 		require.Equal(t, want.tabs, got.tabs)
 		require.Equal(t, want.total, got.total)
 		require.InDelta(t, want.natural, got.natural, 0)

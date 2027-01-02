@@ -78,6 +78,29 @@ func TestDiffView_Wheel(t *testing.T) {
 	require.Equal(t, 1, w.first)
 }
 
+func TestDiffView_Press(t *testing.T) {
+	w := rasm.Init(&DiffView{Patch: "@@ first\n-old\n@@ second\n+new", Rows: 4})
+	s := coretest.New(w, 300, 240)
+
+	defer s.Close()
+
+	s.Ctx.SetFontSize(40)
+	s.Frame()
+
+	rd := s.Ctx.RD
+	require.Greater(t, rd.RowHeight(), rd.LayoutUnit())
+
+	_, height := rasm.Natural(w, rd)
+	require.InDelta(t, 4*rd.RowHeight(), height, 0)
+
+	h := int(rd.RowHeight() + 0.999)
+	s.Click(5, 2*h+h/2, 0)
+
+	second, ok := w.Hunk(1)
+	require.True(t, ok)
+	require.True(t, second.Collapsed)
+}
+
 func TestDiffView_SetMode(t *testing.T) {
 	const mark = `\ No newline at end of file`
 

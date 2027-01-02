@@ -9,7 +9,10 @@ import (
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/widgets/frame"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/waveformmonitor"
 	"github.com/stretchr/testify/require"
 )
@@ -80,4 +83,63 @@ func TestWaveformMonitor_SetImage(t *testing.T) {
 			require.True(t, slices.Equal(grid, r.Pixels()))
 		})
 	}
+}
+
+func TestWaveformMonitor_DrawTree(t *testing.T) {
+	w := rasm.Init(&waveformmonitor.WaveformMonitor{})
+	root := rasm.Init(&frame.Frame{Content: []rasm.Widget{w}})
+	root.SetChildLayout(w, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
+
+	ctx := coretest.Bind(root)
+
+	defer ctx.Free()
+
+	ctx.SetFontSize(24)
+	ctx.SetTextShadow(false)
+
+	r := gpu.NewRaster(256, 192)
+	buf := gpu.NewCommandBuffer()
+	r.AttachSink(buf)
+
+	_, err := ctx.Render(r, 256, 192, true)
+	require.NoError(t, err)
+
+	var labels []string
+
+	for _, cmd := range buf.Commands() {
+		if cmd.Kind == gpu.CommandText {
+			labels = append(labels, cmd.Text)
+		}
+	}
+
+	require.Equal(t, []string{"100", "80", "60", "40", "20", "0"}, labels)
+
+	caption, ok := w.Child(0).(*text.Text)
+	require.True(t, ok)
+	caption.SetFontScale(2)
+	buf.Reset()
+
+	_, err = ctx.Render(r, 256, 192, true)
+	require.NoError(t, err)
+
+	childCommands := slices.Clone(buf.Commands())
+
+	caption.SetFontScale(0)
+	ctx.SetFontSize(48)
+	buf.Reset()
+
+	_, err = ctx.Render(r, 256, 192, true)
+	require.NoError(t, err)
+	require.Equal(t, childCommands, buf.Commands())
+
+	var enlarged []string
+
+	for _, cmd := range buf.Commands() {
+		if cmd.Kind == gpu.CommandText {
+			enlarged = append(enlarged, cmd.Text)
+		}
+	}
+
+	require.Greater(t, len(enlarged), 1)
+	require.NotEqual(t, labels, enlarged)
 }

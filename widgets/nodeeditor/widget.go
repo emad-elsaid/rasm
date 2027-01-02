@@ -1066,7 +1066,7 @@ func drawInputField(rd *rasm.Renderer, caption *text.Text, r image.Rectangle, na
 }
 
 func nodeChevron(node *graphnode.GraphNode, x, y, scale float32) (cx, cy, size float32) {
-	size = min(node.HeaderHeight(), node.State.Width) * scale / 2
+	size = min(32, node.State.Width) * scale / 2
 	cx = x + size
 	cy = y + node.HeaderHeight()*scale/2
 
@@ -1119,10 +1119,9 @@ func drawNode(rd *rasm.Renderer, editor *NodeEditor, node *graphnode.GraphNode, 
 	rd.DisclosureArrow(node, !node.Collapsed, arrowX, arrowY, tc, 1, size)
 
 	if s > 0.3 {
-		tr := rasm.Pixels(scalar.IRound(x+hh), int(y), int(w-hh-node.ContentInset()*s), int(hh))
-		restore := node.Label.UseScale(rd)
+		offset := 2 * size
+		tr := rasm.Pixels(scalar.IRound(x+offset), int(y), int(w-offset-node.ContentInset()*s), int(hh))
 		node.Label.Paint(rd, tr, node.Label.String, tc, rasm.AlignLeft, 0)
-		restore()
 	}
 
 	drawNodeSockets(rd, editor, node, index, linked, x, w, s)
@@ -1288,7 +1287,7 @@ func fieldAt(editor *NodeEditor, x, y int) (node, k int, ok bool) {
 		so, _ := nd.Socket(true, kk)
 		cy := sy(editor, nd.SocketY(true, kk))
 
-		if so.Value == "" || !image.Pt(x, y).In(socketRow(nd, left, cy, s)) {
+		if so.Value == "" || !image.Pt(x, y).In(socketRow(nd, so, left, cy, s)) {
 			continue
 		}
 
@@ -1300,9 +1299,9 @@ func fieldAt(editor *NodeEditor, x, y int) (node, k int, ok bool) {
 	return 0, 0, false
 }
 
-func socketRow(node *graphnode.GraphNode, x, cy, scale float32) image.Rectangle {
+func socketRow(node *graphnode.GraphNode, socket graphnode.Sock, x, cy, scale float32) image.Rectangle {
 	inset := node.ContentInset() * scale
-	height := node.State.RowHeight * scale
+	height := socket.RowHeight(node.State.RowHeight) * scale
 
 	return rasm.R(x+inset, cy-height/2, max(0, node.State.Width*scale-2*inset), height).Snap()
 }
@@ -1484,6 +1483,10 @@ func setInputValue(node *graphnode.GraphNode, k int, v float64) {
 	}
 
 	node.Items[so.Item] = buf
+	if node.InitialWidth <= 0 {
+		node.Parent().Relayout()
+	}
+
 	node.Parent().Invalidate()
 	rasm.Emit(node, rasm.EvChange, nil, NodeEventValue, float64(k))
 }
@@ -1529,6 +1532,7 @@ func editorGesture(editor *NodeEditor, e *input.Event, kind int, amount float32)
 
 func measureBodies(editor *NodeEditor, rd *rasm.Renderer) {
 	prev := rd.ViewScale
+	font := rd.TextScale
 	s := scaleOf(editor)
 
 	rd.ViewScale = s
@@ -1540,17 +1544,12 @@ func measureBodies(editor *NodeEditor, rd *rasm.Renderer) {
 
 		g := &kid.State
 
-		font := rd.TextScale
+		rd.TextScale = font
 		if kid.FontScale > 0 {
-			font = kid.FontScale
+			rd.TextScale = kid.FontScale
 		}
 
-		font = max(font, kid.Label.FontScale, kid.SocketLabel.FontScale)
-		g.RowHeight = 1.75 * rd.Ctx.FontSizePoints() * font
-
-		if kid.InitialWidth <= 0 {
-			g.Width = max(40, 5*g.RowHeight)
-		}
+		kid.MeasureCaptions(rd)
 
 		g.BodyHeight = 0
 
@@ -1564,6 +1563,7 @@ func measureBodies(editor *NodeEditor, rd *rasm.Renderer) {
 
 		if body.Visible() && !kid.Collapsed {
 			width := max(0, g.Width-2*kid.ContentInset()) * s
+
 			_, h := rasm.NaturalAtWidth(body, rd, width)
 
 			g.BodyHeight = h / s
@@ -1571,6 +1571,7 @@ func measureBodies(editor *NodeEditor, rd *rasm.Renderer) {
 	}
 
 	rd.ViewScale = prev
+	rd.TextScale = font
 }
 
 // cAtof parses a numeric prefix and ignores trailing text.
@@ -1691,7 +1692,7 @@ func drawNodeSockets(
 			cy := editor.LayoutRect.Ymin + editor.data.pany + node.SocketY(isInput, k)*s
 
 			if !node.Collapsed && s > 0.3 {
-				row := socketRow(node, x, cy, s)
+				row := socketRow(node, so, x, cy, s)
 				field := isInput && so.Value != "" && !linked[[2]int{index, k}]
 
 				restore := node.SocketLabel.UseScale(rd)

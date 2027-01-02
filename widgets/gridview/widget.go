@@ -430,19 +430,21 @@ func (w *Gridview) DrawTree(rd *rasm.Renderer) {
 		style = rd.ItemState(i, style, st)
 		rd.Box(t, rasm.CnrAll, &style)
 
-		pad := 0.35 * uu
-		pw, ph := float32(t.Dx())-2*pad, float32(t.Dy())-2*pad-uu
+		pad, labelH := 0.35*uu, min(t.Dy(), scalar.IRound(rd.RowHeight()))
+		pw, ph := float32(t.Dx())-2*pad, float32(t.Dy())-2*pad-float32(labelH)
 
-		if i < len(w.colors) && w.colors[i].A > 0 {
-			fill := colors.RGBA(w.colors[i])
-			rd.RoundBox(float32(t.Min.X)+pad, float32(t.Min.Y)+pad, pw, ph, 0.2*uu, rasm.CnrAll, fill)
-		} else {
-			icon := w.ItemIconAt(i)
-			rd.Icon(icon, float32(t.Min.X)+float32(t.Dx())*0.5,
-				float32(t.Min.Y)+pad+ph*0.5, nil, 1, min(pw, ph)*0.6)
+		if pw > 0 && ph > 0 {
+			if i < len(w.colors) && w.colors[i].A > 0 {
+				fill := colors.RGBA(w.colors[i])
+				rd.RoundBox(float32(t.Min.X)+pad, float32(t.Min.Y)+pad, pw, ph, 0.2*uu, rasm.CnrAll, fill)
+			} else {
+				icon := w.ItemIconAt(i)
+				rd.Icon(icon, float32(t.Min.X)+float32(t.Dx())*0.5,
+					float32(t.Min.Y)+pad+ph*0.5, nil, 1, min(pw, ph)*0.6)
+			}
 		}
 
-		lr := rasm.Pixels(t.Min.X, t.Max.Y-int(1.15*uu), t.Dx(), int(uu))
+		lr := rasm.Pixels(t.Min.X, t.Max.Y-int(0.15*uu)-labelH, t.Dx(), labelH)
 		col := rd.Theme.ListItem.Text
 
 		if sel {

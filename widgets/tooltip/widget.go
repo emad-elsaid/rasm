@@ -33,6 +33,12 @@ type Tooltip struct {
 	retained bool
 }
 
+const (
+	spacingBaseline   = 23
+	horizontalPadding = 1.95 * spacingBaseline
+	verticalPadding   = 1.28 * spacingBaseline
+)
+
 // Text creates a wrapping hint with muted details, or nil for an empty string.
 func Text(s string) rasm.Widget {
 	if s == "" {
@@ -99,7 +105,7 @@ func paragraphStyle(rd *rasm.Renderer, index int) (color.NRGBA, float32) {
 	}
 
 	if index == 1 {
-		return valueColor(rd), 0.3 * rd.LineHeight()
+		return valueColor(rd), 0.3 * spacingBaseline * rd.Scale()
 	}
 
 	return valueColor(rd), 0
@@ -271,7 +277,7 @@ func (w *Tooltip) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, hei
 		return 0, 0
 	}
 
-	h := rd.LineHeight()
+	padX, padY := horizontalPadding*rd.Scale(), verticalPadding*rd.Scale()
 	limit := maxWidth(rd)
 	ctx := w.Ctx()
 
@@ -284,13 +290,13 @@ func (w *Tooltip) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, hei
 		available, _ = limits.Clamp(limit, 0)
 	}
 
-	contentW, contentH := rasm.NaturalAtWidth(content, rd, max(0, available-h*1.95))
+	contentW, contentH := rasm.NaturalAtWidth(content, rd, max(0, available-padX))
 
-	width, height = min(limit, contentW+h*1.95), contentH+h*1.28
+	width, height = min(limit, contentW+padX), contentH+padY
 
 	cw, ch := limits.Clamp(width, height)
-	rasm.Layout(content, rd, rasm.Tight(max(0, cw-h*1.95), max(0, ch-h*1.28)))
-	rd.Position(content, h*0.975, h*0.64)
+	rasm.Layout(content, rd, rasm.Tight(max(0, cw-padX), max(0, ch-padY)))
+	rd.Position(content, padX*0.5, padY*0.5)
 
 	return width, height
 }
@@ -329,7 +335,7 @@ func (w *Tooltip) PlaceHover(rd *rasm.Renderer) {
 	old := rasm.NodeRect(w)
 
 	if w.borrowed.W > 0 && !ctx.Reflowing() {
-		w.place(rd, maxWidth(rd), float32(w.borrowed.H)+rd.LineHeight()*1.28)
+		w.place(rd, maxWidth(rd), float32(w.borrowed.H)+verticalPadding*rd.Scale())
 		resetMeasurements(w.borrowed)
 	}
 
@@ -419,7 +425,7 @@ func (w *Tooltip) show() {
 }
 
 func maxWidth(rd *rasm.Renderer) float32 {
-	return 600*rd.Scale() + rd.LineHeight()*1.95
+	return (600 + horizontalPadding) * rd.Scale()
 }
 
 func resetMeasurements(n *rasm.Base) {
@@ -436,9 +442,9 @@ func (w *Tooltip) place(rd *rasm.Renderer, width, height float32) {
 }
 
 func bounds(ctx *rasm.Context, owner *rasm.Base, width, height int) image.Rectangle {
-	h := rasm.CtxRenderer(ctx).LineHeight()
 	scale := ctx.Scale()
-	x := int(float32(ctx.PointerX) - 0.2*h - h*1.95)
+	h := spacingBaseline * scale
+	x := int(float32(ctx.PointerX) - 0.2*h - horizontalPadding*scale)
 	y := int(float32(rasm.NodeRect(owner).Max.Y) + 6*scale + 0.2*h)
 	mx, my := min(int(5*scale), ctx.WinW/3), min(int(7*scale), ctx.WinH/3)
 

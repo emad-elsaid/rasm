@@ -35,7 +35,7 @@ func (w *Fsmenu) Init() {
 	w.layout = flex.Layouter{
 		Direction: flex.Column, Spacing: flex.NoGap,
 		Resolve: func(rd *rasm.Renderer, _, _, _ *rasm.Base, item flex.Item) flex.Item {
-			item.MinHeight, item.MaxHeight = rd.LayoutUnit(), rd.LayoutUnit()
+			item.MinHeight, item.MaxHeight = rd.RowHeight(), rd.RowHeight()
 
 			return item
 		},
@@ -98,7 +98,7 @@ func (w *Fsmenu) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height fl
 	rows := max(1, f.Len(cat))
 	u := rd.LayoutUnit()
 
-	return 6 * u, float32(rows)*u + 2*w.layout.Inset(rd)
+	return 6 * u, float32(rows)*rd.RowHeight() + 2*w.layout.Inset(rd)
 }
 
 // Placed replaces changed rows so a pending click cannot navigate to a different path.

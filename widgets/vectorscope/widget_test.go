@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/coretest"
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/widgets/frame"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/emad-elsaid/rasm/widgets/vectorscope"
 	"github.com/stretchr/testify/require"
 )
@@ -59,5 +60,47 @@ func TestVectorscope_SetImage(t *testing.T) {
 			require.NoError(t, drawErr)
 			require.True(t, slices.Equal(grid, r.Pixels()))
 		})
+	}
+}
+
+func TestVectorscope_DrawTree(t *testing.T) {
+	w := rasm.Init(&vectorscope.Vectorscope{})
+	root := rasm.Init(&frame.Frame{Content: []rasm.Widget{w}})
+	root.SetChildLayout(w, frame.Item{Manager: frame.GeomPlace, Relwidth: 1, Relheight: 1})
+
+	ctx := coretest.Bind(root)
+
+	defer ctx.Free()
+
+	ctx.SetFontSize(24)
+	ctx.SetTextShadow(false)
+
+	r := gpu.NewRaster(320, 320)
+	buf := gpu.NewCommandBuffer()
+	r.AttachSink(buf)
+
+	_, err := ctx.Render(r, 320, 320, true)
+	require.NoError(t, err)
+
+	var labels []string
+
+	for _, cmd := range buf.Commands() {
+		if cmd.Kind == gpu.CommandText {
+			labels = append(labels, cmd.Text)
+		}
+	}
+
+	require.Equal(t, []string{"R", "Yl", "G", "Cy", "B", "Mg"}, labels)
+
+	caption, ok := w.Child(0).(*text.Text)
+	require.True(t, ok)
+	caption.SetFontScale(3)
+	buf.Reset()
+
+	_, err = ctx.Render(r, 320, 320, true)
+	require.NoError(t, err)
+
+	for _, cmd := range buf.Commands() {
+		require.NotEqual(t, gpu.CommandText, cmd.Kind)
 	}
 }

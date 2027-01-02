@@ -2193,7 +2193,7 @@ func regionActionEdge(region *Region, winrct *image.Rectangle, alignment int) {
 }
 
 func headerHeight(rd *rasm.Renderer) float32 {
-	return rd.LayoutUnit() + rd.Scale()*headerPaddingY
+	return rd.RowHeight() + rd.Scale()*headerPaddingY
 }
 
 // hiddenInFocus reports whether focus mode hides the region.

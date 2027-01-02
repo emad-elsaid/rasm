@@ -27,16 +27,18 @@ type contextStyle struct {
 
 const defaultFontSize = 16
 
-func layoutUnit(points, scale float32) float32 {
-	return 1.625*points*scale + 2*pxForScale(scale)
+func layoutUnit(scale float32) float32 {
+	const baseUnitInterior = 26 // 28 px at 1× minus two 1 px strokes.
+
+	return baseUnitInterior*scale + 2*pxForScale(scale)
 }
 
-func unitForScale(points, scale float32) int {
-	return scalar.IRound(layoutUnit(points, scale))
+func unitForScale(scale float32) int {
+	return scalar.IRound(layoutUnit(scale))
 }
 
-func iconSize(unit int, scale float32) int {
-	return max(1, min(scalar.IRound(16*scale), unit-2*int(pxForScale(scale))))
+func iconSize(scale float32) int {
+	return max(1, scalar.IRound(16*scale))
 }
 
 func pxForScale(scale float32) float32 {

@@ -327,6 +327,16 @@ func TestFrameHeaderH(t *testing.T) {
 	require.InDelta(t, 10+top+b, h, 0)
 	require.InDelta(t, 1.25*rd.LayoutUnit(), frameHeaderH(rd, f), 0)
 
+	f.Text.SetFontScale(3)
+
+	titleWidth, titleHeight := f.CaptionSize(rd)
+	require.InDelta(t, max(1.25*rd.LayoutUnit(), titleHeight), frameHeaderH(rd, f), 0)
+
+	largeWidth, _ := rasm.Natural(f, rd)
+	require.GreaterOrEqual(t, largeWidth, titleWidth+2*rd.LayoutUnit())
+
+	f.Text.SetFontScale(0)
+
 	rasm.Arrange(f, 0, 0, 120, h, rd)
 	require.Equal(t, rasm.R(l, top, 20, 10), c.LayoutRect)
 

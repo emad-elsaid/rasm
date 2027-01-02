@@ -151,12 +151,12 @@ func (w *LogView) Line(i int) (string, bool) {
 
 // Layout requests the configured row count.
 func (w *LogView) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	return 20 * rd.LayoutUnit(), float32(w.Rows) * rd.LayoutUnit()
+	return 20 * rd.LayoutUnit(), float32(w.Rows) * rd.RowHeight()
 }
 
 // Placed updates the scroll position for the final viewport.
 func (w *LogView) Placed(rd *rasm.Renderer) {
-	w.visible = w.H / rd.Unit()
+	w.visible = w.H / scalar.IRound(rd.RowHeight())
 	w.position()
 }
 
@@ -186,11 +186,11 @@ func (w *LogView) DrawTree(rd *rasm.Renderer) {
 
 	defer rd.ClipPop()
 
-	y := w.Y
+	y, h := w.Y, scalar.IRound(rd.RowHeight())
 	for i := w.first; i < w.Len() && y < w.Y+w.H; i++ {
-		w.lines[w.matches[i]].draw(rd, &w.caption, rasm.Pixels(w.X+rd.Pad(), y, w.W-rd.Pad(), rd.Unit()))
+		w.lines[w.matches[i]].draw(rd, &w.caption, rasm.Pixels(w.X+rd.Pad(), y, w.W-rd.Pad(), h))
 
-		y += rd.Unit()
+		y += h
 	}
 }
 

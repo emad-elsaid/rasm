@@ -12,6 +12,30 @@ import (
 )
 
 func TestRadio_Layout(t *testing.T) {
+	t.Run("empty and hidden captions", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		r := rasm.Init(&Radio{})
+
+		rd.TextScale = 1
+
+		width, height := rasm.Natural(r, rd)
+
+		rd.TextScale = 2
+
+		w, h := rasm.Natural(r, rd)
+		require.InDelta(t, width, w, 0)
+		require.InDelta(t, height, h, 0)
+		r.Label.SetText("Pick")
+
+		_, h = rasm.Natural(r, rd)
+		require.Greater(t, h, height)
+		r.Label.SetVisible(false)
+
+		w, h = rasm.Natural(r, rd)
+		require.InDelta(t, width, w, 0)
+		require.InDelta(t, height, h, 0)
+	})
+
 	r := rasm.Init(&Radio{})
 	r.Label.SetText("Pick")
 

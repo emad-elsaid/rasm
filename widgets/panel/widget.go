@@ -256,7 +256,24 @@ func panelHeaderH(n *Panel) int {
 		return n.Body.Y - n.Y
 	}
 
-	return scalar.IRound(1.25 * rasm.RendererOf(n).LayoutUnit())
+	_, height, _ := panelHeaderSize(rasm.RendererOf(n), n)
+
+	return scalar.IRound(height)
+}
+
+func panelHeaderSize(rd *rasm.Renderer, n *Panel) (width, height, controlsHeight float32) {
+	height = 1.25 * rd.LayoutUnit()
+	if n.Title.Visible() && n.Title.String != "" {
+		tw, th := n.Title.CaptionSize(rd)
+
+		width, height = tw, max(height, th)
+	}
+
+	controlsWidth, controlsHeight := flex.Measure(rd, 0, flex.Layouter{GapUnits: 0.4}, n.headerChildren()...)
+
+	width += picture.IconWidth(rd, n.Icon, n.Title.String) + 3*rd.LayoutUnit() + controlsWidth
+
+	return width, max(height, controlsHeight), controlsHeight
 }
 
 func panelGripW(n *Panel) int {
@@ -270,15 +287,7 @@ func panelGripW(n *Panel) int {
 // Layout combines the header with the visible body height.
 func (n *Panel) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, height float32) {
 	bw, bh := rasm.NaturalAtWidth(&n.Body, rd, limits.MaxWidth)
-	controls := panelHeaderWidgetsW(rd, n)
-	hw := n.Title.Width(
-		rd,
-		n.Title.String,
-	) + picture.IconWidth(
-		rd,
-		n.Icon,
-		n.Title.String,
-	) + 3*rd.LayoutUnit() + controls
+	hw, hh, _ := panelHeaderSize(rd, n)
 
 	open := float32(0)
 	if !n.Collapsed {
@@ -289,21 +298,22 @@ func (n *Panel) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, heigh
 		open = n.Anim
 	}
 
-	return max(bw, hw), 1.25*rd.LayoutUnit() + bh*open
+	return max(bw, hw), hh + bh*open
 }
 
 // Placed positions the header controls and body within the panel.
 func (n *Panel) Placed(rd *rasm.Renderer) {
 	r := n.LayoutRect
 	u := rd.LayoutUnit()
-	hh := 1.25 * u
+	_, hh, controls := panelHeaderSize(rd, n)
 	hx := r.Xmin + u
 
 	if panelIsSub(n) {
 		hx += 0.7 * u
 	}
 
-	header := rasm.R(hx, r.Ymin+(hh-u)/2, max(0, r.Xmax-hx), u)
+	ch := max(u, controls)
+	header := rasm.R(hx, r.Ymin+(hh-ch)/2, max(0, r.Xmax-hx), ch)
 	flex.Arrange(rd, header, flex.Layouter{GapUnits: 0.4}, n.headerChildren()...)
 
 	animating := false
@@ -689,7 +699,7 @@ func panelDrawHeader(rd *rasm.Renderer, n *Panel, hh int, uu float32, sub, open 
 	}
 
 	isz := float32(rasm.RendererOf(n).IconSize())
-	rd.DisclosureArrow("panel", open, wx+float32(hh)*0.2+isz*0.5, panelIconY(n), rd.Theme.Text, alpha, 0)
+	rd.DisclosureArrow("panel", open, wx+0.25*uu+isz*0.5, panelIconY(n), rd.Theme.Text, alpha, 0)
 
 	tx := panelTitleX(rd, n)
 	if n.Title.Visible() && !n.Icon.IsZero() {

@@ -123,6 +123,27 @@ func TestPickerEnumSegment(t *testing.T) {
 }
 
 func TestEnum_Layout(t *testing.T) {
+	t.Run("large text rows and icon-only rows", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+
+		rd.TextScale = 3
+
+		e := rasm.Init(&Enum{Label: "Axis", Items: []string{"X", "Y"}, Vertical: true})
+		w, h := rasm.Natural(e, rd)
+		require.InDelta(t, 3*rd.RowHeight(), h, 0)
+		rasm.Arrange(e, 0, 0, w, h, rd)
+		require.InDelta(t, rd.RowHeight(), float32(pickerEnumSegment(rd, e, 0).Min.Y), 1)
+		require.Equal(t, pickerEnumSegment(rd, e, 0).Max.Y, pickerEnumSegment(rd, e, 1).Min.Y)
+
+		e = rasm.Init(&Enum{Label: "Axis", Items: []string{"X", "Y"}, Vertical: true, IconOnly: true})
+		_, h = rasm.Natural(e, rd)
+		require.InDelta(t, rd.RowHeight()+2*rd.LayoutUnit(), h, 0)
+
+		e = rasm.Init(&Enum{Items: []string{"X", "Y"}, Vertical: true, IconOnly: true})
+		_, h = rasm.Natural(e, rd)
+		require.InDelta(t, 2*rd.LayoutUnit(), h, 0)
+	})
+
 	for _, scale := range []float32{1, 1.25, 1.5} {
 		t.Run(fmt.Sprint(scale), func(t *testing.T) {
 			rd := rasm.NewRenderer()

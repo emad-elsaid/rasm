@@ -65,6 +65,60 @@ func TestGraphNode_GraphHeight(t *testing.T) {
 	require.InDelta(t, 16, n.SocketY(false, 0), 0.001)
 }
 
+func TestSock_RowHeight(t *testing.T) {
+	require.InDelta(t, 28, (Sock{}).RowHeight(50), 0)
+	require.InDelta(t, 50, (Sock{Name: "Name"}).RowHeight(50), 0)
+	require.InDelta(t, 50, (Sock{Value: "1"}).RowHeight(50), 0)
+}
+
+func TestGraphNode_MeasureCaptions(t *testing.T) {
+	n := rasm.Init(&GraphNode{})
+	rd := rasm.NewRenderer()
+
+	n.Label.FontScale = 3
+	n.SocketLabel.FontScale = 3
+	n.Items = []string{"o|A long output caption|float", "i|Factor|float|123456789"}
+	rd.ViewScale = 2
+	n.MeasureCaptions(rd)
+	require.InDelta(t, 2, rd.ViewScale, 0)
+	require.InDelta(t, 32, n.HeaderHeight(), 0)
+
+	rd.ViewScale = 1
+	rd.TextScale = 3
+
+	want := rd.TextWidth("Factor", false) + rd.TextWidth("123456789", false) + 3*float32(rd.Pad()) + 24
+	require.GreaterOrEqual(t, float32(n.Width()), want)
+	require.GreaterOrEqual(t, float32(n.Width()), rd.TextWidth("A long output caption", false)+24)
+
+	n.Label.String = "A large title"
+	n.Items = nil
+	n.MeasureCaptions(rd)
+	require.GreaterOrEqual(t, float32(n.Width()), rd.TextWidth(n.Label.String, false)+44)
+	require.Greater(t, n.HeaderHeight(), float32(32))
+
+	n.Label.String = ""
+	n.Items = []string{"i||float|123456789012345"}
+	n.MeasureCaptions(rd)
+	require.GreaterOrEqual(t, float32(n.Width()), rd.TextWidth("123456789012345", false)+2*float32(rd.Pad())+24)
+
+	n.SetWidth(140)
+	n.MeasureCaptions(rd)
+	require.InDelta(t, 140, n.Width(), 0)
+
+	hidden := rasm.Init(&GraphNode{
+		Label: text.Text{String: "A long title that determines node width"},
+		Items: []string{"i|A long socket caption|float"},
+	})
+	hidden.SocketLabel.SetVisible(false)
+
+	root := rasm.Init(&column.Column{Content: []rasm.Widget{hidden}})
+	root.SetFontScale(4)
+	hidden.MeasureCaptions(rd)
+	require.InDelta(t, 28, hidden.State.RowHeight, 0)
+	require.GreaterOrEqual(t, float32(hidden.Width()), float32(140))
+	require.GreaterOrEqual(t, float32(hidden.Width()), text.PlainWidth(rd, hidden.Label.String)+44)
+}
+
 func TestGraphNode_Init(t *testing.T) {
 	t.Run("GraphNode", func(t *testing.T) {
 		a := rasm.Init(&GraphNode{

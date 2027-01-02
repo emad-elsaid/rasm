@@ -13,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
 
@@ -43,6 +44,7 @@ type State struct {
 	DragX0, DragY0   float32
 	BodyHeight       float32
 	RowHeight        float32
+	TitleHeight      float32
 	Active, Selected bool
 }
 
@@ -487,30 +489,105 @@ func inlineOutput(node *GraphNode, outputs int) bool {
 
 // HeaderHeight returns the title height in graph units.
 func (n *GraphNode) HeaderHeight() float32 {
-	return n.State.RowHeight * 32 / 28
+	return max(32, n.State.TitleHeight)
 }
 
 // ContentInset returns the horizontal content inset in graph units.
 func (n *GraphNode) ContentInset() float32 {
-	return n.State.RowHeight * 12 / 28
+	return 12
+}
+
+// MeasureCaptions updates graph-unit caption heights and automatic width.
+func (n *GraphNode) MeasureCaptions(rd *rasm.Renderer) {
+	view := rd.ViewScale
+
+	rd.ViewScale = 1
+
+	titleWidth, titleHeight := n.Label.CaptionSize(rd)
+
+	n.State.TitleHeight = titleHeight
+
+	restore := n.SocketLabel.UseScale(rd)
+	rowHeight := float32(28)
+
+	if n.SocketLabel.Visible() {
+		rowHeight = max(rowHeight, rd.LineHeight())
+	}
+
+	width := titleWidth + 32 + n.ContentInset()
+	pad := float32(rd.Pad())
+
+	items := n.Items
+	if n.InitialWidth > 0 || !n.SocketLabel.Visible() {
+		items = nil
+	}
+
+	for _, item := range items {
+		socket, ok := sockParse(item)
+		if !ok {
+			continue
+		}
+
+		w := n.SocketLabel.Width(rd, socket.Name)
+		if socket.Input && socket.Value != "" {
+			w += n.SocketLabel.Width(rd, socket.Value) + 2*pad
+			if socket.Name != "" {
+				w += pad
+			}
+		}
+
+		width = max(width, w+2*n.ContentInset())
+	}
+
+	restore()
+
+	n.State.RowHeight = rowHeight
+	if n.InitialWidth <= 0 {
+		n.State.Width = max(140, scalar.Ceil(width))
+	}
+
+	rd.ViewScale = view
 }
 
 func nodeRows(n *GraphNode) (bodyTop, inputTop, bottom float32) {
-	row := n.State.RowHeight
-	gap, padding := row*6/28, row*10/28
+	const gap, padding = 6, 10
+
 	y := n.HeaderHeight() + padding
-	outputs, inputs := n.SocketCount(false), n.SocketCount(true)
 	body := n.State.BodyHeight
-	inline := inlineOutput(n, outputs)
+
+	var outputHeight, inputHeight float32
+
+	var outputs, inputs int
+
+	unnamedOutput := false
+
+	for _, item := range n.Items {
+		socket, ok := sockParse(item)
+		if !ok {
+			continue
+		}
+
+		if socket.Input {
+			inputs++
+
+			inputHeight += socket.RowHeight(n.State.RowHeight)
+		} else {
+			outputs++
+
+			outputHeight += socket.RowHeight(n.State.RowHeight)
+
+			unnamedOutput = socket.Name == ""
+		}
+	}
+
+	inline := body > 0 && outputs == 1 && unnamedOutput
 
 	if inline {
-		height := max(row, body)
+		bodyTop = y + (max(28, body)-body)/2
 
-		bodyTop = y + (height-body)/2
-
-		y += height
+		y += max(28, body)
 	} else {
-		y += float32(outputs)*row + float32(max(0, outputs-1))*gap
+		y += outputHeight + float32(max(0, outputs-1))*gap
 	}
 
 	if body > 0 && !inline {
@@ -528,11 +605,19 @@ func nodeRows(n *GraphNode) (bodyTop, inputTop, bottom float32) {
 	}
 
 	inputTop = y
-	if inputs > 0 {
-		y += float32(inputs)*row + float32(inputs-1)*gap
-	}
+
+	y += inputHeight + float32(max(0, inputs-1))*gap
 
 	return bodyTop, inputTop, y + padding
+}
+
+// RowHeight returns the socket row height in graph units.
+func (s Sock) RowHeight(textHeight float32) float32 {
+	if s.Name == "" && s.Value == "" {
+		return 28
+	}
+
+	return max(28, textHeight)
 }
 
 // GraphHeight returns the node height in graph units.
@@ -549,25 +634,34 @@ func (n *GraphNode) GraphHeight() float32 {
 // SocketY is the row center of a socket (outputs first, then inputs).
 func (n *GraphNode) SocketY(input bool, k int) float32 {
 	g := &n.State
-	row := g.RowHeight
-	step := row * 34 / 28
-
 	if n.Collapsed {
 		return g.Y + n.HeaderHeight()*0.5
 	}
 
+	top := n.HeaderHeight() + 10
 	if input {
-		_, top, _ := nodeRows(n)
-
-		return g.Y + top + row/2 + float32(k)*step
+		_, top, _ = nodeRows(n)
+	} else if inlineOutput(n, n.SocketCount(false)) {
+		return g.Y + top + max(28, g.BodyHeight)/2
 	}
 
-	top := n.HeaderHeight() + row*10/28
-	if inlineOutput(n, n.SocketCount(false)) {
-		return g.Y + top + max(row, g.BodyHeight)/2
+	for _, item := range n.Items {
+		socket, ok := sockParse(item)
+		if !ok || socket.Input != input {
+			continue
+		}
+
+		row := socket.RowHeight(g.RowHeight)
+
+		if k == 0 {
+			return g.Y + top + row/2
+		}
+
+		top += row + 6
+		k--
 	}
 
-	return g.Y + top + row/2 + float32(k)*step
+	return g.Y + top
 }
 
 // SocketX returns the socket column in graph units.

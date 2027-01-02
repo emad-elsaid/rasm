@@ -63,7 +63,7 @@ func TestPopover_Layout(t *testing.T) {
 			rd.TextScale = scale
 
 			required := scalar.Ceil(max(p.Width(rd, p.String)+float32(rd.Unit()+2*rd.Pad()), 2*rd.LayoutUnit()))
-			height := rd.LayoutUnit()
+			height := rd.RowHeight()
 
 			rd.TextScale = 1.1
 

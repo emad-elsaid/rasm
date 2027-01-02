@@ -27,6 +27,8 @@ type XYPad struct {
 	XValue, YValue       float64
 	initialX, initialY   float64
 	startX, startY       float64
+	plot                 image.Rectangle
+	captionH             int
 	yActive, dragging    bool
 }
 
@@ -111,6 +113,8 @@ func (w *XYPad) SetValues(x, y float64) {
 	}
 
 	w.XValue, w.YValue = x, y
+	w.Relayout()
+
 	rasm.Changed(w)
 }
 
@@ -205,7 +209,7 @@ func (w *XYPad) Key(e *input.Event) int {
 
 // Press captures the old point and positions the crosshair.
 func (w *XYPad) Press(e *input.Event) int {
-	if e.Ly >= w.H-min(w.H/3, rasm.RendererOf(w).Unit()) {
+	if e.Ly >= w.H-w.captionH {
 		return 0
 	}
 
@@ -221,7 +225,7 @@ func (w *XYPad) Drag(e *input.Event) int {
 		return 0
 	}
 
-	r := w.plot(rasm.RendererOf(w))
+	r := w.plot
 	x := float64(e.X-r.Min.X) / float64(max(1, r.Dx()))
 	y := float64(r.Max.Y-e.Y) / float64(max(1, r.Dy()))
 	w.SetValues(w.Horizontal.at(x), w.Vertical.at(y))
@@ -239,6 +243,7 @@ func (w *XYPad) Release(e *input.Event) int {
 		rasm.RecordUndoPair(w, w.startX, w.startY)
 
 		w.dragging = false
+		w.Relayout()
 	}
 
 	return 1
@@ -250,6 +255,7 @@ func (w *XYPad) Cancel() {
 		w.SetValues(w.startX, w.startY)
 
 		w.dragging = false
+		w.Relayout()
 	}
 }
 
@@ -262,13 +268,51 @@ func (w *XYPad) ForgetDrag(subtree *rasm.Base) {
 
 // Layout reserves a square plot and a readout row.
 func (w *XYPad) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	return 9 * rd.LayoutUnit(), 10 * rd.LayoutUnit()
+	captionWidth, row := w.captionSize(rd)
+
+	width = max(9*rd.LayoutUnit(), captionWidth)
+	height = 9*rd.LayoutUnit() + row
+
+	return width, height
+}
+
+// Placed fixes the plot geometry until the next placement.
+func (w *XYPad) Placed(rd *rasm.Renderer) {
+	captionWidth, row := w.captionSize(rd)
+	base := scalar.IRound(9 * rd.LayoutUnit())
+	excess := max(0, int(captionWidth)-base)
+
+	w.captionH = scalar.IRound(row)
+
+	if w.H < scalar.IRound(9*rd.LayoutUnit()+row) {
+		w.captionH = min(w.H/3, w.captionH)
+	}
+
+	region := rasm.NodeRect(w)
+
+	region.Max.Y -= w.captionH
+
+	width := max(min(w.W, base), w.W-excess)
+	r := region
+
+	r.Min.X += (w.W - width) / 2
+
+	r.Max.X = r.Min.X + width
+
+	pad := min(r.Dx()/4, r.Dy()/4, rd.Unit()/3)
+
+	r = r.Inset(pad)
+	region = region.Inset(pad)
+
+	if !w.dragging || w.plot.Empty() || !w.plot.In(region) {
+		w.plot = r
+	}
 }
 
 // DrawTree paints a quarter grid, guides and the current point.
 func (w *XYPad) DrawTree(rd *rasm.Renderer) {
 	c := rd.WidgetState(&rd.Theme.Numslider, rasm.StateOf(w))
-	r := w.plot(rd)
+	r := w.plot
 	x0, y0 := float32(r.Min.X), float32(r.Min.Y)
 	x1, y1 := float32(r.Max.X), float32(r.Max.Y)
 	width, height := x1-x0, y1-y0
@@ -289,12 +333,15 @@ func (w *XYPad) DrawTree(rd *rasm.Renderer) {
 
 	caption := rasm.NodeRect(w)
 
-	caption.Min.Y = caption.Max.Y - min(w.H/3, rd.Unit())
+	caption.Min.Y = caption.Max.Y - w.captionH
 
 	value := w.Display()
 	w.valueCaption.Paint(rd, caption, value, c.Text, rasm.AlignRight, rd.Pad())
 
-	caption.Max.X -= int(text.PlainWidth(rd, value)) + 2*rd.Pad()
+	valueWidth, _ := w.valueCaption.LineSize(rd, value)
+
+	caption.Max.X -= int(scalar.Ceil(valueWidth)) + 2*rd.Pad()
+
 	w.Label.Paint(rd, caption, w.Label.String, c.Text, rasm.AlignLeft, rd.Pad())
 }
 
@@ -303,17 +350,11 @@ func (w *XYPad) LabelValue() string {
 	return w.Label.String
 }
 
-func (w *XYPad) plot(rd *rasm.Renderer) image.Rectangle {
-	r := rasm.NodeRect(w)
+func (w *XYPad) captionSize(rd *rasm.Renderer) (width, height float32) {
+	lw, lh := w.Label.CaptionSize(rd)
+	vw, vh := w.valueCaption.LineSize(rd, w.Display())
 
-	r.Max.Y -= min(w.H/3, rd.Unit())
-
-	pad := min(r.Dx()/4, r.Dy()/4, rd.Unit()/3)
-
-	r.Min.X, r.Max.X = r.Min.X+pad, r.Max.X-pad
-	r.Min.Y, r.Max.Y = r.Min.Y+pad, r.Max.Y-pad
-
-	return r
+	return scalar.Ceil(lw + vw + 4*float32(rd.Pad())), max(rd.LayoutUnit(), lh, vh)
 }
 
 func (a Axis) normalized() Axis {

@@ -53,6 +53,7 @@ type Menu struct {
 	fromRow  int // the parent menu's row that opened this submenu
 	fromText string
 	unit     float32
+	rowH     float32
 	offsets  []int
 	scroll   int
 	wheelRem float32
@@ -138,6 +139,8 @@ type initialsMatch struct {
 }
 
 const pathSeparator = " ▸ "
+
+const pathArrowSize = 4.8
 
 const maxRecentBytes = 1 << 20
 
@@ -471,11 +474,11 @@ func (n *Menu) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height floa
 	textW, scW := float32(0), float32(0)
 	sub := false
 
-	var rows float32
+	var rows, separators float32
 
 	for i := range items {
 		if menuSpecIsSep(&items[i]) {
-			rows += 0.5
+			separators++
 
 			continue
 		}
@@ -511,15 +514,20 @@ func (n *Menu) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height floa
 	w = max(w, 9*uu) + 0.4*uu
 	if n.palette {
 		w = 24 * uu
-		rows = min(rows, 12)
 	}
 
-	return w, max(rows, 1)*uu + n.titleHeight(uu) + 0.4*uu
+	height = rows*rd.RowHeight() + separators*0.5*uu
+	if n.palette {
+		height = min(height, 12*rd.RowHeight())
+	}
+
+	return w, max(height, rd.RowHeight()) + n.titleHeight(rd.RowHeight()) + 0.4*uu
 }
 
 // Placed updates scrolling and reveals the highlighted item.
 func (n *Menu) Placed(rd *rasm.Renderer) {
 	n.unit = rd.LayoutUnit()
+	n.rowH = rd.RowHeight()
 	n.offsets = n.offsets[:0]
 	n.scroll = min(n.scroll, n.scrollLimit())
 	n.reveal(n.Hot)
@@ -902,7 +910,7 @@ func menuPathWidth(rd *rasm.Renderer, s string) float32 {
 			return width + w
 		}
 
-		width += w + 2*text.PlainWidth(rd, " ") + 0.3*rd.FontSize()
+		width += w + 2*text.PlainWidth(rd, " ") + pathArrowSize*rd.Scale()
 
 		s = rest
 	}
@@ -935,7 +943,7 @@ func menuTextPath(rd *rasm.Renderer, caption *text.Text, r image.Rectangle, s st
 
 		w := text.PlainWidth(rd, part)
 		gap := text.PlainWidth(rd, " ")
-		tri := 0.3 * rd.FontSize()
+		tri := pathArrowSize * rd.Scale()
 		x := float32(r.Min.X) + w
 		rd.Tria(x+gap+tri*0.4, float32(r.Min.Y)+float32(r.Dy())*0.5, 'h', colors.RGBA(c), tri*0.5)
 
@@ -981,7 +989,7 @@ func (n *Menu) DrawTree(rd *rasm.Renderer) {
 	defer rd.ClipPop()
 
 	if len(items) == 0 && n.query != "" {
-		nr := rasm.Pixels(n.X+p, n.Y+p+th, n.W-2*p, rasm.RendererOf(n).Unit())
+		nr := rasm.Pixels(n.X+p, n.Y+p+th, n.W-2*p, scalar.IRound(rd.RowHeight()))
 		tc := mi.Text
 
 		tc.A = 128
@@ -1755,9 +1763,9 @@ func (n *Menu) Wheel(e *input.Event) int {
 	return 1
 }
 
-func (n *Menu) titleHeight(unit float32) float32 {
+func (n *Menu) titleHeight(row float32) float32 {
 	if n.Title != "" || n.query != "" {
-		return unit
+		return row
 	}
 
 	return 0
@@ -1770,7 +1778,7 @@ func (n *Menu) rowOffsets() []int {
 
 	top := n.rowBounds().Ymin
 
-	var units float32
+	var height float32
 
 	items := menuItems(n)
 
@@ -1782,12 +1790,12 @@ func (n *Menu) rowOffsets() []int {
 
 	for i := range items {
 		if menuSpecIsSep(&items[i]) {
-			units += 0.5
+			height += 0.5 * n.unit
 		} else {
-			units++
+			height += n.rowH
 		}
 
-		n.offsets[i+1] = scalar.IRound(top+units*n.unit) - scalar.IRound(top)
+		n.offsets[i+1] = scalar.IRound(top+height) - scalar.IRound(top)
 	}
 
 	return n.offsets
@@ -1825,9 +1833,10 @@ func (n *Menu) revealBackground(rd *rasm.Renderer) image.Rectangle {
 func (n *Menu) rowBounds() rasm.Rect {
 	r := n.LayoutRect
 	p := min(0.2*n.unit, r.H()/4, r.W()/4)
-	title := n.titleHeight(n.unit)
+	row := n.rowH
+	title := n.titleHeight(row)
 
-	if r.H()-2*p < title+n.unit {
+	if r.H()-2*p < title+row {
 		title = 0
 	}
 

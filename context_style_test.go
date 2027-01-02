@@ -66,11 +66,14 @@ func TestContext_IconSize(t *testing.T) {
 	}
 
 	ctx.SetFontSize(6)
-	require.Equal(t, 10, ctx.IconSize())
-	require.Equal(t, 10, ctx.RD.IconSize())
+	require.Equal(t, 16, ctx.IconSize())
+	require.Equal(t, 16, ctx.RD.IconSize())
 
 	ctx.RD.TextScale = 0.25
-	require.Equal(t, 2, ctx.RD.IconSize())
+	require.Equal(t, 16, ctx.RD.IconSize())
+
+	ctx.RD.ViewScale = 1.5
+	require.Equal(t, 24, ctx.RD.IconSize())
 }
 
 func TestContext_SetFontSize(t *testing.T) {
@@ -85,13 +88,13 @@ func TestContext_SetFontSize(t *testing.T) {
 	s.Ctx.SetFontSize(11)
 
 	_, small := rasm.Natural(control, s.Ctx.RD)
-	require.InDelta(t, 19.875, small, 0)
+	require.InDelta(t, 28, small, 0)
 	require.Greater(t, small, s.Ctx.RD.LineHeight())
 	s.Ctx.SetFontSize(20)
 
 	_, large := rasm.Natural(control, s.Ctx.RD)
-	require.InDelta(t, 34.5, large, 0)
-	require.Greater(t, large, s.Ctx.RD.LineHeight())
+	require.InDelta(t, s.Ctx.RD.RowHeight(), large, 0)
+	require.GreaterOrEqual(t, large, s.Ctx.RD.LineHeight())
 	control.SetGeometry(rasm.Geom{Reqh: 50})
 	s.Ctx.SetFontSize(11)
 

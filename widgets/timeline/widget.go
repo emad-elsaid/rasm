@@ -198,7 +198,7 @@ func (w *Timeline) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 		peak = max(peak, units)
 	}
 
-	return 20 * rd.LayoutUnit(), float32(1+peak) * rd.LayoutUnit()
+	return 20 * rd.LayoutUnit(), rd.RowHeight() + float32(peak)*max(rd.LayoutUnit(), rd.LineHeight()+4)
 }
 
 // Placed positions child widgets within the visible portion of their events.
@@ -547,7 +547,10 @@ func (w *Timeline) ruler(rd *rasm.Renderer) {
 		}
 
 		rd.FillF(float32(x), float32(w.Y), 1, float32(w.H), colors.RGBAAlpha(rd.Theme.Text, 0.16))
-		w.caption.Paint(rd, rasm.Pixels(x, w.Y, width/count, u), s, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
+		w.caption.Paint(
+			rd, rasm.Pixels(x, w.Y, width/count, scalar.IRound(rd.RowHeight())),
+			s, rd.Theme.Text, rasm.AlignLeft, rd.Pad(),
+		)
 	}
 }
 
@@ -705,7 +708,7 @@ func (w *Timeline) weight(track int) int {
 }
 
 func (w *Timeline) rowBounds(rd *rasm.Renderer, row int) (y0, y1 float32) {
-	top := w.LayoutRect.Ymin + rd.LayoutUnit()
+	top := w.LayoutRect.Ymin + rd.RowHeight()
 	height := max(0, w.LayoutRect.Ymax-top)
 
 	before, total := row, w.Rows

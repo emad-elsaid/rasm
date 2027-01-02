@@ -161,6 +161,27 @@ func TestGridview_DrawTree(t *testing.T) {
 
 	preview := pixel(r, t0.Min.X+t0.Dx()/2, t0.Min.Y+30)
 	require.Equal(t, uint32(0xFF0000), preview)
+
+	t.Run("caption fills tile", func(t *testing.T) {
+		grid := rasm.Init(&Gridview{Tiles: []GridItem{{Label: "Tile: 2"}}, Tile: 2})
+		s := coretest.New(grid, 120, 80)
+
+		defer s.Close()
+
+		s.Ctx.SetFontSize(40)
+
+		without := append([]uint32(nil), s.Frame().Pixels()...)
+
+		grid.SetIcons([]icons.Icon{icons.NodeMaterial()})
+		require.Equal(t, without, s.Frame().Pixels())
+
+		s.Ctx.SetFontSize(12)
+
+		with := append([]uint32(nil), s.Frame().Pixels()...)
+
+		grid.SetIcons(nil)
+		require.NotEqual(t, with, s.Frame().Pixels())
+	})
 }
 
 func TestGridview_Colors(t *testing.T) {

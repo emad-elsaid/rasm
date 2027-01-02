@@ -20,7 +20,7 @@ type Scroll struct {
 	Content rasm.Widget
 	Height  int
 	probed  rasm.Rect
-	lane    float32
+	width   float32
 }
 
 // Viewport shares vertical scrolling, hit testing and clipped painting across content layouts.
@@ -122,7 +122,12 @@ func (n *Scroll) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, heig
 		ch = n.extent
 	}
 
-	if ch > h {
+	_, viewportHeight := limits.Clamp(0, h)
+	if n.Geom != nil && n.Geom.Reqh > 0 {
+		_, viewportHeight = limits.Clamp(0, n.Geom.Reqh)
+	}
+
+	if scalar.IRound(ch) > scalar.IRound(viewportHeight) {
 		cw += BarWidth(rd)
 	}
 
@@ -143,28 +148,44 @@ func (n *Scroll) Placed(rd *rasm.Renderer) {
 	}
 
 	r := n.LayoutRect
+	width := r.W()
+	retry := n.Ctx().Reflowing() && n.probed == r
 
-	// Decide overflow at full width, even if a narrower layout needs less height.
-	if !n.Ctx().Reflowing() || n.probed != r || n.lane == 0 {
+	if retry {
+		width = n.width
+	}
+
+	ch := n.layoutContent(rd, kid, width)
+
+	if !retry && n.scrollLimit(ch) > 0 {
+		width = max(0, width-BarWidth(rd))
+		ch = n.layoutContent(rd, kid, width)
+	}
+
+	if width < r.W() && n.scrollLimit(ch) == 0 {
+		width = r.W()
+		ch = n.layoutContent(rd, kid, width)
+	}
+
+	n.probed = rasm.Rect{}
+	if n.Ctx().Reflowing() && n.scrollLimit(ch) > 0 {
 		n.probed = r
-		n.lane = 0
-
-		if n.scrollLimit(n.measureContent(rd, kid, r.W())) > 0 {
-			n.lane = BarWidth(rd)
-		}
 	}
 
-	width := max(0, r.W()-n.lane)
-	c := rasm.Constraints{MinWidth: width, MaxWidth: width, MinHeight: r.H(), MaxHeight: rasm.Unbounded}
-
-	if n.extent > 0 {
-		c = rasm.Tight(width, max(r.H(), n.extent))
-	}
-
-	_, ch := rasm.Layout(kid, rd, c)
-
+	n.width = width
 	n.Scroll = scalar.Clamp(n.Scroll, 0, n.scrollLimit(ch))
 	rd.Position(kid, 0, -float32(n.Scroll))
+}
+
+func (n *Scroll) layoutContent(rd *rasm.Renderer, kid *rasm.Base, width float32) float32 {
+	c := rasm.Constraints{MinWidth: width, MaxWidth: width, MinHeight: n.LayoutRect.H(), MaxHeight: rasm.Unbounded}
+	if n.extent > 0 {
+		c = rasm.Tight(width, max(n.LayoutRect.H(), n.extent))
+	}
+
+	_, height := rasm.Layout(kid, rd, c)
+
+	return height
 }
 
 // ViewportDamage returns the changed scrollbar lane once layout has settled.
@@ -348,14 +369,4 @@ func (n *Viewport) scrollTo(v int) {
 	if v != n.Scroll {
 		n.SetScroll(v)
 	}
-}
-
-func (n *Scroll) measureContent(rd *rasm.Renderer, kid *rasm.Base, width float32) float32 {
-	if n.extent > 0 {
-		return n.extent
-	}
-
-	_, height := rasm.NaturalAtWidth(kid, rd, width)
-
-	return height
 }

@@ -93,14 +93,16 @@ func (n *Dropdown) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 
 	widest := float32(0)
 
+	height = rd.LayoutUnit()
+
 	for i := range max(1, len(n.Items)) {
 		icon := n.ItemIcon(i)
 		title := n.choiceCaption(i)
+		captionWidth, captionHeight := n.caption.LineSize(rd, title)
 
-		widest = max(widest, text.PlainWidth(rd, title)+image.IconWidth(rd, icon, title))
+		widest = max(widest, captionWidth+image.IconWidth(rd, icon, title))
+		height = max(height, captionHeight)
 	}
-
-	height = max(rd.LayoutUnit(), rd.LineHeight())
 
 	return scalar.Ceil(widest + float32(2*rd.Pad()+rd.Unit())), height
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/internal/scope"
 	"github.com/emad-elsaid/rasm/widgets/text"
 )
@@ -115,10 +116,22 @@ func (w *Vectorscope) targets(rd *rasm.Renderer, x, y, r float32) {
 		dx, dy := float32(float32(2*cx-1)*r), float32(float32(2*cy-1)*r)
 		rd.R.Circle(x+0.75*dx, y+0.75*dy, max(2, r*0.035), 1, colors.RGBA(col))
 
-		if r >= float32(4*u) {
-			rect := rasm.Pixels(int(x+dx)-u, int(y+dy)-u/2, 2*u, u)
-			w.caption.Paint(rd, rect, name, col, rasm.AlignCenter, rd.Pad())
+		if r < float32(4*u) {
+			continue
 		}
+
+		lineWidth, lineHeight := w.caption.LineSize(rd, name)
+		width := int(scalar.Ceil(lineWidth))
+		height := max(u, int(scalar.Ceil(lineHeight)))
+
+		if float32(max(width, height)+1) > 0.4*r {
+			continue
+		}
+
+		width = max(width, 2*u)
+
+		rect := rasm.Pixels(int(x+dx)-width/2, int(y+dy)-height/2, width, height)
+		w.caption.Paint(rd, rect, name, col, rasm.AlignCenter, 0)
 	}
 }
 

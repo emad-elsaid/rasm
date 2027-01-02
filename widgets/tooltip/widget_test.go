@@ -592,6 +592,25 @@ func TestSupport_SetTooltip(t *testing.T) {
 }
 
 func TestTooltip_Layout(t *testing.T) {
+	t.Run("large font leaves padding unchanged", func(t *testing.T) {
+		w := rasm.Init(&tooltip.Tooltip{Content: tooltip.Text("Hint")})
+		s := coretest.New(w, 500, 300)
+
+		defer s.Close()
+
+		s.Frame()
+
+		pad := w.ChildBase(0).X - w.X
+
+		s.Ctx.SetFontSize(32)
+		s.Frame()
+
+		child := w.ChildBase(0)
+		require.Equal(t, pad, child.X-w.X)
+		require.GreaterOrEqual(t, float32(child.H), s.Ctx.RD.LineHeight())
+		require.LessOrEqual(t, child.Y+child.H, w.Y+w.H)
+	})
+
 	t.Run("loose width wraps at the tooltip cap", func(t *testing.T) {
 		rd := rasm.NewRenderer()
 		w := rasm.Init(&tooltip.Tooltip{Content: tooltip.Text(strings.Repeat("long hint ", 30))})

@@ -12,6 +12,7 @@ import (
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/colors"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/theme"
 	"github.com/emad-elsaid/rasm/widgets/colorpicker"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -172,24 +173,40 @@ func (w *Swatch) Press(e *input.Event) int {
 
 // Layout reserves three units for the well plus any padded label.
 func (w *Swatch) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	var lw float32
-
-	if w.Label.Visible() && w.Label.String != "" {
-		lw = w.Label.Width(rd, w.Label.String) + 2*rd.LayoutPad()
+	lw, lh := w.Label.CaptionSize(rd)
+	if lh > 0 {
+		lw += 2 * rd.LayoutPad()
 	}
 
-	return lw + 3*rd.LayoutUnit(), rd.LayoutUnit()
+	return lw + 3*rd.LayoutUnit(), max(rd.LayoutUnit(), lh)
 }
 
 // DrawTree shows opaque color on the left and transparency on the right.
 func (w *Swatch) DrawTree(rd *rasm.Renderer) {
 	lw := 0
-	if w.Label.Visible() && w.Label.String != "" {
-		lw = int(w.Label.Width(rd, w.Label.String)) + 2*rd.Pad()
-		w.Label.Paint(rd, rasm.Pixels(w.X, w.Y, lw, w.H), w.Label.String, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
+	wellY, wellH := w.Y, w.H
+
+	width, labelH := w.Label.CaptionSize(rd)
+	if labelH > 0 {
+		lw = min(w.W, int(scalar.Ceil(width))+2*rd.Pad())
+
+		if lw > 0 {
+			w.Label.Paint(rd, rasm.Pixels(w.X, w.Y, lw, w.H), w.Label.String, rd.Theme.Text, rasm.AlignLeft, rd.Pad())
+		}
+
+		if float32(w.H) <= labelH {
+			wellH = min(w.H, rd.Unit())
+
+			wellY += (w.H - wellH) / 2
+		}
 	}
 
-	r := rasm.Pixels(w.X+lw, w.Y, w.W-lw, w.H)
+	wellW := w.W - lw
+	if wellW <= 0 || wellH <= 0 {
+		return
+	}
+
+	r := rasm.Pixels(w.X+lw, wellY, wellW, wellH)
 	st := rasm.StateOf(w)
 	col := rd.WidgetState(&rd.Theme.Regular, st)
 	drawColor(rd, &col, r, st, w.Corners, w.Color.WithAlpha(1))

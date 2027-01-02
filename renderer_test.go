@@ -40,15 +40,30 @@ func TestRenderer_LayoutUnit(t *testing.T) {
 	ctx.SetScale(1.25)
 
 	rd = ctx.RD
-	require.InDelta(t, 42.625, rd.LayoutUnit(), 0.001)
+	require.InDelta(t, 34.5, rd.LayoutUnit(), 0.001)
 	require.Equal(t, ctx.Unit(), rd.Unit())
 
 	rd.ViewScale = 2
 	rd.TextScale = 3
-	require.InDelta(t, 199, rd.LayoutUnit(), 0.001)
-	require.Equal(t, 199, rd.Unit())
+	require.InDelta(t, 56, rd.LayoutUnit(), 0.001)
+	require.Equal(t, 56, rd.Unit())
+	require.InDelta(t, 120, rd.FontSize(), 0)
+	require.InDelta(t, rd.LineHeight(), rd.RowHeight(), 0)
 	ctx.SetFontSize(11)
-	require.InDelta(t, 111.25, rd.LayoutUnit(), 0.001)
+	require.InDelta(t, 56, rd.LayoutUnit(), 0.001)
+	require.InDelta(t, 66, rd.FontSize(), 0)
+
+	for _, points := range []float32{11, 16, 24} {
+		ctx.SetFontSize(points)
+		require.Equal(t, 35, ctx.Unit())
+		require.Equal(t, 14, ctx.Pad())
+		require.InDelta(t, 56, rd.LayoutUnit(), 0)
+		require.InDelta(t, 22.4, rd.LayoutPad(), 0.001)
+		require.Equal(t, 32, rd.IconSize())
+		require.InDelta(t, 16, rd.SpaceX(), 0)
+		require.InDelta(t, 12, rd.SpaceY(), 0)
+		require.InDelta(t, 56*rd.Theme.Regular.Roundness, rd.WidgetRadius(&rd.Theme.Regular), 0)
+	}
 }
 
 func TestRenderer_DrawNodeImageFit(t *testing.T) {

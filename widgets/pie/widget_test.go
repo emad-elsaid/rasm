@@ -3,17 +3,192 @@
 package pie
 
 import (
+	"image"
 	"strconv"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
 	"github.com/emad-elsaid/rasm/coretest"
+	"github.com/emad-elsaid/rasm/gpu"
+	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/menu"
+	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
 
+func TestPie_DrawTree(t *testing.T) {
+	s := coretest.New(rasm.Init(&column.Column{}), 256, 192)
+	defer s.Close()
+
+	s.Ctx.SetAnimations(false)
+	s.Ctx.SetFontSize(32)
+	s.Ctx.SetTextShadow(false)
+
+	items := []rasm.MenuItem{
+		{Text: "Go", Enabled: 1},
+		{Text: "West", Enabled: 1},
+		{Text: "Save", Icon: icons.Plus(), Enabled: 1},
+		{Text: "Tools", Enabled: 1},
+	}
+	OpenPie(s.Ctx, items, "Item", 128, 96)
+
+	n := rasm.As[*Pie](s.Ctx.Popups.At(0))
+	r := gpu.NewRaster(256, 192)
+	buf := gpu.NewCommandBuffer()
+	r.AttachSink(buf)
+
+	_, err := s.Ctx.Render(r, 256, 192, true)
+	require.NoError(t, err)
+	require.True(t, n.compact)
+
+	var labels []string
+
+	for _, cmd := range buf.Commands() {
+		if cmd.Kind == gpu.CommandText && cmd.Text != "_" {
+			labels = append(labels, cmd.Text)
+		}
+	}
+
+	require.Len(t, labels, 5)
+	require.Equal(t, []string{"Item", "Go", "West", "Save"}, labels[:4])
+	require.NotEmpty(t, labels[4])
+	require.NotEqual(t, items[3].Text, labels[4])
+}
+
 func TestOpenPie(t *testing.T) {
+	t.Run("compact title does not select an action", func(t *testing.T) {
+		s := coretest.New(rasm.Init(&column.Column{}), 256, 192)
+		defer s.Close()
+
+		s.Ctx.SetAnimations(false)
+		s.Ctx.SetFontSize(32)
+
+		picked := false
+		items := make([]rasm.MenuItem, 8)
+
+		for i := range items {
+			items[i] = rasm.MenuItem{Text: "Item", Enabled: 1, Fn: func(any) { picked = true }}
+		}
+
+		OpenPie(s.Ctx, items, "Go", 128, 96)
+
+		n := rasm.As[*Pie](s.Ctx.Popups.At(0))
+		s.Frame()
+		require.True(t, n.compact)
+
+		for _, anim := range []float32{0, 0.5, 1} {
+			n.Anim = anim
+			require.Equal(t, -1, pieDirHot(n, 108, 96))
+			require.False(t, n.dirValid)
+		}
+
+		r := n.RowRect(3)
+		s.Motion(r.Min.X+9, (r.Min.Y+r.Max.Y)/2, 0)
+		require.Equal(t, 3, n.Hot)
+		s.Motion(108, 96, 0)
+		require.Equal(t, -1, n.Hot)
+		require.False(t, n.dirValid)
+		s.Click(108, 96, 0)
+		require.False(t, picked)
+	})
+
+	t.Run("large font keeps actions selectable", func(t *testing.T) {
+		s := coretest.New(rasm.Init(&column.Column{}), 800, 600)
+		defer s.Close()
+
+		s.Ctx.SetAnimations(false)
+		s.Ctx.SetFontSize(32)
+
+		picked := -1
+		items := []rasm.MenuItem{
+			{Text: "West", Enabled: 1, Fn: func(any) { picked = 0 }},
+			{Text: "East", Enabled: 1, Fn: func(any) { picked = 1 }},
+		}
+		OpenPie(s.Ctx, items, "Title", 400, 300)
+
+		n := rasm.As[*Pie](s.Ctx.Popups.At(0))
+		s.Frame()
+
+		for i := range items {
+			r := n.RowRect(i)
+			require.GreaterOrEqual(t, float32(r.Dy()), s.Ctx.RD.LineHeight())
+			s.Motion((r.Min.X+r.Max.X)/2, (r.Min.Y+r.Max.Y)/2, 0)
+			require.Equal(t, i, n.Hot)
+		}
+
+		r := n.RowRect(1)
+		s.Click((r.Min.X+r.Max.X)/2, (r.Min.Y+r.Max.Y)/2, 0)
+		require.Equal(t, 1, picked)
+	})
+
+	eight := []string{"Item", "Item", "Item", "Item", "Item", "Item", "Item", "Item"}
+
+	for _, tc := range []struct {
+		name                string
+		width, height, x, y int
+		labels              []string
+		title               string
+		scale, font         float32
+	}{
+		{"small centered", 256, 192, 128, 96, []string{"Open", "Save"}, "", 1, 0},
+		{"edge", 400, 300, 0, 0, []string{"Item", "Item", "A very long south label", "A very long north label", "Item", "Item", "Item", "Item"}, "", 1, 0},
+		{"short titled", 256, 192, 128, 96, []string{"Tool", "Tool", "Tool", "Tool"}, "Mode", 1, 0},
+		{"short eight", 256, 192, 128, 96, eight, "", 1, 0},
+		{"short eight 2x", 512, 384, 256, 192, eight, "", 2, 0},
+		{"eight 24pt", 256, 192, 128, 96, eight, "", 1, 24},
+		{"eight 32pt", 256, 192, 128, 96, eight, "", 1, 32},
+		{"eight 32pt titled", 256, 192, 128, 96, eight, "Tools", 1, 32},
+		{"eight 32pt smaller", 240, 180, 120, 90, eight, "", 1, 32},
+		{"eight 32pt nearby", 300, 200, 150, 100, eight, "", 1, 32},
+		{"eight 32pt wide", 1000, 192, 0, 0, eight, "", 1, 32},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := coretest.New(rasm.Init(&column.Column{}), tc.width, tc.height)
+			defer s.Close()
+
+			s.Ctx.SetAnimations(false)
+			s.Ctx.SetScale(tc.scale)
+
+			if tc.font > 0 {
+				s.Ctx.SetFontSize(tc.font)
+			}
+
+			picked := -1
+			items := make([]rasm.MenuItem, len(tc.labels))
+
+			for i, label := range tc.labels {
+				items[i] = rasm.MenuItem{Text: label, Enabled: 1, Fn: func(any) { picked = i }}
+			}
+
+			OpenPie(s.Ctx, items, tc.title, tc.x, tc.y)
+
+			n := rasm.As[*Pie](s.Ctx.Popups.At(0))
+			s.Frame()
+
+			if len(items) == 2 {
+				require.InDelta(t, tc.x, n.cx, 1)
+				require.InDelta(t, tc.y, n.cy, 1)
+			}
+
+			rd := rasm.CtxRenderer(n.Ctx())
+			center := rasm.R(n.cx-19*rd.Scale(), n.cy-19*rd.Scale(), 38*rd.Scale(), 38*rd.Scale()).Snap()
+			titleWidth := text.PlainWidth(rd, tc.title) + 2*float32(rd.Pad())
+			title := rasm.Pixels(
+				int(n.cx-titleWidth*0.5), int(n.cy-21*rd.Scale()-float32(rd.Unit())),
+				int(titleWidth), rd.Unit(),
+			)
+			s.Motion(int(n.cx), int(n.cy), 0)
+			require.Equal(t, -1, n.Hot)
+
+			testPieRows(t, s, n, tc.font, center, title)
+
+			r := n.RowRect(1)
+			s.Click((r.Min.X+r.Max.X)/2, (r.Min.Y+r.Max.Y)/2, 0)
+			require.Equal(t, 1, picked)
+		})
+	}
+
 	ctx, _ := coretest.MenuRig(t, rasm.Init(&column.Column{}))
 
 	ctx.PointerX, ctx.PointerY = 200, 150
@@ -35,8 +210,8 @@ func TestOpenPie(t *testing.T) {
 
 	ctx.Layout()
 
-	require.InDelta(t, pieRadius(rasm.RendererOf(pie))+6*rasm.RendererOf(pie).LayoutUnit(), pie.cx, 0.01)
-	require.InDelta(t, pieRadius(rasm.RendererOf(pie))+2.5*rasm.RendererOf(pie).LayoutUnit(), pie.cy, 0.01)
+	require.InDelta(t, 200, pie.cx, 0.01)
+	require.InDelta(t, 150, pie.cy, 0.01)
 
 	rW, rE, rS, rN := menu.RowRect(
 		pie,
@@ -64,6 +239,37 @@ func TestOpenPie(t *testing.T) {
 	ctx.Press(int(pie.cx)+60, int(pie.cy), 0)
 	require.Equal(t, []string{"East"}, picked)
 	require.Zero(t, ctx.Popups.Len())
+}
+
+func TestPie_RowRect(t *testing.T) {
+	s := coretest.New(rasm.Init(&column.Column{}), 256, 192)
+	defer s.Close()
+
+	s.Ctx.SetAnimations(false)
+	s.Ctx.SetFontSize(32)
+
+	picked := -1
+	items := make([]rasm.MenuItem, 8)
+
+	for i := range items {
+		items[i] = rasm.MenuItem{Text: "Item", Enabled: 1, Fn: func(any) { picked = i }}
+	}
+
+	OpenPie(s.Ctx, items, "", 128, 96)
+
+	n := rasm.As[*Pie](s.Ctx.Popups.At(0))
+	s.Frame()
+	require.True(t, n.compact)
+
+	s.Motion(128, 70, 0)
+	require.Equal(t, 3, n.Hot)
+
+	r := n.RowRect(3)
+	x, y := r.Min.X+9, (r.Min.Y+r.Max.Y)/2
+	s.Motion(x, y, 0)
+	require.Equal(t, 3, n.Hot)
+	s.Click(x, y, 0)
+	require.Equal(t, 3, picked)
 }
 
 func TestPie_Key(t *testing.T) {
@@ -222,4 +428,39 @@ func TestShow(t *testing.T) {
 	require.NotNil(t, pie)
 	require.Equal(t, 1, ctx.Popups.Len())
 	ctx.Popups.CloseAll()
+}
+
+func testPieRows(t *testing.T, s *coretest.Session, n *Pie, font float32, center, title image.Rectangle) {
+	t.Helper()
+
+	items := n.Items
+	rd := rasm.CtxRenderer(n.Ctx())
+
+	for i := range items {
+		r := n.RowRect(i)
+		require.False(t, r.Empty(), "%v", r)
+		require.True(t, r.In(n.LayoutRect.Snap()), "%v", r)
+
+		if font != 0 {
+			require.GreaterOrEqual(t, float32(r.Dy()), rd.LineHeight(), "%v", r)
+			require.GreaterOrEqual(t, float32(r.Dy()), rd.RowHeight()-1, "%v", r)
+		}
+
+		require.False(t, r.Overlaps(center), "%v and %v", r, center)
+
+		if n.Title != "" && !n.compact {
+			require.False(t, r.Overlaps(title), "%v and title %v", r, title)
+		}
+
+		if font == 0 && (len(items) == 2 || i < 2 || i >= 4) {
+			require.GreaterOrEqual(t, float32(r.Dx()), text.PlainWidth(rd, items[i].Text)+2*rd.LayoutPad())
+		}
+
+		for j := range i {
+			require.False(t, r.Overlaps(n.RowRect(j)), "%v and %v", r, n.RowRect(j))
+		}
+
+		s.Motion((r.Min.X+r.Max.X)/2, (r.Min.Y+r.Max.Y)/2, 0)
+		require.Equal(t, i, n.Hot)
+	}
 }

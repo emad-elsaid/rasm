@@ -85,13 +85,14 @@ func (*Popover) Metadata() rasm.Metadata {
 
 // Layout reserves at least two units of width for the button.
 func (n *Popover) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	defer n.UseScale(rd)()
-
 	unit := rd.LayoutUnit()
 	iconWidth := image.IconWidth(rd, n.Icon, n.String)
 	chrome := float32(2*rd.Pad() + rd.Unit())
+	captionWidth, captionHeight := n.CaptionSize(rd)
 
-	return scalar.Ceil(max(n.Width(rd, n.String)+iconWidth+chrome, 2*unit)), unit
+	height = max(unit, captionHeight)
+
+	return scalar.Ceil(max(captionWidth+iconWidth+chrome, 2*unit)), height
 }
 
 // Press toggles the popup containing the first child.
@@ -117,8 +118,6 @@ func (n *Popover) Hit(x, y int) *rasm.Base {
 
 // DrawTree paints only the button, highlighting it while the popup is open.
 func (n *Popover) DrawTree(rd *rasm.Renderer) {
-	defer n.UseScale(rd)()
-
 	r := rasm.Pixels(n.X, n.Y, n.W, n.H)
 	if !n.Visible() || !rd.ClipVisible(r) {
 		return

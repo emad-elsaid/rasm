@@ -60,9 +60,7 @@ func (b *Radio) SetValue(value float64) {
 
 // Layout reserves a square indicator and padding before the label.
 func (b *Radio) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
-	defer b.Label.UseScale(rd)()
-
-	if b.Label.Visible() {
+	if b.Label.Visible() && b.Label.String != "" {
 		width, height = rasm.NaturalAtWidth(&b.Label, rd, 0)
 	}
 
@@ -78,8 +76,6 @@ func (b *Radio) Placed(rd *rasm.Renderer) {
 
 // Draw uses a dot instead of a checkmark for the selected option.
 func (b *Radio) Draw(rd *rasm.Renderer) {
-	defer b.Label.UseScale(rd)()
-
 	r := rasm.NodeRect(b)
 	st := 0
 

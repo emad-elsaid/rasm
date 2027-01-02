@@ -112,6 +112,48 @@ func TestFilebrowser_Layout(t *testing.T) {
 	})
 }
 
+func TestFilebrowser_Placed(t *testing.T) {
+	for _, width := range []struct {
+		name string
+		size int
+	}{{"wide", 900}, {"compact", 180}} {
+		t.Run(width.name, func(t *testing.T) {
+			fb := rasm.Init(&Filebrowser{Directory: t.TempDir()})
+			s := coretest.New(fb, width.size, 600)
+
+			defer s.Close()
+
+			for _, fontSize := range []float32{16, 40} {
+				s.Ctx.SetFontSize(fontSize)
+				s.Frame()
+
+				rd, f := s.Ctx.RD, fb.state
+				iconSize := fbBarScale * rd.LayoutUnit()
+
+				for _, widget := range []rasm.Widget{
+					&f.BPrev, &f.BNext, &f.BParent, &f.BRefresh, &f.BNewDir, &f.BHidden,
+				} {
+					require.InDelta(t, iconSize, widget.BaseWidget().LayoutRect.H(), 0.001)
+				}
+
+				if width.name == "wide" {
+					require.InDelta(t, iconSize, f.BPrev.LayoutRect.W(), 0.001)
+				} else {
+					require.Less(t, f.BPrev.LayoutRect.W(), iconSize)
+				}
+
+				require.InDelta(t, f.RExec.Ymin, f.listing.LayoutRect.Ymax, 0.001)
+
+				if fontSize == 40 {
+					require.Greater(t, rd.RowHeight(), iconSize)
+					require.InDelta(t, rd.RowHeight(), f.Path.LayoutRect.H(), 0.001)
+					require.InDelta(t, rd.RowHeight(), f.BExec.LayoutRect.H(), 0.001)
+				}
+			}
+		})
+	}
+}
+
 func TestFilebrowser_Init(t *testing.T) {
 	t.Run("Only the browser can release its controls", func(t *testing.T) {
 		fb := rasm.Init(&Filebrowser{Directory: t.TempDir()})

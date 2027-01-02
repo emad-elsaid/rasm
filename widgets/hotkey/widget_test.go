@@ -145,4 +145,16 @@ func TestHotkey_Layout(t *testing.T) {
 	w, h := hk.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
 	require.InDelta(t, 6*rd.Unit(), w, 0)
 	require.InDelta(t, rd.Unit(), h, 0)
+
+	rd.TextScale = 2
+	hk.Label, hk.Text = "Save", "Ctrl+S"
+	w, _ = hk.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
+
+	measured, _ := hk.caption.LineSize(rd, "Save: Ctrl+S")
+	require.GreaterOrEqual(t, w, measured+2*rd.LayoutPad())
+
+	hk.capturing = true
+	w, _ = hk.Layout(rd, rasm.Constraints{MaxHeight: rasm.Unbounded})
+	measured, _ = hk.caption.LineSize(rd, "Save: Press a key")
+	require.GreaterOrEqual(t, w, measured+2*rd.LayoutPad())
 }

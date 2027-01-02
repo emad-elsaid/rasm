@@ -74,7 +74,9 @@ func menuItem(rd *rasm.Renderer, _, c, _ *rasm.Base, item flex.Item) flex.Item {
 
 // Layout reserves one control band plus the bar's padding.
 func (n *Menubar) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
-	height = rd.LayoutUnit() + 2*n.layout.Inset(rd)
+	_, contentHeight := n.layout.Measure(rd, c.MaxWidth)
+
+	height = max(rd.LayoutUnit()+2*n.layout.Inset(rd), contentHeight)
 	c.MinHeight, c.MaxHeight = height, height
 	width, _ = n.layout.Layout(rd, c)
 

@@ -3,6 +3,7 @@
 package number
 
 import (
+	"fmt"
 	"image/color"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu"
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/text"
 	"github.com/stretchr/testify/require"
 )
@@ -23,6 +25,66 @@ func TestClamp(t *testing.T) {
 	require.Panics(t, func() { Clamp(0, .2, .8, true, true, true) })
 	require.InDelta(t, 8, Clamp(8, 0, 1, true, false, false), 0)
 	require.InDelta(t, -8, Clamp(-8, 0, 1, false, true, false), 0)
+}
+
+func TestField_Measure(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		field  Field
+		change func(*Number)
+	}{
+		{"suffix", Field{Suffix: " m"}, func(w *Number) { w.SetSuffix(" exceptionally long measurement unit") }},
+		{"precision", Field{Value: 1.23456789}, func(w *Number) { w.SetPrecision(18) }},
+		{"integer", Field{Value: 1, Integer: true, Precision: 18}, func(w *Number) { w.SetInteger(false) }},
+	} {
+		t.Run(tc.name+" changes mounted natural width", func(t *testing.T) {
+			w := &Number{Field: tc.field}
+			s := coretest.New(&flex.Flex{Content: []rasm.Widget{w}}, 1200, 100)
+
+			defer s.Close()
+
+			s.Ctx.SetFontSize(24)
+			s.Frame()
+
+			before := w.W
+
+			tc.change(w)
+			s.Frame()
+			require.Equal(t, w.Display(), w.ValueCaption.String)
+			require.Greater(t, w.W, before)
+
+			width, _ := rasm.Natural(w, s.Ctx.RD)
+			require.InDelta(t, width, w.W, 1)
+		})
+	}
+
+	rd := rasm.NewRenderer()
+
+	rd.TextScale = 3
+
+	w := rasm.Init(&Number{Value: 123456})
+	width, height := w.Measure(rd)
+	require.InDelta(t, rd.RowHeight(), height, 0)
+	require.InDelta(t, max(text.PlainWidth(rd, w.Display())+2*rd.LayoutUnit(), 5*rd.LayoutUnit()), width, 0)
+
+	for _, scales := range [][2]float32{{1, 1}, {4, 1}, {1, 4}, {0, 0}} {
+		t.Run(fmt.Sprint(scales), func(t *testing.T) {
+			w.Label.String = "Long numeric label"
+			w.Label.FontScale, w.ValueCaption.FontScale = scales[0], scales[1]
+			w.ValueCaption.Bold = true
+
+			restore := w.ValueCaption.UseScale(rd)
+			vw, vh := w.ValueCaption.Width(rd, w.Display()), rd.LineHeight()
+
+			restore()
+
+			lw, lh := w.Label.CaptionSize(rd)
+			width, height := w.Measure(rd)
+			require.InDelta(t, max(lw+vw+text.PlainWidth(rd, ": ")+2*rd.LayoutUnit(), 5*rd.LayoutUnit()), width, 0)
+			require.InDelta(t, max(rd.LayoutUnit(), lh, vh), height, 0)
+			require.InDelta(t, 3, rd.TextScale, 0)
+		})
+	}
 }
 
 func TestCalcFloatPrecision(t *testing.T) {

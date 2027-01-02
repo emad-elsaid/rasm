@@ -257,7 +257,9 @@ func AnchorOffset(anchor int, extra float32, loBit, hiBit int) float32 {
 
 func frameHeaderH(rd *rasm.Renderer, n *Frame) float32 {
 	if n.Text.Visible() && n.TextValue() != "" {
-		return 1.25 * rd.LayoutUnit()
+		_, h := n.CaptionSize(rd)
+
+		return max(1.25*rd.LayoutUnit(), h)
 	}
 
 	return 0
@@ -675,8 +677,11 @@ func (w *Frame) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height flo
 	}
 
 	width, height = max(pw, gw), max(ph, gh)
+
 	if frameHeaderH(rd, w) != 0 {
-		width = max(width, w.Width(rd, w.TextValue())+2*rd.LayoutUnit())
+		tw, _ := w.CaptionSize(rd)
+
+		width = max(width, tw+2*rd.LayoutUnit())
 	}
 
 	return width + l + r, height + t + b

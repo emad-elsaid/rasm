@@ -10,6 +10,7 @@ import (
 	"sort"
 
 	"github.com/emad-elsaid/rasm"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/scroll"
 )
 
@@ -28,6 +29,9 @@ type VirtualList struct {
 	scale         float32
 	fontScale     float32
 	heights       heights
+	probeRect     rasm.Rect
+	overflowCount int
+	fits          map[int]rowFit
 	pending       map[int]bool
 	mounted       rasm.ChildList
 	gaps          []int // Missing model indices until the next layout.
@@ -40,6 +44,11 @@ type VirtualList struct {
 	arranging     bool
 	changed       bool // A callback requested another layout.
 	discard       bool // A callback invalidated staged rows.
+}
+
+type rowFit struct {
+	full, narrow float32
+	revision     uint64
 }
 
 type incoming struct {
@@ -106,6 +115,8 @@ func (v *VirtualList) SetCount(total int) {
 	}
 
 	if shrink {
+		clear(v.fits)
+
 		v.discard = true
 		v.trim(0, total, nil)
 	}
@@ -121,6 +132,7 @@ func (v *VirtualList) Prepend(added int) {
 
 	v.anchor(v.LayoutRect.H())
 	clear(v.pending)
+	clear(v.fits)
 
 	if v.Count > 0 {
 		v.first += added
@@ -220,17 +232,9 @@ func (v *VirtualList) Placed(rd *rasm.Renderer) {
 	v.changed, v.discard = false, false
 	v.anchor(h)
 
-	width := max(1, w-scroll.BarWidth(rd))
-
 	estimate := float32(v.Estimate)
 	if estimate <= 0 {
 		estimate = max(1, rd.LayoutUnit())
-	}
-
-	rescaled := v.scale != rd.ViewScale || v.fontScale != rd.TextScale
-	if width != v.width || rescaled || v.epoch != rd.LayoutEpoch() || estimate != v.heights.estimate {
-		v.width, v.scale, v.fontScale, v.epoch = width, rd.ViewScale, rd.TextScale, rd.LayoutEpoch()
-		v.heights.reset(estimate)
 	}
 
 	if h <= 0 || w <= 0 {
@@ -240,7 +244,21 @@ func (v *VirtualList) Placed(rd *rasm.Renderer) {
 		return
 	}
 
-	v.mount(rd, h)
+	staged := make(map[int]*rasm.Base)
+	width := v.rowWidth(rd, h, staged)
+
+	if v.changed {
+		v.overflowCount = 0
+	} else {
+		v.probeRect = v.LayoutRect
+		v.resetHeights(rd, width, estimate)
+		v.mount(rd, h, staged)
+	}
+
+	for _, row := range staged {
+		row.Free()
+	}
+
 	v.placeRows(rd)
 
 	if v.changed || v.ScrollPos() != v.appliedScroll {
@@ -262,7 +280,142 @@ func (v *VirtualList) Placed(rd *rasm.Renderer) {
 	v.following = v.FollowEnd && v.appliedScroll >= int(math.Round(total-float64(h)))
 }
 
+func (v *VirtualList) resetHeights(rd *rasm.Renderer, width, estimate float32) {
+	rescaled := v.scale != rd.ViewScale || v.fontScale != rd.TextScale
+	if width != v.width || rescaled || v.epoch != rd.LayoutEpoch() || estimate != v.heights.estimate {
+		v.width, v.scale, v.fontScale, v.epoch = width, rd.ViewScale, rd.TextScale, rd.LayoutEpoch()
+		v.heights.reset(estimate)
+	}
+}
+
+func (v *VirtualList) rowWidth(rd *rasm.Renderer, height float32, staged map[int]*rasm.Base) float32 {
+	full := v.LayoutRect.W()
+	narrow := max(1, full-scroll.BarWidth(rd))
+	sameRenderer := v.scale == rd.ViewScale && v.fontScale == rd.TextScale && v.epoch == rd.LayoutEpoch()
+
+	if !v.Ctx().Reflowing() {
+		v.overflowCount = 0
+	}
+
+	if v.probeRect.W() != full || !sameRenderer {
+		clear(v.fits)
+	}
+
+	// Each row occupies at least one pixel, so this guarantees overflow.
+	if scalar.IRound(v.LayoutRect.Ymin+float32(v.Count)) > v.Y+v.H {
+		v.fits = nil
+		v.overflowCount = 0
+
+		return narrow
+	}
+
+	sameViewport := v.probeRect == v.LayoutRect && v.Count > 0 && v.overflowCount == v.Count
+	settled := len(v.pending) == 0
+
+	if v.Ctx().Reflowing() && sameViewport && sameRenderer && settled {
+		if v.width == narrow && !v.probe(rd, height, narrow, staged, false) {
+			return full
+		}
+
+		return v.width
+	}
+
+	if !v.probe(rd, height, full, staged, true) {
+		v.overflowCount = 0
+
+		return full
+	}
+
+	if v.Ctx().Reflowing() {
+		v.overflowCount = v.Count
+	}
+
+	if v.probe(rd, height, narrow, staged, false) {
+		return narrow
+	}
+
+	return full
+}
+
+func (v *VirtualList) probe(rd *rasm.Renderer, height, width float32, staged map[int]*rasm.Base, full bool) bool {
+	var total float32
+
+	first, last, _ := v.fill(height, func(index int) float32 {
+		h := v.probeHeight(rd, index, width, staged, full)
+
+		total += h
+
+		return h
+	})
+
+	return first > 0 || last < v.Count || scalar.IRound(v.LayoutRect.Ymin+total) > v.Y+v.H
+}
+
+func (v *VirtualList) probeHeight(r *rasm.Renderer, i int, width float32, rows map[int]*rasm.Base, full bool) float32 {
+	offset, missing := slices.BinarySearch(v.gaps, i)
+	row := v.ChildBase(i - v.start - offset)
+
+	if missing || v.pending[i] {
+		row = nil
+	}
+
+	fit := v.fits[i]
+	mounted := row != nil && row.Parent() == &v.Base
+
+	if mounted && fit.revision != row.PaintRevision() {
+		fit = rowFit{}
+	}
+
+	h := fit.narrow
+	if full {
+		h = fit.full
+	}
+
+	if h > 0 && (!v.Ctx().Reflowing() || !mounted) {
+		return h
+	}
+
+	if row == nil {
+		row = rows[i]
+		if row == nil {
+			row = v.buildRow(i)
+			rows[i] = row
+		}
+	}
+
+	if row.Parent() != nil && !mounted {
+		return cmp.Or(v.heights.rows[v.heights.origin+i], v.heights.estimate, 1)
+	}
+
+	c := rasm.Constraints{MinWidth: width, MaxWidth: width, MinHeight: 1, MaxHeight: rasm.Unbounded}
+
+	_, h = rasm.Layout(row, r, c)
+	h = max(1, h)
+
+	if v.changed || v.discard {
+		return h
+	}
+
+	if full {
+		fit.full = h
+	} else {
+		fit.narrow = h
+	}
+
+	fit.revision = row.PaintRevision()
+
+	if v.fits == nil {
+		v.fits = make(map[int]rowFit)
+	}
+
+	v.fits[i] = fit
+
+	return h
+}
+
 func (v *VirtualList) queueRefresh(index int) {
+	delete(v.fits, index)
+
 	if v.pending == nil {
 		v.pending = make(map[int]bool)
 	}
@@ -327,7 +480,7 @@ func (v *VirtualList) modelIndex(slot int) int {
 	return index
 }
 
-func (v *VirtualList) mount(rd *rasm.Renderer, height float32) {
+func (v *VirtualList) mount(rd *rasm.Renderer, height float32, staged map[int]*rasm.Base) {
 	entering := make([]incoming, 0, 8)
 	refresh := v.pending
 
@@ -338,7 +491,24 @@ func (v *VirtualList) mount(rd *rasm.Renderer, height float32) {
 		row := v.ChildBase(index - v.start - offset)
 
 		if missing || row == nil || refresh[index] {
-			row = v.buildRow(index)
+			row = staged[index]
+			delete(staged, index)
+
+			if row == nil {
+				row = v.buildRow(index)
+			}
+
+			fit := v.fits[index]
+			h := fit.narrow
+
+			if v.width == v.LayoutRect.W() {
+				h = fit.full
+			}
+
+			if h > 0 {
+				v.heights.set(index, h)
+			}
+
 			entering = append(entering, incoming{index, row})
 		}
 

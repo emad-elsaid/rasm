@@ -253,7 +253,8 @@ func (w *CodeEditor) Layout(rd *rasm.Renderer, limits rasm.Constraints) (width, 
 func (w *CodeEditor) Placed(rd *rasm.Renderer) {
 	w.Textarea.Placed(rd)
 
-	rasm.Arrange(&w.hint, float32(w.X), float32(w.Y+w.H-rd.Unit()), float32(w.W), float32(rd.Unit()), rd)
+	h := scalar.IRound(rd.RowHeight())
+	rasm.Arrange(&w.hint, float32(w.X), float32(w.Y+w.H-h), float32(w.W), float32(h), rd)
 }
 
 // DrawTree overlays the selected completion or the diagnostic under the caret.
@@ -269,7 +270,7 @@ func (w *CodeEditor) DrawTree(rd *rasm.Renderer) {
 		return
 	}
 
-	h := rd.Unit()
+	h := scalar.IRound(rd.RowHeight())
 	line := rasm.Pixels(w.X, w.Y+w.H-h, w.W, h)
 	rd.ClipPush(w.X, w.Y, w.W, w.H)
 	rd.Fill(float32(w.X), float32(line.Min.Y), float32(w.W), float32(h), color.NRGBA{32, 36, 48, 255})
