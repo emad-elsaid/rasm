@@ -112,16 +112,20 @@ family := ctx.FontFamily()
 points := ctx.FontSizePoints()
 ```
 
-The default size is 16 points. An empty family uses the built-in default. Font lookup falls back through the
-registered and system fonts, including `.notdef` for missing glyphs. Changing
-the family or size resets measurement caches.
+The default size is 16 points. An empty family uses the built-in default.
+Font lookup falls back through the registered and system fonts, including
+`.notdef` for missing glyphs. Changing the family or size resets measurement
+caches.
 
-The context font size also sets
-the base widget unit. Inherited `Base.SetFontScale` changes local text sizing
-and the control's layout unit. A caption's `FontScale` can also resize its
-control. The renderer's view scale applies to the layout unit too.
+The context font size also sets the base widget unit. Inherited
+`Base.SetFontScale` changes local text sizing and the control's layout unit.
+A caption's `FontScale` can also resize its control. The renderer's view scale
+applies to the layout unit too.
 
 ## Icons
+
+Control icons use 16 pixels at scale 1. They follow the UI or view scale
+and shrink to fit when small text makes the control shorter.
 
 The light preset adds a one-pixel outline to automatically tinted SVG icons.
 `Theme.IconBorder` controls its opacity from 0 to 255. Explicit tint overrides

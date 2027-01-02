@@ -218,6 +218,11 @@ func (editor *NodeEditor) Press(e *input.Event) int {
 		return 1
 	}
 
+	i := nodeAt(editor, e.X, e.Y)
+	if i >= 0 && pressChevron(editor, editor.node(i), e) {
+		return 1
+	}
+
 	ni, in, k, ok := socketAt(editor, e.X, e.Y)
 	if ok {
 		d.mode = modeLink
@@ -240,7 +245,7 @@ func (editor *NodeEditor) Press(e *input.Event) int {
 		return 1
 	}
 
-	if i := nodeAt(editor, e.X, e.Y); i >= 0 { // Select before translating.
+	if i >= 0 { // Select before translating.
 		return pressNode(editor, i, e)
 	}
 
@@ -1061,11 +1066,28 @@ func drawInputField(rd *rasm.Renderer, caption *text.Text, r image.Rectangle, na
 }
 
 func nodeChevron(node *graphnode.GraphNode, x, y, scale float32) (cx, cy, size float32) {
-	size = node.HeaderHeight() * scale / 2
+	size = min(node.HeaderHeight(), node.State.Width) * scale / 2
 	cx = x + size
-	cy = y + size
+	cy = y + node.HeaderHeight()*scale/2
 
 	return cx, cy, size
+}
+
+func pressChevron(editor *NodeEditor, node *graphnode.GraphNode, e *input.Event) bool {
+	g := &node.State
+	cx, cy, size := nodeChevron(node, sx(editor, g.X), sy(editor, g.Y), scaleOf(editor))
+
+	if scalar.FAbs(float32(e.X)-cx) >= size/2 || scalar.FAbs(float32(e.Y)-cy) >= size/2 {
+		return false
+	}
+
+	toggleCollapse(node)
+
+	editor.data.mode = modeNone
+
+	editor.Invalidate()
+
+	return true
 }
 
 // drawNode draws one graph node.
@@ -1731,17 +1753,6 @@ func pressNode(editor *NodeEditor, i int, e *input.Event) int {
 	d := &editor.data
 	node := editor.node(i)
 	g := &node.State
-	cx, cy, size := nodeChevron(node, sx(editor, g.X), sy(editor, g.Y), scaleOf(editor))
-
-	if scalar.FAbs(float32(e.X)-cx) < size/2 && scalar.FAbs(float32(e.Y)-cy) < size/2 {
-		toggleCollapse(node)
-
-		d.mode = modeNone
-
-		editor.Invalidate()
-
-		return 1
-	}
 
 	if e.Shift() {
 		selectNode(node, !node.IsSelected() || !g.Active)

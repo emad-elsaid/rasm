@@ -55,6 +55,26 @@ func TestDropdown_Layout(t *testing.T) {
 		w, _ := rasm.Natural(dd, rd)
 		require.InDelta(t, scalar.Ceil(text.PlainWidth(rd, "Mode: ")+float32(rd.Unit()+2*rd.Pad())), w, 0)
 	})
+
+	t.Run("inherited icon size", func(t *testing.T) {
+		dd := rasm.Init(&Dropdown{FallbackIcon: icons.Checkmark()})
+		dd.SetIconOnly(true)
+
+		root := rasm.Init(&column.Column{Content: []rasm.Widget{dd}})
+		root.SetFontScale(0.25)
+
+		rd := rasm.NewRenderer()
+		w, h := rasm.Natural(dd, rd)
+		rasm.Arrange(dd, 10.4, 10.4, w, h, rd)
+
+		rd.TextScale = 0.25
+
+		size := rd.IconSize()
+		require.LessOrEqual(t, size, dd.W-rd.Unit())
+		require.LessOrEqual(t, size, dd.H)
+		require.Less(t, size, 16)
+		require.InDelta(t, size, image.IconWidth(rd, icons.Checkmark(), ""), 0)
+	})
 }
 
 func TestDropdown_DrawTree(t *testing.T) {

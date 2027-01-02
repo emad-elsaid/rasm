@@ -35,6 +35,10 @@ func unitForScale(points, scale float32) int {
 	return scalar.IRound(layoutUnit(points, scale))
 }
 
+func iconSize(unit int, scale float32) int {
+	return max(1, min(scalar.IRound(16*scale), unit-2*int(pxForScale(scale))))
+}
+
 func pxForScale(scale float32) float32 {
 	dpi := int(72*scale + 1e-4)
 

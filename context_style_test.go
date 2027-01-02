@@ -55,6 +55,24 @@ func TestContext_Scale(t *testing.T) {
 	require.InDelta(t, float32(2), a.Scale(), 0)
 }
 
+func TestContext_IconSize(t *testing.T) {
+	ctx := rasm.NewContext(nil)
+	defer ctx.Free()
+
+	for _, points := range []float32{11, 16, 24} {
+		ctx.SetFontSize(points)
+		require.Equal(t, 16, ctx.IconSize())
+		require.Equal(t, 16, ctx.RD.IconSize())
+	}
+
+	ctx.SetFontSize(6)
+	require.Equal(t, 10, ctx.IconSize())
+	require.Equal(t, 10, ctx.RD.IconSize())
+
+	ctx.RD.TextScale = 0.25
+	require.Equal(t, 2, ctx.RD.IconSize())
+}
+
 func TestContext_SetFontSize(t *testing.T) {
 	control := &number.Number{}
 	root := rasm.Init(&column.Column{Content: []rasm.Widget{control}})

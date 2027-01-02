@@ -493,7 +493,7 @@ func (n *Menu) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height floa
 
 	w := textW + 2*rd.LayoutPad()
 	if menuHasIcons(items) {
-		w += 16*rd.Scale() + 0.3*uu
+		w += float32(rd.IconSize()) + 0.3*uu
 	}
 
 	if scW > 0 {

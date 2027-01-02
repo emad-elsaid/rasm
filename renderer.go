@@ -778,7 +778,7 @@ func (rd *Renderer) Pad() int {
 
 // IconSize is the renderer-context equivalent of IconSize.
 func (rd *Renderer) IconSize() int {
-	return scalar.IRound(16 * rd.Scale())
+	return iconSize(rd.Unit(), rd.Scale())
 }
 
 // WidgetRadius returns a widget's corner radius at this renderer's scale.

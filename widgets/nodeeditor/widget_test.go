@@ -575,6 +575,43 @@ func TestNodeEditor_Gesture(t *testing.T) {
 }
 
 func TestNodeEditor_Press(t *testing.T) {
+	t.Run("narrow header chevron", func(t *testing.T) {
+		for _, zoom := range []float32{0.2, 1.5} {
+			t.Run(fmt.Sprint(zoom), func(t *testing.T) {
+				ctx, editor := nodeRig(t, 600, 500)
+				defer ctx.Free()
+
+				ctx.SetFontSize(48)
+
+				n := nodeAdd(t, editor, "Value", 100, 100, []string{"o|Out|float", "i|In|float"})
+
+				n.SetWidth(40)
+				nodeLayout(t, ctx, editor, 0, 0, zoom)
+
+				x, y, w, _ := graphnode.ScreenRect(editor, n)
+				px, py := int(x+w/2), int(y+48*zoom)
+				ctx.Press(px, py, 0)
+				ctx.Release(px, py, 0)
+				require.True(t, n.Collapsed)
+
+				ctx.Layout()
+
+				for _, input := range []bool{false, true} {
+					sx, sy, ok := graphnode.SocketPos(editor, n, input, 0)
+					require.True(t, ok)
+					ctx.Press(int(sx), int(sy), 0)
+					require.Equal(t, modeLink, editor.data.mode)
+					require.Equal(t, !input, editor.data.linkFromOutput)
+					ctx.Release(int(sx), int(sy), 0)
+				}
+
+				ctx.Press(px, py, 0)
+				ctx.Release(px, py, 0)
+				require.False(t, n.Collapsed)
+			})
+		}
+	})
+
 	t.Run("NodeHeaderChevronHit", func(t *testing.T) {
 		ctx, editor := nodeRig(t, 400, 250)
 		t.Cleanup(ctx.Free)

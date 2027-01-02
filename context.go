@@ -843,7 +843,7 @@ func (ctx *Context) Pad() int {
 
 // IconSize returns the standard icon side length in pixels.
 func (ctx *Context) IconSize() int {
-	return scalar.IRound(16 * ctx.Scale())
+	return iconSize(ctx.Unit(), ctx.Scale())
 }
 
 // ThemeSnapshot returns the frame palette or the context's selected theme.
