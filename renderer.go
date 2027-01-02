@@ -237,14 +237,7 @@ func (rd *Renderer) RoundBox(x, y, w, h, rad float32, corners int, c [4]float32)
 
 // FontSize returns the scaled UI font size in pixels.
 func (rd *Renderer) FontSize() float32 {
-	ts := rd.TextScale
-	if ts == 0 {
-		ts = 1
-	}
-
-	points := rd.Ctx.FontSizePoints()
-
-	return scalar.FloorF(points*rd.Scale()*ts + 0.5)
+	return scalar.FloorF(rd.fontSizeUnrounded(rd.Scale()) + 0.5)
 }
 
 // FontFamily returns the context's selected family or the shared default.
@@ -758,12 +751,12 @@ func (rd *Renderer) Scale() float32 {
 
 // LayoutUnit returns the widget height before pixel snapping.
 func (rd *Renderer) LayoutUnit() float32 {
-	return layoutUnit(rd.Scale())
+	return layoutUnit(rd.fontSizeUnrounded(1), rd.Scale())
 }
 
 // Unit returns the pixel height for drawing a standard widget.
 func (rd *Renderer) Unit() int {
-	return unitForScale(rd.Scale())
+	return scalar.IRound(rd.LayoutUnit())
 }
 
 // Px is the renderer-context equivalent of Px.
@@ -996,6 +989,14 @@ func (rd *Renderer) LayoutEpoch() *LayoutEpoch {
 	}
 
 	return rd.epoch
+}
+
+func (rd *Renderer) fontSizeUnrounded(scale float32) float32 {
+	if rd == nil {
+		return defaultFontSize * scale
+	}
+
+	return rd.Ctx.FontSizePoints() * scale * cmp.Or(rd.TextScale, 1)
 }
 
 func (rd *Renderer) pushFrame(frame *Renderer) {

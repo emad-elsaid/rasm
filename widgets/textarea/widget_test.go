@@ -323,7 +323,7 @@ func TestTextarea_Layout(t *testing.T) {
 		rd.ViewScale = 1.5
 
 		_, h := rasm.NaturalAtWidth(field, rd, 300)
-		require.InDelta(t, 2*int(rd.FontSize()*1.2+0.5)+3+5, h, 0)
+		require.InDelta(t, rd.Unit()+int(rd.FontSize()*1.2+0.5)+3+5, h, 0)
 	})
 
 	ta := textareaRig(t, 200, 100)
@@ -720,8 +720,8 @@ func TestTaDrawLineSpans(t *testing.T) {
 		shadow int
 		hash   string
 	}{
-		{"snapped", text.TextSnap, 0, "e65815cea737bddbde3b442552ca89d8242dddbc42e9e64da72bf5cbcadce6c9"},
-		{"fractional shadow", 0, 3, "0cb41fdd695f56716ec3fb09d1662c857b3995e57df577b174d979e522a06600"},
+		{"snapped", text.TextSnap, 0, "f0856488ab8fa3aa17ab5b92f03b0660eaf724daff0b717af1040513871cb846"},
+		{"fractional shadow", 0, 3, "23f553f5dbb4e5e17f2c2827a54d88d5e08b4b61edac8df6c51e6e781445dd76"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			w := textareaRig(t, 123, 32)

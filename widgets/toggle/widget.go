@@ -70,6 +70,8 @@ func (b *Toggle) SetEmboss(on bool) {
 
 // DrawTree uses the alternate icon when on and dims only the icon when idle.
 func (b *Toggle) DrawTree(rd *rasm.Renderer) {
+	defer b.Label.UseScale(rd)()
+
 	r := rasm.NodeRect(b)
 	st := rasm.StateOf(b)
 	on := b.Value != 0
@@ -112,6 +114,8 @@ func (*Toggle) Metadata() rasm.Metadata {
 
 // Layout reserves space for the label and its icon or switch.
 func (b *Toggle) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	defer b.Label.UseScale(rd)()
+
 	if !b.Switch {
 		return button.Measure(rd, &b.Label, b.Icon)
 	}
@@ -130,6 +134,8 @@ func (b *Toggle) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height fl
 
 // Placed reserves damage for either icon when the control is squeezed.
 func (b *Toggle) Placed(rd *rasm.Renderer) {
+	defer b.Label.UseScale(rd)()
+
 	b.Meta.Overhang = picture.IconOverhang(rd, b.W, b.H)
 }
 
@@ -156,10 +162,6 @@ func (b *Toggle) drawSwitch(rd *rasm.Renderer, r image.Rectangle, w theme.WCol, 
 }
 
 func (b *Toggle) drawLabel(rd *rasm.Renderer, offset int, ink color.NRGBA, align int) {
-	if b.Label.FontScale > 0 {
-		rd.TextScale = b.Label.FontScale
-	}
-
 	pad := rd.Pad()
 	box := rasm.Pixels(b.X+pad+offset, b.Y, b.W-2*pad-offset, b.H)
 	b.Label.DrawIn(rd, box, ink, align, 0)

@@ -83,15 +83,24 @@ containers, removes the gap and rounds only the outer corners:
 
 ## Units
 
-Rasm uses a widget-height unit to size widgets:
+Rasm uses a standard widget unit for default sizing:
 
 ```go
-unit := ctx.Unit() // 28 pixels at scale 1
+unit := ctx.Unit() // 28 pixels at 16 pt and scale 1
 ```
 
-`HeightUnits` uses widget units. `Padding` and `Spacing` use pixels. The default
-horizontal text inset is 11 px at scale 1.
+The unit depends on the context's base font size, set by the theme or
+`ctx.SetFontSize`. Before rounding, it's 1.625 times the base font size in
+pixels plus two scaled stroke widths. UI or view scale applies once. At scale 1,
+11 pt gives about 20 px, 16 pt gives 28 px, and 20 pt gives about 35 px.
+The default horizontal text inset is 11 px at 16 pt and scale 1.
+
+The unit is a default, not a forced height. `HeightUnits` uses widget units.
+Explicit geometry still applies. `Padding` and `Spacing` use pixels.
 `ctx.SetScale` changes the unit and triggers a relayout.
+`ctx.Unit()` gives the base unit. For a control, `rd.LayoutUnit()` also follows
+inherited `Base.SetFontScale` and the renderer's view scale, so a local text
+size override can resize that control.
 
 ## Next
 

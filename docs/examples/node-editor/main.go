@@ -35,15 +35,16 @@ func main() {
 			{Name: "A", Type: "float", Value: &in},
 			{Name: "B", Type: "float", Value: &in},
 		},
-		Outputs:  []graphnode.Socket{{Name: "Value", Type: "float"}},
-		Location: [2]float64{0, 0},
-		Kind:     "converter",
-		Content:  rasm.Init(&dropdown.Dropdown{Label: "Mode", Items: []string{"Add", "Multiply"}, Initial: "Add"}),
+		Outputs:      []graphnode.Socket{{Name: "Value", Type: "float"}},
+		Location:     [2]float64{0, 0},
+		InitialWidth: 210,
+		Kind:         "converter",
+		Content:      rasm.Init(&dropdown.Dropdown{Label: "Mode", Items: []string{"Add", "Multiply"}, Initial: "Add"}),
 	})
 	out := rasm.Init(&graphnode.GraphNode{
 		Label:    text.Text{String: "Output"},
 		Inputs:   []graphnode.Socket{{Name: "Value", Type: "float"}},
-		Location: [2]float64{220, 40},
+		Location: [2]float64{260, 40},
 		Kind:     "output",
 	})
 	editor := rasm.Init(&nodeeditor.NodeEditor{

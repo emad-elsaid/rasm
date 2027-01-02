@@ -72,6 +72,8 @@ func (b *Checkbox) Child(i int) rasm.Widget {
 
 // Layout reserves 0.7 units for an unlabeled box.
 func (b *Checkbox) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	defer b.Label.UseScale(rd)()
+
 	if !b.Label.Visible() || b.Label.String == "" {
 		return 0.7 * rd.LayoutUnit(), rd.LayoutUnit()
 	}
@@ -84,14 +86,14 @@ func (b *Checkbox) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 
 // Placed reserves the square and its trailing gap before the label.
 func (b *Checkbox) Placed(rd *rasm.Renderer) {
-	PlaceLabel(rd, &b.Base, &b.Label, 0)
+	PlaceLabel(rd, &b.Base, &b.Label)
 }
 
 // PlaceLabel positions the label after a checkbox or radio indicator.
-func PlaceLabel(rd *rasm.Renderer, p *rasm.Base, label *text.Text, pad int) {
-	_, x := optionRect(rd, rasm.NodeRect(p))
+func PlaceLabel(rd *rasm.Renderer, p *rasm.Base, label *text.Text) {
+	defer label.UseScale(rd)()
 
-	x = min(p.X+p.W, x+pad)
+	_, x := optionRect(rd, rasm.NodeRect(p))
 
 	width := max(0, p.X+p.W-x)
 
@@ -100,6 +102,8 @@ func PlaceLabel(rd *rasm.Renderer, p *rasm.Base, label *text.Text, pad int) {
 
 // Draw checks the box for nonzero values and dims disabled text.
 func (b *Checkbox) Draw(rd *rasm.Renderer) {
+	defer b.Label.UseScale(rd)()
+
 	r := rasm.NodeRect(b)
 	st := rasm.StateOf(b)
 

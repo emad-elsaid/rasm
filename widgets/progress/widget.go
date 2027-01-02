@@ -69,15 +69,11 @@ func (*Progress) Bounds() (lo, hi, step float64, hasMin, hasMax bool) {
 
 // Layout reserves six units of width and at least one caption line of height.
 func (w *Progress) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, height float32) {
-	scale := rd.TextScale
-	if w.Text.FontScale > 0 {
-		rd.TextScale = w.Text.FontScale
-	}
+	defer w.UseScale(rd)()
 
 	unit := rd.LayoutUnit()
 
 	width, height = 6*unit, max(unit, rd.LineHeight())
-	rd.TextScale = scale
 
 	cw, ch := c.Clamp(width, height)
 	pad := rd.LayoutPad()

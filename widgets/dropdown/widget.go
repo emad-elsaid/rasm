@@ -8,6 +8,7 @@ import (
 	"github.com/emad-elsaid/rasm/a11y"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/input"
+	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -91,18 +92,17 @@ func (n *Dropdown) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height 
 	}
 
 	widest := float32(0)
-	for i, title := range n.Items {
-		widest = max(widest, text.PlainWidth(rd, title)+image.IconWidth(rd, n.ItemIcon(i), title))
-	}
 
-	lw := float32(0)
-	if n.Label != "" {
-		lw = text.PlainWidth(rd, n.Label) + text.PlainWidth(rd, ": ")
+	for i := range max(1, len(n.Items)) {
+		icon := n.ItemIcon(i)
+		title := n.choiceCaption(i)
+
+		widest = max(widest, text.PlainWidth(rd, title)+image.IconWidth(rd, icon, title))
 	}
 
 	height = max(rd.LayoutUnit(), rd.LineHeight())
 
-	return widest + lw + 2*rd.LayoutPad() + rd.LayoutUnit(), height
+	return scalar.Ceil(widest + float32(2*rd.Pad()+rd.Unit())), height
 }
 
 // DrawTree shows the current choice and highlights an open dropdown.
@@ -139,10 +139,7 @@ func (n *Dropdown) DrawTree(rd *rasm.Renderer) {
 		return
 	}
 
-	s := n.ItemText(i)
-	if n.Label != "" {
-		s = n.Label + ": " + s
-	}
+	s := n.choiceCaption(i)
 
 	r = image.DrawIcon(rd, r, n.ItemIcon(i), s, w.Text, rasm.AlphaOr(n, 1, 0.5))
 	n.caption.Paint(rd, r, s, w.Text, rasm.AlignLeft, rd.Pad())
@@ -160,4 +157,13 @@ func (n *Dropdown) Key(e *input.Event) int {
 // HTMLMode reports whether this dropdown uses browser selection behavior.
 func (n *Dropdown) HTMLMode() bool {
 	return n.HTML
+}
+
+func (n *Dropdown) choiceCaption(i int) string {
+	s := n.ItemText(i)
+	if n.Label != "" {
+		return n.Label + ": " + s
+	}
+
+	return s
 }

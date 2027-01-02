@@ -12,7 +12,7 @@ optional change callbacks.
 | `Inputs` | `[]graphnode.Socket` | Name, type, optional input value. |
 | `Outputs` | `[]graphnode.Socket` | Name and type. |
 | `Location` | `[2]float64` | Canvas position. |
-| `InitialWidth` | `float64` | Node width. The default is 140. |
+| `InitialWidth` | `float64` | Fixed width in graph units. With zero, the width follows the font size. |
 | `Kind` | `string` | Header color key. Unknown keys use the fallback color. |
 | `BackgroundColor` | `color.NRGBA` | Header fill. `Init` uses `Kind` when this field is zero. |
 | `Collapsed` | `bool` | Starts with the node collapsed. |
@@ -22,6 +22,11 @@ optional change callbacks.
 Use `column.Column` to stack several widgets in the body. Each widget uses its
 own callbacks. The editor fits the body to the node width, measures its
 height and hides it when the node collapses. Drag the header to move the node.
+
+Header and socket row heights follow the text size, while zoom scales their display.
+The default width is five socket rows, or 140 graph units at 16 points.
+`InitialWidth` and `SetWidth` fix the width in graph units, with a minimum of 40.
+Zoom leaves the node's canvas position and graph width unchanged.
 
 Helpers include
 `node.Pos()`, `node.SetPos(x, y)`, `graphnode.Inputs`,

@@ -3,6 +3,7 @@
 package popover
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/emad-elsaid/rasm"
@@ -12,6 +13,7 @@ import (
 	"github.com/emad-elsaid/rasm/input"
 	"github.com/emad-elsaid/rasm/internal/scalar"
 	"github.com/emad-elsaid/rasm/widgets/column"
+	"github.com/emad-elsaid/rasm/widgets/image"
 	"github.com/emad-elsaid/rasm/widgets/menu"
 	"github.com/emad-elsaid/rasm/widgets/popoverpanel"
 	"github.com/emad-elsaid/rasm/widgets/text"
@@ -23,6 +25,60 @@ type replacedPopup struct {
 	rasm.Base
 
 	destroy func()
+}
+
+func TestPopover_Layout(t *testing.T) {
+	for _, tc := range [][2]float32{{1.25, 1}, {1.25, 1.15}, {1.3, 1.15}} {
+		t.Run(fmt.Sprint(tc), func(t *testing.T) {
+			rd := rasm.NewRenderer()
+
+			rd.ViewScale, rd.TextScale = tc[0], tc[1]
+
+			p := rasm.Init(&Popover{String: "A wide caption", Icon: icons.Checkmark()})
+
+			w, h := rasm.Natural(p, rd)
+			required := p.Width(rd, p.String) + float32(image.LabelInset(rd)+rd.Unit()+2*rd.Pad())
+			require.GreaterOrEqual(t, w, scalar.Ceil(required))
+			require.InDelta(t, rd.LayoutUnit(), h, 0)
+
+			p = rasm.Init(&Popover{String: "A wide caption"})
+			w, _ = rasm.Natural(p, rd)
+			require.GreaterOrEqual(t, w, scalar.Ceil(p.Width(rd, p.String)+float32(rd.Unit()+2*rd.Pad())))
+
+			p = rasm.Init(&Popover{})
+			w, _ = rasm.Natural(p, rd)
+			require.GreaterOrEqual(t, w, 2*rd.LayoutUnit())
+		})
+	}
+
+	for _, scale := range []float32{0.7, 1.4} {
+		t.Run(fmt.Sprint("caption scale ", scale), func(t *testing.T) {
+			rd := rasm.NewRenderer()
+
+			rd.ViewScale, rd.TextScale = 1.25, 1.1
+
+			p := rasm.Init(&Popover{String: "A wide caption"})
+			p.Text.SetFontScale(scale)
+
+			rd.TextScale = scale
+
+			required := scalar.Ceil(max(p.Width(rd, p.String)+float32(rd.Unit()+2*rd.Pad()), 2*rd.LayoutUnit()))
+			height := rd.LayoutUnit()
+
+			rd.TextScale = 1.1
+
+			w, h := rasm.Natural(p, rd)
+			require.InDelta(t, required, w, 0)
+			require.InDelta(t, height, h, 0)
+			require.InDelta(t, 1.1, rd.TextScale, 0.0001)
+
+			coretest.Frame(rd, 400, 100)
+
+			p.X, p.Y, p.W, p.H = 0, 0, int(w), int(height)
+			p.DrawTree(rd)
+			require.InDelta(t, 1.1, rd.TextScale, 0.0001)
+		})
+	}
 }
 
 func TestPopover_Press(t *testing.T) {

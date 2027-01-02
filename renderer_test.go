@@ -14,6 +14,7 @@ import (
 	"github.com/emad-elsaid/rasm/gpu/imbuf/gif"
 	"github.com/emad-elsaid/rasm/icons"
 	"github.com/emad-elsaid/rasm/text"
+	"github.com/emad-elsaid/rasm/theme"
 	"github.com/stretchr/testify/require"
 )
 
@@ -22,6 +23,32 @@ func TestNewRenderer(t *testing.T) {
 	require.InDelta(t, float32(1), rd.TextScale, 0)
 	require.Equal(t, 1, rd.Shadow)
 	require.Nil(t, rd.R)
+}
+
+func TestRenderer_LayoutUnit(t *testing.T) {
+	var rd *Renderer
+
+	require.InDelta(t, Unit(), rd.LayoutUnit(), 0)
+	require.Equal(t, Unit(), rd.Unit())
+
+	ctx := NewContext(nil)
+	t.Cleanup(ctx.Free)
+
+	reg := theme.NewRegistry()
+	require.NoError(t, reg.LoadJSON([]byte(`{"themes":[{"name":"Sized","font.size":20}]}`)))
+	require.True(t, ctx.ApplyTheme(reg, "Sized"))
+	ctx.SetScale(1.25)
+
+	rd = ctx.RD
+	require.InDelta(t, 42.625, rd.LayoutUnit(), 0.001)
+	require.Equal(t, ctx.Unit(), rd.Unit())
+
+	rd.ViewScale = 2
+	rd.TextScale = 3
+	require.InDelta(t, 199, rd.LayoutUnit(), 0.001)
+	require.Equal(t, 199, rd.Unit())
+	ctx.SetFontSize(11)
+	require.InDelta(t, 111.25, rd.LayoutUnit(), 0.001)
 }
 
 func TestRenderer_DrawNodeImageFit(t *testing.T) {

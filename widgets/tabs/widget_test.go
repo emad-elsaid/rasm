@@ -765,6 +765,27 @@ func TestTabs_Wheel(t *testing.T) {
 }
 
 func TestMeasureTabs(t *testing.T) {
+	t.Run("text scale changes within a rounded font size", func(t *testing.T) {
+		rd := rasm.NewRenderer()
+		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}, {Title: "B"}}})
+		before := measureTabs(rd, n)
+		oldWidth, oldNatural := before.tabs[0].width, before.natural
+		size := rd.FontSize()
+
+		rd.TextScale = 1.025
+		require.InDelta(t, size, rd.FontSize(), 0)
+
+		fresh := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}, {Title: "B"}}})
+		want := measureTabs(rd, fresh)
+		got := measureTabs(rd, n)
+
+		require.Greater(t, want.tabs[0].width, oldWidth)
+		require.Greater(t, want.natural, oldNatural)
+		require.Equal(t, want.tabs, got.tabs)
+		require.Equal(t, want.total, got.total)
+		require.InDelta(t, want.natural, got.natural, 0)
+	})
+
 	t.Run("direct title edit moves the next tab", func(t *testing.T) {
 		n := rasm.Init(&Tabs{Tabs: []Tab{{Title: "A"}, {Title: "B"}}})
 		rd := rasm.RendererOf(n)

@@ -1561,7 +1561,7 @@ func (d *demo) editorsPage() rasm.Widget {
 func (d *demo) nodeGraph() rasm.Widget {
 	tools := rasm.Init(&graphnode.GraphNode{
 		Label:        text.Text{String: "Inspector"},
-		Location:     [2]float64{-460, 20},
+		Location:     [2]float64{-495, 20},
 		InitialWidth: 190,
 		Content:      d.inspectorButton("Open inspector"),
 	})
@@ -1575,7 +1575,7 @@ func (d *demo) nodeGraph() rasm.Widget {
 	})
 	mathNode := rasm.Init(&graphnode.GraphNode{
 		Label:        text.Text{String: "Math"},
-		InitialWidth: 200,
+		InitialWidth: 220,
 		Inputs: []graphnode.Socket{
 			{Name: "A", Type: "float", Value: &in},
 			{Name: "B", Type: "float", Value: &in},
@@ -1603,11 +1603,11 @@ func (d *demo) nodeGraph() rasm.Widget {
 	out := rasm.Init(&graphnode.GraphNode{
 		Label:    text.Text{String: "Output"},
 		Inputs:   []graphnode.Socket{{Name: "Value", Type: "float"}},
-		Location: [2]float64{240, 20},
+		Location: [2]float64{260, 20},
 		Kind:     "output",
 	})
 	editor := rasm.Init(&nodeeditor.NodeEditor{
-		HeightUnits: 9.0,
+		HeightUnits: 11.0,
 		Links: []nodeeditor.NodeLink{
 			{From: value, Out: 0, To: mathNode, In: 0},
 			{From: mathNode, Out: 0, To: out, In: 0},

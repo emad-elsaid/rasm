@@ -42,6 +42,7 @@ type State struct {
 	X, Y, Width      float32 // graph units, y down
 	DragX0, DragY0   float32
 	BodyHeight       float32
+	RowHeight        float32
 	Active, Selected bool
 }
 
@@ -96,12 +97,6 @@ const (
 	NodeEventOrder    = 12
 )
 
-const (
-	nodeDY           = 20.0
-	nodeDYS          = 10.0
-	nodeItemSpacingY = 2.0
-)
-
 // Init binds the graphnode at its final address.
 func (n *GraphNode) Init() {
 	if n.Widget() != nil {
@@ -118,11 +113,13 @@ func (n *GraphNode) Init() {
 
 	n.SetPos(n.Location[0], n.Location[1])
 
-	if n.InitialWidth <= 0 {
-		n.InitialWidth = 140
+	if n.InitialWidth > 0 {
+		n.SetWidth(n.InitialWidth)
+	} else {
+		n.State.Width = 140
 	}
 
-	n.SetWidth(n.InitialWidth)
+	n.State.RowHeight = 28
 
 	n.Items = graphNodeItems(n)
 	n.State.Inputs = Ports(n.Inputs)
@@ -176,12 +173,8 @@ func (n *GraphNode) Placed(rd *rasm.Renderer) {
 	}
 
 	s := scaleOf(editor)
-	margin := nodeDYS * s
-	top := nodeDY + .75*nodeDYS + float32(n.SocketCount(false))*(nodeDY+nodeItemSpacingY)
-
-	if inlineOutput(n) {
-		top = nodeDY + nodeDYS/2
-	}
+	margin := n.ContentInset() * s
+	top, _, _ := nodeRows(n)
 
 	r := n.LayoutRect
 	h := n.State.BodyHeight * s
@@ -482,8 +475,8 @@ func (n *GraphNode) SocketCount(input bool) int {
 }
 
 // An unnamed sole output shares the first body row.
-func inlineOutput(node *GraphNode) bool {
-	if node.State.BodyHeight == 0 || node.SocketCount(false) != 1 {
+func inlineOutput(node *GraphNode, outputs int) bool {
+	if node.State.BodyHeight == 0 || outputs != 1 {
 		return false
 	}
 
@@ -492,46 +485,89 @@ func inlineOutput(node *GraphNode) bool {
 	return out.Name == ""
 }
 
-func heightBeforeInputs(node *GraphNode) float32 {
-	h := node.State.BodyHeight
-	if inlineOutput(node) {
-		return max(nodeDY, h)
+// HeaderHeight returns the title height in graph units.
+func (n *GraphNode) HeaderHeight() float32 {
+	return n.State.RowHeight * 32 / 28
+}
+
+// ContentInset returns the horizontal content inset in graph units.
+func (n *GraphNode) ContentInset() float32 {
+	return n.State.RowHeight * 12 / 28
+}
+
+func nodeRows(n *GraphNode) (bodyTop, inputTop, bottom float32) {
+	row := n.State.RowHeight
+	gap, padding := row*6/28, row*10/28
+	y := n.HeaderHeight() + padding
+	outputs, inputs := n.SocketCount(false), n.SocketCount(true)
+	body := n.State.BodyHeight
+	inline := inlineOutput(n, outputs)
+
+	if inline {
+		height := max(row, body)
+
+		bodyTop = y + (height-body)/2
+
+		y += height
+	} else {
+		y += float32(outputs)*row + float32(max(0, outputs-1))*gap
 	}
 
-	if h > 0 {
-		h += nodeDYS / 2
+	if body > 0 && !inline {
+		if outputs > 0 {
+			y += gap
+		}
+
+		bodyTop = y
+
+		y += body
 	}
 
-	return float32(node.SocketCount(false))*(nodeDY+nodeItemSpacingY) + h
+	if inputs > 0 && (outputs > 0 || body > 0) {
+		y += gap
+	}
+
+	inputTop = y
+	if inputs > 0 {
+		y += float32(inputs)*row + float32(inputs-1)*gap
+	}
+
+	return bodyTop, inputTop, y + padding
 }
 
 // GraphHeight returns the node height in graph units.
 func (n *GraphNode) GraphHeight() float32 {
 	if n.Collapsed {
-		return nodeDY
+		return n.HeaderHeight()
 	}
 
-	return nodeDY + nodeDYS + heightBeforeInputs(n) +
-		float32(n.SocketCount(true))*(nodeDY+nodeItemSpacingY)
+	_, _, bottom := nodeRows(n)
+
+	return bottom
 }
 
 // SocketY is the row center of a socket (outputs first, then inputs).
 func (n *GraphNode) SocketY(input bool, k int) float32 {
 	g := &n.State
-	if n.Collapsed {
-		return g.Y + nodeDY*0.5
-	}
+	row := g.RowHeight
+	step := row * 34 / 28
 
-	var extra float32
+	if n.Collapsed {
+		return g.Y + n.HeaderHeight()*0.5
+	}
 
 	if input {
-		extra = heightBeforeInputs(n)
-	} else if inlineOutput(n) {
-		extra = (n.State.BodyHeight - nodeDY) / 2
+		_, top, _ := nodeRows(n)
+
+		return g.Y + top + row/2 + float32(k)*step
 	}
 
-	return g.Y + nodeDY + nodeDYS/2 + float32(k)*(nodeDY+nodeItemSpacingY) +
-		extra + nodeDY*0.5
+	top := n.HeaderHeight() + row*10/28
+	if inlineOutput(n, n.SocketCount(false)) {
+		return g.Y + top + max(row, g.BodyHeight)/2
+	}
+
+	return g.Y + top + row/2 + float32(k)*step
 }
 
 // SocketX returns the socket column in graph units.
@@ -600,6 +636,7 @@ func (n *GraphNode) SetWidth(width float64) {
 	}
 
 	n.State.Width = max(40, float32(width))
+	n.InitialWidth = float64(n.State.Width)
 	n.geometryChanged()
 }
 

@@ -143,8 +143,8 @@ func newEditor() *nodeeditor.NodeEditor {
 		if narrow != compact {
 			compact = narrow
 			if compact {
-				ramp.SetPos(0, 165)
-				preview.SetPos(24, 340)
+				ramp.SetPos(0, 200)
+				preview.SetPos(24, 400)
 			} else {
 				ramp.SetPos(14, 200)
 				preview.SetPos(306, 42)

@@ -17,6 +17,7 @@ import (
 	"github.com/emad-elsaid/rasm/widgets/column"
 	"github.com/emad-elsaid/rasm/widgets/disclosure"
 	"github.com/emad-elsaid/rasm/widgets/dropdown"
+	"github.com/emad-elsaid/rasm/widgets/eyedropper"
 	"github.com/emad-elsaid/rasm/widgets/flex"
 	"github.com/emad-elsaid/rasm/widgets/menubutton"
 	"github.com/emad-elsaid/rasm/widgets/number"
@@ -57,6 +58,7 @@ func (w *scaleTree) DrawTree(rd *rasm.Renderer) {
 func TestNaturalAtWidth(t *testing.T) {
 	for _, control := range []rasm.Widget{
 		&badge.Badge{}, &button.Button{}, &menubutton.Menubutton{}, &toggle.Toggle{}, &toggle.Toggle{Switch: true},
+		&checkbox.Checkbox{}, &radio.Radio{Value: 1},
 	} {
 		n := rasm.InitWidget(control)
 		t.Run(n.Type()+" caption scale overrides parent", func(t *testing.T) {
@@ -64,20 +66,40 @@ func TestNaturalAtWidth(t *testing.T) {
 			caption := rasm.As[*text.Text](n.Child(0))
 			caption.SetText("Open recent files")
 
-			w, h := rasm.Natural(n, rd)
+			sample := func() (float32, float32, image.Rectangle, []uint32) {
+				raster := coretest.Frame(rd, 500, 120)
+				w, h := rasm.Natural(n, rd)
+				rasm.Arrange(n, 3.4, 4.6, w, h, rd)
+				rasm.DrawTree(n, rd)
+
+				return w, h, rasm.NodeRect(caption), raster.Pixels()
+			}
+
+			w, h, label, pixels := sample()
 
 			caption.SetFontScale(2)
 
-			wide, tall := rasm.Natural(n, rd)
+			wide, tall, scaledLabel, scaledPixels := sample()
 			require.Greater(t, wide, w)
 			require.Greater(t, tall, h)
+			require.False(t, slices.Equal(pixels, scaledPixels))
 
 			n.SetFontScale(2)
+			caption.SetFontScale(0)
+
+			gotW, gotH, gotLabel, gotPixels := sample()
+			require.InDelta(t, wide, gotW, 0)
+			require.InDelta(t, tall, gotH, 0)
+			require.Equal(t, scaledLabel, gotLabel)
+			require.True(t, slices.Equal(scaledPixels, gotPixels))
+
 			caption.SetFontScale(1)
 
-			gotW, gotH := rasm.Natural(n, rd)
+			gotW, gotH, gotLabel, gotPixels = sample()
 			require.InDelta(t, w, gotW, 0)
 			require.InDelta(t, h, gotH, 0)
+			require.Equal(t, label, gotLabel)
+			require.True(t, slices.Equal(pixels, gotPixels))
 		})
 	}
 
@@ -102,6 +124,46 @@ func TestNaturalAtWidth(t *testing.T) {
 			_, h := rasm.Natural(control, rd)
 			require.GreaterOrEqual(t, h, scaled.LineHeight(), "%T", control)
 		}
+	})
+
+	t.Run("inherited scale changes control unit", func(t *testing.T) {
+		control := &number.Number{}
+		parent := rasm.Init(&column.Column{Content: []rasm.Widget{control}})
+		ctx := rasm.NewContext(parent)
+		t.Cleanup(ctx.Free)
+
+		ctx.SetFontSize(11)
+		ctx.SetScale(1.25)
+
+		_, initial := rasm.NaturalAtWidth(control, ctx.RD, 500)
+		require.InDelta(t, 24.34375, initial, 0.001)
+		parent.SetFontScale(2)
+
+		_, scaled := rasm.NaturalAtWidth(control, ctx.RD, 500)
+		require.InDelta(t, 46.6875, scaled, 0.001)
+		require.Greater(t, scaled, initial)
+
+		control.SetFontScale(0.75)
+
+		_, local := rasm.NaturalAtWidth(control, ctx.RD, 500)
+		require.InDelta(t, 18.7578125, local, 0.001)
+	})
+
+	t.Run("fallback size inherits font scale", func(t *testing.T) {
+		child := &eyedropper.Eyedropper{}
+		parent := rasm.Init(&column.Column{Content: []rasm.Widget{child}})
+		parent.SetFontScale(1.5)
+
+		rd := rasm.NewRenderer()
+		w, h := rasm.Natural(child, rd)
+		require.InDelta(t, 164, w, 0)
+		require.InDelta(t, 41, h, 0)
+		require.InDelta(t, 1, rd.TextScale, 0)
+
+		child.SetFontScale(1)
+
+		_, h = rasm.Natural(child, rd)
+		require.InDelta(t, 28, h, 0)
 	})
 
 	t.Run("inherited scale changes cached text metrics once", func(t *testing.T) {

@@ -1158,15 +1158,6 @@ func SnapFloat(v, span float64, fine bool) float64 {
 	return math.Round(v*0.1/f) * 10 * f
 }
 
-// Inset reserves space for the arrows on either side of a numeric caption.
-func Inset(r *image.Rectangle) {
-	pad := int(0.425 * float32(r.Dy()))
-
-	r.Min.X += pad
-
-	r.Max.X -= pad
-}
-
 // Small values can use up to three more digits after the leading nonzero digit.
 func calcFloatPrecision(prec int, value float64) int {
 	const (

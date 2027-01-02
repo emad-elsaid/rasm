@@ -215,7 +215,7 @@ func IconWidth(rd *rasm.Renderer, icon icons.Icon, label string) float32 {
 
 	width := 16 * rd.Scale()
 	if label != "" {
-		width += 0.25 * rd.LayoutUnit()
+		return max(width+0.25*rd.LayoutUnit(), float32(LabelInset(rd)))
 	}
 
 	return width

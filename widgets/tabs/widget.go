@@ -43,12 +43,12 @@ type tabLayout struct {
 	total   int
 	natural float32
 
-	labels      []string
-	epoch       *rasm.LayoutEpoch
-	generation  any
-	scale, size float32
-	direction   int
-	metrics     *byte
+	labels     []string
+	epoch      *rasm.LayoutEpoch
+	generation any
+	unit, size float32
+	direction  int
+	metrics    *byte
 }
 
 // Strip tracks selection and scrolling across pages.
@@ -207,7 +207,7 @@ func (g *tabLayout) valid(rd *rasm.Renderer, labels []string) bool {
 		return false
 	}
 
-	return g.scale == rd.Scale() && g.size == rd.FontSize() && g.direction == rd.TextDirection &&
+	return g.unit == rd.LayoutUnit() && g.size == rd.FontSize() && g.direction == rd.TextDirection &&
 		g.metrics == rd.TextMetricsID()
 }
 
@@ -223,7 +223,7 @@ func measureTabs(rd *rasm.Renderer, n *Tabs) *tabLayout {
 		tabs:   slices.Grow(g.tabs[:0], len(labels)),
 		labels: slices.Replace(g.labels, 0, len(g.labels), labels...),
 		epoch:  rd.LayoutEpoch(), generation: rd.TextResources().TextGeneration(),
-		scale: rd.Scale(), size: rd.FontSize(), direction: rd.TextDirection,
+		unit: rd.LayoutUnit(), size: rd.FontSize(), direction: rd.TextDirection,
 		metrics: rd.TextMetricsID(),
 	}
 	for i, label := range labels {
@@ -237,7 +237,7 @@ func measureTabs(rd *rasm.Renderer, n *Tabs) *tabLayout {
 		g.tabs = append(g.tabs, tabBounds{g.total, width})
 
 		g.total += width
-		g.natural += w + 2*rd.LayoutUnit() + 2
+		g.natural += w + 2*g.unit + 2
 	}
 
 	return g

@@ -295,15 +295,24 @@ func (w *Text) PaintRun(rd *rasm.Renderer, x, y float32, run *text.Run, ink [4]f
 	rasm.DrawFragment(w, rd, func() { rd.R.DrawTextRun(x, y, run, ink) })
 }
 
-// CaptionSize measures one line at the caption's font scale without padding.
-func (w *Text) CaptionSize(rd *rasm.Renderer) (width, height float32) {
-	scale := rd.TextScale
-	if w.FontScale > 0 {
-		rd.TextScale = w.FontScale
+// UseScale applies the caption's explicit scale until the returned function is called.
+func (w *Text) UseScale(rd *rasm.Renderer) func() {
+	if w.FontScale <= 0 {
+		return func() {}
 	}
 
+	scale := rd.TextScale
+
+	rd.TextScale = w.FontScale
+
+	return func() { rd.TextScale = scale }
+}
+
+// CaptionSize measures one line at the caption's font scale without padding.
+func (w *Text) CaptionSize(rd *rasm.Renderer) (width, height float32) {
+	defer w.UseScale(rd)()
+
 	width, height = w.Width(rd, w.String), rd.LineHeight()
-	rd.TextScale = scale
 
 	return width, height
 }

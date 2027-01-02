@@ -17,6 +17,24 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestText_UseScale(t *testing.T) {
+	rd := rasm.NewRenderer()
+
+	rd.TextScale = 2
+
+	w := &Text{}
+	restore := w.UseScale(rd)
+	require.InDelta(t, 2, rd.TextScale, 0)
+	restore()
+	require.InDelta(t, 2, rd.TextScale, 0)
+
+	w.FontScale = 1
+	restore = w.UseScale(rd)
+	require.InDelta(t, 1, rd.TextScale, 0)
+	restore()
+	require.InDelta(t, 2, rd.TextScale, 0)
+}
+
 func TestText_Init(t *testing.T) {
 	ui := struct {
 		Root  column.Column

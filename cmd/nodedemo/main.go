@@ -140,22 +140,24 @@ func buildGraph(editor *nodeeditor.NodeEditor) (valueNode, addNode, colorNode *g
 		"i|Value|float|0.500",
 		"i|Value|float|1.250",
 	})
+	math.SetWidth(190)
 	math.Add(&column.Column{Content: []rasm.Widget{
 		&dropdown.Dropdown{Items: []string{"Add", "Multiply"}, Initial: "Add", OnChange: math.Label.SetText},
 		&checkbox.Checkbox{Label: text.Text{String: "Clamp"}, Value: 1},
 	}})
 
-	rgb := graphNode("Color", colors.ARGB(0xff83314a), 40, 200, []string{
+	rgb := graphNode("Color", colors.ARGB(0xff83314a), 40, 245, []string{
 		"o||color",
 	})
 	rgb.Add(&swatch.Swatch{Color: colors.Color3(.735, .735, .735)})
 
-	shader := graphNode("Principled", colors.ARGB(0xff2b652b), 470, 160, []string{
+	shader := graphNode("Principled", colors.ARGB(0xff2b652b), 470, 180, []string{
 		"o|BSDF|shader",
-		"i|Base Color|color|",
 		"i|Metallic|float|0.500",
+		"i|Base Color|color|",
 		"i|Roughness|float|0.500",
 	})
+	shader.SetWidth(236)
 
 	for _, n := range []*graphnode.GraphNode{value, math, rgb, shader} {
 		editor.Add(n)
@@ -163,8 +165,8 @@ func buildGraph(editor *nodeeditor.NodeEditor) (valueNode, addNode, colorNode *g
 
 	nodeeditor.SetNodeEditorLinks(editor, []nodeeditor.NodeLink{
 		{From: value, Out: 0, To: math, In: 0},
-		{From: math, Out: 0, To: shader, In: 1},
-		{From: rgb, Out: 0, To: shader, In: 0},
+		{From: math, Out: 0, To: shader, In: 0},
+		{From: rgb, Out: 0, To: shader, In: 1},
 	})
 
 	// one selected, one active and selected, panned and zoomed in.
@@ -290,11 +292,13 @@ func checkCanvas(editor *nodeeditor.NodeEditor, value *graphnode.GraphNode, r *g
 	demoutil.Check("editor background and grid draw", bgOK >= 9)
 
 	vx, vy, vw, _ := graphnode.ScreenRect(editor, value)
+	scale := vw / float32(value.Width())
+	header := value.HeaderHeight() * scale
 	// the node titles draw ink over their headers.
 	ink := 0
 
-	for y := int(vy) + 2; y < int(vy+20); y++ {
-		for x := int(vx) + 10; x < int(vx+vw)-4; x++ {
+	for y := int(vy) + 2; y < int(vy+header)-2; y++ {
+		for x := int(vx + header); x < int(vx+vw-value.ContentInset()*scale); x++ {
 			if !demoutil.Near(demoutil.Px(r, x, y), value.BackgroundColor, 6) {
 				ink++
 			}

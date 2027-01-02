@@ -20,7 +20,7 @@ include `dark`, `default`, `light`, and Blender-prefixed versions such as
 
 The light preset uses pale panels and number fields, with dark text inputs,
 dropdowns, and unchecked boxes. Standard buttons and number fields have a
-corner radius of `0.2 × Unit()`, or about 6 px at the default 28 px widget height.
+corner radius of `0.2 × Unit()`, or about 6 px with the default 28 px unit.
 For supporting text, use `text.Text{Muted: true}` so the label follows the
 window's theme when it changes. A fixed `Color` overrides this behavior.
 
@@ -81,9 +81,9 @@ pad := ctx.Pad()
 px := ctx.Px()
 ```
 
-`Unit` is the widget-height unit at the current scale: 28 px at scale 1.
-`HeightUnits` uses this unit. `Padding` and `Spacing` use pixels. The default
-horizontal text inset is 11 px at scale 1. Changing the scale triggers a relayout.
+`Unit` is the standard sizing unit, based on the context's font size and scale.
+It's not a forced height. See [Units](/guide/layout#units) for the calculation
+and examples. Changing the scale triggers a relayout.
 
 ## Fonts
 
@@ -115,6 +115,11 @@ points := ctx.FontSizePoints()
 The default size is 16 points. An empty family uses the built-in default. Font lookup falls back through the
 registered and system fonts, including `.notdef` for missing glyphs. Changing
 the family or size resets measurement caches.
+
+The context font size also sets
+the base widget unit. Inherited `Base.SetFontScale` changes local text sizing
+and the control's layout unit. A caption's `FontScale` can also resize its
+control. The renderer's view scale applies to the layout unit too.
 
 ## Icons
 
