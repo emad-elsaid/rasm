@@ -52,7 +52,7 @@ func Bind(w *Viewport, owner rasm.Widget, m rowModel) {
 
 // RowPad returns the row inset in pixels at the current scale.
 func (w *Viewport) RowPad() int {
-	return scalar.IRound(0.15 * float32(rasm.RendererOf(w.base).Unit()))
+	return rowPad(rasm.RendererOf(w.base))
 }
 
 // HoveredIndex returns the hovered row or -1.
@@ -98,14 +98,19 @@ func (w *Viewport) SetView(axis, first int) {
 
 // Layout reserves eight units of width and room for the requested rows and header.
 func (w *Viewport) Layout(rd *rasm.Renderer, _ rasm.Constraints) (width, height float32) {
+	line := float32(scalar.IRound(rd.RowHeight()))
 	row := float32(w.model.RowH())
+
 	if row <= 0 {
-		row = rd.RowHeight()
+		row = line
 	}
 
-	height = float32(w.Rows)*row + 0.3*rd.LayoutUnit()
+	padding := max(0.3*rd.LayoutUnit(), 2*float32(rowPad(rd)))
+
+	height = float32(w.Rows)*row + padding
+
 	if len(w.Headers) > 0 {
-		height += rd.RowHeight()
+		height += line
 	}
 
 	return 8 * rd.LayoutUnit(), min(height, math.MaxInt32)
@@ -689,4 +694,8 @@ func listHover(w *theme.WCol, state int) {
 			w.Inner.A = 20
 		}
 	}
+}
+
+func rowPad(rd *rasm.Renderer) int {
+	return scalar.IRound(0.15 * float32(rd.Unit()))
 }

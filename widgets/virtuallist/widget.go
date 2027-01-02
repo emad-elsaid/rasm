@@ -291,6 +291,7 @@ func (v *VirtualList) rowWidth(rd *rasm.Renderer, height float32, staged map[int
 		clear(v.fits)
 	}
 
+	// Each row occupies at least one pixel, so this guarantees overflow.
 	if scalar.IRound(v.LayoutRect.Ymin+float32(v.Count)) > v.Y+v.H {
 		v.fits = nil
 		v.overflowCount = 0
@@ -486,7 +487,7 @@ func (v *VirtualList) mount(rd *rasm.Renderer, height float32, staged map[int]*r
 			fit := v.fits[index]
 			h := fit.narrow
 
-			if v.width == v.probeRect.W() {
+			if v.width == v.LayoutRect.W() {
 				h = fit.full
 			}
 

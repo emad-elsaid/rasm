@@ -79,6 +79,43 @@ func TestList_Init(t *testing.T) {
 		require.InDelta(t, float32(l.Rows+1)*rd.RowHeight()+0.3*rd.LayoutUnit(), height, 0.001)
 	})
 
+	t.Run("natural height fits requested rows", func(t *testing.T) {
+		for _, tc := range []struct {
+			name   string
+			scale  float32
+			font   float32
+			header bool
+		}{
+			{"fractional row", 1.25, 16, false},
+			{"padding shortage", 1.375, 16, false},
+			{"large font and header", 1.375, 40, true},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				l := rasm.Init(&List{Items: make([]string, 5)})
+				if tc.header {
+					l.SetHeaders([]string{"Name"})
+				}
+
+				s := coretest.New(l, 300, 300)
+				defer s.Close()
+
+				s.Ctx.SetScale(tc.scale)
+				s.Ctx.SetFontSize(tc.font)
+				s.Ctx.Layout()
+
+				width, height := rasm.Natural(l, s.Ctx.RD)
+				s.Ctx.Configure(int(math.Round(float64(width))), int(math.Round(float64(height))))
+				require.Equal(t, 5, l.VisibleRows())
+				require.Zero(t, l.BarWidth())
+
+				l.SetItems(make([]string, 6))
+				s.Ctx.Layout()
+				require.Equal(t, 5, l.VisibleRows())
+				require.Positive(t, l.BarWidth())
+			})
+		}
+	})
+
 	t.Run("ListSelectionKeyboardAndWheel", func(t *testing.T) {
 		ctx, l := listRig(t, rasm.Init(&List{}), []string{
 			"Alpha", "Beta", "Gamma", "Delta", "Epsilon",
