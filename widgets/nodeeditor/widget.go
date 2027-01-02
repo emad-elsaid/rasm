@@ -518,7 +518,7 @@ func (editor *NodeEditor) Layout(rd *rasm.Renderer, c rasm.Constraints) (width, 
 		return 20 * u, h * u
 	}
 
-	if rd.Ctx != nil && rd.Ctx.Root() == &editor.Base && c.MinHeight > 0 {
+	if rd.Ctx != nil && rd.Ctx.Root() == &editor.Base && c.MinWidth == c.MaxWidth {
 		return 20 * u, c.MinHeight
 	}
 
@@ -530,7 +530,7 @@ func (editor *NodeEditor) Placed(rd *rasm.Renderer) {
 	d := &editor.data
 	measureBodies(editor, rd)
 
-	if d.panx < -1e29 && editor.LayoutRect.W() > 0 {
+	if d.panx < -1e29 && editor.LayoutRect.W() > 0 && editor.LayoutRect.H() > 0 {
 		zoom := d.zoom
 
 		viewAll(editor)

@@ -25,6 +25,59 @@ import (
 )
 
 func TestNodeEditor_Layout(t *testing.T) {
+	t.Run("header-only viewport", func(t *testing.T) {
+		editor := rasm.Init(&NodeEditor{})
+		s := coretest.New(editor, 320, 240)
+
+		defer s.Close()
+
+		header := rasm.Init(&text.Text{String: "Header"})
+		header.SetGeometry(rasm.Geom{Reqh: 25})
+		s.Ctx.SetHeader(header)
+		s.Frame()
+		require.InDelta(t, 215, editor.LayoutRect.H(), 0.01)
+
+		s.Resize(320, 25)
+		s.Frame()
+		require.InDelta(t, 0, editor.LayoutRect.H(), 0.01)
+		require.Equal(t, 25, editor.Y)
+
+		s.Resize(320, 240)
+		s.Frame()
+		require.InDelta(t, 215, editor.LayoutRect.H(), 0.01)
+		require.Equal(t, 25, editor.Y)
+
+		_, h := rasm.Natural(editor, s.Ctx.RD)
+		require.InDelta(t, 14*s.Ctx.RD.LayoutUnit(), h, 0.01)
+
+		editor.HeightUnits = 20
+
+		s.Resize(320, 25)
+		s.Frame()
+		require.InDelta(t, 20*s.Ctx.RD.LayoutUnit(), editor.LayoutRect.H(), 0.01)
+	})
+
+	t.Run("initial header-only viewport", func(t *testing.T) {
+		ctx, editor := nodeRig(t, 320, 20)
+		defer ctx.Free()
+
+		header := rasm.Init(&text.Text{String: "Header"})
+		header.SetGeometry(rasm.Geom{Reqh: 25})
+		ctx.SetHeader(header)
+
+		node := nodeAdd(t, editor, "Value", 0, 0, []string{"o|Out|float"})
+		node.SetWidth(554)
+		ctx.Layout()
+		require.InDelta(t, 0, editor.LayoutRect.H(), 0.01)
+
+		ctx.Configure(320, 240)
+		require.InDelta(t, 0.5, editor.Zoom(), 0.01)
+
+		x, y, _, h := graphnode.ScreenRect(editor, node)
+		require.InDelta(t, 21.5, x, 0.01)
+		require.InDelta(t, editor.LayoutRect.Ymin+editor.LayoutRect.H()/2, y+h/2, 0.01)
+	})
+
 	t.Run("node spacing", func(t *testing.T) {
 		ctx, editor := nodeRig(t, 700, 500)
 		defer ctx.Free()
